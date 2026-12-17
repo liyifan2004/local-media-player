@@ -11,5 +11,5 @@ members:
   ImportSearchBar.kt: 导入页搜索输入框（AppOutlinedTextField、enabled、触屏下一帧经 requestFocusBestEffort 聚焦并弹软键盘、失败 moveFocusOrClear、清除与 TV/键盘提交回焦同一 helper、TV/键盘不自动聚焦且 Back/Escape 释放焦点、AppFocusIconButton 清除按钮随 enabled 使用 textSecondary/textTertiary、IME 搜索仅触屏清焦点、持久 label、ImeAction.Search）
   ImportSearchResults.kt: 导入页搜索结果：每个命中文件夹独立卡片并按传入的本地化根名展示从存储根到该文件夹的完整路径，祖先上下文行保留导出；已导入判定 O(段数)；限制访问横幅转发选择更多视频；计数（SectionHeader 合并子节点）与无结果空态由 EmptyState 统一播报 polite liveRegion、无结果空态可滚动并消费 bottomInset/IME 避免键盘遮挡按钮、标题/路径/卡片统一 16dp 栅格、底部 innerPadding 支持滚到系统栏后；无结果主按钮清除搜索，列表与空态按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中
   ImportMessages.kt: 导入汇总与一次性通知文案格式化（formatImportSummary/formatImportNotice/importTaskStateNotice）：按复数资源本地化数量并处理全已导入、失效选择与取消扫描提示，供 AppNavHost 与 ImportRoute 共用
-  MediaPermissions.kt: 按系统版本返回所需媒体权限；视频/音频/完整授权经 data.MediaAccessPermissionPolicy 纯规则按 SDK 分支判断（Android 14+ 视频接受 READ_MEDIA_VISUAL_USER_SELECTED，完整授权仍要求 READ_MEDIA_VIDEO && READ_MEDIA_AUDIO）、hasAccessForMediaType 按媒体类型判断与限制访问/部分视频授权判断
+  MediaPermissions.kt: 按系统版本返回所需媒体权限；视频/音频/完整授权经 data.MediaAccessPermissionPolicy 纯规则按 SDK 分支判断（Android 14+ 视频接受 READ_MEDIA_VISUAL_USER_SELECTED，完整授权仍要求 READ_MEDIA_VIDEO && READ_MEDIA_AUDIO）、hasAccessForMediaType 委托 MediaAccessPermissionPolicy.hasMediaTypeReadAccess 按媒体类型判断与限制访问/部分视频授权判断
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

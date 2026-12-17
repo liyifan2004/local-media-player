@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 playback.isAuthorizedPlaybackServiceCommand、isTrustedPlaybackController、PlaybackService 命令常量与 AndroidManifest.xml、MainActivity.kt 源码
-[OUTPUT]: 导出 PlaybackServiceCommandAuthTest（命令令牌校验纯规则、动作白名单、清单 exported=true 且不设服务级签名权限并保留 MediaSessionService intent-filter、可信控制器白名单纯规则与 onGetSession/onConnect 信任门禁、应用内启动统一经 createCommandIntent 注入令牌）
-[POS]: test/playback 的播放服务启动命令授权与媒体会话连接信任门禁。防止任意应用向 PlaybackService 发送暂停/seek/拉起动作或绑定控制，同时允许可信 MediaBrowser 控制器绑定并锁定 MediaSession 系统回调所需清单组件与令牌注入路径。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 playback.isAuthorizedPlaybackServiceCommand、isTrustedMediaSessionAction、isTrustedPlaybackController、PlaybackService 命令常量与 AndroidManifest.xml、MainActivity.kt 源码
+[OUTPUT]: 导出 PlaybackServiceCommandAuthTest（命令令牌校验纯规则、动作白名单、Media3 媒体会话可信动作 URI 匹配规则、未授权启动在 super 前 stopSelf 并返回 START_NOT_STICKY 的源码门禁、清单 exported=true 且不设服务级签名权限并保留 MediaSessionService intent-filter、可信控制器白名单纯规则与 onGetSession/onConnect 信任门禁、应用内启动统一经 createCommandIntent 注入令牌）
+[POS]: test/playback 的播放服务启动命令授权与媒体会话连接信任门禁。防止任意应用向 PlaybackService 发送暂停/seek/拉起动作或绑定控制，同时允许可信 MediaBrowser 控制器绑定与 Media3 自身通知媒体动作路由，并锁定 MediaSession 系统回调所需清单组件与令牌注入路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -72,6 +72,71 @@ class PlaybackServiceCommandAuthTest {
         )
         assertFalse(
             isAuthorizedPlaybackServiceCommand("android.media.action.MEDIA_PLAY_FROM_SEARCH", token, token),
+        )
+        assertFalse(
+            "Media3 媒体通知动作不得仅凭令牌视为应用内命令，须走可信会话动作校验",
+            isAuthorizedPlaybackServiceCommand("android.intent.action.MEDIA_BUTTON", token, token),
+        )
+    }
+
+    @Test
+    fun trusted_media_session_action_requires_media3_scheme_and_matching_session_id() {
+        val scheme = "androidx.media3.session.MediaSessionImpl"
+        val sessionId = "oneframe-playback"
+        assertTrue(
+            "Media3 通知媒体键动作携带本会话 URI 时放行",
+            isTrustedMediaSessionAction("android.intent.action.MEDIA_BUTTON", scheme, sessionId, sessionId),
+        )
+        assertTrue(
+            "Media3 自定义通知动作携带本会话 URI 时放行",
+            isTrustedMediaSessionAction(
+                "androidx.media3.session.CUSTOM_NOTIFICATION_ACTION",
+                scheme,
+                sessionId,
+                sessionId,
+            ),
+        )
+        assertTrue(
+            "会话 URI scheme 大小写不敏感",
+            isTrustedMediaSessionAction(
+                "android.intent.action.MEDIA_BUTTON",
+                scheme.uppercase(),
+                sessionId,
+                sessionId,
+            ),
+        )
+        assertFalse(
+            "其它会话 id 必须拒绝",
+            isTrustedMediaSessionAction("android.intent.action.MEDIA_BUTTON", scheme, "other-session", sessionId),
+        )
+        assertFalse(
+            "非 Media3 会话 scheme 必须拒绝",
+            isTrustedMediaSessionAction("android.intent.action.MEDIA_BUTTON", "http", sessionId, sessionId),
+        )
+        assertFalse(
+            "缺少会话 URI 段时必须拒绝",
+            isTrustedMediaSessionAction("android.intent.action.MEDIA_BUTTON", scheme, null, sessionId),
+        )
+        assertFalse(
+            "缺少 scheme 时必须拒绝",
+            isTrustedMediaSessionAction("android.intent.action.MEDIA_BUTTON", null, sessionId, sessionId),
+        )
+        assertFalse(
+            "期望会话 id 为空时不得放行",
+            isTrustedMediaSessionAction("android.intent.action.MEDIA_BUTTON", scheme, sessionId, ""),
+        )
+        assertFalse(
+            "未知动作不得绕过令牌校验通过",
+            isTrustedMediaSessionAction(
+                PlaybackService.ACTION_PIP_TOGGLE_PLAYBACK,
+                scheme,
+                sessionId,
+                sessionId,
+            ),
+        )
+        assertFalse(
+            "action 为空时不得作为可信媒体会话动作放行",
+            isTrustedMediaSessionAction(null, scheme, sessionId, sessionId),
         )
     }
 
@@ -169,6 +234,28 @@ class PlaybackServiceCommandAuthTest {
         assertTrue(
             "onStartCommand 必须先经 isAuthorizedPlaybackServiceCommand 授权",
             service.contains("isAuthorizedPlaybackServiceCommand(action, commandToken, processCommandToken)"),
+        )
+        val onStartCommand = service
+            .substringAfter("override fun onStartCommand(")
+            .substringBefore("private fun armForegroundStartWatchdog()")
+        val authIndex = onStartCommand.indexOf("isAuthorizedPlaybackServiceCommand(")
+        val stopIndex = onStartCommand.indexOf("stopSelf(startId)")
+        val superIndex = onStartCommand.indexOf("super.onStartCommand(intent, flags, startId)")
+        assertTrue(
+            "onStartCommand 必须先校验令牌再决定是否停止",
+            authIndex >= 0 && stopIndex > authIndex,
+        )
+        assertTrue(
+            "未授权启动必须在调用 super.onStartCommand 前 stopSelf 防前台服务超时",
+            superIndex > stopIndex && stopIndex >= 0,
+        )
+        assertTrue(
+            "未授权启动必须返回 START_NOT_STICKY",
+            onStartCommand.substring(0, superIndex).contains("return START_NOT_STICKY"),
+        )
+        assertTrue(
+            "onStartCommand 必须放行携带本会话 URI 的 Media3 可信媒体动作",
+            onStartCommand.contains("isTrustedMediaSessionAction("),
         )
         assertTrue(
             "sync 与 ensureRunning 必须复用 createCommandIntent",

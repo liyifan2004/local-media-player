@@ -6,7 +6,7 @@ members:
   ImportTaskTest.kt: 导入任务状态机与应用级执行/事务回滚测试（防重复启动与终态消费、调用方取消不影响应用作用域、失败与取消整体回滚、后台导入状态流转）
   ThumbnailCachePolicyTest.kt: 缩略图磁盘缓存淘汰纯规则测试（上限内不淘汰、超限按最旧修改时间淘汰至 85% 目标、同时间戳按名称稳定排序、默认上限常量）
   ThumbnailDecodePolicyTest.kt: 缩略图解码尺寸与 OOM 降级测试（4K/8K 缩放目标尺寸、未知源方形包围、降半降级阶梯至最小值停止、磁盘采样率边界与 ThumbnailStore 缩放抽帧/OutOfMemoryError 捕获源码门禁）
-  MediaAccessPermissionPolicyTest.kt: 媒体读取权限断言纯规则测试（Android 8–14 SDK 分支、Android 14 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 计入扫描预检可读但不判完整授权、视频与音频完整授权、调用方委托源码门禁）
+  MediaAccessPermissionPolicyTest.kt: 媒体读取权限断言纯规则测试（Android 8–14 SDK 分支、Android 14 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 计入视频可读但不判完整授权、hasMediaTypeReadAccess 按类型映射权限、仅视频或仅音频授权允许按已授权类型扫描且不判完整授权、无任何权限拒绝扫描、调用方委托与按类型跳过未授权源码门禁）
   MediaRepositoryBatchItemsTest.kt: getItemsByIds 保序、缺失跳过、重复去重与跨 400 分块批量查询测试；收藏/隐藏/观看/移除批量 IN 操作按 400 分块并汇总受影响行数（分块记录双测）
   MediaAssociationSnapshotTest.kt: 移除前外挂字幕/歌词关联快照、空输入与缺失存储回退、按 URI 过滤、移除后清理与撤销写回、读取/写回失败记录 AppLog 且不外泄异常的纯 JVM 测试（6 个用例）
   MediaRepositoryRecentHistoryTest.kt: getRecentHistory 按 lastPlayedAt/id 倒序、排除隐藏与未播放条目、limit 截断与默认上限测试

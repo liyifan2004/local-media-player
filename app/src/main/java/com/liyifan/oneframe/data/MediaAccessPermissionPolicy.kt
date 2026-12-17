@@ -1,11 +1,13 @@
 /*
-[INPUT]: 无外部依赖（纯 Kotlin）
-[OUTPUT]: 导出 MediaAccessPermissionPolicy（媒体读取权限名常量、SDK 阈值 TIRAMISU/UPSIDE_DOWN_CAKE、hasVisualReadAccess、hasAudioReadAccess、hasRequiredMediaReadAccess、hasFullMediaReadAccess）
-[POS]: data 层的媒体读取权限判定纯规则。ContentResolverMediaAccessChecker 与 ui/importflow/MediaPermissions 共用其 SDK 分支：Android 14+ 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 计入视频可读能力，扫描预检要求视频与音频均可读；完整授权仅限 READ_MEDIA_VIDEO && READ_MEDIA_AUDIO。不依赖 Android，可直接单元测试。
+[INPUT]: 依赖 domain.MediaType（VIDEO/AUDIO）
+[OUTPUT]: 导出 MediaAccessPermissionPolicy（媒体读取权限名常量、SDK 阈值 TIRAMISU/UPSIDE_DOWN_CAKE、hasVisualReadAccess、hasAudioReadAccess、hasMediaTypeReadAccess、hasRequiredMediaReadAccess、hasFullMediaReadAccess）
+[POS]: data 层的媒体读取权限判定纯规则。ContentResolverMediaAccessChecker 与 ui/importflow/MediaPermissions 共用其 SDK 分支：Android 14+ 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 计入视频可读能力；hasMediaTypeReadAccess 按视频/音频类型映射各自权限；扫描预检 hasRequiredMediaReadAccess 在视频或音频任一类可读时放行，无任何媒体读取权限才失败；完整授权仅限 READ_MEDIA_VIDEO && READ_MEDIA_AUDIO。不依赖 Android，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
+
+import com.liyifan.oneframe.domain.MediaType
 
 object MediaAccessPermissionPolicy {
     const val READ_MEDIA_VIDEO = "android.permission.READ_MEDIA_VIDEO"
@@ -29,9 +31,19 @@ object MediaAccessPermissionPolicy {
         else -> isGranted(READ_EXTERNAL_STORAGE)
     }
 
-    /** 失效媒体扫描预检：视频（Android 14+ 含部分授权）与音频均可读才允许扫描。 */
+    /** 按媒体类型判断读取能力：视频走视觉权限（Android 14+ 含部分授权），音频走音频权限。 */
+    fun hasMediaTypeReadAccess(
+        sdkInt: Int,
+        mediaType: MediaType,
+        isGranted: (String) -> Boolean,
+    ): Boolean = when (mediaType) {
+        MediaType.VIDEO -> hasVisualReadAccess(sdkInt, isGranted)
+        MediaType.AUDIO -> hasAudioReadAccess(sdkInt, isGranted)
+    }
+
+    /** 失效媒体扫描预检：视频或音频任一类可读即允许按已授权类型扫描，无任何读取权限才失败。 */
     fun hasRequiredMediaReadAccess(sdkInt: Int, isGranted: (String) -> Boolean): Boolean =
-        hasVisualReadAccess(sdkInt, isGranted) && hasAudioReadAccess(sdkInt, isGranted)
+        hasVisualReadAccess(sdkInt, isGranted) || hasAudioReadAccess(sdkInt, isGranted)
 
     /** 完整媒体授权判定：Android 14+ 仅部分视频授权不算完整授权。 */
     fun hasFullMediaReadAccess(sdkInt: Int, isGranted: (String) -> Boolean): Boolean = when {

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.net.Uri、android.os.Build、java.io.File/FileNotFoundException/Locale、util.AppLog；依赖 kotlinx.coroutines（Dispatchers.IO、withContext）；依赖同包 MediaAccessPermissionPolicy、MediaItemEntity、MediaAccessState
+[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.net.Uri、android.os.Build、java.io.File/FileNotFoundException/Locale、util.AppLog；依赖 kotlinx.coroutines（Dispatchers.IO、withContext）；依赖同包 MediaAccessPermissionPolicy、MediaItemEntity、MediaAccessState 与 domain.MediaType
 [OUTPUT]: 导出 MediaAccessChecker 接口（check 逐条判定可访问性，hasRequiredAccess 权限预检）与默认实现 ContentResolverMediaAccessChecker
-[POS]: data 层的媒体可访问性探测边界。file:// 条目用 File.exists 判定；content:// 条目用 contentResolver.openAssetFileDescriptor(uri, "r") 打开后立即关闭，不读取内容；未知 scheme 与异常保守返回 UNKNOWN（异常记录 AppLog），FileNotFoundException 才是 MISSING；SecurityException 记录 AppLog 后返回 UNKNOWN；扫描前经 MediaAccessPermissionPolicy.hasRequiredMediaReadAccess 校验视频与音频读取权限，Android 14+ 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 计入视频可读避免失效扫描被永久拒绝。
+[POS]: data 层的媒体可访问性探测边界。check 先按条目 mediaType 经 MediaAccessPermissionPolicy.hasMediaTypeReadAccess 判断用户是否已授权该媒体类型，未授权类型直接返回 ACCESSIBLE 跳过检查（不误判失效，也不计入 UNKNOWN 比例）；已授权类型的 file:// 条目用 File.exists 判定，content:// 条目用 contentResolver.openAssetFileDescriptor(uri, "r") 打开后立即关闭，不读取内容；未知 scheme 与异常保守返回 UNKNOWN（异常记录 AppLog），FileNotFoundException 才是 MISSING；SecurityException 记录 AppLog 后返回 UNKNOWN；扫描前经 MediaAccessPermissionPolicy.hasRequiredMediaReadAccess 预检至少一类媒体可读，Android 14+ 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 计入视频可读避免失效扫描被永久拒绝。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.util.AppLog
 import java.io.File
 import java.io.FileNotFoundException
@@ -26,7 +27,7 @@ interface MediaAccessChecker {
      */
     suspend fun check(item: MediaItemEntity): MediaAccessState
 
-    /** 扫描前的权限预检；返回 false 时调用方应中止扫描并提示检查媒体权限。 */
+    /** 扫描前的权限预检；无任何媒体读取权限时返回 false，调用方应中止扫描并提示检查媒体权限。 */
     fun hasRequiredAccess(): Boolean = true
 }
 
@@ -39,8 +40,9 @@ class ContentResolverMediaAccessChecker(context: Context) : MediaAccessChecker {
             isGranted(appContext, permission)
         }
 
-    override suspend fun check(item: MediaItemEntity): MediaAccessState =
-        withContext(Dispatchers.IO) {
+    override suspend fun check(item: MediaItemEntity): MediaAccessState {
+        if (!hasReadAccessFor(item.mediaType)) return MediaAccessState.ACCESSIBLE
+        return withContext(Dispatchers.IO) {
             val uri = try {
                 Uri.parse(item.uri)
             } catch (error: Exception) {
@@ -54,6 +56,14 @@ class ContentResolverMediaAccessChecker(context: Context) : MediaAccessChecker {
                 else -> MediaAccessState.ACCESSIBLE
             }
         }
+    }
+
+    private fun hasReadAccessFor(mediaType: MediaType): Boolean =
+        MediaAccessPermissionPolicy.hasMediaTypeReadAccess(
+            sdkInt = Build.VERSION.SDK_INT,
+            mediaType = mediaType,
+            isGranted = { permission -> isGranted(appContext, permission) },
+        )
 
     private fun checkFileUri(uri: Uri): MediaAccessState {
         val path = uri.path ?: return MediaAccessState.UNKNOWN

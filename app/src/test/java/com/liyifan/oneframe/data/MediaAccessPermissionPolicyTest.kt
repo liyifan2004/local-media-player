@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖 data.MediaAccessPermissionPolicy 与主源码 data/MediaAccessChecker.kt、ui/importflow/MediaPermissions.kt
-[OUTPUT]: 导出 MediaAccessPermissionPolicyTest（Android 8–14 SDK 分支、Android 14 部分视频授权计入视频可读、完整授权与扫描预检判定纯规则测试及调用方委托源码门禁）
-[POS]: test/data 的媒体读取权限纯规则测试。锁定 API 34 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 不再导致失效媒体扫描权限预检恒为 false。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖 data.MediaAccessPermissionPolicy、domain.MediaType 与主源码 data/MediaAccessChecker.kt、ui/importflow/MediaPermissions.kt
+[OUTPUT]: 导出 MediaAccessPermissionPolicyTest（Android 8–14 SDK 分支、Android 14 部分视频授权计入视频可读、按媒体类型读取权限、单类授权允许扫描且不判完整授权、无权限拒绝扫描及调用方委托源码门禁）
+[POS]: test/data 的媒体读取权限纯规则测试。锁定 API 34 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 计入视频可读，扫描预检在视频或音频任一类获授权时放行、无任何权限才失败，且调用方按媒体类型跳过未授权类型。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import org.junit.Assert.assertFalse
@@ -35,11 +36,14 @@ class MediaAccessPermissionPolicyTest {
             "Android 14 部分授权不得被判为完整授权",
             MediaAccessPermissionPolicy.hasFullMediaReadAccess(34, partialAndAudio),
         )
+        val partialOnly = granted(MediaAccessPermissionPolicy.READ_MEDIA_VISUAL_USER_SELECTED)
+        assertTrue(
+            "Android 14 仅部分视频授权时仍可按视频类型扫描",
+            MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(34, partialOnly),
+        )
         assertFalse(
-            MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(
-                34,
-                granted(MediaAccessPermissionPolicy.READ_MEDIA_VISUAL_USER_SELECTED),
-            ),
+            "Android 14 仅部分视频授权不得被判为完整授权",
+            MediaAccessPermissionPolicy.hasFullMediaReadAccess(34, partialOnly),
         )
     }
 
@@ -56,13 +60,59 @@ class MediaAccessPermissionPolicyTest {
 
         val videoOnly = granted(MediaAccessPermissionPolicy.READ_MEDIA_VIDEO)
         assertFalse(MediaAccessPermissionPolicy.hasAudioReadAccess(33, videoOnly))
-        assertFalse(MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(33, videoOnly))
-        assertFalse(MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(34, videoOnly))
+        assertTrue(
+            "仅视频授权必须允许按已授权类型扫描",
+            MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(33, videoOnly),
+        )
+        assertTrue(MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(34, videoOnly))
+        assertFalse(MediaAccessPermissionPolicy.hasFullMediaReadAccess(33, videoOnly))
         assertFalse(MediaAccessPermissionPolicy.hasFullMediaReadAccess(34, videoOnly))
 
         val audioOnly = granted(MediaAccessPermissionPolicy.READ_MEDIA_AUDIO)
         assertFalse(MediaAccessPermissionPolicy.hasVisualReadAccess(34, audioOnly))
-        assertFalse(MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(34, audioOnly))
+        assertTrue(
+            "仅音频授权必须允许按已授权类型扫描",
+            MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(33, audioOnly),
+        )
+        assertTrue(MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(34, audioOnly))
+        assertFalse(MediaAccessPermissionPolicy.hasFullMediaReadAccess(34, audioOnly))
+
+        assertFalse(
+            "无任何媒体读取权限时扫描预检必须失败",
+            MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(33, granted()),
+        )
+        assertFalse(
+            MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(34, granted()),
+        )
+    }
+
+    @Test
+    fun media_type_read_access_maps_each_media_type_to_its_permission_branch() {
+        val videoOnly = granted(MediaAccessPermissionPolicy.READ_MEDIA_VIDEO)
+        assertTrue(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(33, MediaType.VIDEO, videoOnly))
+        assertTrue(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(34, MediaType.VIDEO, videoOnly))
+        assertFalse(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(34, MediaType.AUDIO, videoOnly))
+
+        val audioOnly = granted(MediaAccessPermissionPolicy.READ_MEDIA_AUDIO)
+        assertTrue(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(33, MediaType.AUDIO, audioOnly))
+        assertTrue(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(34, MediaType.AUDIO, audioOnly))
+        assertFalse(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(34, MediaType.VIDEO, audioOnly))
+
+        val partialOnly = granted(MediaAccessPermissionPolicy.READ_MEDIA_VISUAL_USER_SELECTED)
+        assertTrue(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(34, MediaType.VIDEO, partialOnly))
+        assertFalse(
+            "Android 14 部分视频授权不覆盖音频类型",
+            MediaAccessPermissionPolicy.hasMediaTypeReadAccess(34, MediaType.AUDIO, partialOnly),
+        )
+        assertFalse(
+            "Android 13 不识别部分视频授权",
+            MediaAccessPermissionPolicy.hasMediaTypeReadAccess(33, MediaType.VIDEO, partialOnly),
+        )
+
+        val legacyGranted = granted(MediaAccessPermissionPolicy.READ_EXTERNAL_STORAGE)
+        assertTrue(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(32, MediaType.VIDEO, legacyGranted))
+        assertTrue(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(32, MediaType.AUDIO, legacyGranted))
+        assertFalse(MediaAccessPermissionPolicy.hasMediaTypeReadAccess(32, MediaType.VIDEO, granted()))
     }
 
     @Test
@@ -102,12 +152,21 @@ class MediaAccessPermissionPolicyTest {
             "MediaAccessChecker 必须委托 MediaAccessPermissionPolicy 预检",
             checker.contains("MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(Build.VERSION.SDK_INT)"),
         )
+        assertTrue(
+            "MediaAccessChecker 必须按条目媒体类型跳过未授权类型而非误判失效",
+            checker.contains("MediaAccessPermissionPolicy.hasMediaTypeReadAccess(") &&
+                checker.contains("if (!hasReadAccessFor(item.mediaType)) return MediaAccessState.ACCESSIBLE"),
+        )
         val permissions = code("ui/importflow/MediaPermissions.kt")
         assertTrue(
             "MediaPermissions 视频/音频/完整授权必须委托纯策略",
             permissions.contains("MediaAccessPermissionPolicy.hasVisualReadAccess(Build.VERSION.SDK_INT)") &&
                 permissions.contains("MediaAccessPermissionPolicy.hasAudioReadAccess(Build.VERSION.SDK_INT)") &&
                 permissions.contains("MediaAccessPermissionPolicy.hasFullMediaReadAccess(Build.VERSION.SDK_INT)"),
+        )
+        assertTrue(
+            "MediaPermissions 按媒体类型授权必须委托纯策略",
+            permissions.contains("MediaAccessPermissionPolicy.hasMediaTypeReadAccess(Build.VERSION.SDK_INT, mediaType)"),
         )
         assertTrue(
             "部分视频授权判断必须使用 READ_MEDIA_VISUAL_USER_SELECTED",
