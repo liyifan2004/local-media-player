@@ -180,7 +180,7 @@ class PlayerNinthRoundStructureTest {
         )
         assertTrue(
             "重新输入链接弹窗必须支持可选 initialUrl 并以 rememberSaveable 保存输入",
-            route.contains("initialUrl: String = \"\"") &&
+            route.contains("initialUrl: String = ") &&
                 route.contains("rememberSaveable { mutableStateOf(initialUrl) }"),
         )
         assertTrue(

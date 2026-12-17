@@ -187,7 +187,7 @@ internal fun PlayerScreenLayout(
         portraitCenterControlsBottomPaddingDp(
             measuredBottomBarHeightDp = bottomControlsHeightPx.toDp().value,
             fallbackDp = AppPlayerLayout.bottomReserved.value,
-            minGapDp = AppSpacing.s16.value,
+            minGapDp = Spacing.s16.value,
         ).dp
     }
     var initialPlayFocusRequested by rememberSaveable { mutableStateOf(false) }

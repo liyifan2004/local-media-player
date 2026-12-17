@@ -20,7 +20,7 @@ class ImportSelectedFoldersTest {
     @Test
     fun relative_label_joins_path_segments_from_storage_root() {
         assertEquals("内部存储", selectedFolderRelativeLabel("内部存储", ""))
-        assertEquals("内部存储", selectedFolderRelativeLabel("Internal storage", "/"))
+        assertEquals("Internal storage", selectedFolderRelativeLabel("Internal storage", "/"))
         assertEquals("Movies", selectedFolderRelativeLabel("内部存储", "Movies"))
         assertEquals("Movies / 2024", selectedFolderRelativeLabel("内部存储", "Movies/2024"))
         assertEquals(

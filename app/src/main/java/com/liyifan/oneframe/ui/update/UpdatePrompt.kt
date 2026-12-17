@@ -374,7 +374,7 @@ internal fun rememberUpdateUiState(updateManager: UpdateManager?): UpdateUiState
     val stateFlow: Flow<UpdateUiState?> = remember(updateManager) {
         updateManager?.state ?: flowOf(null)
     }
-    return stateFlow.collectAsStateWithLifecycle(initialValue = updateManager?.state?.value).value
+    return stateFlow.collectAsStateWithLifecycle(initialValue = null).value
 }
 
 private fun bannerKey(kind: UpdateGlobalBannerKind, state: UpdateUiState): String {
