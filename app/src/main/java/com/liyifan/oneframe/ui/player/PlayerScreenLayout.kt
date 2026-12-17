@@ -985,7 +985,10 @@ private fun PlayerVideoSurface(
                 )
                 subtitleView.setApplyEmbeddedStyles(false)
                 subtitleView.setApplyEmbeddedFontSizes(false)
-                subtitleView.setFractionalTextSize(subtitleStyle.fractionalTextSize, false)
+                subtitleView.setFractionalTextSize(
+                    subtitleStyle.fractionalTextSize * DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION,
+                    false,
+                )
                 subtitleView.setBottomPaddingFraction(subtitleBottomPaddingFraction)
             }
         },
@@ -1200,3 +1203,6 @@ private fun Key.isControlRevealKey(): Boolean = when (this) {
 
     else -> false
 }
+
+/** Media3 SubtitleView 默认文字高度比例（0.0533），字幕倍率相对它换算为实际 fraction。 */
+private const val DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION = 0.0533f
