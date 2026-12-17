@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BoxWithConstraints、LazyVerticalGrid/LazyColumn/布局/PaddingValues/LaunchedEffect/DisposableEffect）、ui.focus.focusRestorer、Material3 组件（EmptyState）、图标（FilterList/SearchOff）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
+[INPUT]: 依赖 Compose foundation（BoxWithConstraints、LazyVerticalGrid/LazyColumn/布局/PaddingValues/LaunchedEffect）、ui.focus.focusRestorer、Material3 组件（EmptyState）、图标（FilterList/SearchOff）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent（均接收 Scaffold innerPadding 作为 contentPadding 基准）；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，按 scrollKey 保存/恢复滚动位置，宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，列表由容器计算紧凑标志传入行避免逐行 BoxWithConstraints；以 BoxWithConstraints 可用宽度计算网格列数（TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态均带 polite liveRegion。不持有业务状态。
+[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，配置重建由 LazyState Saver 保留滚动位置，仅 scrollKey 实际变化时滚动到目标并持续经 snapshotFlow 写回 FolderScrollMemory，宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，列表由容器计算紧凑标志传入行避免逐行 BoxWithConstraints；以 BoxWithConstraints 可用宽度计算网格列数（TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态均带 polite liveRegion。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,10 +30,13 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +62,10 @@ import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
+
+/** 仅在 scrollKey 实际变化时应用滚动目标；同 key 配置重建交由 LazyState Saver 恢复。 */
+internal fun shouldApplyFolderScroll(restoredKey: String, nextKey: String): Boolean =
+    restoredKey != nextKey
 
 @Composable
 private fun FilterEmptyState(
@@ -131,7 +138,7 @@ internal fun FolderGridContent(
     onClearFilters: () -> Unit,
     onClearSearch: () -> Unit,
     initialScroll: List<Int>?,
-    onSaveScroll: (Int, Int) -> Unit,
+    onSaveScroll: (String, Int, Int) -> Unit,
     modifier: Modifier = Modifier,
     scrollKey: String = "",
     innerPadding: PaddingValues = PaddingValues(),
@@ -141,26 +148,26 @@ internal fun FolderGridContent(
         initialFirstVisibleItemIndex = initialScroll?.getOrNull(0) ?: 0,
         initialFirstVisibleItemScrollOffset = initialScroll?.getOrNull(1) ?: 0,
     )
-    val currentGridState by rememberUpdatedState(gridState)
+    var restoredScrollKey by rememberSaveable { mutableStateOf(scrollKey) }
     val highlightQuery = if (uiState.isSearchActive) uiState.searchQuery else ""
     val saveScrollForComposition = onSaveScroll
     LaunchedEffect(scrollKey) {
-        val target = initialScroll
-        if (target != null) {
-            gridState.scrollToItem(
-                target.getOrNull(0) ?: 0,
-                target.getOrNull(1) ?: 0,
-            )
-        } else if (scrollKey.isNotEmpty()) {
-            gridState.scrollToItem(0, 0)
+        if (shouldApplyFolderScroll(restoredScrollKey, scrollKey)) {
+            val target = initialScroll
+            if (target != null) {
+                gridState.scrollToItem(
+                    target.getOrNull(0) ?: 0,
+                    target.getOrNull(1) ?: 0,
+                )
+            } else if (scrollKey.isNotEmpty()) {
+                gridState.scrollToItem(0, 0)
+            }
+            restoredScrollKey = scrollKey
         }
-    }
-    DisposableEffect(scrollKey) {
-        onDispose {
-            saveScrollForComposition(
-                currentGridState.firstVisibleItemIndex,
-                currentGridState.firstVisibleItemScrollOffset,
-            )
+        snapshotFlow {
+            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+        }.distinctUntilChanged().collect { (index, offset) ->
+            saveScrollForComposition(scrollKey, index, offset)
         }
     }
     val layoutDirection = LocalLayoutDirection.current
@@ -303,7 +310,7 @@ internal fun FolderListContent(
     onClearFilters: () -> Unit,
     onClearSearch: () -> Unit,
     initialScroll: List<Int>?,
-    onSaveScroll: (Int, Int) -> Unit,
+    onSaveScroll: (String, Int, Int) -> Unit,
     modifier: Modifier = Modifier,
     scrollKey: String = "",
     innerPadding: PaddingValues = PaddingValues(),
@@ -312,26 +319,26 @@ internal fun FolderListContent(
         initialFirstVisibleItemIndex = initialScroll?.getOrNull(0) ?: 0,
         initialFirstVisibleItemScrollOffset = initialScroll?.getOrNull(1) ?: 0,
     )
-    val currentListState by rememberUpdatedState(listState)
+    var restoredScrollKey by rememberSaveable { mutableStateOf(scrollKey) }
     val highlightQuery = if (uiState.isSearchActive) uiState.searchQuery else ""
     val saveScrollForComposition = onSaveScroll
     LaunchedEffect(scrollKey) {
-        val target = initialScroll
-        if (target != null) {
-            listState.scrollToItem(
-                target.getOrNull(0) ?: 0,
-                target.getOrNull(1) ?: 0,
-            )
-        } else if (scrollKey.isNotEmpty()) {
-            listState.scrollToItem(0, 0)
+        if (shouldApplyFolderScroll(restoredScrollKey, scrollKey)) {
+            val target = initialScroll
+            if (target != null) {
+                listState.scrollToItem(
+                    target.getOrNull(0) ?: 0,
+                    target.getOrNull(1) ?: 0,
+                )
+            } else if (scrollKey.isNotEmpty()) {
+                listState.scrollToItem(0, 0)
+            }
+            restoredScrollKey = scrollKey
         }
-    }
-    DisposableEffect(scrollKey) {
-        onDispose {
-            saveScrollForComposition(
-                currentListState.firstVisibleItemIndex,
-                currentListState.firstVisibleItemScrollOffset,
-            )
+        snapshotFlow {
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.distinctUntilChanged().collect { (index, offset) ->
+            saveScrollForComposition(scrollKey, index, offset)
         }
     }
     val layoutDirection = LocalLayoutDirection.current

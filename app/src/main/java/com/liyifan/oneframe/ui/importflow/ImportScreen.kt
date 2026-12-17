@@ -408,7 +408,10 @@ private fun ImportContent(
     val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
     val resumeFocusScope = rememberCoroutineScope()
     val contentListState = rememberLazyListState()
+    var previousScrollPath by rememberSaveable { mutableStateOf(uiState.currentPath) }
     LaunchedEffect(uiState.currentPath) {
+        if (!shouldResetImportScroll(previousScrollPath, uiState.currentPath)) return@LaunchedEffect
+        previousScrollPath = uiState.currentPath
         contentListState.scrollToItem(0)
     }
     LifecycleResumeEffect(televisionOrKeyboardInput) {
@@ -483,14 +486,15 @@ private fun ImportContent(
                         }
                     }
                     val scanningLabel = stringResource(R.string.import_scanning)
+                    val refreshEnabled = !uiState.isImporting && !uiState.isLoading
                     AppFocusIconButton(
                         onClick = onRefresh,
-                        enabled = !uiState.isImporting && !uiState.isLoading,
+                        enabled = refreshEnabled,
                     ) {
                         Icon(
                             imageVector = AppIcons.Refresh,
                             contentDescription = if (uiState.isLoading) scanningLabel else stringResource(R.string.import_rescan),
-                            tint = appColors.textSecondary,
+                            tint = if (refreshEnabled) appColors.textSecondary else appColors.textTertiary,
                         )
                     }
                 },
@@ -903,6 +907,10 @@ private fun ImportContent(
     }
 }
 
+
+/** 仅当当前路径相对记住的路径实际变化时把导入列表滚到首项；配置重建保留 LazyListState 位置。 */
+internal fun shouldResetImportScroll(previousPath: String, currentPath: String): Boolean =
+    previousPath != currentPath
 
 /** 业务 key（如 currentPath）变化时重新请求首项焦点；同一 key 返回页面时保留焦点记忆。 */
 @Composable

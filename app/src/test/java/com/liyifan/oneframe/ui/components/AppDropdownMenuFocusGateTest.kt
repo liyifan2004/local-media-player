@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 源码
-[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication、首页导航项必须使用 appFocusRing）
+[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication、AppDropdownMenu 展开时在 TV/键盘输入下聚焦首项并保留关闭归还、首页导航项必须使用 appFocusRing）
 [POS]: test/ui/components 的焦点环源码门禁。防止页面、共享组件与播放器重新引入绕过 AppFocusIndication 的 Material3 菜单项或丢失首页 NavigationRail/NavigationBar 焦点环。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -85,6 +85,35 @@ class AppDropdownMenuFocusGateTest {
         assertTrue(
             "AppDropdownMenuItem 必须保持菜单项语义角色",
             itemCode.contains("role = Role.Button"),
+        )
+    }
+
+    @Test
+    fun app_dropdown_menu_focuses_first_item_on_expand_and_restores_return_focus() {
+        val source = kotlinSources().first { relativePath(it) == "ui/components/AppDropdownMenu.kt" }
+        val code = codeOnly(source)
+        val start = code.indexOf("fun AppDropdownMenu(")
+        val end = code.indexOf("fun AppDropdownMenuItem(", start)
+        val menuCode = code.substring(start, end)
+        assertTrue(
+            "AppDropdownMenu 必须为菜单内容挂 FocusRequester 与 initialFocusGroup",
+            menuCode.contains("FocusRequester()") &&
+                menuCode.contains("initialFocusGroup(menuFocusRequester)"),
+        )
+        assertTrue(
+            "AppDropdownMenu 必须在 expanded 且 TV/键盘输入时等待一帧聚焦首项",
+            menuCode.contains("LaunchedEffect(expanded, televisionOrKeyboardInput)") &&
+                menuCode.contains("withFrameNanos") &&
+                menuCode.contains("menuFocusRequester.requestFocus()"),
+        )
+        assertTrue(
+            "AppDropdownMenu 首次聚焦失败必须 moveFocus(Next) 兜底",
+            menuCode.contains("moveFocus(FocusDirection.Next)"),
+        )
+        assertTrue(
+            "AppDropdownMenu 必须保留关闭后 returnFocusRequester 归还",
+            menuCode.contains("rememberFocusReturnOnDismiss") &&
+                menuCode.contains("returnFocusRequester"),
         )
     }
 

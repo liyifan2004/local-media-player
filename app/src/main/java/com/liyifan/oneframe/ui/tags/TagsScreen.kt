@@ -308,7 +308,8 @@ private fun TagsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = bottomInset),
                     contentAlignment = Alignment.Center,
                 ) {
                     EmptyState(
@@ -345,7 +346,6 @@ private fun TagsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .verticalScroll(rememberScrollState())
                             .then(
                                 if (initialFocusKey == "list") {
                                     Modifier.initialFocusGroup(initialFocusRequester)
@@ -353,6 +353,7 @@ private fun TagsScreen(
                                     Modifier
                                 },
                             ),
+                        bottomInset = bottomInset,
                     )
                 } else {
                     LazyColumn(
@@ -555,7 +556,7 @@ private fun EditTagDialog(
             AppTextButton(onClick = onDismiss, enabled = !busy) {
                 Text(
                     stringResource(R.string.tags_cancel),
-                    color = appColors.textSecondary,
+                    color = if (busy) appColors.textTertiary else appColors.textSecondary,
                 )
             }
         },
@@ -731,7 +732,7 @@ private fun MergeTagDialog(
             AppTextButton(onClick = onDismiss, enabled = !busy) {
                 Text(
                     stringResource(R.string.tags_cancel),
-                    color = appColors.textSecondary,
+                    color = if (busy) appColors.textTertiary else appColors.textSecondary,
                 )
             }
         },
@@ -773,7 +774,7 @@ private fun DeleteTagDialog(
             AppTextButton(onClick = onConfirm, enabled = !busy) {
                 Text(
                     text = stringResource(R.string.tags_delete),
-                    color = appColors.error,
+                    color = if (busy) appColors.textTertiary else appColors.error,
                 )
             }
         },
@@ -781,7 +782,7 @@ private fun DeleteTagDialog(
             AppTextButton(onClick = onDismiss, enabled = !busy) {
                 Text(
                     stringResource(R.string.tags_cancel),
-                    color = appColors.textSecondary,
+                    color = if (busy) appColors.textTertiary else appColors.textSecondary,
                 )
             }
         },

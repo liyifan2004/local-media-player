@@ -2,11 +2,11 @@ module: test/ui/history/
 level: L2
 parent: ../CLAUDE.md
 members:
-  HistoryRemovalUndoTest.kt: 播放历史单条移除撤销快照测试（保存/覆盖/清空、移除与恢复提示文案）
+  HistoryRemovalUndoTest.kt: 播放历史移除撤销快照测试（按媒体 id 记录多条、定向消费/清空、移除与恢复提示文案，5 个用例）
   HistoryEntryActionsTest.kt: 历史进度快捷操作纯规则测试：片尾阈值与归零已看完、菜单启用禁用、进度分组与状态描述、统计摘要、操作结果文案（7 个用例）
   HistoryDateLabelTest.kt: 历史日期结构化标签与中英文格式测试（今天/昨天/月日/跨年/闰年/未知/午夜边界/时区差异与资源一致性，7 个用例）
   HistoryTagFilterTest.kt: 历史标签筛选纯规则测试：null 不筛选/空集全不匹配、保序、叠加筛选、无关联对与标签删除回落（7 个用例）
   HistoryPlaylistExportTest.kt: 历史 M3U 导出纯函数测试（展示顺序映射、标题回退、URI 过滤、空列表、MIME/M3U 输出与资源一致性，7 个用例）
-  HistoryViewModelTest.kt: 历史 ViewModel 单测：初始 Loading 与统计、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度移出历史、移除撤销与恢复失败保留快照、隐藏条目与撤销恢复显示、清空历史重置筛选与撤销快照
+  HistoryViewModelTest.kt: 历史 ViewModel 单测（注入 computationDispatcher 并断言派生链经其调度）：初始 Loading 与统计、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目与撤销恢复显示、清空历史重置筛选与撤销快照，8 个用例
   HistoryRowLayoutPolicyTest.kt: 历史列表行紧凑阈值与字体倍率切换纯规则测试（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

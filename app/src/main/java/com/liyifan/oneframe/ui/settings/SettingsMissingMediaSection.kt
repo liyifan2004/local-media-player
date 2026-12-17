@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content.Intent、android.net.Uri、android.provider.Settings；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、missingMediaRequiresSettingsAction；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection 与 MissingMediaConfirmDialog 可组合函数
-[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 的待确认扫描结果经 rememberSaveable 保存缺失 id 与计数随旋转恢复、进行中状态不持久化，在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效或全部可访问只写入卡片 liveRegion 状态文案（不重复弹 Snackbar），发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出，复数标题/说明），确认后在 IO 协程调用 removeMediaByIds 并仅经 Snackbar 提示清理结果（不重复写卡片状态行）；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired、显示「打开系统设置」入口并由卡片 liveRegion 文案单一播报；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 的待确认扫描结果经 rememberSaveable 保存缺失 id 与计数随旋转恢复、进行中状态不持久化，在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效或全部可访问只写入卡片 liveRegion 状态文案（不重复弹 Snackbar），发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出，复数标题/说明），确认后在 IO 协程调用 removeMediaByIds 并仅经 Snackbar 提示清理结果（不重复写卡片状态行）；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired、显示「打开系统设置」入口并由卡片 liveRegion 文案单一播报；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片；清理中禁用确认/取消按钮文字按 enabled 取 textTertiary。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -331,7 +331,10 @@ internal fun MissingMediaConfirmDialog(
         },
         dismissButton = {
             AppTextButton(onClick = onDismiss, enabled = !removing) {
-                Text(stringResource(R.string.settings_cancel), color = appColors.textSecondary)
+                Text(
+                    text = stringResource(R.string.settings_cancel),
+                    color = if (removing) appColors.textTertiary else appColors.textSecondary,
+                )
             }
         },
     )

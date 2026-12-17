@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HistoryViewModel/HistoryUiState/HistoryEntry/HistoryMessage、data（MediaRepository/ImportedFolderEntity/MediaItemEntity/MediaTagCrossRef/TagEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度移出历史、移除撤销与恢复失败保留快照、隐藏条目、清空历史重置筛选与撤销快照）
+[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目、清空历史重置筛选与撤销快照）
 [POS]: ui/history ViewModel 的 JVM 单元测试，用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,6 +20,8 @@ import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -113,7 +115,21 @@ class HistoryViewModelTest {
         ),
     )
 
-    private fun withFixture(block: suspend (Fixture) -> Unit) = runBlocking {
+    private class RecordingDispatcher(
+        private val delegate: CoroutineDispatcher,
+    ) : CoroutineDispatcher() {
+        var dispatchCount = 0
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            dispatchCount++
+            delegate.dispatch(context, block)
+        }
+    }
+
+    private fun withFixture(
+        computationDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+        block: suspend (Fixture) -> Unit,
+    ) = runBlocking {
         val mediaDao = FakeMediaItemDao(initial = defaultItems())
         val folderDao = FakeImportedFolderDao(
             initial = listOf(
@@ -135,7 +151,10 @@ class HistoryViewModelTest {
             externalScope = externalScope,
             tagDao = tagDao,
         )
-        val viewModel = HistoryViewModel(repository)
+        val viewModel = HistoryViewModel(
+            repository = repository,
+            computationDispatcher = computationDispatcher,
+        )
         val messages = mutableListOf<HistoryMessage>()
         val messageScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         messageScope.launch { viewModel.messages.collect { message -> messages += message } }
@@ -154,6 +173,15 @@ class HistoryViewModelTest {
     }
 
     private fun HistoryUiState.Ready.entryIds(): List<Long> = entries.map { entry -> entry.item.id }
+
+    @Test
+    fun derived_state_uses_injected_computation_dispatcher() {
+        val recording = RecordingDispatcher(Dispatchers.Unconfined)
+        withFixture(computationDispatcher = recording) { fixture ->
+            fixture.viewModel.awaitReady()
+            assertTrue("history 派生链必须经注入的 computationDispatcher 调度", recording.dispatchCount > 0)
+        }
+    }
 
     @Test
     fun starts_loading_then_builds_ordered_entries_stats_and_applies_filters() = withFixture { fixture ->
@@ -314,7 +342,11 @@ class HistoryViewModelTest {
         viewModel.awaitReady { it.entryIds() == listOf(2L, 6L, 3L) }
         assertEquals(
             listOf<HistoryMessage>(
-                HistoryMessage.LocalizedUndoable(R.string.history_message_removed_format, listOf("Alpha")),
+                HistoryMessage.LocalizedUndoable(
+                    R.string.history_message_removed_format,
+                    listOf("Alpha"),
+                    undoMediaId = 1L,
+                ),
             ),
             fixture.messages,
         )
@@ -375,7 +407,13 @@ class HistoryViewModelTest {
         viewModel.hideEntry(beta)
         viewModel.awaitReady { it.entryIds() == listOf(1L, 6L, 3L) }
         assertEquals(
-            listOf<HistoryMessage>(HistoryMessage.LocalizedUndoable(R.string.history_message_hidden_format, listOf("Beta"))),
+            listOf<HistoryMessage>(
+                HistoryMessage.LocalizedUndoable(
+                    R.string.history_message_hidden_format,
+                    listOf("Beta"),
+                    undoMediaId = 2L,
+                ),
+            ),
             fixture.messages,
         )
         assertTrue(fixture.mediaDao.currentItems().first { entity -> entity.id == 2L }.isHidden)
@@ -398,6 +436,62 @@ class HistoryViewModelTest {
             fixture.messages,
         )
         fixture.mediaDao.hiddenFailure = null
+    }
+
+    @Test
+    fun hide_multiple_entries_and_undo_only_targeted_media() = withFixture { fixture ->
+        val viewModel = fixture.viewModel
+        val ready = viewModel.awaitReady()
+        val beta = ready.entries.first { entry -> entry.item.id == 2L }
+        val gamma = ready.entries.first { entry -> entry.item.id == 3L }
+
+        fixture.messages.clear()
+        viewModel.hideEntry(beta)
+        viewModel.awaitReady { it.entryIds() == listOf(1L, 6L, 3L) }
+        assertEquals(
+            listOf<HistoryMessage>(
+                HistoryMessage.LocalizedUndoable(
+                    R.string.history_message_hidden_format,
+                    listOf("Beta"),
+                    undoMediaId = 2L,
+                ),
+            ),
+            fixture.messages,
+        )
+
+        fixture.messages.clear()
+        viewModel.hideEntry(gamma)
+        viewModel.awaitReady { it.entryIds() == listOf(1L, 6L) }
+        assertEquals(
+            listOf<HistoryMessage>(
+                HistoryMessage.LocalizedUndoable(
+                    R.string.history_message_hidden_format,
+                    listOf("Gamma"),
+                    undoMediaId = 3L,
+                ),
+            ),
+            fixture.messages,
+        )
+
+        fixture.messages.clear()
+        viewModel.undoLastAction(2L)
+        viewModel.awaitReady { it.entryIds() == listOf(1L, 2L, 6L) }
+        assertTrue(fixture.mediaDao.currentItems().first { it.id == 2L }.isHidden.not())
+        assertTrue(fixture.mediaDao.currentItems().first { it.id == 3L }.isHidden)
+        assertEquals(
+            listOf<HistoryMessage>(
+                HistoryMessage.LocalizedInfo(
+                    R.string.history_message_unhidden_format,
+                    listOf("Beta"),
+                ),
+            ),
+            fixture.messages,
+        )
+
+        fixture.messages.clear()
+        viewModel.undoLastAction(3L)
+        viewModel.awaitReady { it.entryIds() == listOf(1L, 2L, 6L, 3L) }
+        assertTrue(fixture.mediaDao.currentItems().first { it.id == 3L }.isHidden.not())
     }
 
     @Test

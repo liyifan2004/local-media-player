@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（Icon、MaterialTheme、Text）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppCardContainer、AppOutlinedTextField、AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作、verticalScroll/rememberScrollState）、Material3（Icon、MaterialTheme、Text）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppCardContainer、AppOutlinedTextField、AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 TagRow（标签行，经 AppCardContainer 渲染）、TagsSearchField（带持久可见标签与可访问名称的标签搜索输入框）与 TagsSearchEmptyState（无匹配空态）
-[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框（清除/提交后焦点保留输入框）、带 liveRegion 的无匹配搜索空态与两行标题标签卡片行（复数媒体数），仅接收状态与回调；搜索框与编辑弹窗统一走 AppOutlinedTextField，用持久 label「搜索标签」与占位提示「输入标签名称」提供可访问名称。
+[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框（清除/提交后焦点保留输入框）、可滚动并消费 bottomInset/IME 且带 liveRegion 的无匹配搜索空态与两行标题标签卡片行（复数媒体数），仅接收状态与回调；搜索框与编辑弹窗统一走 AppOutlinedTextField，用持久 label「搜索标签」与占位提示「输入标签名称」提供可访问名称。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.remember
@@ -36,6 +38,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -103,10 +106,13 @@ internal fun TagsSearchEmptyState(
     query: String,
     onClearSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomInset: Dp = Spacing.none,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = bottomInset)
             .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {

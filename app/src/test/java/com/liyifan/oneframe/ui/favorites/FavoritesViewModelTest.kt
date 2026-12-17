@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 FavoritesViewModel/FavoritesUiState/FavoritesMessage、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.FavoritesFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、取消收藏与隐藏成功/失败消息、撤销恢复收藏与隐藏）
+[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、取消收藏与隐藏成功/失败消息、单条与多条目按媒体 id 定向撤销恢复收藏与隐藏）
 [POS]: ui/favorites ViewModel 的 JVM 单元测试，用内存 Fake DAO 覆盖收藏页筛选排序与写库失败回退状态机。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,6 +19,9 @@ import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -41,9 +44,23 @@ class FavoritesViewModelTest {
         val tagDao: FakeTagDao,
     )
 
+    private class RecordingDispatcher(
+        private val delegate: CoroutineDispatcher,
+    ) : CoroutineDispatcher() {
+        var dispatchCount = 0
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            dispatchCount++
+            delegate.dispatch(context, block)
+        }
+    }
+
     private fun createFixture(
         scope: kotlinx.coroutines.CoroutineScope,
         folderSourcePath: String = "Movies",
+        computationDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(
+            mainDispatcherRule.testDispatcher.scheduler,
+        ),
     ): Fixture {
         val mediaDao = FakeMediaItemDao(
             initial = listOf(
@@ -97,7 +114,10 @@ class FavoritesViewModelTest {
             tagDao = tagDao,
         )
         return Fixture(
-            viewModel = FavoritesViewModel(repository),
+            viewModel = FavoritesViewModel(
+                repository = repository,
+                computationDispatcher = computationDispatcher,
+            ),
             mediaDao = mediaDao,
             tagDao = tagDao,
         )
@@ -105,6 +125,17 @@ class FavoritesViewModelTest {
 
     private fun FavoritesUiState.Ready.entryIds(): List<Long> =
         groups.flatMap { group -> group.entries.map { it.item.id } }
+
+    @Test
+    fun derived_state_uses_injected_computation_dispatcher() = runTest(mainDispatcherRule.testDispatcher) {
+        val recording = RecordingDispatcher(UnconfinedTestDispatcher(testScheduler))
+        val fixture = createFixture(backgroundScope, computationDispatcher = recording)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            fixture.viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        assertTrue("收藏派生链必须经注入的 computationDispatcher 调度", recording.dispatchCount > 0)
+    }
 
     @Test
     fun aggregates_favorites_stats_and_supports_type_tag_and_sort_changes() = runTest(mainDispatcherRule.testDispatcher) {
@@ -167,7 +198,7 @@ class FavoritesViewModelTest {
 
         viewModel.removeFavorite(alpha)
         advanceUntilIdle()
-        assertEquals(FavoritesMessage.Removed, (viewModel.uiState.value as FavoritesUiState.Ready).message)
+        assertEquals(FavoritesMessage.Removed(1L, "Alpha"), (viewModel.uiState.value as FavoritesUiState.Ready).message)
         assertEquals(listOf(2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
         viewModel.consumeMessage()
         advanceUntilIdle()
@@ -208,7 +239,7 @@ class FavoritesViewModelTest {
         viewModel.hideFavorite(alpha)
         advanceUntilIdle()
         assertEquals(
-            FavoritesMessage.Hidden("Alpha"),
+            FavoritesMessage.Hidden("Alpha", 1L),
             (viewModel.uiState.value as FavoritesUiState.Ready).message,
         )
         assertEquals(listOf(2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
@@ -226,7 +257,7 @@ class FavoritesViewModelTest {
 
         viewModel.removeFavorite(alpha)
         advanceUntilIdle()
-        assertEquals(FavoritesMessage.Removed, (viewModel.uiState.value as FavoritesUiState.Ready).message)
+        assertEquals(FavoritesMessage.Removed(1L, "Alpha"), (viewModel.uiState.value as FavoritesUiState.Ready).message)
         viewModel.consumeMessage()
         viewModel.undoLastAction()
         advanceUntilIdle()
@@ -240,7 +271,7 @@ class FavoritesViewModelTest {
         viewModel.hideFavorite(alpha)
         advanceUntilIdle()
         assertEquals(
-            FavoritesMessage.Hidden("Alpha"),
+            FavoritesMessage.Hidden("Alpha", 1L),
             (viewModel.uiState.value as FavoritesUiState.Ready).message,
         )
         assertEquals(listOf(2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
@@ -251,6 +282,60 @@ class FavoritesViewModelTest {
             FavoritesMessage.Unhidden("Alpha"),
             (viewModel.uiState.value as FavoritesUiState.Ready).message,
         )
+        assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+    }
+
+    @Test
+    fun undo_hide_and_remove_target_specific_media_when_multiple_actions_are_pending() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        val alpha = fixture.mediaDao.currentItems().first { it.id == 1L }
+        val beta = fixture.mediaDao.currentItems().first { it.id == 2L }
+
+        viewModel.hideFavorite(alpha)
+        advanceUntilIdle()
+        viewModel.consumeMessage()
+        viewModel.hideFavorite(beta)
+        advanceUntilIdle()
+        assertEquals(FavoritesMessage.Hidden("Beta", 2L), (viewModel.uiState.value as FavoritesUiState.Ready).message)
+        assertEquals(emptyList<Long>(), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        viewModel.consumeMessage()
+
+        viewModel.undoHideFavorite(1L)
+        advanceUntilIdle()
+        assertEquals(FavoritesMessage.Unhidden("Alpha"), (viewModel.uiState.value as FavoritesUiState.Ready).message)
+        assertEquals(listOf(1L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        assertTrue(fixture.mediaDao.currentItems().first { it.id == 2L }.isHidden)
+        viewModel.consumeMessage()
+
+        viewModel.undoHideFavorite(2L)
+        advanceUntilIdle()
+        assertEquals(FavoritesMessage.Unhidden("Beta"), (viewModel.uiState.value as FavoritesUiState.Ready).message)
+        assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        viewModel.consumeMessage()
+
+        viewModel.removeFavorite(alpha)
+        advanceUntilIdle()
+        viewModel.consumeMessage()
+        viewModel.removeFavorite(beta)
+        advanceUntilIdle()
+        assertEquals(FavoritesMessage.Removed(2L, "Beta"), (viewModel.uiState.value as FavoritesUiState.Ready).message)
+        viewModel.consumeMessage()
+
+        viewModel.undoRemoveFavorite(1L)
+        advanceUntilIdle()
+        assertEquals(FavoritesMessage.Restored("Alpha"), (viewModel.uiState.value as FavoritesUiState.Ready).message)
+        assertEquals(listOf(1L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        assertTrue(fixture.mediaDao.currentItems().first { it.id == 2L }.isFavorite.not())
+        viewModel.consumeMessage()
+
+        viewModel.undoRemoveFavorite(2L)
+        advanceUntilIdle()
+        assertEquals(FavoritesMessage.Restored("Beta"), (viewModel.uiState.value as FavoritesUiState.Ready).message)
         assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
     }
 

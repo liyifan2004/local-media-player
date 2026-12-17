@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.ContinueWatchingPolicy、ContinueCandidate
 [OUTPUT]: 导出 ContinueWatchingPolicyTest（首页继续观看建议规则测试）
-[POS]: domain 层续播入口规则的单元测试。覆盖未看完继续、未看完给下一个、已看完跳到下一个、目录隔离与自然排序。
+[POS]: domain 层续播入口规则的单元测试。覆盖未看完继续、未看完给下一个、已看完（含手动标记已播完与片尾阈值）跳到下一个、已看完回退未看完、目录隔离与自然排序。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,6 +18,7 @@ class ContinueWatchingPolicyTest {
         id: Long,
         fileName: String,
         positionMs: Long = 0L,
+        durationMs: Long = 60_000L,
         lastPlayedAtMs: Long? = null,
         folderId: Long = 1L,
         parentPath: String = "",
@@ -29,7 +30,7 @@ class ContinueWatchingPolicyTest {
         fileName = fileName,
         mediaType = mediaType,
         positionMs = positionMs,
-        durationMs = 60_000L,
+        durationMs = durationMs,
         lastPlayedAtMs = lastPlayedAtMs,
     )
 
@@ -70,6 +71,47 @@ class ContinueWatchingPolicyTest {
         val suggestion = result!!
         assertEquals(2L, suggestion.primaryItemId)
         assertEquals(3L, suggestion.nextItemId)
+    }
+
+    @Test
+    fun suggest_advances_to_next_when_latest_was_marked_watched_at_full_position() {
+        val result = ContinueWatchingPolicy.suggest(
+            listOf(
+                item(1, "ep1.mp4", positionMs = 60_000L, lastPlayedAtMs = 200L),
+                item(2, "ep2.mp4", lastPlayedAtMs = 100L),
+            ),
+        )
+        val suggestion = result!!
+        assertEquals(2L, suggestion.primaryItemId)
+        assertFalse(suggestion.primaryIsResume)
+        assertEquals(1L, suggestion.lastPlayedItemId)
+    }
+
+    @Test
+    fun suggest_advances_when_latest_progress_is_within_end_threshold() {
+        val result = ContinueWatchingPolicy.suggest(
+            listOf(
+                item(1, "ep1.mp4", positionMs = 57_000L, lastPlayedAtMs = 200L),
+                item(2, "ep2.mp4", lastPlayedAtMs = 100L),
+            ),
+        )
+        val suggestion = result!!
+        assertEquals(2L, suggestion.primaryItemId)
+        assertFalse(suggestion.primaryIsResume)
+    }
+
+    @Test
+    fun suggest_falls_back_to_unfinished_item_when_marked_watched_latest_has_no_next() {
+        val result = ContinueWatchingPolicy.suggest(
+            listOf(
+                item(1, "ep1.mp4", positionMs = 30_000L, lastPlayedAtMs = 100L),
+                item(2, "ep2.mp4", positionMs = 60_000L, lastPlayedAtMs = 200L),
+            ),
+        )
+        val suggestion = result!!
+        assertEquals(1L, suggestion.primaryItemId)
+        assertEquals(2L, suggestion.nextItemId)
+        assertTrue(suggestion.primaryIsResume)
     }
 
     @Test

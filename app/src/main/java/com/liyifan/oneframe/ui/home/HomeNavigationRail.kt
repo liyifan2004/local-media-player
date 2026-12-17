@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（NavigationRail、NavigationRailItem、Icon、Text）、foundation 布局与滚动（Column、Modifier、verticalScroll、rememberScrollState）、ui.res.stringResource、R.string（home_title、home_search_media、history_title、home_favorites、home_settings）、ui.theme.appColors 与 ui.theme.AppIcons
 [OUTPUT]: 导出 internal HomeNavigationRail 可组合函数
-[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下安全区，镜像底部导航提供媒体库（当前页选中）/搜索/播放历史/收藏/设置目的地；手机宽度不显示，点击回调由 HomeScreen 透传；各导航项共享 MutableInteractionSource 经 appFocusRing 绘制焦点环。
+[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下与起始安全区，NavigationRail 内部 windowInsets 归零避免与外部安全区重复叠加，镜像底部导航提供媒体库（当前页选中）/搜索/播放历史/收藏/设置目的地；手机宽度不显示，点击回调由 HomeScreen 透传；各导航项共享 MutableInteractionSource 经 appFocusRing 绘制焦点环。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.home
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +45,7 @@ internal fun HomeNavigationRail(
     NavigationRail(
         modifier = modifier,
         containerColor = appColors.surface,
+        windowInsets = WindowInsets(0, 0, 0, 0),
     ) {
         val libraryInteractionSource = remember { MutableInteractionSource() }
         val searchInteractionSource = remember { MutableInteractionSource() }

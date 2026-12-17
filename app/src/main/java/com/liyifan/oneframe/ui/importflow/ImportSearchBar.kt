@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、ui.res.stringResource 与 R.string 导入搜索资源；依赖 ui.components（AppFocusIconButton、AppOutlinedTextField、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）、ui.theme（AppSpacing/AppIconSize/appColors）
 [OUTPUT]: 导出内部 ImportSearchInput（支持 enabled 禁用；触屏自动聚焦并弹软键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索要导入的文件夹」、前置搜索图标、48dp 清除按钮、IME 搜索动作）
-[POS]: ui/importflow 的文件夹搜索输入控件层。ImportScreen 在搜索展开时挂载，传递查询值、启用态与回调；搜索输入框统一走 AppOutlinedTextField，清除按钮内容描述为「清除搜索词」，与空态「清除搜索」按钮区分。
+[POS]: ui/importflow 的文件夹搜索输入控件层。ImportScreen 在搜索展开时挂载，传递查询值、启用态与回调；搜索输入框统一走 AppOutlinedTextField，清除按钮内容描述为「清除搜索词」并与启用态同步着色，与空态「清除搜索」按钮区分；IME 搜索提交仅触屏清焦点，TV/键盘保持输入框焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -94,7 +94,7 @@ internal fun ImportSearchInput(
                     Icon(
                         imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.import_clear_search_text),
-                        tint = appColors.textSecondary,
+                        tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
                         modifier = Modifier.size(AppIconSize.s20),
                     )
                 }
@@ -107,8 +107,12 @@ internal fun ImportSearchInput(
         keyboardActions = KeyboardActions(
             onSearch = {
                 onSubmitSearch()
-                focusManager.clearFocus()
                 keyboardController?.hide()
+                if (!televisionOrKeyboardInput) {
+                    focusManager.clearFocus()
+                } else {
+                    runCatching { focusRequester.requestFocus() }
+                }
             },
         ),
     )

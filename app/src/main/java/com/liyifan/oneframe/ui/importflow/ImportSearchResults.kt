@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Box/Row/Column/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、语义 liveRegion、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner、importedFolderStatus、normalizeImportedFolderPaths；依赖 ui.components（EmptyState、AppPrimaryButton、SectionHeader）、ui.theme
+[INPUT]: 依赖 Compose foundation（Box/Row/Column/LazyColumn/itemsIndexed/PaddingValues/verticalScroll/rememberScrollState）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、语义 liveRegion、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner、importedFolderStatus、normalizeImportedFolderPaths；依赖 ui.components（EmptyState、AppPrimaryButton、SectionHeader）、ui.theme
 [OUTPUT]: 导出内部可组合函数 FolderSearchResults（每个命中文件夹独立完整路径卡片，支持传入本地化 rootLabel）与 FolderSearchContextRow（祖先上下文行）
-[POS]: ui/importflow 的搜索态结果渲染层。仅渲染 FolderTreeSearchPolicy 命中行，每个命中项作为独立卡片并展示从存储根到该文件夹的完整路径，避免共享祖先上下文断裂；已导入判定按预归一化集合 O(路径段数) 计算；限制访问横幅转发「选择更多视频」回调；搜索结果计数与无结果空态挂 polite liveRegion，无结果空态提供主按钮清除搜索；空态与计数文案取自字符串资源。
+[POS]: ui/importflow 的搜索态结果渲染层。仅渲染 FolderTreeSearchPolicy 命中行，每个命中项作为独立卡片并展示从存储根到该文件夹的完整路径，避免共享祖先上下文断裂；标题、路径与卡片统一叠加 groupedInset 与 rowContentInset 形成 16dp 栅格；已导入判定按预归一化集合 O(路径段数) 计算；限制访问横幅转发「选择更多视频」回调；搜索结果计数与无结果空态挂 polite liveRegion，无结果空态可滚动并消费 bottomInset/IME 避免键盘遮挡清除按钮；空态与计数文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
@@ -70,6 +72,12 @@ internal fun FolderSearchResults(
         Box(
             modifier = modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = AppSpacing.screenHorizontal,
+                    end = AppSpacing.screenHorizontal,
+                    bottom = bottomInset,
+                )
                 .semantics { liveRegion = LiveRegionMode.Polite },
             contentAlignment = Alignment.Center,
         ) {
@@ -142,33 +150,31 @@ internal fun FolderSearchResults(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(
-                        start = Spacing.s12,
-                        end = Spacing.s12,
+                        start = Spacing.s8,
+                        end = Spacing.s8,
                         top = AppSpacing.cardGap,
                         bottom = Spacing.s4,
                     ),
                 )
-                Box(modifier = Modifier.padding(horizontal = Spacing.s8)) {
-                    GroupedRowContainer(
-                        isFirst = true,
-                        isLast = true,
-                    ) {
-                        FolderNodeRow(
-                            node = row.node,
-                            selected = row.node.path in selectedPaths,
-                            coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
-                                row.node.path,
-                                selectedPaths,
-                            ),
-                            onEnter = { onEnterDirectory(row.node.path) },
-                            onToggleSelection = { onToggleSelection(row.node.path) },
-                            importedStatus = importedFolderStatus(
-                                row.node.path,
-                                normalizedImportedPaths,
-                            ),
-                            enabled = enabled,
-                        )
-                    }
+                GroupedRowContainer(
+                    isFirst = true,
+                    isLast = true,
+                ) {
+                    FolderNodeRow(
+                        node = row.node,
+                        selected = row.node.path in selectedPaths,
+                        coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
+                            row.node.path,
+                            selectedPaths,
+                        ),
+                        onEnter = { onEnterDirectory(row.node.path) },
+                        onToggleSelection = { onToggleSelection(row.node.path) },
+                        importedStatus = importedFolderStatus(
+                            row.node.path,
+                            normalizedImportedPaths,
+                        ),
+                        enabled = enabled,
+                    )
                 }
             }
         }

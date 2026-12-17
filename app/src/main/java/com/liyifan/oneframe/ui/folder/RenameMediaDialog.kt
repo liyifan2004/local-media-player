@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton、AppStatusMessage）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（error/stateDescription）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState、FolderTitleError、folderTitleErrorMessage；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RenameMediaDialog（编辑媒体库显示标题弹窗，支持恢复默认名称）
-[POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并经 FolderTitleError 映射内联错误；输入框统一走 AppOutlinedTextField 并以 error 语义关联错误，首焦点经 withFrameNanos 等待、重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框；输入与当前名称不同时提供「恢复默认名称」一键填回 defaultTitle；内容可滚动并 imePadding 避让键盘；IME 完成或点按「保存」提交，保存中禁用输入与按钮；弹窗经 AppAlertDialog（NONE 保留输入框焦点）。
+[POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并经 FolderTitleError 映射内联错误；输入框统一走 AppOutlinedTextField 并以 error 语义关联错误，首焦点经 withFrameNanos 等待、重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框；输入与当前名称不同时提供「恢复默认名称」一键填回 defaultTitle；内容可滚动并 imePadding 避让键盘；IME 完成或点按「保存」提交，保存中禁用输入与按钮，禁用取消文字使用 textTertiary；弹窗经 AppAlertDialog（NONE 保留输入框焦点）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -203,7 +203,10 @@ internal fun RenameMediaDialog(
                 enabled = !state.busy,
                 modifier = Modifier.heightIn(min = Spacing.s48),
             ) {
-                Text(cancelText, color = appColors.textSecondary)
+                Text(
+                    text = cancelText,
+                    color = if (state.busy) appColors.textTertiary else appColors.textSecondary,
+                )
             }
         },
     )

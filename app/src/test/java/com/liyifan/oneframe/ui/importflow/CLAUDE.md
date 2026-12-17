@@ -2,6 +2,7 @@ module: test/ui/importflow/
 level: L2
 parent: ../CLAUDE.md
 members:
+  ImportScrollPolicyTest.kt: 导入滚动恢复纯规则与源码门禁（仅 currentPath 变化时滚到首项、rememberSaveable 保留上次路径，2 个用例）
   ImportScreenSemanticsTest.kt: 导入页文件夹行无障碍状态描述映射测试（未选中/已选中/已包含在上级文件夹中 3 个用例）
   ImportBrowseStateCodecTest.kt: 导入浏览状态编解码测试：round-trip、根路径与勾选、特殊字符转义、坏数据回退、500 条/64KB 截断与去重（10 个用例）
   ImportBrowseRestorePolicyTest.kt: 导入浏览状态恢复纯规则测试：路径缺失回落根、部分失效丢弃、父子归一化、根目录选择与 restoreWithReport 失效计数（8 个用例）

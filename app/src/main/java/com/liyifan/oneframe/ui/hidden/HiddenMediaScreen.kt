@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -51,11 +53,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -245,6 +249,7 @@ internal fun HiddenMediaScreen(
             .semantics { paneTitle = pageTitle }
             .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             AppTopBar(
                 title = pageTitle,
@@ -404,23 +409,28 @@ internal fun HiddenMediaScreen(
 }
 
 
-/** 仅在页面首次就绪时请求一次初始焦点；返回页面时保留焦点记忆，不覆盖焦点恢复。 */
+/** 状态 key 变化时重新请求焦点；仅请求成功才记录 key，失败经 moveFocus(Next) 兜底，返回页面保留焦点记忆。 */
 @Composable
 private fun rememberFirstEntryFocusRequester(
     isReady: Boolean,
-    key: Any? = Unit,
+    key: String? = null,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
+    val focusManager = LocalFocusManager.current
     val requester = remember { FocusRequester() }
-    var consumed by rememberSaveable { mutableStateOf(false) }
+    var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(enabled, isReady, key) {
-        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        if (!enabled || !isReady || key == null || key == lastRequestedKey) return@LaunchedEffect
         withFrameNanos { }
-        if (runCatching { requester.requestFocus() }.isFailure) {
+        var focused = runCatching { requester.requestFocus() }.isSuccess
+        if (!focused) {
             withFrameNanos { }
-            runCatching { requester.requestFocus() }
+            focused = runCatching { requester.requestFocus() }.isSuccess
         }
-        consumed = true
+        if (!focused) {
+            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
+        }
+        if (focused) lastRequestedKey = key
     }
     return requester
 }

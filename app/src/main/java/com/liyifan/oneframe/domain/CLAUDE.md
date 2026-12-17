@@ -11,7 +11,7 @@ members:
   AudioEqualizerPolicy.kt: 均衡器预设表、频段映射与自定义 5 段增益规则
   AutoPipPolicy.kt: 自动画中画进入判定（含配置重建否决与 API 31+ 旧回调边界）与宽高比换算入口
   BackupJson.kt: 手写 JSON 解析与转义基础设施
-  ContinueWatchingPolicy.kt: 首页继续观看建议与排序规则
+  ContinueWatchingPolicy.kt: 首页继续观看建议与排序规则（经 MediaWatchStatusPolicy.isUnfinished 判定未看完，手动标记已播完或进入片尾阈值时推进同目录下一项并回退最近未看完；快捷方式未看完筛选同源）
   DeepLinkPolicy.kt: oneframe:// 深链解析与目标校验（Player/PlayerSession/Folder；oneframe://player/external 会话深链与 playerSessionDeepLink）
   DynamicShortcutPolicy.kt: 动态快捷方式条目选择、标题清洗、HISTORY_FETCH_LIMIT 历史映射上限与深链生成
   ExternalFilePolicy.kt: 外部打开/分享 URI 校验、selectIncomingUris 上限截断与丢弃计数、标题回退与媒体类型推断

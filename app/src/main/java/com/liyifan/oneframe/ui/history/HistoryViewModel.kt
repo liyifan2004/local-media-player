@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、CancellationException、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、map、distinctUntilChanged、stateIn、update、collect）、R.string 的 history_message_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats、MediaTagPair、TagSummary）；依赖同包 HistoryMessage（含 LocalizedInfo / LocalizedUndoable）、HistoryUndoSlot、historyRemovalUndoable、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage、historyStats、effectiveHistoryTagId、filterHistoryRecords
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、CancellationException、CoroutineDispatcher、Dispatchers、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、flowOn、map、distinctUntilChanged、stateIn、update、collect）、R.string 的 history_message_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats、MediaTagPair、TagSummary）；依赖同包 HistoryMessage（含 LocalizedInfo / LocalizedUndoable）、HistoryUndoSlot、historyRemovalUndoable、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage、historyStats、effectiveHistoryTagId、filterHistoryRecords
 [OUTPUT]: 导出 HistoryViewModel、HistoryUiState（Loading / Ready，Ready 含 entries、allEntryCount、stats、filter、selectedTagId、tags）与 HistoryEntry（含结构化 isRootLocation）；HistoryViewModel 暴露 uiState、messages、setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite、markWatched、resetProgress、removeEntry、undoRemove、hideEntry、undoHide、undoLastAction、clearHistory；保留纯文本常量 REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE 供兼容
-[POS]: ui/history 的状态持有者。将历史条目、索引与统计派生到 historyBase（仅在历史或文件夹流变化时重算并去重缓存），再与筛选选项及标签上下文合并输出筛选结果，标签流变化不再重建历史列表与统计，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，标签删除时自动把 selectedTagId 回落 null；提供 setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（同媒体防重复提交，写库失败发资源化 LocalizedInfo 消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 单飞防重复并捕获异常，成功后清 lastPlayedAt 并重置筛选、标签筛选与撤销快照，失败发清空失败资源消息且保留原状态；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、把快照写入最近一条 HistoryUndoSlot 并发出资源化可撤销消息；undoRemove 恢复原时间戳并清空快照；hideEntry 经 repository.setHidden(mediaId, true) 隐藏条目、保存隐藏快照并发出带「撤销」的资源化消息；undoHide 写回 isHidden=false 并提示恢复结果；undoLastAction 按当前待撤销快照分派隐藏撤销或移除撤销；消息文案由 HistoryRoute 按当前语言资源解析。
+[POS]: ui/history 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default），将历史条目、索引与统计派生到 historyBase（仅在历史或文件夹流变化时重算并去重缓存）并对 historyBase/uiState 派生链应用 flowOn(computationDispatcher)，再与筛选选项及标签上下文合并输出筛选结果，标签流变化不再重建历史列表与统计，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，标签删除时自动把 selectedTagId 回落 null；提供 setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（同媒体防重复提交，写库失败发资源化 LocalizedInfo 消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 单飞防重复并捕获异常，成功后清 lastPlayedAt 并重置筛选、标签筛选与撤销快照，失败发清空失败资源消息且保留原状态；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、按媒体 id 写入 HistoryUndoSlot 并发出携带目标 undoMediaId 的资源化可撤销消息；undoRemove(mediaId) 只恢复指定媒体原时间戳并移除对应快照；hideEntry 经 repository.setHidden(mediaId, true) 隐藏条目、按媒体 id 保存隐藏快照并发出携带目标 undoMediaId 的资源化「撤销」消息；undoHide(mediaId) 只写回指定媒体的 isHidden=false 并提示恢复结果；undoLastAction(mediaId) 按目标媒体 id 分派隐藏或移除撤销，null 时回退最近快照；消息文案由 HistoryRoute 按当前语言资源解析。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,6 +26,8 @@ import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -96,6 +99,7 @@ private data class HistoryBaseState(
 
 class HistoryViewModel(
     private val repository: MediaRepository,
+    private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val filter = MutableStateFlow(HistoryFilter.ALL)
     private val selectedTagId = MutableStateFlow<Long?>(null)
@@ -106,10 +110,9 @@ class HistoryViewModel(
     private val inFlightHides = mutableSetOf<Long>()
     private val inFlightProgressUpdates = mutableSetOf<Long>()
     private val inFlightFavorites = mutableSetOf<Long>()
-    private var undoJob: Job? = null
-    private var undoHideJob: Job? = null
     private var clearJob: Job? = null
-    private var pendingHide: HiddenHistoryMedia? = null
+    private val pendingHides = LinkedHashMap<Long, HiddenHistoryMedia>()
+    private val inFlightUndoMedia = mutableSetOf<Long>()
     private data class HiddenHistoryMedia(val mediaId: Long, val title: String)
     private val historySource = combine(
         repository.observeHistory(),
@@ -156,7 +159,7 @@ class HistoryViewModel(
                 records = records,
                 stats = historyStats(records),
             )
-        }.distinctUntilChanged().stateIn(
+        }.flowOn(computationDispatcher).distinctUntilChanged().stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = null,
@@ -184,7 +187,7 @@ class HistoryViewModel(
                 selectedTagId = effectiveTagId,
                 tags = tagContextValue.tags,
             )
-        }.stateIn(
+        }.flowOn(computationDispatcher).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = HistoryUiState.Loading,
@@ -274,12 +277,12 @@ class HistoryViewModel(
             try {
                 val hidden = repository.setHidden(mediaId, hidden = true)
                 if (hidden) {
-                    pendingHide = HiddenHistoryMedia(mediaId = mediaId, title = entry.item.title)
-                    _pendingUndo.value = HistoryUndoSlot.EMPTY
+                    pendingHides[mediaId] = HiddenHistoryMedia(mediaId = mediaId, title = entry.item.title)
                     _messages.tryEmit(
                         HistoryMessage.LocalizedUndoable(
                             R.string.history_message_hidden_format,
                             listOf(entry.item.title),
+                            undoMediaId = mediaId,
                         ),
                     )
                 } else {
@@ -295,16 +298,20 @@ class HistoryViewModel(
         }
     }
 
-    /** 撤销最近一次隐藏：写回 isHidden=false；成功清空快照提示已恢复，失败保留快照提示重试。 */
-    fun undoHide() {
-        val target = pendingHide ?: return
-        if (undoHideJob?.isActive == true) return
+    /** 撤销指定媒体 id 的隐藏；未指定时撤销最近一次隐藏快照。成功移除对应快照并提示已恢复，失败保留快照提示重试。 */
+    fun undoHide(mediaId: Long? = null) {
+        val target = if (mediaId == null) pendingHides.values.lastOrNull() else pendingHides[mediaId]
+        target ?: return
         if (!inFlightHides.add(target.mediaId)) return
-        undoHideJob = viewModelScope.launch {
+        if (!inFlightUndoMedia.add(target.mediaId)) {
+            inFlightHides.remove(target.mediaId)
+            return
+        }
+        viewModelScope.launch {
             try {
                 val shown = repository.setHidden(target.mediaId, hidden = false)
                 if (shown) {
-                    if (pendingHide == target) pendingHide = null
+                    if (pendingHides[target.mediaId] == target) pendingHides.remove(target.mediaId)
                     _messages.tryEmit(
                         HistoryMessage.LocalizedInfo(
                             R.string.history_message_unhidden_format,
@@ -321,13 +328,22 @@ class HistoryViewModel(
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_unhide_failed))
             } finally {
                 inFlightHides.remove(target.mediaId)
+                inFlightUndoMedia.remove(target.mediaId)
             }
         }
     }
 
-    /** 撤销最近一次可撤销操作：存在隐藏快照时恢复显示，否则撤销最近一次移除。 */
-    fun undoLastAction() {
-        if (pendingHide != null) {
+    /** 撤销指定媒体的可撤销操作；未指定时优先最近隐藏快照，否则撤销最近一次移除。 */
+    fun undoLastAction(mediaId: Long? = null) {
+        if (mediaId != null) {
+            if (pendingHides.containsKey(mediaId)) {
+                undoHide(mediaId)
+            } else {
+                undoRemove(mediaId)
+            }
+            return
+        }
+        if (pendingHides.isNotEmpty()) {
             undoHide()
         } else {
             undoRemove()
@@ -347,9 +363,8 @@ class HistoryViewModel(
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_remove_failed))
                     return@launch
                 }
-                pendingHide = null
                 _pendingUndo.value = _pendingUndo.value.record(removed)
-                _messages.tryEmit(historyRemovalUndoable(removed.title))
+                _messages.tryEmit(historyRemovalUndoable(removed.title, removed.mediaId))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -361,18 +376,16 @@ class HistoryViewModel(
     }
 
     /**
-     * 撤销最近一次单条历史移除：按快照写回原 lastPlayedAt。
-     * 无可撤销快照或撤销进行中直接返回；成功清空快照并提示已恢复，失败保留快照并提示重试。
+     * 撤销指定媒体 id 的单条历史移除：按快照写回原 lastPlayedAt；未指定时撤销最近一条快照。
+     * 仅移除对应快照，成功提示已恢复，失败保留快照并提示重试。
      */
-    fun undoRemove() {
-        val pending = _pendingUndo.value.pending ?: return
-        if (undoJob?.isActive == true) return
-        undoJob = viewModelScope.launch {
+    fun undoRemove(mediaId: Long? = null) {
+        val pending = _pendingUndo.value.find(mediaId) ?: return
+        if (!inFlightUndoMedia.add(pending.mediaId)) return
+        viewModelScope.launch {
             try {
                 if (repository.restoreHistoryEntry(pending)) {
-                    _pendingUndo.update { slot ->
-                        if (slot.pending == pending) slot.clear() else slot
-                    }
+                    _pendingUndo.update { slot -> slot.consume(pending) }
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restored))
                 } else {
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restore_failed))
@@ -381,6 +394,8 @@ class HistoryViewModel(
                 throw cancellation
             } catch (_: Exception) {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restore_failed))
+            } finally {
+                inFlightUndoMedia.remove(pending.mediaId)
             }
         }
     }
@@ -392,7 +407,7 @@ class HistoryViewModel(
                 repository.clearRecentlyPlayed()
                 filter.value = HistoryFilter.ALL
                 selectedTagId.value = null
-                pendingHide = null
+                pendingHides.clear()
                 _pendingUndo.value = HistoryUndoSlot.EMPTY
             } catch (cancellation: CancellationException) {
                 throw cancellation

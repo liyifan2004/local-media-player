@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.6
+  version: 2.7
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -131,6 +131,8 @@ omitted: []
 - 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层：Hero 主按钮使用 `OverlayPrimaryBackground/Content`（白底深字，边界对遮罩 ≥3:1、文字对比 ≥4.5:1），Hero 圆点使用 `overlayAccent(darkBackground = true)`，进度条使用 `ProgressFill` 白色填充；视频覆盖层主播放键为 82% 白圆 + `PlayIconInk`，音频页主播放键使用 `accent` 底 + `onAccent` 图标。
 - 焦点环触屏手机固定双色双 2dp 内描边：外圈 `accent` 2dp + 内圈 `onAccent` 2dp；TV/键盘输入启用 `enhancedForTv`：3dp `accent` 外圈 + 2dp `onAccent` 内圈 + 16% `accent` 焦点底色，全部绘制在组件边界内侧避免父级裁剪；焦点环颜色对表面与 accent 实底均 ≥3:1。
 - 首页 `NavigationRail`/`NavigationBar` 导航项、所有下拉菜单项（`AppDropdownMenuItem`）与弹窗首个输入控件必须具备统一可见焦点环；`AppDropdownMenuItem` 以共享 `InteractionSource` + `AppFocusIndication` 绘制，禁止裸用 Material3 `DropdownMenuItem`。
+- TV/键盘输入下展开 `AppDropdownMenu` 必须等待一帧聚焦首个可聚焦项（失败重试并 `moveFocus(Next)` 兜底）并保留关闭归还；搜索提交、选择最近搜索与新建标签成功后仅触屏清焦点，TV/键盘保持输入框或聚焦目标项；进入/退出多选时关闭搜索并按 `searchFocused` 归还搜索按钮或内容首项。
+- 禁用态图标与文本按钮使用 `textTertiary`（禁止保留 `accent` / `error` 启用色）；按钮保持 48dp 热区与可读标签。
 - 系统栏图标在浅色主题为深色、深色主题为浅色；视频播放器内强制白色系统栏图标，离开恢复为当前主题。
 - `themes.xml` 的九套主题在 `values-v27` 与 `values-v31` 均有完整覆盖：`windowBackground` 指向 `@color/startup_*`，`windowLightNavigationBar` 按浅深主题设置，`values-v31` 的 `windowSplashScreenBackground` 与窗口底色一致；纯黑 OLED 的启动背景、导航栏与 `colorEdgeEffect` 均为纯黑/深色，不回落到浅色父主题。导航栏图标运行时仍由 `enableEdgeToEdge` 与 `MainActivity` 同步。
 
@@ -236,23 +238,24 @@ omitted: []
 
 ### 6.1 首页
 - `AppTopBar("媒体库")`：右侧设置（`textSecondary`）与导入 `+`（`accent`）。
-- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.70→0.76→0.86→0.94）；顶部白色「继续观看/接下来观看」与「播放中 N%」（WATCHED 状态统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」）；底部白色标题/进度文案、`ProgressFill` 白进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。
-- **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动。
-- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium` + 1dp `borderSubtle` 描边，上部封面拼图（最多 4 格），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名、位置说明、分类计数。
+- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.70→0.76→0.86→0.94）；顶部白色「继续观看/接下来观看」与「播放中 N%」（WATCHED 状态统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」）；底部白色标题/进度文案、`ProgressFill` 白进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。未看完统一经 `MediaWatchStatusPolicy.isUnfinished` 判定（含片尾 3 秒阈值），手动标记已播完后 Hero 推进同目录下一个而不是显示 100% 继续播放。
+- **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动；标题行「查看全部/清空」在字号倍率 ≥1.3 时移至标题下方，按钮单行不压缩并保留 48dp 热区与标题 `heading` 语义。
+- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium` + 1dp `borderSubtle` 描边，上部封面拼图（最多 4 格，内部缩略图关闭自身描边避免卡片双线），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名、位置说明、分类计数。
 - **空状态**：`EmptyState` +「导入文件夹」主按钮，居中于内容区。
 
 ### 6.2 目录页
 - 顶栏为文件夹名、媒体总数与网格/列表切换；子目录显示 48dp 热区的 `BreadcrumbBar`。
 - 网格：子文件夹卡（`surface` + `borderSubtle`）、媒体卡（16:10 缩略图 + 左上观看状态徽标 + 右下时长角标 + 进度条 + 标题/元信息）；收藏星标与 48dp 更多按钮位于信息区底部操作行，不与左上角徽标重叠。
 - 列表：子文件夹行与媒体行直接排在页面上，媒体行 112×63 缩略图；行宽低于约 308dp 或字体倍率 ≥1.3 时尾部操作移至正文下方，紧凑标志由列表容器计算后传入行，行内不逐行使用 `BoxWithConstraints`。
-- 滚动位置：每个「视图 + 目录路径」独立记忆；进入子目录从顶部开始，返回上级恢复原位；进程重建由 `rememberSaveable` 保留。TV/键盘输入下目录路径等业务 key 变化时重新请求首项焦点；从下级页面返回且页面无焦点时回落请求首项，已有焦点记忆时不覆盖。
+- 滚动位置：每个「视图 + 目录路径」独立记忆；进入子目录从顶部开始，返回上级恢复原位；仅 `scrollKey` 实际变化时滚动，配置重建由 LazyState Saver 恢复位置，滚动位置持续经 `snapshotFlow` 写回 `FolderScrollMemory`。TV/键盘输入下目录路径等业务 key 变化时重新请求首项焦点；从下级页面返回且页面无焦点时回落请求首项，已有焦点记忆时不覆盖；进入/退出多选时关闭搜索并聚焦操作栏或归还搜索按钮/首项焦点。
 
 ### 6.3 导入页
 - 权限页 `EmptyState`（锁图标）+ 主按钮；永久拒绝时追加说明与「打开系统设置」次按钮。
 - 根目录不显示面包屑；进入子目录显示 `BreadcrumbBar`。
 - 当前文件夹整夹选择卡：`surface`/选中 `accentContainer` + 描边；子文件夹分组容器（`surface` + `borderSubtle`）内 Checkbox + 内容区进入；直属媒体独立分组。
 - 底部操作栏仅在有选中文件夹时出现：汇总 + 全宽主按钮；导入中按钮禁用并显示加载态，ViewModel 防重复提交；配置重建后导入成功终态由 ViewModel 暴露并由当前 ImportRoute 消费后返回首页显示汇总。
-- TV/键盘输入下进入子目录按 currentPath 重新请求首项焦点并滚到首项；返回导入页无焦点时回落请求；权限升级触发的强制重扫在首次扫描进行中取消重启。
+- TV/键盘输入下进入子目录按 currentPath 重新请求首项焦点并滚到首项；上次路径经 `rememberSaveable` 记忆，仅路径实际变化时列表滚到首项，配置重建由 LazyListState Saver 恢复位置；返回导入页无焦点时回落请求；权限升级触发的强制重扫在首次扫描进行中取消重启。
+- 搜索结果标题、路径与卡片统一 16dp 栅格（`groupedInset` 8dp + `rowContentInset` 8dp）；无结果空态消费 `bottomInset`/IME 并可滚动居中，避免清除搜索按钮被键盘遮挡。
 
 ### 6.4 设置页
 - 顶栏仅标题「设置」；概览页为分类入口列表（每行带当前值摘要），点击进入二级页。
@@ -289,9 +292,16 @@ omitted: []
 ### 6.7 底部弹层
 - 统一 `ModalBottomSheet`：`containerColor = surface`，`shape = shapes.extraLarge`（24dp），拖拽条 `controlBorder`（与交互控件一致，对表面 ≥3:1），内容区左右 20dp、底部 24dp + 导航栏安全区。
 - 底部弹层显式关闭统一以 `rendered`/`sheetState.hide()` 宿主模式先播放收起动画再移出组合（首页网络媒体、标签弹层与播放器弹层一致），不得直接销毁组合绕过动画；标签弹层以单一 `LazyColumn` 承载标题/预设/输入/错误/标签项/关闭按钮，禁止外层滚动嵌套限高列表。
-- 页面顶栏附加行、正文容器与列表 `contentPadding` 必须叠加 `Scaffold` 内边距的起止横向安全区（横屏、刘海与三键导航不遮挡内容）；搜索页顶栏输入区按目录页模式消费横向 `safeDrawing` 且不与 `AppTopBar` 重复留白；空态/错误态容器叠加底部/IME 安全区避免键盘遮挡按钮。
+- 页面顶栏附加行、正文容器与列表 `contentPadding` 必须叠加 `Scaffold` 内边距的起止横向安全区（横屏、刘海与三键导航不遮挡内容）；全部页面 `Scaffold` 显式 `contentWindowInsets = WindowInsets.safeDrawing` 并消费 `padding`，首页展开宽度 `HomeNavigationRail` 内部 `windowInsets` 归零、Rail 与内容只消费单次 `safeStart`/`safeEnd`；搜索页顶栏输入区按目录页模式消费横向 `safeDrawing` 且不与 `AppTopBar` 重复留白；空态/错误态容器（含导入搜索无结果、标签无标签/搜索无结果）叠加底部/IME 安全区并可滚动居中避免键盘遮挡按钮。
+
 - 倍速弹层滑杆靠近预设值 ±0.02x 时磁吸；音量弹层滑杆靠近 0% / 100% / 200% ±0.02 时磁吸；±0.05x 微调与预设芯片保留。
 - 弹层关闭提交设置；弹层打开时暂停控制层自动隐藏。
+
+### 6.8 搜索、历史、收藏与标签
+- 搜索页观察 `observeAllItems()`，从播放页返回后把最新进度、观看状态与收藏同步回当前 `rawResults` 并按当前筛选排序重建结果，不重置筛选条件。
+- 搜索结果隐藏、历史移除与隐藏、收藏取消与隐藏的可撤销 Snackbar 均携带目标媒体 id/查询；ViewModel 按条目 id/查询保存快照，撤销回调只恢复对应条目，连续多条操作各自撤销互不影响。
+- 标签页无标签与搜索无结果空态应用 `bottomInset`/IME 并可滚动居中；标签弹窗、搜索框与导入搜索框的提交仅在触屏清焦点，TV/键盘保持输入框或聚焦首项。
+- 播放历史与收藏 ViewModel 注入 `computationDispatcher`（默认 `Dispatchers.Default`），派生链经 `flowOn` 移出主线程。
 
 ## 7. 交互与动效规范
 
@@ -370,6 +380,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.7 | verified | 第六轮复验修复：导入搜索/标签空态避让 bottomInset/IME 并可滚动；继续观看改用 MediaWatchStatusPolicy.isUnfinished 且手动标记播完推进下一项；搜索/历史/收藏按目标 id/查询定向撤销；搜索观察库同步播放进度；TV/键盘菜单初始聚焦与提交保焦；隐藏页失败重试恢复焦点；历史/收藏派生链注入 computationDispatcher；目录/导入滚动仅 key 变化时恢复并持续保存；六页 Scaffold safeDrawing 与首页 Rail 安全区去重；导入搜索 16dp 栅格、禁用态 textTertiary、FolderCoverMosaic 去双描边与最近播放大字号标题换行 |
 | 2.6 | verified | 文档与代码同构校正：补齐 15 档字体角色与品牌偏移说明、次按钮描边改为 `controlBorder`、设置页 11 态与播放器顶栏实际按钮、强调色允许清单、下拉菜单阴影例外、42 张主题巡检基线说明与进度气泡 76/188dp 尺寸；版本元数据与变更记录倒序纳入 `scripts/docs-gate.py` 校验 |
 | 2.5 | verified | TV 10-foot 适配：焦点环 TV/键盘增强（3dp + 2dp 双圈 + 16% 焦点底色，手机不变）、TV 字号 ×1.2（总倍率 2.0× 封顶）、32dp/24dp 过扫描安全边距 helper 并接入播放器与搜索页、TV 隐藏画中画/横竖屏入口、播放器遥控器媒体键/Info 键消费、文本输入 Back/Escape 先释放焦点 |
 | 2.4 | verified | 补齐 v27/v31 纯黑 OLED 启动与导航栏资源；Hero 遮罩 token 化并提亮至单调深遮罩、白底深字主按钮与 `overlayAccent` 对比保证；焦点环内圈 2dp 修复 accent 实底可见性；`surfaceHigh/Elevated` 配对与高对比模式门禁；`mediaPrimaryButtonColors` 播放器主键配色 token；PaletteContrastTest 新增真实遮罩合成与资源一致性测试 |

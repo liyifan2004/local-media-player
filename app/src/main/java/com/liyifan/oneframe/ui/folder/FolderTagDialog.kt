@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局与 PaddingValues/imePadding、单一 LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、Icon、MaterialTheme、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus、runtime、ui.state.ToggleableState、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppOutlinedTextField、AppPrimaryButton、AppTextButton、AppSpinner、AppSpinnerDefaults、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
 [OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（Role.Checkbox；不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数、关闭按钮）
-[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设芯片（clickable Role.Button、文案允许两行）并标明点击即创建；显式关闭与关闭按钮先以 sheetState.hide() 播放收起动画再回调 onDismiss，拖拽条取 appColors.controlBorder，标题与预设标题带 heading 语义；新建错误状态经 rememberSaveable 保留错误名，标签行名称允许两行；新建输入框统一走 AppOutlinedTextField，支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入；弹层使用 imePadding 避让键盘；加载状态外层单一 liveRegion 播报且 AppSpinner 不重复描述；单一 LazyColumn 承载标题/预设/输入/错误/标签项/关闭按钮（整段无嵌套滚动与固定限高），显式提供 contentType；标签行三态切换、初始焦点与 focusRestorer 保持不变。
+[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设芯片（clickable Role.Button、文案允许两行）并标明点击即创建；显式关闭与关闭按钮先以 sheetState.hide() 播放收起动画再回调 onDismiss，拖拽条取 appColors.controlBorder，标题与预设标题带 heading 语义；新建错误状态经 rememberSaveable 保留错误名，标签行名称允许两行；新建输入框统一走 AppOutlinedTextField，支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入，新建成功时仅触屏清焦点、TV/键盘保持输入框焦点；弹层使用 imePadding 避让键盘；加载状态外层单一 liveRegion 播报且 AppSpinner 不重复描述；单一 LazyColumn 承载标题/预设/输入/错误/标签项/关闭按钮（整段无嵌套滚动与固定限高），显式提供 contentType；标签行三态切换、初始焦点与 focusRestorer 保持不变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.folder
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -118,6 +119,7 @@ internal fun FolderTagDialog(
     }
     val setCreateError: (FolderTagError?) -> Unit = { error -> createErrorName = error?.name }
     val focusManager = LocalFocusManager.current
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val newTagFocusRequester = remember { FocusRequester() }
     val loadingLabel = stringResource(R.string.folder_tag_loading)
     val initialFocusRequester = rememberInitialScreenFocusRequester(
@@ -139,7 +141,11 @@ internal fun FolderTagDialog(
                 if (error == null) {
                     newTagName = ""
                     setCreateError(null)
-                    focusManager.clearFocus()
+                    if (televisionOrKeyboardInput) {
+                        runCatching { newTagFocusRequester.requestFocus() }
+                    } else {
+                        focusManager.clearFocus()
+                    }
                 } else {
                     setCreateError(error)
                     runCatching { newTagFocusRequester.requestFocus() }

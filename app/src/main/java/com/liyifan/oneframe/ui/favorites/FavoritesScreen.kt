@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -139,7 +141,13 @@ fun FavoritesRoute(
                         snackbarHostState.showSnackbar(event.text)
                         false
                     }
-                    if (undoRequested) viewModel.undoLastAction()
+                    if (undoRequested) {
+                        when (val message = event.message) {
+                            is FavoritesMessage.Removed -> viewModel.undoRemoveFavorite(message.mediaId)
+                            is FavoritesMessage.Hidden -> viewModel.undoHideFavorite(message.mediaId)
+                            else -> Unit
+                        }
+                    }
                 }
             }
         }
@@ -252,7 +260,7 @@ internal fun favoritesMessageText(message: FavoritesMessage): String =
     favoritesMessageText(LocalContext.current, message)
 
 internal fun favoritesMessageText(context: Context, message: FavoritesMessage): String = when (message) {
-    FavoritesMessage.Removed -> context.getString(R.string.favorites_message_removed)
+    is FavoritesMessage.Removed -> context.getString(R.string.favorites_message_removed)
     is FavoritesMessage.Restored -> context.getString(
         R.string.favorites_message_restored_format,
         message.title,
@@ -333,6 +341,7 @@ private fun FavoritesScreen(
             .semantics { paneTitle = screenTitle }
             .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             AppTopBar(
@@ -466,7 +475,9 @@ private fun FavoritesScreen(
                                     )
                             }
                             Box(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = padding.calculateBottomPadding()),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 EmptyState(

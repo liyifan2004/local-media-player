@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 data.RemovedHistoryEntry 与 ui.history（HistoryMessage、HistoryUndoSlot、historyRemovalMessage、REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE）
-[OUTPUT]: 导出 HistoryRemovalUndoTest（单条历史移除撤销快照覆盖/清空、提示文案与消息文本纯逻辑测试）
-[POS]: ui/history 的单元测试。锁定最近可撤销快照只保留最新一条、撤销清空、移除/恢复提示文案与 HistoryMessage 文本。
+[OUTPUT]: 导出 HistoryRemovalUndoTest（按媒体 id 记录多条历史移除撤销快照、定向消费/清空、提示文案与消息文本纯逻辑测试）
+[POS]: ui/history 的单元测试。锁定可撤销移除快照按媒体 id 保存并可定向消费、pending 为最近一条、清空、移除/恢复提示文案与 HistoryMessage 文本。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.history
 import com.liyifan.oneframe.data.RemovedHistoryEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HistoryRemovalUndoTest {
@@ -25,19 +26,32 @@ class HistoryRemovalUndoTest {
     }
 
     @Test
-    fun undo_slot_records_latest_entry_and_overwrites_previous() {
+    fun undo_slot_records_entries_by_media_id_and_tracks_latest_pending() {
         val first = removed(mediaId = 1L, playedAt = 100L)
         val second = removed(mediaId = 2L, playedAt = 200L)
         val slot = HistoryUndoSlot.EMPTY.record(first).record(second)
         assertEquals(second, slot.pending)
+        assertEquals(first, slot.find(1L))
+        assertEquals(second, slot.find(2L))
         assertEquals(2L, slot.pending?.mediaId)
         assertEquals(200L, slot.pending?.previousLastPlayedAt)
+    }
+
+    @Test
+    fun undo_slot_consume_removes_only_targeted_entry() {
+        val first = removed(mediaId = 1L, playedAt = 100L)
+        val second = removed(mediaId = 2L, playedAt = 200L)
+        val slot = HistoryUndoSlot.EMPTY.record(first).record(second).consume(first)
+        assertNull(slot.find(1L))
+        assertEquals(second, slot.find(2L))
+        assertEquals(second, slot.pending)
     }
 
     @Test
     fun undo_slot_clear_drops_pending_entry() {
         val slot = HistoryUndoSlot.EMPTY.record(removed(mediaId = 1L, playedAt = 100L))
         assertNull(slot.clear().pending)
+        assertTrue(slot.clear().entries.isEmpty())
     }
 
     @Test

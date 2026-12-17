@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包状态、控制器、消息、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 FolderRoute、internal FolderScreen 与 internal FolderUiActions（收敛目录页全部交互回调）；文件内私有 buildBreadcrumbs、FolderScrollMemory 与空目录 @Preview
-[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让 IME，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留播放队列与搜索，排序/视图/进入多选移到第二行操作区保证标题可读；多选总时长在操作栏以等宽数字显示，多选进入/退出聚焦操作栏/内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层仅在选择模式下经操作栏焦点 requester 归还，单条行入口关闭后由 TV/键盘输入兜底移焦防悬空；移除/标记未看确认弹窗状态经 rememberSaveable 旋转保留；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；业务 key 变化重新请求首项焦点并带回退，返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 保存恢复，列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
+[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让 IME，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留播放队列与搜索，排序/视图/进入多选移到第二行操作区保证标题可读；多选总时长在操作栏以等宽数字显示，进入多选时关闭搜索并聚焦操作栏，退出时按 searchFocused 聚焦搜索按钮或内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层仅在选择模式下经操作栏焦点 requester 归还，单条行入口关闭后由 TV/键盘输入兜底移焦防悬空；移除/标记未看确认弹窗状态经 rememberSaveable 旋转保留；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；业务 key 变化重新请求首项焦点并带回退，返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 持续保存、仅 scrollKey 实际变化时滚动恢复（配置重建由 LazyState Saver 保留），列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -248,7 +248,13 @@ fun FolderRoute(
             isExportingPlaylist = playlistExport.isExporting,
             onImportPlaylist = playlistImport.onImportRequested,
             isImportingPlaylist = playlistImport.isImporting,
-            onEnterSelection = viewModel::enterSelectionMode,
+            onEnterSelection = {
+                if (searchExpanded || uiState.isSearchActive) {
+                    viewModel.clearSearch()
+                    searchExpanded = false
+                }
+                viewModel.enterSelectionMode()
+            },
             onToggleSelection = viewModel::toggleSelection,
             onSelectAll = viewModel::selectAll,
             onClearSelection = viewModel::exitSelection,
@@ -442,10 +448,10 @@ internal fun FolderScreen(
         previousSelectionMode = uiState.selectionMode
         if (!televisionOrKeyboardInput) return@LaunchedEffect
         withFrameNanos { }
-        val requester = if (uiState.selectionMode) {
-            selectionBarFocusRequester
-        } else {
-            initialFocusRequester
+        val requester = when {
+            uiState.selectionMode -> selectionBarFocusRequester
+            searchFocused -> searchButtonFocusRequester
+            else -> initialFocusRequester
         }
         runCatching { requester.requestFocus() }
     }
@@ -797,8 +803,8 @@ internal fun FolderScreen(
 
             else -> {
                 val initialScroll = scrollMemory[scrollKey]
-                val saveScroll: (Int, Int) -> Unit = { index, offset ->
-                    scrollMemory.put(scrollKey, index, offset)
+                val saveScroll: (String, Int, Int) -> Unit = { key, index, offset ->
+                    scrollMemory.put(key, index, offset)
                 }
                 if (uiState.gridMode) {
                     FolderGridContent(

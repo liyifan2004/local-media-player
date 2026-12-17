@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton、AppStatusMessage）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion/error）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals.home_* 首页资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog、FolderOrganizeConfirmDialog 与 homeMessageText
-[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹、重命名文件夹或整理文件夹请求时渲染；显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；移除确认文案说明收藏/标签/隐藏记录一并移除且重新导入可恢复观看记录，数量文案使用复数资源；确认弹窗仅正文保留单一 liveRegion；重命名弹窗使用 AppOutlinedTextField 并在字段上关联 error 语义，首焦点经 withFrameNanos 等待、重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗统一经 AppAlertDialog 并默认聚焦取消；三个原有弹窗经 AppAlertDialog 包装。
+[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹、重命名文件夹或整理文件夹请求时渲染；显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；移除确认文案说明收藏/标签/隐藏记录一并移除且重新导入可恢复观看记录，数量文案使用复数资源；确认弹窗仅正文保留单一 liveRegion；重命名弹窗使用 AppOutlinedTextField 并在字段上关联 error 语义，首焦点经 withFrameNanos 等待、重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗统一经 AppAlertDialog 并默认聚焦取消；禁用态取消/确认文字按 enabled 取 textTertiary；三个原有弹窗经 AppAlertDialog 包装。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -323,7 +323,7 @@ internal fun RenameFolderDialog(
             ) {
                 Text(
                     stringResource(R.string.home_cancel),
-                    color = appColors.textSecondary,
+                    color = if (busy) appColors.textTertiary else appColors.textSecondary,
                 )
             }
         },

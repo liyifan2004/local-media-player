@@ -127,13 +127,14 @@ internal fun SettingsResetSection(
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         val resettingDescription = stringResource(R.string.settings_reset_in_progress_description)
+        val resetEnabled = !state.resetting && !state.confirming
         AppTextButton(
             onClick = onRequestReset,
-            enabled = !state.resetting && !state.confirming,
+            enabled = resetEnabled,
             shape = MaterialTheme.shapes.small,
             border = BorderStroke(
                 AppComponentTokens.CardBorderWidth,
-                if (state.resetting) appColors.outline else appColors.error,
+                if (resetEnabled) appColors.error else appColors.outline,
             ),
             contentPadding = PaddingValues(
                 horizontal = Spacing.s20,
@@ -154,7 +155,7 @@ internal fun SettingsResetSection(
                     stringResource(R.string.settings_reset_button)
                 },
                 style = MaterialTheme.typography.labelLarge,
-                color = if (state.resetting) appColors.textTertiary else appColors.error,
+                color = if (resetEnabled) appColors.error else appColors.textTertiary,
             )
         }
     }
@@ -209,7 +210,10 @@ internal fun SettingsResetConfirmDialog(
         },
         dismissButton = {
             AppTextButton(onClick = onDismiss, enabled = !resetting) {
-                Text(stringResource(R.string.settings_cancel), color = appColors.textSecondary)
+                Text(
+                    text = stringResource(R.string.settings_cancel),
+                    color = if (resetting) appColors.textTertiary else appColors.textSecondary,
+                )
             }
         },
     )
