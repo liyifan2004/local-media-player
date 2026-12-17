@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（AlertDialog、AlertDialogDefaults、BasicAlertDialog、ExperimentalMaterial3Api）、foundation.layout.Box、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、remember、rememberUpdatedState、withFrameNanos）、ui（Modifier、focus.FocusDirection、focus.FocusManager、focus.FocusRequester、platform.LocalFocusManager、graphics.Color、graphics.Shape、unit.Dp、window.DialogProperties）；依赖同包 rememberTelevisionOrKeyboardInput 与 initialFocusGroup
 [OUTPUT]: 导出 AppAlertDialog（标准 AlertDialog 同构包装与自定义 content 重载）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）与 rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)
-[POS]: ui/components 的统一对话框包装。TV/键盘输入下在打开后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），关闭时经 returnFocusRequester 归还打开前节点并在失败时清焦点回退；保留 Material3 对话框形状、配色、圆角与全部原参数，ui/ 下所有 AlertDialog 唯一入口。
+[POS]: ui/components 的统一对话框包装。TV/键盘输入下在打开后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），关闭时经 returnFocusRequester 归还打开前节点；未提供 returnFocusRequester 或请求失败时均按 moveFocus(Next) 兜底、仍失败则清焦点，避免焦点悬空；保留 Material3 对话框形状、配色、圆角与全部原参数，ui/ 下所有 AlertDialog 唯一入口；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底，不覆盖调用方自身聚焦逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -95,8 +95,9 @@ fun AppAlertDialog(
     DisposableEffect(Unit) {
         onDispose {
             if (!currentFocusRequestEnabled) return@onDispose
-            val requester = currentReturnFocusRequester ?: return@onDispose
-            if (runCatching { requester.requestFocus() }.isFailure) {
+            val requester = currentReturnFocusRequester
+            val restored = requester != null && runCatching { requester.requestFocus() }.isSuccess
+            if (!restored) {
                 if (runCatching { focusManager.moveFocus(FocusDirection.Next) }.isFailure) {
                     focusManager.clearFocus()
                 }
@@ -168,8 +169,9 @@ fun AppAlertDialog(
     DisposableEffect(Unit) {
         onDispose {
             if (!currentFocusRequestEnabled) return@onDispose
-            val requester = currentReturnFocusRequester ?: return@onDispose
-            if (runCatching { requester.requestFocus() }.isFailure) {
+            val requester = currentReturnFocusRequester
+            val restored = requester != null && runCatching { requester.requestFocus() }.isSuccess
+            if (!restored) {
                 if (runCatching { focusManager.moveFocus(FocusDirection.Next) }.isFailure) {
                     focusManager.clearFocus()
                 }
@@ -194,9 +196,9 @@ fun AppAlertDialog(
 }
 
 /**
- * 弹层/对话框可见性关闭后的焦点兜底：在 TV/键盘输入下等待下一帧，
- * 优先请求 [restoreRequester]，未提供或请求失败时移到父窗口下一个可聚焦控件，
- * 仍失败则清焦点，避免焦点悬空在根节点。触屏手机不干预。
+ * 弹层/对话框可见性关闭后的焦点归还：在 TV/键盘输入下等待下一帧，
+ * 仅在显式提供 [restoreRequester] 且请求失败时才移到父窗口下一个可聚焦控件，
+ * 仍失败则清焦点；未提供 [restoreRequester] 时不干预，保留调用方自身的聚焦逻辑。触屏手机不干预。
  */
 @Composable
 fun rememberFocusReturnOnDismiss(
@@ -212,9 +214,8 @@ fun rememberFocusReturnOnDismiss(
         wasVisible = visible
         if (!shouldRestore) return@LaunchedEffect
         withFrameNanos { }
-        val requester = currentRestoreRequester
-        val restored = requester != null && runCatching { requester.requestFocus() }.isSuccess
-        if (!restored) {
+        val requester = currentRestoreRequester ?: return@LaunchedEffect
+        if (runCatching { requester.requestFocus() }.isFailure) {
             if (runCatching { focusManager.moveFocus(FocusDirection.Next) }.isFailure) {
                 focusManager.clearFocus()
             }

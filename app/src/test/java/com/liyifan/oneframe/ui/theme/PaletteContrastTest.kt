@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
-[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、Hero 遮罩单调与不透明度、高对比模式全配对、ColorScheme 角色映射与容器独立性、Snackbar 反色配对、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
+[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/缓冲轨与锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度轨/进度色对比、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
 [POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环对任一表面层跌破 3:1 即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.widget.widgetThemeStyle
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
@@ -471,6 +472,75 @@ class PaletteContrastTest {
         assertTrue("进度条白填充/55%黑底轨对比 $fillRatio < 3", fillRatio >= 3.0)
     }
 
+    private fun alphaOver(foreground: Color, background: Color): Color = Color(
+        red = background.red * (1f - foreground.alpha) + foreground.red * foreground.alpha,
+        green = background.green * (1f - foreground.alpha) + foreground.green * foreground.alpha,
+        blue = background.blue * (1f - foreground.alpha) + foreground.blue * foreground.alpha,
+        alpha = 1f,
+    )
+
+    @Test
+    fun scrub_track_and_buffered_track_stay_readable_over_worst_case_backdrop() {
+        val minBottomScrimAlpha = MediaOverlayTokens.BottomBarScrimStops
+            .filter { it.second > 0f }
+            .minOf { it.second }
+        val brightBackdrop = blackScrimOver(Color.White, minBottomScrimAlpha)
+        val trackOverBackdrop = alphaOver(MediaOverlayTokens.ScrubTrack, brightBackdrop)
+        val bufferedOverBackdrop = alphaOver(MediaOverlayTokens.ScrubBufferedTrack, brightBackdrop)
+        val trackRatio = contrast(trackOverBackdrop, brightBackdrop)
+        val bufferedVsTrackRatio = contrast(bufferedOverBackdrop, trackOverBackdrop)
+        val fillVsTrackRatio = contrast(MediaOverlayTokens.OverlayTextPrimary, trackOverBackdrop)
+        assertTrue(
+            "ScrubTrack 在白帧+最低底栏遮罩上对比 $trackRatio < 3（alpha=${MediaOverlayTokens.ScrubTrack.alpha}）",
+            trackRatio >= 3.0,
+        )
+        assertTrue(
+            "ScrubBufferedTrack 与 ScrubTrack 对比 $bufferedVsTrackRatio < 1.5",
+            bufferedVsTrackRatio >= 1.5,
+        )
+        assertTrue(
+            "进度条填充与 ScrubTrack 对比 $fillVsTrackRatio < 3",
+            fillVsTrackRatio >= 3.0,
+        )
+        assertTrue(
+            "ScrubTrack alpha 必须 ≥0.32 且缓冲轨 alpha 高于 ScrubTrack",
+            MediaOverlayTokens.ScrubTrack.alpha >= 0.32f &&
+                MediaOverlayTokens.ScrubBufferedTrack.alpha > MediaOverlayTokens.ScrubTrack.alpha,
+        )
+    }
+
+    @Test
+    fun lock_overlay_scrims_keep_white_text_and_secondary_icon_readable() {
+        val worstBrightBackdrop = Color.White
+        val scrims = listOf(
+            "LockUnlockButtonScrim" to MediaOverlayTokens.LockUnlockButtonScrim,
+            "LockHintScrim" to MediaOverlayTokens.LockHintScrim,
+            "LockBadgeScrim" to MediaOverlayTokens.LockBadgeScrim,
+        )
+        scrims.forEach { (name, scrim) ->
+            val backdrop = alphaOver(scrim, worstBrightBackdrop)
+            val primaryRatio = contrast(MediaOverlayTokens.OverlayTextPrimary, backdrop)
+            val secondaryOverBackdrop = alphaOver(MediaOverlayTokens.OverlayTextSecondary, backdrop)
+            val secondaryRatio = contrast(secondaryOverBackdrop, backdrop)
+            assertTrue("$name 白字对比 $primaryRatio < 4.5", primaryRatio >= 4.5)
+            assertTrue("$name 次级白字对比 $secondaryRatio < 4.5", secondaryRatio >= 4.5)
+        }
+    }
+
+    @Test
+    fun widget_theme_style_derives_high_contrast_icon_and_progress_tokens() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val style = widgetThemeStyle(themeId)
+            val iconRatio = contrast(Color(style.iconColor), palette.surface)
+            val trackRatio = contrast(Color(style.progressTrackColor), palette.surface)
+            val progressRatio = contrast(Color(style.progressColor), palette.surface)
+            assertTrue("${themeId.name} 挂件图标色对比 $iconRatio < 3", iconRatio >= 3.0)
+            assertTrue("${themeId.name} 挂件进度轨对比 $trackRatio < 3", trackRatio >= 3.0)
+            assertTrue("${themeId.name} 挂件进度色对比 $progressRatio < 3", progressRatio >= 3.0)
+        }
+    }
+
     @Test
     fun focus_ring_colors_remain_visible_on_surfaces_and_accent_fills() {
         val surfaces = listOf("background", "surface", "surfaceElevated", "surfaceHigh")
@@ -613,6 +683,14 @@ class PaletteContrastTest {
             val actionRatio = contrast(scheme.inversePrimary, scheme.inverseSurface)
             assertTrue("${themeId.name} Snackbar 正文对比 $bodyRatio < 7", bodyRatio >= 7.0)
             assertTrue("${themeId.name} Snackbar 操作色对比 $actionRatio < 4.5", actionRatio >= 4.5)
+            assertTrue(
+                "${themeId.name} Snackbar 操作色 inversePrimary 不应与正文 inverseOnSurface 相同",
+                scheme.inversePrimary != scheme.inverseOnSurface,
+            )
+            assertTrue(
+                "${themeId.name} Snackbar 操作色 inversePrimary 不应再复用 onAccent 映射",
+                scheme.inversePrimary != palette.onAccent,
+            )
         }
     }
 

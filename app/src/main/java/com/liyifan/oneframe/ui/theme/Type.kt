@@ -13,7 +13,6 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liyifan.oneframe.domain.FontScalePolicy
 
@@ -151,9 +150,9 @@ val AppTypography = Typography(
 )
 
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(AppComponentTokens.ShapeCornerRadiusExtraSmall),
+    small = RoundedCornerShape(AppComponentTokens.ShapeCornerRadiusSmall),
+    medium = RoundedCornerShape(AppComponentTokens.ShapeCornerRadiusMedium),
+    large = RoundedCornerShape(AppComponentTokens.ShapeCornerRadiusLarge),
+    extraLarge = RoundedCornerShape(AppComponentTokens.ShapeCornerRadiusExtraLarge),
 )

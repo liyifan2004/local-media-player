@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、clip、layout）、shape.CircleShape、material3.Text/MaterialTheme、semantics（progressBarRangeInfo、semantics）；依赖 ui.formatDuration、ui.theme 的 MediaOverlayTokens、AppComponentTokens、Spacing 与等宽数字扩展 tabular()
-[OUTPUT]: 导出 DurationBadge（时长角标）、AppLinearProgress（线性进度条基础组件）与 PlaybackProgressBar（续播进度条）
-[POS]: ui/components 的媒体卡片叠加信息组件。首页最近观看/最近播放、目录网格与列表卡片共用，统一角标底色 MediaOverlayTokens.BadgeScrim 与形状 extraSmall；PlaybackProgressBar 复用 AppLinearProgress 基础组件（ProgressHeight 4dp 胶囊形、CircleShape、MediaOverlayTokens.ProgressTrack 55% 黑底轨 + ProgressFill 固定白填充 + 可选叠加轨色），并暴露 progressBarRangeInfo(0..1) 供 TalkBack 播报进度；后续更新卡片/播放器细条可直接复用 AppLinearProgress 与 ProgressThinHeight。
+[INPUT]: 依赖 Compose foundation（background、clip、layout）、shape.CircleShape、material3.Text/MaterialTheme、semantics（progressBarRangeInfo、semantics）；依赖 ui.formatDuration、ui.theme 的 MediaOverlayTokens、AppComponentTokens、Spacing、appColors、controlBorder 与等宽数字扩展 tabular()
+[OUTPUT]: 导出 DurationBadge（时长角标）、AppLinearProgress（线性进度条基础组件，默认 surface 场景 trackColor 取 controlBorder、progressColor 取 accent）与 PlaybackProgressBar（续播进度条）
+[POS]: ui/components 的媒体卡片叠加信息组件。首页最近观看/最近播放、目录网格与列表卡片共用，统一角标底色 MediaOverlayTokens.BadgeScrim 与形状 extraSmall；主题表面上的线性进度条默认用 controlBorder 轨道 + accent 填充，保证未填充轨道对表面 ≥3:1；PlaybackProgressBar 复用 AppLinearProgress 基础组件（ProgressHeight 4dp 胶囊形、CircleShape、MediaOverlayTokens.ProgressTrack 55% 黑底轨 + ProgressFill 固定白填充 + 可选叠加轨色），并暴露 progressBarRangeInfo(0..1) 供 TalkBack 播报进度；后续更新卡片/播放器细条可直接复用 AppLinearProgress 与 ProgressThinHeight。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,8 @@ import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.tabular
 
 @Composable
@@ -57,8 +59,8 @@ fun AppLinearProgress(
     progress: Float,
     modifier: Modifier = Modifier,
     height: Dp = AppComponentTokens.ProgressHeight,
-    trackColor: Color = MediaOverlayTokens.ProgressTrack,
-    progressColor: Color = MediaOverlayTokens.ProgressFill,
+    trackColor: Color = appColors.controlBorder,
+    progressColor: Color = appColors.accent,
     trackOverlayColor: Color = Color.Transparent,
     shape: Shape = CircleShape,
 ) {

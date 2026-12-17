@@ -1,0 +1,66 @@
+/*
+[INPUT]: 依赖 JUnit 4；依赖 ui.theme 的 AppFocusDefaults、AppShapes、AppComponentTokens 与 ui.graphics（RectangleShape、RoundedCornerShape）、unit.dp
+[OUTPUT]: 导出 AppFocusDefaultsTest（焦点环圆角随 shapes.extraSmall/small/medium/large/extraLarge 对齐对应半径，未匹配形状回退默认 10dp，显式形状圆角 token 与 AppShapes 同源）
+[POS]: ui/theme 的焦点环圆角推导单测。锁定 AppClickableSurface/AppDropdownMenu 使用形状圆角对齐焦点环时的映射规则，防止圆角错位回归。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.theme
+
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.RoundedCornerShape
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AppFocusDefaultsTest {
+    @Test
+    fun cornerRadiusFor_maps_material_shapes_to_theme_tokens() {
+        assertEquals(
+            AppComponentTokens.ShapeCornerRadiusExtraSmall,
+            AppFocusDefaults.cornerRadiusFor(AppShapes.extraSmall, AppShapes),
+        )
+        assertEquals(
+            AppComponentTokens.ShapeCornerRadiusSmall,
+            AppFocusDefaults.cornerRadiusFor(AppShapes.small, AppShapes),
+        )
+        assertEquals(
+            AppComponentTokens.ShapeCornerRadiusMedium,
+            AppFocusDefaults.cornerRadiusFor(AppShapes.medium, AppShapes),
+        )
+        assertEquals(
+            AppComponentTokens.ShapeCornerRadiusLarge,
+            AppFocusDefaults.cornerRadiusFor(AppShapes.large, AppShapes),
+        )
+        assertEquals(
+            AppComponentTokens.ShapeCornerRadiusExtraLarge,
+            AppFocusDefaults.cornerRadiusFor(AppShapes.extraLarge, AppShapes),
+        )
+    }
+
+    @Test
+    fun cornerRadiusFor_falls_back_to_default_for_unknown_shapes() {
+        assertEquals(
+            AppFocusDefaults.CornerRadius,
+            AppFocusDefaults.cornerRadiusFor(RectangleShape, AppShapes),
+        )
+        assertEquals(
+            AppFocusDefaults.CornerRadius,
+            AppFocusDefaults.cornerRadiusFor(RoundedCornerShape(3.dp), AppShapes),
+        )
+    }
+
+    @Test
+    fun app_shapes_match_component_corner_radius_tokens() {
+        assertEquals(AppComponentTokens.ShapeCornerRadiusExtraSmall, 6.dp)
+        assertEquals(AppComponentTokens.ShapeCornerRadiusSmall, 10.dp)
+        assertEquals(AppComponentTokens.ShapeCornerRadiusMedium, 12.dp)
+        assertEquals(AppComponentTokens.ShapeCornerRadiusLarge, 16.dp)
+        assertEquals(AppComponentTokens.ShapeCornerRadiusExtraLarge, 24.dp)
+        assertEquals(RoundedCornerShape(6.dp), AppShapes.extraSmall)
+        assertEquals(RoundedCornerShape(10.dp), AppShapes.small)
+        assertEquals(RoundedCornerShape(12.dp), AppShapes.medium)
+        assertEquals(RoundedCornerShape(16.dp), AppShapes.large)
+        assertEquals(RoundedCornerShape(24.dp), AppShapes.extraLarge)
+    }
+}

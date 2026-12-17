@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.annotation.SuppressLint、android.app.PendingIntent、android.content.Intent、android.graphics.drawable.Icon、android.os.Build、android.service.quicksettings.Tile/TileService、android.widget.Toast、Media3 MediaItem/Player/Player.Listener；依赖同包外的 MainActivity、OneFrameApplication、R（tile_* 字符串与 ic_tile_play/ic_tile_pause/ic_tile_playback）、domain.TileStatePolicy/TilePlaybackState/TilePlaybackIcon、domain.PlaybackResumePolicy、playback.PlaybackService
+[INPUT]: 依赖 android.annotation.SuppressLint、android.app.PendingIntent、android.content.Intent、android.graphics.drawable.Icon、android.os.Build、android.service.quicksettings.Tile/TileService、android.widget.Toast、Media3 MediaItem/Player/Player.Listener；依赖同包外的 MainActivity、OneFrameApplication、R（tile_* 字符串与 ic_tile_play/ic_tile_pause/ic_tile_playback）、domain.TileStatePolicy/TilePlaybackState/TilePlaybackIcon、domain.PlaybackResumePolicy、data.PlaybackStateSnapshot/PlaybackStateSnapshotStore、playback.PlaybackService
 [OUTPUT]: 导出 PlaybackTileService（快速设置磁贴：展示播放/暂停/无媒体状态与区分图标，点击控制应用级 PlaybackEngine player 播放或暂停并落盘暂停进度，无媒体时打开 MainActivity 选择媒体，失败以 Toast 提示）
-[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；onStartListening 读取应用级 ExoPlayer 的 isPlaying 与 mediaItemCount 经 TileStatePolicy 解析状态并刷新磁贴（激活态仅播放中，图标按 PLAY/PAUSE/APP 语义选择 ic_tile_play/ic_tile_pause/ic_tile_playback），同时挂载短暂 Player.Listener 响应面板打开期间的播放变化，onStopListening/onDestroy 解除监听；点击后刷新状态：继续播放前经 PlaybackService.ensureRunning 尝试拉起前台播放服务，后台启动被系统拒绝时改为打开 MainActivity，暂停直接作用于应用级播放器并在服务未运行时按 PlaybackResumePolicy 立即落盘进度；暂停/播放失败以 Toast 告知用户并记录 AppLog；API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版；启动与打开失败记录日志不崩溃。
+[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；onStartListening 优先读取 data.PlaybackStateSnapshotStore 进程内快照并由 TileStatePolicy 解析状态，仅在播放器已观测或 PlaybackService 运行中才访问与挂载 Player.Listener，避免冷启动 QS 面板时主线程构造 ExoPlayer；面板打开期间监听 isPlaying/playbackState/mediaItem 变化并回写快照；点击后刷新状态：继续播放前若 player 处于 STATE_IDLE 先 prepare() 回到缓冲/就绪态，再经 PlaybackService.ensureRunning 拉起前台播放服务后 play()，避免服务启动后不进入播放态触发前台服务超时，后台启动被系统拒绝时打开 MainActivity，暂停直接作用于应用级播放器并在服务未运行时按 PlaybackResumePolicy 立即落盘进度；暂停/播放失败以 Toast 告知用户并记录 AppLog；API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版；启动与打开失败记录日志不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,8 @@ import androidx.media3.common.Player
 import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.PlaybackStateSnapshot
+import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.TilePlaybackIcon
 import com.liyifan.oneframe.domain.TilePlaybackState
@@ -73,6 +75,7 @@ class PlaybackTileService : TileService() {
                 if (player != null) {
                     try {
                         player.pause()
+                        recordSnapshot(player)
                         if (!PlaybackService.isRunning()) {
                             persistProgressOnPause(player)
                         }
@@ -87,15 +90,25 @@ class PlaybackTileService : TileService() {
                 val player = enginePlayer()
                 if (player == null) {
                     openMainActivity()
-                } else if (PlaybackService.ensureRunning(this)) {
-                    try {
-                        player.play()
-                    } catch (error: RuntimeException) {
-                        AppLog.w(TAG, "磁贴继续播放失败", error)
-                        showPlaybackFailure()
-                    }
                 } else {
-                    openMainActivity()
+                    val prepared = runCatching {
+                        if (player.playbackState == Player.STATE_IDLE) {
+                            player.prepare()
+                        }
+                    }.onFailure { AppLog.w(TAG, "磁贴播放前重新准备失败", it) }.isSuccess
+                    if (!prepared) {
+                        showPlaybackFailure()
+                    } else if (PlaybackService.ensureRunning(this)) {
+                        try {
+                            player.play()
+                            recordSnapshot(player)
+                        } catch (error: RuntimeException) {
+                            AppLog.w(TAG, "磁贴继续播放失败", error)
+                            showPlaybackFailure()
+                        }
+                    } else {
+                        openMainActivity()
+                    }
                 }
             }
 
@@ -125,6 +138,13 @@ class PlaybackTileService : TileService() {
     }
 
     private fun currentState(): TilePlaybackState {
+        if (!canAccessEngine()) {
+            val snapshot = PlaybackStateSnapshotStore.snapshot()
+            return TileStatePolicy.resolveTileState(
+                isPlaying = snapshot?.isPlaying == true,
+                hasMedia = snapshot?.hasLoadedMedia == true,
+            )
+        }
         val player = enginePlayer()
         val isPlaying = runCatching { player?.isPlaying == true }
             .onFailure { AppLog.w(TAG, "读取播放状态失败", it) }
@@ -132,14 +152,35 @@ class PlaybackTileService : TileService() {
         val hasMedia = runCatching { (player?.mediaItemCount ?: 0) > 0 }
             .onFailure { AppLog.w(TAG, "读取已加载媒体数量失败", it) }
             .getOrDefault(false)
+        if (player != null) {
+            recordSnapshot(player, isPlaying = isPlaying, hasLoadedMedia = hasMedia)
+        }
         return TileStatePolicy.resolveTileState(isPlaying = isPlaying, hasMedia = hasMedia)
     }
+
+    /** 仅在本进程已观测播放器或前台播放服务运行时才安全访问引擎，避免冷启动构造 ExoPlayer。 */
+    private fun canAccessEngine(): Boolean =
+        PlaybackStateSnapshotStore.isEngineObserved() || PlaybackService.isRunning()
 
     private fun enginePlayer(): Player? {
         val application = application as? OneFrameApplication ?: return null
         return runCatching { application.container.playbackEngine.player }
             .onFailure { AppLog.w(TAG, "获取播放器失败", it) }
+            .onSuccess { PlaybackStateSnapshotStore.noteEngineObserved() }
             .getOrNull()
+    }
+
+    private fun recordSnapshot(
+        player: Player,
+        isPlaying: Boolean = runCatching { player.isPlaying }.getOrDefault(false),
+        hasLoadedMedia: Boolean = runCatching { player.mediaItemCount > 0 }.getOrDefault(false),
+    ) {
+        PlaybackStateSnapshotStore.record(
+            PlaybackStateSnapshot(
+                isPlaying = isPlaying,
+                hasLoadedMedia = hasLoadedMedia,
+            ),
+        )
     }
 
     private fun labelFor(state: TilePlaybackState): String {
@@ -215,6 +256,7 @@ class PlaybackTileService : TileService() {
 
     private fun attachPlayerListener() {
         detachPlayerListener()
+        if (!canAccessEngine()) return
         val player = enginePlayer() ?: return
         runCatching { player.addListener(playerListener) }
             .onFailure { AppLog.w(TAG, "注册播放状态监听失败", it) }

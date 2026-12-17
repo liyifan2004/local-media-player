@@ -7,4 +7,5 @@ members:
   ThumbnailCachePolicyTest.kt: 缩略图磁盘缓存淘汰纯规则测试（上限内不淘汰、超限按最旧修改时间淘汰至 85% 目标、同时间戳按名称稳定排序、默认上限常量）
   MediaRepositoryRecentHistoryTest.kt: MediaRepository.getRecentHistory 单测（按 lastPlayedAt/id 倒序、排除隐藏与未播放、limit 截断、默认 20/上限 50 夹取）
   MediaItemProgressTest.kt: MediaItemEntity.progressFraction() 扩展单测（正常比例、越界夹取、未播放/未知时长回退 0）
+  PlaybackStateSnapshotStoreTest.kt: 进程内播放状态快照单测（初始未观测、noteEngineObserved、record 写入并标记观测、覆盖旧快照）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

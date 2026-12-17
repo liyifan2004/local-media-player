@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime Composable、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppComponentTokens、AppIconSize、Spacing、appColors）
-[OUTPUT]: 导出 WatchStatusBadge、MediaTagChips 与 watchStatusLabel 可组合函数（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
-[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「未看/观看中 N%/已看完」等宽数字徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，「+」入口可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
+[INPUT]: 依赖 Compose foundation 布局（FlowRow）/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime Composable、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppComponentTokens、AppIconSize、Spacing、appColors）
+[OUTPUT]: 导出 WatchStatusBadge（文本单行省略号兜底）、MediaTagChips（FlowRow 窄列自动换行）与 watchStatusLabel 可组合函数（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
+[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「未看/观看中 N%/已看完」等宽数字徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层；标签行经 FlowRow 在窄列换行不裁切，徽标文案单行 Ellipsis；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，「+」入口可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -117,11 +119,13 @@ fun WatchStatusBadge(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.tabular(),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MediaTagChips(
     tags: List<TagSummary>,
@@ -131,12 +135,12 @@ fun MediaTagChips(
     val visibleTags = tags.take(MAX_VISIBLE_TAGS)
     val moreCount = (tags.size - visibleTags.size).coerceAtLeast(0)
     val addTagLabel = stringResource(R.string.components_tags_add)
-    Row(
+    FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(
             if (onEditTags != null) Spacing.s8 else Spacing.s4,
         ),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
         visibleTags.forEach { tag ->
             val editTagsLabel = stringResource(R.string.components_edit_tags_named, tag.name)
@@ -173,6 +177,8 @@ fun MediaTagChips(
                 text = stringResource(R.string.media_tags_more_format, moreCount),
                 style = MaterialTheme.typography.labelSmall,
                 color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (onEditTags != null && tags.isEmpty()) {
@@ -197,6 +203,7 @@ fun MediaTagChips(
                             text = stringResource(R.string.media_tags_add),
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

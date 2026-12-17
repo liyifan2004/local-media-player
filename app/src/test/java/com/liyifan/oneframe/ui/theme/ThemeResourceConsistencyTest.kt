@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 AppThemeId、ui.theme 配色表与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml
-[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言）
+[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言，含 widget_progress_track 对齐 controlBorder）
 [POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定每个 AppThemeId 在 API 27/31 限定目录都有对应样式，纯黑 OLED 冷启动背景与导航栏不会回落到浅色父主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -186,7 +186,7 @@ class ThemeResourceConsistencyTest {
                 "widget_title" to palette.textPrimary,
                 "widget_subtitle" to palette.textSecondary,
                 "widget_updated" to palette.textTertiary,
-                "widget_progress_track" to palette.surfaceHigh,
+                "widget_progress_track" to palette.controlBorder,
                 "widget_progress" to palette.accent,
             )
             expected.forEach { (name, color) ->

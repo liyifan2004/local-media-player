@@ -5,6 +5,6 @@
     <color name="widget_title">#FFFAFAFA</color>
     <color name="widget_subtitle">#FFD4D4D8</color>
     <color name="widget_updated">#FFA1A1AA</color>
-    <color name="widget_progress_track">#FF27272A</color>
+    <color name="widget_progress_track">#FFA1A1AA</color>
     <color name="widget_progress">#FFFAFAFA</color>
 </resources>

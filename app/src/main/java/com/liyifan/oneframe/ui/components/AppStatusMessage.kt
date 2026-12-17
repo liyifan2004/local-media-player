@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation 布局、Material3 Icon/Text/MaterialTheme、图标 ErrorOutline 与 WarningAmber、语义 liveRegion、ui.theme（Spacing、appColors）
 [OUTPUT]: 导出 AppMessageSeverity（ERROR/WARNING）与 AppStatusMessage(text, severity, modifier) 内联状态提示组件
-[POS]: ui/components 的状态提示原子。表单校验错误与警告说明统一使用它：错误带 ErrorOutline 图标、警告带 WarningAmber 图标，形状与颜色双重编码并自动 polite liveRegion，避免只靠颜色区分。
+[POS]: ui/components 的状态提示原子。表单校验错误与警告说明统一使用它：错误带 ErrorOutline 图标、警告带 WarningAmber 图标，形状与颜色双重编码，根节点 mergeDescendants 合并图标与文本并只声明一次 polite liveRegion，避免只靠颜色区分或重复播报。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -46,7 +46,9 @@ fun AppStatusMessage(
         AppMessageSeverity.WARNING -> AppIcons.WarningAmber
     }
     Row(
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

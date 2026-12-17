@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.content.res.ColorStateList、android.net.Uri、android.os.Build/Handler/Looper、util.AppLog、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity/ContentResolverMediaAccessChecker/MediaAccessState/AppPreferences、domain.DynamicShortcutPolicy、domain.ExternalFilePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService、同包 resolveWidgetThemeStyle 及 kotlinx.coroutines（含 withTimeoutOrNull）
+[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.content.res.ColorStateList、android.net.Uri、android.os.Build/Handler/Looper、util.AppLog、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity/ContentResolverMediaAccessChecker/MediaAccessState/AppPreferences/PlaybackStateSnapshot/PlaybackStateSnapshotStore、domain.DynamicShortcutPolicy、domain.ExternalFilePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService、同包 resolveWidgetThemeStyle 及 kotlinx.coroutines（delay、withTimeoutOrNull）
 [OUTPUT]: 导出 ContinueWatchingWidgetProvider（桌面继续观看小组件，含 ACTION_TOGGLE_PLAYBACK 播放/暂停按钮广播）及其 companion 方法 updateAll(context)
-[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册不导出的 receiver 后由用户重加/调整挂件、系统广播或应用内事件触发 onUpdate（widget info updatePeriodMillis=0，不再 30 分钟周期唤醒）；goAsync 工作负载收敛到共享 SupervisorJob 作用域并以 8 秒 withTimeoutOrNull 保护，在 IO 协程调用 MediaRepository.getRecentHistory(20) 取有界历史，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews；有可续播条目时整卡点按经 DynamicShortcutPolicy.deepLinkFor 生成 oneframe://player/{id} 以 ACTION_VIEW 深链直达播放页，空态或失败回退打开 MainActivity 首页；按钮状态经 WidgetPlaybackPolicy 结合主线程直读的播放器 isPlaying/mediaItemCount 解析（不再使用 CountDownLatch），有可播放媒体时显示播放/暂停 ImageButton（内容描述带媒体标题）并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放先经 PlaybackService.ensureRunning 拉起服务再继续当前队列，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（失败记录 AppLog 原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询、渲染或广播异常记录 AppLog 后回退空态文案，不崩溃。挂件配色经 resolveWidgetThemeStyle 按设置主题（含跟随系统）动态映射到九套调色板背景 drawable 与文字/进度色，API 31+ 同时设置进度 tint，values/widget_colors.xml 与 values-night/widget_colors.xml 作为默认回退；更新入口 updateAll 做 600ms 防抖合并，onUpdate 按实例紧凑高度隐藏更新时间并跳过内容未变化的实例；自定义 ACTION_TOGGLE_PLAYBACK 广播必须携带经 AppPreferences 读写的私有随机令牌，第三方显式广播被忽略；续播前检查目标媒体可访问性，失败时在挂件字幕区域短暂显示错误文案（4 秒后自动刷新）。根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
+[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册不导出的 receiver 后由用户重加/调整挂件、系统广播或应用内事件触发 onUpdate（widget info updatePeriodMillis=0，不再 30 分钟周期唤醒）；goAsync 工作负载收敛到共享 SupervisorJob 作用域并以 8 秒 withTimeoutOrNull 保护，在 IO 协程调用 MediaRepository.getRecentHistory(20) 取有界历史，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews；有可续播条目时整卡点按经 DynamicShortcutPolicy.deepLinkFor 生成 oneframe://player/{id} 以 ACTION_VIEW 深链直达播放页，空态或失败回退打开 MainActivity 首页；按钮状态经 WidgetPlaybackPolicy 结合进程内轻量快照 PlaybackStateSnapshotStore（onUpdate 不触碰 PlaybackEngine，避免冷启动主线程构造 ExoPlayer）解析，有可播放媒体时显示播放/暂停 ImageButton 并按 WidgetThemeStyle.iconColor 以 setColorFilter 着色（内容描述带媒体标题）并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放时若 player 处于 STATE_IDLE 先 prepare() 回到 BUFFERING/READY 再经 PlaybackService.ensureRunning 拉起服务后 play()（避免服务启动后不进入播放态触发前台服务超时，prepare 失败转交前台播放页），无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体；每次播放动作与主线程挂件刷新均回写 PlaybackStateSnapshotStore；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（失败记录 AppLog 原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询、渲染或广播异常记录 AppLog 后回退空态文案，不崩溃。挂件配色经 resolveWidgetThemeStyle 按设置主题（含跟随系统）动态映射到九套调色板背景 drawable 与文字/图标/进度色，图标按主题取高对比色，API 31+ 同时设置进度 tint，values/widget_colors.xml 与 values-night/widget_colors.xml 作为默认回退；更新入口 updateAll 做 600ms 防抖合并，防抖等待、AppWidgetManager.getAppWidgetIds 与刷新广播均移出主线程到 workScope 执行，主线程调用时仅在播放器已观测或播放服务运行中才写快照；onUpdate 按实例紧凑高度隐藏更新时间并跳过内容未变化的实例；自定义 ACTION_TOGGLE_PLAYBACK 广播必须携带经 AppPreferences 读写的私有随机令牌，第三方显式广播被忽略；续播前检查目标媒体可访问性，失败时在挂件字幕区域短暂显示错误文案（4 秒后自动刷新）。根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,8 @@ import com.liyifan.oneframe.data.AppPreferences
 import com.liyifan.oneframe.data.ContentResolverMediaAccessChecker
 import com.liyifan.oneframe.data.MediaAccessState
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.data.PlaybackStateSnapshot
+import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.DynamicShortcutPolicy
 import com.liyifan.oneframe.domain.ExternalFilePolicy
@@ -44,6 +46,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -58,7 +61,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
     ) {
         if (appWidgetIds.isEmpty()) return
         val appContext = context.applicationContext
-        val playback = readPlaybackStateDirect(appContext)
+        val playback = readPlaybackStateSnapshot()
         val pendingResult = goAsync()
         workScope.launch {
             try {
@@ -169,8 +172,10 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             openApp(context)
             return
         }
+        PlaybackStateSnapshotStore.noteEngineObserved()
         val player = engine.player
         val playback = capturePlaybackState(player)
+        recordPlaybackSnapshot(playback)
         val loadedAction = WidgetPlaybackPolicy.resolveAction(
             isPlaying = playback.isPlaying,
             hasLoadedMedia = playback.hasLoadedMedia,
@@ -235,14 +240,24 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
     ) {
         val player = engine.player
         when (action) {
-            WidgetPlaybackAction.PAUSE -> player.pause()
+            WidgetPlaybackAction.PAUSE -> {
+                player.pause()
+                recordPlaybackSnapshot(player)
+            }
+
             WidgetPlaybackAction.PLAY_CURRENT -> {
                 val mediaUri = currentMediaUri(player)
+                val prepared = ensurePreparedWhenIdle(player)
+                if (!prepared) {
+                    openApp(context, mediaUri)
+                    return
+                }
                 if (!PlaybackService.ensureRunning(context)) {
                     openApp(context, mediaUri)
                     return
                 }
                 player.play()
+                recordPlaybackSnapshot(player)
             }
 
             WidgetPlaybackAction.PLAY_TARGET -> {
@@ -276,10 +291,34 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                     displayTitle = title,
                     mediaId = item.id,
                 )
+                recordPlaybackSnapshot(player)
             }
 
             WidgetPlaybackAction.OPEN_APP -> openApp(context)
         }
+    }
+
+    /**
+     * 播放器处于 STATE_IDLE（例如播放错误或停止后）时先 prepare() 回到 BUFFERING/READY，
+     * 避免服务启动后没有进入播放态而触发前台服务超时；准备失败返回 false 由调用方转交前台播放页。
+     */
+    private fun ensurePreparedWhenIdle(player: Player): Boolean = runCatching {
+        if (player.playbackState == Player.STATE_IDLE) {
+            player.prepare()
+        }
+    }.onFailure { AppLog.w(TAG, "挂件播放前重新准备失败", it) }.isSuccess
+
+    private fun recordPlaybackSnapshot(player: Player) {
+        recordPlaybackSnapshot(capturePlaybackState(player))
+    }
+
+    private fun recordPlaybackSnapshot(state: WidgetPlaybackState) {
+        PlaybackStateSnapshotStore.record(
+            PlaybackStateSnapshot(
+                isPlaying = state.isPlaying,
+                hasLoadedMedia = state.hasLoadedMedia,
+            ),
+        )
     }
 
     private fun currentMediaUri(player: Player): String? = runCatching {
@@ -429,6 +468,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             context = context,
             action = snapshot.toggleAction,
             mediaTitle = snapshot.title.takeIf { snapshot.hasItem },
+            iconColor = style.iconColor,
         )
         return views
     }
@@ -486,6 +526,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         context: Context,
         action: WidgetPlaybackAction,
         mediaTitle: String?,
+        iconColor: Int,
     ) {
         if (!WidgetPlaybackPolicy.isButtonVisible(action)) {
             views.setViewVisibility(R.id.widget_toggle, View.GONE)
@@ -519,6 +560,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         }
         views.setViewVisibility(R.id.widget_toggle, View.VISIBLE)
         views.setImageViewResource(R.id.widget_toggle, iconRes)
+        views.setInt(R.id.widget_toggle, "setColorFilter", iconColor)
         views.setContentDescription(R.id.widget_toggle, description)
         views.setOnClickPendingIntent(R.id.widget_toggle, togglePendingIntent(context))
     }
@@ -572,13 +614,13 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun readPlaybackStateDirect(context: Context): WidgetPlaybackState {
-        val application = context.applicationContext as? OneFrameApplication
-            ?: return WidgetPlaybackState()
-        return runCatching {
-            capturePlaybackState(application.container.playbackEngine.player)
-        }.onFailure { AppLog.w(TAG, "读取挂件播放状态失败", it) }
-            .getOrDefault(WidgetPlaybackState())
+    /** 读取进程内轻量播放快照，不触碰 PlaybackEngine，避免冷启动主线程构造 ExoPlayer。 */
+    private fun readPlaybackStateSnapshot(): WidgetPlaybackState {
+        val snapshot = PlaybackStateSnapshotStore.snapshot() ?: return WidgetPlaybackState()
+        return WidgetPlaybackState(
+            isPlaying = snapshot.isPlaying,
+            hasLoadedMedia = snapshot.hasLoadedMedia,
+        )
     }
 
     private fun capturePlaybackState(player: Player): WidgetPlaybackState = runCatching {
@@ -642,6 +684,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         private const val DEFAULT_PLAYBACK_SPEED = 1f
         private const val WORK_TIMEOUT_MS = 8_000L
         private const val REFRESH_DEBOUNCE_MS = 600L
+        private const val SNAPSHOT_CAPTURE_RETRY_MS = 200L
         private const val ERROR_DISPLAY_MS = 4_000L
         private const val ERROR_CLEAR_GRACE_MS = 250L
         private const val COMPACT_WIDGET_MIN_HEIGHT_DP = 120
@@ -671,9 +714,22 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         @Volatile
         private var widgetErrorExpiresAtMs: Long = 0L
 
-        /** 向所有已添加的挂件实例发送刷新广播，入口做 600ms 防抖合并避免高频播放事件引发广播风暴。 */
+        /**
+         * 向所有已添加的挂件实例发送刷新广播，入口做 600ms 防抖合并避免高频播放事件引发广播风暴。
+         * 主线程调用时顺手从已就绪的播放器写入进程内轻量快照；防抖等待与 AppWidgetManager IPC/广播
+         * 均移出主线程在 workScope 执行。
+         */
         fun updateAll(context: Context) {
             val appContext = context.applicationContext
+            if (!capturePlaybackSnapshotIfReady(appContext) &&
+                Looper.myLooper() == Looper.getMainLooper()
+            ) {
+                // 播放服务 onCreate 可能晚于首帧状态回调，短暂延迟后再尝试读取已就绪播放器。
+                mainHandler.postDelayed(
+                    { capturePlaybackSnapshotIfReady(appContext) },
+                    SNAPSHOT_CAPTURE_RETRY_MS,
+                )
+            }
             val shouldSchedule = synchronized(refreshLock) {
                 pendingRefreshContext = appContext
                 if (refreshScheduled) {
@@ -684,15 +740,41 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                 }
             }
             if (!shouldSchedule) return
-            mainHandler.postDelayed({
-                val scheduledContext = synchronized(refreshLock) {
-                    refreshScheduled = false
-                    pendingRefreshContext.also { pendingRefreshContext = null }
+            workScope.launch {
+                try {
+                    delay(REFRESH_DEBOUNCE_MS)
+                    val scheduledContext = synchronized(refreshLock) {
+                        refreshScheduled = false
+                        pendingRefreshContext.also { pendingRefreshContext = null }
+                    }
+                    if (scheduledContext != null) {
+                        dispatchUpdateAll(scheduledContext)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    AppLog.w(TAG, "调度挂件刷新失败", error)
                 }
-                if (scheduledContext != null) {
-                    dispatchUpdateAll(scheduledContext)
-                }
-            }, REFRESH_DEBOUNCE_MS)
+            }
+        }
+
+        /**
+         * 仅在主线程且播放器已就绪（本进程已观测或前台播放服务运行中）时读取状态写入快照，
+         * 避免冷启动或后台 AppWidgetManager 回调路径在主线程构造 ExoPlayer。
+         */
+        private fun capturePlaybackSnapshotIfReady(context: Context): Boolean {
+            if (Looper.myLooper() != Looper.getMainLooper()) return false
+            if (!PlaybackStateSnapshotStore.isEngineObserved() && !PlaybackService.isRunning()) return false
+            val application = context.applicationContext as? OneFrameApplication ?: return false
+            return runCatching {
+                val player = application.container.playbackEngine.player
+                PlaybackStateSnapshotStore.record(
+                    PlaybackStateSnapshot(
+                        isPlaying = player.isPlaying,
+                        hasLoadedMedia = player.mediaItemCount > 0,
+                    ),
+                )
+            }.onFailure { AppLog.w(TAG, "刷新挂件播放快照失败", it) }.isSuccess
         }
 
         private fun dispatchUpdateAll(context: Context) {

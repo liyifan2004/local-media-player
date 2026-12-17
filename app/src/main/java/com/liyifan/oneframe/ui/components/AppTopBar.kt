@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、Icon、MaterialTheme、AppIcons.ArrowBack、runtime.Composable、ui.platform.LocalDensity、semantics（heading、paneTitle）、ui.res.stringResource 与 R.string.components_back、ui.unit.sp；依赖同包 AppFocusIconButton 与 rememberTelevisionDevice；依赖 ui.theme（AppComponentTokens、Spacing、appColors、MotionDuration、MotionEasing）
-[OUTPUT]: 导出 AppTopBar 统一顶栏可组合函数（可选返回按钮、标题与副标题、右侧操作区，底部 1dp 发丝分隔线；标题带 heading 语义、根容器带 paneTitle；TV/非触屏设备隐藏屏幕返回按钮；返回按钮默认内容描述取字符串资源；字体倍率 >1.3 时标题与副标题允许两行并按行高动态扩展 expandedHeight 避免截断）
-[POS]: ui/components 的顶部导航统一组件。首页、设置、导入、目录页共用它，经 appTopSafeInsets 始终避让状态栏、横向系统栏与屏幕开孔（即使系统栏显隐切换或转场期间），过扫描安全边距由 AppNavHost 统一提供；标题切换进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate 曲线；大字体会按标题/副标题行高计算 expandedHeight 并允许 maxLines=2 换行（常规字号保持单行 64dp 高度）；TV/非触屏设备不渲染虚拟返回按钮、把首焦点留给页面主操作；返回按钮统一复用 AppFocusIconButton（AppComponentTokens.IconButtonCornerRadius 焦点环），与其他图标操作保持同一焦点视觉。
+[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、Icon、MaterialTheme、AppIcons.ArrowBack、foundation.focusable、foundation.interaction.MutableInteractionSource、runtime（Composable、remember）、ui.platform.LocalDensity、semantics（heading、paneTitle、semantics）、ui.res.stringResource 与 R.string.components_back、ui.unit.sp；依赖同包 AppFocusIconButton、appFocusRing 与 rememberTelevisionDevice；依赖 ui.theme（AppComponentTokens、Spacing、appColors、MotionDuration、MotionEasing）
+[OUTPUT]: 导出 AppTopBar 统一顶栏可组合函数（可选返回按钮、标题与副标题、右侧操作区，底部 1dp 发丝分隔线；标题带 heading 语义、根容器带 paneTitle；TV/非触屏设备隐藏屏幕返回按钮并把标题区设为可聚焦且合并语义的兜底焦点节点；返回按钮默认内容描述取字符串资源；字体倍率 >1.3 时标题与副标题允许两行并按行高动态扩展 expandedHeight 避免截断）
+[POS]: ui/components 的顶部导航统一组件。首页、设置、导入、目录页共用它，经 appTopSafeInsets 始终避让状态栏、横向系统栏与屏幕开孔（即使系统栏显隐切换或转场期间），过扫描安全边距由 AppNavHost 统一提供；标题切换进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate 曲线；大字体会按标题/副标题行高计算 expandedHeight 并允许 maxLines=2 换行（常规字号保持单行 64dp 高度）；TV/非触屏设备不渲染虚拟返回按钮，标题容器经 appFocusRing + focusable(mergeDescendants) 成为可聚焦兜底节点，确保页面对顶栏焦点组 requestFocus 时即使 actions 为空也不会静默落空；返回按钮统一复用 AppFocusIconButton（AppComponentTokens.IconButtonCornerRadius 焦点环），与其他图标操作保持同一焦点视觉。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -29,7 +32,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
@@ -61,6 +63,18 @@ fun AppTopBar(
     }
     val titleStyle = MaterialTheme.typography.titleLarge
     val subtitleStyle = MaterialTheme.typography.bodySmall
+    val titleInteractionSource = remember { MutableInteractionSource() }
+    val titleFocusModifier = if (televisionDevice) {
+        Modifier
+            .appFocusRing(
+                interactionSource = titleInteractionSource,
+                cornerRadius = AppComponentTokens.ShapeCornerRadiusSmall,
+            )
+            .focusable(interactionSource = titleInteractionSource)
+            .semantics(mergeDescendants = true) { }
+    } else {
+        Modifier
+    }
     val expandedHeight = if (!wrapText) {
         TopAppBarDefaults.TopAppBarExpandedHeight
     } else {
@@ -81,7 +95,7 @@ fun AppTopBar(
             expandedHeight = expandedHeight,
             windowInsets = appTopSafeInsets(),
             title = {
-                Column {
+                Column(modifier = titleFocusModifier) {
                     AnimatedContent(
                         targetState = title,
                         transitionSpec = {
