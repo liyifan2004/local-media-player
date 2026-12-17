@@ -67,5 +67,5 @@ CI（`.github/workflows/android-ci.yml`）会在推送 `main` 与 PR 时运行�
 ## 设计系统与视觉回归
 
 - PR 请按 `.github/pull_request_template.md` 的设计评审清单自查对比度、48dp、描边、等宽数字与字号缩放。
-- 主题或布局改动请运行 `./scripts/theme-audit.sh --compare`，核对八套主题四屏与字号巡检基线；更新基线截图需在 PR 说明。
+- 主题或布局改动请运行 `./scripts/theme-audit.sh --compare`，核对九套主题四屏与字号巡检基线；更新基线截图需在 PR 说明。
 - 业务规则优先沉淀为 `domain/` 纯函数与 JUnit 单测；图标、颜色、动效 token 门禁见 `DesignSystemGateTest` 与 `AccessibilityGateTest`。

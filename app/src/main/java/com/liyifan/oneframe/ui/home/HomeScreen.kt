@@ -251,13 +251,28 @@ private fun HomeScreen(
                     folderCount = state.folders.size,
                 )
                 if (sections.isEmpty()) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(padding),
-                        contentAlignment = Alignment.Center,
                     ) {
-                        EmptyHome(onImportClick = onImportClick)
+                        if (expandedLayout) {
+                            HomeNavigationRail(
+                                onSearchClick = onSearchClick,
+                                onHistoryClick = onHistoryClick,
+                                onFavoritesClick = onFavoritesClick,
+                                onSettingsClick = onSettingsClick,
+                                onImportClick = onImportClick,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            EmptyHome(onImportClick = onImportClick)
+                        }
                     }
                 } else {
                     val homeColumns = ScreenLayoutPolicy.gridColumns(

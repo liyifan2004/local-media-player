@@ -17,6 +17,7 @@
     <string name="widget_continue_watching_description">Shows recently unfinished media and playback progress. Tap to open OneFrame.</string>
     <string name="widget_continue_watching_empty_title">No watch history yet</string>
     <string name="widget_continue_watching_empty_subtitle">Tap to open OneFrame and import media</string>
+    <string name="widget_content_description_format">Continue Watching: %1$s, %2$s</string>
     <string name="tile_playback_label">Playback Control</string>
     <string name="tile_state_play">Play</string>
     <string name="tile_state_pause">Pause</string>
@@ -46,4 +47,5 @@
     <string name="about_license_apache_2_0">Apache-2.0</string>
     <string name="about_license_footer">Full license texts are available in the repository.</string>
     <string name="about_github_repo_label">GitHub Repository</string>
+    <string name="about_open_github_repo">Open GitHub Repository in Browser</string>
 </resources>

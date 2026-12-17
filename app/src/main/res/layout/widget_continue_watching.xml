@@ -29,7 +29,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/widget_continue_watching_empty_title"
-                android:textColor="#FF18181B"
+                android:textColor="@color/widget_title"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -41,14 +41,14 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/widget_continue_watching_empty_subtitle"
-                android:textColor="#FF52525B"
+                android:textColor="@color/widget_subtitle"
                 android:textSize="12sp" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/widget_toggle"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginStart="8dp"
             android:background="@android:color/transparent"
             android:clickable="true"
@@ -71,8 +71,8 @@
         android:maxHeight="4dp"
         android:minHeight="4dp"
         android:progress="0"
-        android:progressBackgroundTint="#FFE4E4E7"
-        android:progressTint="#FFAD3622" />
+        android:progressBackgroundTint="@color/widget_progress_track"
+        android:progressTint="@color/widget_progress" />
 
     <TextView
         android:id="@+id/widget_updated"
@@ -82,6 +82,6 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text=" "
-        android:textColor="#FF71717A"
-        android:textSize="10sp" />
+        android:textColor="@color/widget_updated"
+        android:textSize="12sp" />
 </LinearLayout>

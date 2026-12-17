@@ -63,6 +63,7 @@
     <string name="home_network_media">Play Network Media</string>
     <string name="home_network_dialog_title">Play Network Media</string>
     <string name="home_network_dialog_placeholder">https://example.com/video.mp4</string>
+    <string name="home_network_url_accessibility">Network media URL</string>
     <string name="home_network_dialog_helper">HTTPS direct links only. Nothing is added to your library and playback progress is not saved.</string>
     <string name="home_network_error_empty">Enter a network media link</string>
     <string name="home_network_error_too_long">Link is too long. Maximum 2048 characters.</string>

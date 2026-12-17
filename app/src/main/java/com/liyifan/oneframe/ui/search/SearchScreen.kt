@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -133,7 +135,7 @@ private fun SearchScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
         keyboardController?.show()
     }
     val messageText = when (val message = uiState.message) {
@@ -259,7 +261,7 @@ private fun SearchScreen(
                             onClearFilters = onClearFilters,
                             onClearQuery = {
                                 onClearQuery()
-                                focusRequester.requestFocus()
+                                runCatching { focusRequester.requestFocus() }
                                 keyboardController?.show()
                             },
                         )
@@ -420,6 +422,7 @@ private fun SearchInput(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val fieldDescription = stringResource(R.string.search_input_accessibility)
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -431,7 +434,8 @@ private fun SearchInput(
                 top = Spacing.s8,
                 bottom = Spacing.s8,
             )
-            .focusRequester(focusRequester),
+            .focusRequester(focusRequester)
+            .semantics { contentDescription = fieldDescription },
         placeholder = {
             Text(
                 text = stringResource(R.string.search_input_placeholder),
@@ -452,7 +456,7 @@ private fun SearchInput(
                 IconButton(
                     onClick = {
                         onClearQuery()
-                        focusRequester.requestFocus()
+                        runCatching { focusRequester.requestFocus() }
                         keyboardController?.show()
                     },
                 ) {

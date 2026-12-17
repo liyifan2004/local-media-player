@@ -1,5 +1,5 @@
 project: oneframe-player（一格 OneFrame Player） - Android / Android TV 本地音视频播放器，将系统文件夹按原层级导入媒体库并浏览、播放、续播
-stack: Kotlin 2.0.21 + Jetpack Compose (Material3, BOM 2024.12.01) + Media3 ExoPlayer 1.5.1（含 HLS/DASH 扩展） + Room 2.6.1 (KSP) + SharedPreferences 设置 + 前台播放服务 + WorkManager 2.9.1 自动更新（GitHub Releases） + 八套自建浅深主题（Zinc / 暖纸 / 墨色 / 莓果） + Gradle 8.11.1 + AGP 8.7.3 (compileSdk 35 / minSdk 26)
+stack: Kotlin 2.0.21 + Jetpack Compose (Material3, BOM 2024.12.01) + Media3 ExoPlayer 1.5.1（含 HLS/DASH 扩展） + Room 2.6.1 (KSP) + SharedPreferences 设置 + 前台播放服务 + WorkManager 2.9.1 自动更新（GitHub Releases） + 九套自建浅深主题（Zinc / 暖纸 / 墨色 / 莓果） + Gradle 8.11.1 + AGP 8.7.3 (compileSdk 35 / minSdk 26)
 directory:
   app/: Android 应用模块（build.gradle.kts、schemas/ Room 迁移基线、src/main、src/test、src/androidTest）
   app/src/main/java/com/liyifan/oneframe/: 应用源码根（3 个根文件 + 8 个子包：data/、domain/、playback/、recording/、system/、ui/、update/、widget/）
@@ -25,7 +25,7 @@ build:
 docs:
   README.md: 产品定位、功能清单、技术选型、验证状态与构建说明
   docs/architecture.md: 分层边界、数据流、关键决策与后续演进
-  docs/design-system.md: 设计唯一事实源（YAML 参数头、八套主题色板、字体、间距圆角、组件、页面、交互动效、设计禁忌与速查卡）
+  docs/design-system.md: 设计唯一事实源（YAML 参数头、九套主题色板、字体、间距圆角、组件、页面、交互动效、设计禁忌与速查卡）
   docs/interaction-design.md: 交互设计概念审计（13 类交互概念落地状态、实现位置与后续补充清单）
   docs/feature-ledger.md: 功能账簿（需求来源、实现状态、测试覆盖、待办）
   docs/release.md: 签名密钥、GitHub Releases 版本契约、发布脚本与自动更新机制说明

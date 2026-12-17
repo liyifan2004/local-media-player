@@ -75,7 +75,7 @@ internal fun RenameMediaDialog(
     }
 
     LaunchedEffect(mediaId) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
     }
     val dialogTitle = stringResource(R.string.folder_rename_dialog_title)
     val placeholderText = stringResource(R.string.folder_rename_placeholder)

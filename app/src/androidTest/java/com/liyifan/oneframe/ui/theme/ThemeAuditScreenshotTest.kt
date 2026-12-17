@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、FolderGridContent、FolderUiState、HomeRoute、HomeViewModel、AudioPlayerLayout、TopBarOverlay、PlayerCenterControls、PlayerBottomControls、OneFrameTheme、data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaRepository、ThumbnailStore）、domain（AppThemeId、MediaType、MediaCandidate、PlannedImportFolder、PlannedImportItem）、Room.inMemoryDatabaseBuilder 与 kotlinx.coroutines.runBlocking
-[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页、目录网格页、首页与音频播放器布局，并生成字号线（1.3×/1.5×/2.0× 设置页与 2.0× 目录网格）JPEG 巡检截图到应用外部文件目录 theme-audit/）
-[POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取八套主题设置页截图用于视觉评审与回归对照。
+[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历九套主题渲染设置页、目录网格页、首页与音频播放器布局，并生成字号线（1.3×/1.5×/2.0× 设置页与 2.0× 目录网格）JPEG 巡检截图到应用外部文件目录 theme-audit/）
+[POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取九套主题设置页截图用于视觉评审与回归对照。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -90,7 +90,7 @@ class ThemeAuditScreenshotTest {
             assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
         }
         val captured = outputDir.listFiles { file -> file.extension == "jpg" }.orEmpty().size
-        assertTrue("应生成 8 张主题巡检截图，实际 $captured", captured >= AppThemeId.entries.size)
+        assertTrue("应为全部主题生成巡检截图，实际 $captured", captured >= AppThemeId.entries.size)
     }
     @Test
     fun capture_folder_grid_for_all_eight_themes() {

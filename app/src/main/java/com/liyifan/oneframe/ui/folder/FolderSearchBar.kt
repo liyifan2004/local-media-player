@@ -58,7 +58,7 @@ internal fun FolderSearchInput(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
         keyboardController?.show()
     }
     OutlinedTextField(
@@ -93,7 +93,7 @@ internal fun FolderSearchInput(
                 IconButton(
                     onClick = {
                         onClearQuery()
-                        focusRequester.requestFocus()
+                        runCatching { focusRequester.requestFocus() }
                         keyboardController?.show()
                     },
                 ) {

@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
@@ -108,11 +109,6 @@ internal fun PlayerScreenLayout(
         !ui.isEnded &&
         ui.playbackErrorCategory == null &&
         !isInPip
-    LaunchedEffect(Unit) {
-        if (canRevealControlsByKey) {
-            runCatching { rootFocusRequester.requestFocus() }
-        }
-    }
     LaunchedEffect(canRevealControlsByKey, ui.controlsVisible) {
         if (canRevealControlsByKey && !ui.controlsVisible) {
             runCatching { rootFocusRequester.requestFocus() }
@@ -236,7 +232,7 @@ internal fun PlayerScreenLayout(
                 }
             }
             .focusRequester(rootFocusRequester)
-            .focusable(),
+            .focusable(interactionSource = remember { MutableInteractionSource() }),
     ) {
         if (isVideo) {
             AndroidView(

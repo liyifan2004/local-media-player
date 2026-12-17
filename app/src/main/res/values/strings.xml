@@ -17,6 +17,7 @@
     <string name="widget_continue_watching_description">显示最近未看完的媒体与观看进度，点按打开一格</string>
     <string name="widget_continue_watching_empty_title">还没有观看记录</string>
     <string name="widget_continue_watching_empty_subtitle">点此打开一格导入媒体</string>
+    <string name="widget_content_description_format">继续观看：%1$s，%2$s</string>
     <string name="tile_playback_label">播放控制</string>
     <string name="tile_state_play">继续播放</string>
     <string name="tile_state_pause">暂停播放</string>
@@ -46,4 +47,5 @@
     <string name="about_license_apache_2_0">Apache-2.0</string>
     <string name="about_license_footer">完整许可证文本可在仓库中查看。</string>
     <string name="about_github_repo_label">GitHub 仓库</string>
+    <string name="about_open_github_repo">在浏览器中打开 GitHub 仓库</string>
 </resources>

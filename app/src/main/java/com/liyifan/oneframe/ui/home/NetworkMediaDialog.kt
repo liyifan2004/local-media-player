@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -126,7 +127,7 @@ internal fun NetworkMediaDialog(
     val hasRecent = entries.any { !it.isFavorite }
 
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
     }
 
     AlertDialog(
@@ -143,12 +144,14 @@ internal fun NetworkMediaDialog(
         },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                val fieldDescription = stringResource(R.string.home_network_url_accessibility)
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        .semantics { contentDescription = fieldDescription },
                     singleLine = true,
                     isError = errorMessage != null,
                     placeholder = {

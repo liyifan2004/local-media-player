@@ -2,6 +2,7 @@
 <resources>
     <string name="search_title">Search</string>
     <string name="search_input_placeholder">Search titles or file names</string>
+    <string name="search_input_accessibility">Search media</string>
     <string name="search_clear_query">Clear Search</string>
     <string name="search_idle_title">Search Media Library</string>
     <string name="search_idle_description">Enter keywords from a title or file name to find video and audio in your imported media library.</string>

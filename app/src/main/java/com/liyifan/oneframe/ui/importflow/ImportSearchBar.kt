@@ -48,7 +48,7 @@ internal fun ImportSearchInput(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
         keyboardController?.show()
     }
     OutlinedTextField(
@@ -83,7 +83,7 @@ internal fun ImportSearchInput(
                 IconButton(
                     onClick = {
                         onClearQuery()
-                        focusRequester.requestFocus()
+                        runCatching { focusRequester.requestFocus() }
                         keyboardController?.show()
                     },
                 ) {

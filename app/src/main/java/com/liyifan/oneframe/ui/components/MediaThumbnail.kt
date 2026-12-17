@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -80,7 +81,7 @@ fun MediaThumbnail(
             modifier = Modifier.size(iconSize),
         )
         val imageBitmap = bitmap?.asImageBitmap()
-        val imageAlpha by animateFloatAsState(
+        val imageAlpha = animateFloatAsState(
             targetValue = if (imageBitmap != null) 1f else 0f,
             animationSpec = tween(durationMillis = MotionDuration.Slow),
             label = "media-thumbnail-alpha",
@@ -90,8 +91,9 @@ fun MediaThumbnail(
                 bitmap = imageBitmap,
                 contentDescription = null,
                 contentScale = contentScale,
-                alpha = imageAlpha,
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = imageAlpha.value },
             )
         }
     }

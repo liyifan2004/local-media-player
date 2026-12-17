@@ -63,7 +63,7 @@ omitted: []
 - 禁止高饱和 400 号强调色大面积铺底或一屏出现六处以上。
 - 禁止装饰渐变、渐变文字、玻璃描边；仅媒体图上的黑色可读性遮罩例外。
 - 禁止卡片套卡片与无意义圆角框；禁止胶囊标签滥用。
-- 禁止裸色值；禁止混用图标风格（功能图标统一 Material Rounded，品牌标记只用选定方案一套）。
+- 禁止裸色值；禁止混用图标风格（功能图标统一 Lucide 描边图标，经 `AppIcons` 与 `AppIconSize` 引用；品牌标记只用选定方案一套）。
 - 禁止用 emoji 充当图标；禁止颜色成为唯一状态编码。
 - 禁止去掉可见按压反馈、焦点态或减少动画降级。
 
@@ -71,7 +71,7 @@ omitted: []
 
 | 层级 | 载体 | 职责 |
 |---|---|---|
-| Primitive | `ui/theme/Color.kt` 中八套调色板原始色值 | 墨/纸色阶原始色，禁止界面直接引用 |
+| Primitive | `ui/theme/Color.kt` 中九套调色板原始色值 | 墨/纸色阶原始色，禁止界面直接引用 |
 | Semantic | `AppColors`（background/surface/outline/accent/warning/error/text…）与 `Spacing`/`AppSpacing`/`AppTypography`/`AppShapes` | 表达角色与层级，界面唯一可引用的主题语义 |
 | Component | `ComponentTokens`、`AppIconSize`、`MotionDuration/MotionEasing/MotionSpring`、`ControlColors`、`MediaOverlayTokens` | 组件级高度/圆角/图标尺寸/动效/开关配色 |
 
@@ -80,7 +80,7 @@ omitted: []
 
 ## 2. 色彩系统（`ui/theme/Color.kt`）
 
-八套主题 = 一套完整自建中性色阶（浅色或深色） + 一个强调色。全部主题不含蓝色系；浅色主题走 `lightColorScheme`，深色主题走 `darkColorScheme`。
+九套主题 = 一套完整自建中性色阶（浅色或深色） + 一个强调色。全部主题不含蓝色系；浅色主题走 `lightColorScheme`，深色主题走 `darkColorScheme`。
 
 | 主题 | 明暗 | 背景 | 表面 | 抬升表面 | 强调色 | 定位 |
 |---|---|---|---|---|---|---|
@@ -92,6 +92,7 @@ omitted: []
 | 月白竹青 | 浅色 | `#F1F2EC` | `#F9FAF5` | `#E8EBE2` | `#2F6B53` | 月白底 + 深竹青 |
 | 藕粉梅子 | 浅色 | `#F6F1F2` | `#FCF9FA` | `#EEE6E8` | `#8E3B5B` | 灰粉纸底 + 梅子紫红 |
 | 夜莓酒红 | 深色 | `#120E10` | `#1B1518` | `#261D21` | `#E08A9C` | 近黑紫底 + 莓果玫瑰 |
+| 纯黑 OLED | 深色 | `#000000` | `#0A0A0B` | `#151517` | `#FAFAFA` | 纯黑底 + 高对比浅色强调 · 夜间省电 |
 
 ### 2.1 语义 Token
 
@@ -102,7 +103,8 @@ omitted: []
 | `surface` | 卡片、列表容器、底部弹层基底 |
 | `surfaceElevated` | 次级控件底、输入区、弹层内未选项、图标容器 |
 | `surfaceHigh` | 轨道底、开关关闭轨道、强按压层 |
-| `outline` | 次按钮、系统控件与复选框描边 |
+| `outline` | 低对比装饰轮廓（不可用于交互控件描边） |
+| `controlBorder` | 交互控件描边（次按钮、输入框、开关与拖拽条，对表面 ≥3:1） |
 | `borderSubtle` | 卡片、顶栏底部分隔线、缩略图与列表分隔线的 1dp 发丝描边 |
 | `accent` | 主操作、选中态、进度、激活图标、主题选中边框 |
 | `onAccent` | 强调色上的文字/图标 |
@@ -220,7 +222,7 @@ omitted: []
 
 ### 6.1 首页
 - `AppTopBar("媒体库")`：右侧设置（`textSecondary`）与导入 `+`（`accent`）。
-- **继续观看 Hero**：`shapes.large`，竖屏 216dp / 横屏 176dp；缩略图满铺 + 中性黑四段遮罩；顶部 `accent` 圆点 + 「继续观看/接下来观看」+「已看 N%」；底部标题、进度、`AppPrimaryButton` 与深色半透明「下一个」。
+- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp；缩略图满铺 + 中性黑四段遮罩；顶部 `accent` 圆点 + 「继续观看/接下来观看」+「已看 N%」；底部标题、进度、`AppPrimaryButton` 与深色半透明「下一个」。
 - **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动。
 - **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium` + 1dp `borderSubtle` 描边，上部封面拼图（最多 4 格），右上 48dp 更多按钮打开 `DropdownMenu`「从媒体库移除」；下部文件夹名、位置说明、分类计数。
 - **空状态**：`EmptyState` +「导入文件夹」主按钮，居中于内容区。
@@ -240,7 +242,7 @@ omitted: []
 ### 6.4 设置页
 - 顶栏仅标题「设置」。
 - 分组：外观 → 播放与手势 → 屏幕与后台 → 软件更新，使用 `SectionHeader`，分组间距 24dp。
-- **主题选择**：2 列 × 4 行共 8 张主题卡；卡片内 68dp 真实配色迷你预览（含 `borderSubtle` 描边）；标题右侧标注「浅色/深色」；`Role.RadioButton` 语义；选中 `accent` 2dp 描边，未选 `borderSubtle` 1dp 描边。
+- **主题选择**：按浅色/深色两段分组展示九套主题卡，按宽度自适应 2 列（宽屏 4 列）；卡片内 48dp 紧凑配色迷你预览（含 `borderSubtle` 描边）；标题右侧标注「浅色/深色」；`Role.RadioButton` 语义；选中 `accent` 2dp 描边，未选 `borderSubtle` 1dp 描边。
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
 - 开关卡片整行 `toggleable(role = Role.Switch)`；分隔线用 `borderSubtle`。
@@ -308,7 +310,7 @@ omitted: []
 - [ ] 浅色与深色主题分别检查：状态栏/导航栏图标明暗、卡片描边、弹层、输入与选中态对比度。
 - [ ] 触控目标 ≥48dp（芯片 ≥44dp），相邻热区 ≥8dp；屏幕阅读器标签与选中语义完整。
 - [ ] 动态字号：设置页、隐藏管理页在 1.5×/2.0× 字号可见，首页/目录/播放器 2.0× 端到端冒烟通过；提交前补充 320dp 小屏 + 横屏 + 最大字号排版压力检查与固定高度卡片截断检查。
-- [ ] 主题巡检：八套主题设置页、目录网格页、首页与音频播放器布局基线截图共 32 张已归档在 `docs/design-assets/theme-screens/`（`./scripts/theme-audit.sh` 重新生成）；`./scripts/theme-audit.sh --compare` 已提供 ImageMagick RMSE 自动像素对比（默认阈值 0.03）；字号巡检已归档设置页 1.3×/1.5×/2.0× 与目录网格/首页/播放器 2.0× 基线。
+- [ ] 主题巡检：九套主题设置页、目录网格页、首页与音频播放器布局基线截图共 36 张已归档在 `docs/design-assets/theme-screens/`（`./scripts/theme-audit.sh` 重新生成）；`./scripts/theme-audit.sh --compare` 已提供 ImageMagick RMSE 自动像素对比（默认阈值 0.03）；字号巡检已归档设置页 1.3×/1.5×/2.0× 与目录网格/首页/播放器 2.0× 基线。
 - [ ] 非文本对比与图标对比：开关、控件边框、功能图标、焦点环在各主题下 ≥3:1；媒体遮罩强调色对黑底 ≥4.5:1。
 - [ ] 交互规则（磁吸、触觉、乐观更新、延迟加载、滚动恢复）由单元测试或模拟器实测验证。
 
@@ -331,7 +333,7 @@ omitted: []
 
 ### 9.5 空态与中文小字号
 
-- **空态素材体系**：统一采用 Material Rounded 图标 + 56dp 圆角容器（`EmptyState`），错误态使用 error 色容器/图标、警告态使用 warning 色、空态使用 accent 色；不使用额外插画色板，保持八套主题一致。
+- **空态素材体系**：统一采用 Lucide 图标（`AppIcons`，经 `AppIconSize` 着色）+ 56dp 圆角容器（`EmptyState`），错误态使用 error 色容器/图标、警告态使用 warning 色、空态使用 accent 色；不使用额外插画色板，保持九套主题一致。
 - **中文小字号字重**：SemiBold 仅用于 14sp 及以上的 `titleSmall` / `labelLarge` 等；12sp 及以下标签使用 Medium（`labelMedium` / `labelSmall`），避免低字号中文笔画粘连。
 - **多窗口最小宽度**：320dp 宽度归类 COMPACT，网格保持最小两列、主题网格两列、内容不强制限宽，由 `ScreenLayoutPolicy.widthClass` 统一判定。
 
@@ -349,7 +351,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
-| 2.0 | draft | 八套无蓝主题、4dp 间距、圆角与组件规范初版 |
+| 2.0 | draft | 九套无蓝主题、4dp 间距、圆角与组件规范初版 |
 | 2.3 | verified | 三款可切换桌面图标（浅色原版/深色反色/黑框白芯含实心黑色播放三角）；文档台账同步至 v0.8.7 |
 | 2.2 | verified | 建立 AppLayout/AppList/AppCard/AppSettingsLayout/AppPlayerLayout 页面语义 token 与门禁；新增路由分层转场、设置二级页转场、播放器路由过渡与横竖屏旋转反馈；缩略图时间轴预加载与磁盘/内存缓存；首页文件夹分组/合并/展开与移除重导入继承账本；自动更新冷启动检查/自动下载/安装请求 |
 | 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明与 §9.5 空态/小字号/多窗口说明与 §9.6 技术选型评估记录 |

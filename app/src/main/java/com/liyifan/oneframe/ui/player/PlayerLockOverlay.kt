@@ -137,7 +137,7 @@ internal fun BoxScope.PlayerLockOverlay(
                 }
             }
             .focusRequester(overlayFocusRequester)
-            .focusable()
+            .focusable(interactionSource = remember { MutableInteractionSource() })
             .pointerInput(locked) {
                 detectTapGestures(onTap = { onTapLockedScreen() })
             },

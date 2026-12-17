@@ -68,6 +68,7 @@ import com.liyifan.oneframe.domain.PlayerControlMath
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.CancellationException
@@ -118,7 +119,7 @@ fun PlayerSeekBar(
 ) {
     val accent = appColors.overlayAccent(darkBackground)
     val trackColor = if (darkBackground) Color.White.copy(alpha = 0.20f) else appColors.surfaceHigh
-    val bufferedColor = if (darkBackground) Color.White.copy(alpha = 0.36f) else appColors.outline
+    val bufferedColor = if (darkBackground) Color.White.copy(alpha = 0.36f) else appColors.controlBorder
     val thumbColor = if (darkBackground) Color.White else appColors.accent
     val fraction = if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)

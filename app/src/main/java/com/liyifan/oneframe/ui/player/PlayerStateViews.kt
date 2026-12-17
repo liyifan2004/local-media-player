@@ -8,8 +8,7 @@
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
@@ -34,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -62,18 +62,14 @@ fun EndedOverlay(
     val primaryButtonFocus = remember { FocusRequester() }
     val paneTitleText = stringResource(R.string.player_playback_ended)
     LaunchedEffect(Unit) {
-        primaryButtonFocus.requestFocus()
+        runCatching { primaryButtonFocus.requestFocus() }
     }
     Box(
         modifier = modifier
             .fillMaxSize()
             .semantics { paneTitle = paneTitleText }
             .background(Color.Black.copy(alpha = 0.7f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            )
+            .pointerInput(Unit) { detectTapGestures(onTap = {}) }
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = Spacing.s32),
         contentAlignment = Alignment.Center,
@@ -148,18 +144,14 @@ fun ErrorOverlay(
     val primaryButtonFocus = remember { FocusRequester() }
     val problemTitle = stringResource(R.string.player_playback_problem)
     LaunchedEffect(Unit) {
-        primaryButtonFocus.requestFocus()
+        runCatching { primaryButtonFocus.requestFocus() }
     }
     Box(
         modifier = modifier
             .fillMaxSize()
             .semantics { paneTitle = problemTitle }
             .background(Color.Black.copy(alpha = 0.84f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            )
+            .pointerInput(Unit) { detectTapGestures(onTap = {}) }
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = Spacing.s32, vertical = Spacing.s24),
         contentAlignment = Alignment.Center,

@@ -58,6 +58,7 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -228,6 +229,12 @@ private fun AboutScreen(onBack: () -> Unit) {
                             color = appColors.textSecondary,
                         )
                     }
+                    Spacer(Modifier.height(Spacing.s12))
+                    val uriHandler = LocalUriHandler.current
+                    AppSecondaryButton(
+                        text = stringResource(R.string.about_open_github_repo),
+                        onClick = { uriHandler.openUri(REPOSITORY_URL) },
+                    )
                 }
             }
         }

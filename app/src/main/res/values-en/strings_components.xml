@@ -17,4 +17,6 @@
 
     <string name="components_show_details">Show details</string>
     <string name="components_hide_details">Hide details</string>
+    <string name="components_show_details_format">Show details: %1$s</string>
+    <string name="components_hide_details_format">Hide details: %1$s</string>
 </resources>

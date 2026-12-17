@@ -63,6 +63,7 @@
     <string name="home_network_media">播放网络媒体</string>
     <string name="home_network_dialog_title">播放网络媒体</string>
     <string name="home_network_dialog_placeholder">https://example.com/video.mp4</string>
+    <string name="home_network_url_accessibility">网络媒体链接</string>
     <string name="home_network_dialog_helper">仅支持 HTTPS 媒体直链；不写入媒体库，也不记录播放进度。</string>
     <string name="home_network_error_empty">请输入网络媒体链接</string>
     <string name="home_network_error_too_long">链接过长，最多 2048 个字符</string>

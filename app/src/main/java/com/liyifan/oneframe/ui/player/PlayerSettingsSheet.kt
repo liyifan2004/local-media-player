@@ -51,6 +51,7 @@ import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -256,7 +257,7 @@ fun PlayerSettingsSheetContent(
                 val toggleLabel = stringResource(R.string.player_settings_media_info_toggle)
                 AppFocusIconButton(
                     onClick = { infoExpanded = !infoExpanded },
-                    modifier = Modifier.size(AppIconSize.s36),
+                    modifier = Modifier.size(AppComponentTokens.IconButtonSize),
                     tooltip = toggleLabel,
                 ) {
                     Icon(

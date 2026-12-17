@@ -525,7 +525,8 @@ internal fun SettingsCard(
 internal fun SettingLabel(title: String, subtitle: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val toggleLabel = stringResource(
-        if (expanded) R.string.components_hide_details else R.string.components_show_details,
+        if (expanded) R.string.components_hide_details_format else R.string.components_show_details_format,
+        title,
     )
     Column {
         Row(
@@ -540,8 +541,8 @@ internal fun SettingLabel(title: String, subtitle: String) {
             )
             AppFocusIconButton(
                 onClick = { expanded = !expanded },
-                modifier = Modifier.size(AppIconSize.s36),
-                focusCornerRadius = 18.dp,
+                modifier = Modifier.size(AppComponentTokens.IconButtonSize),
+                focusCornerRadius = 24.dp,
                 tooltip = toggleLabel,
             ) {
                 Icon(
@@ -791,23 +792,23 @@ internal fun SwitchRow(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val toggleLabel = stringResource(
-        if (expanded) R.string.components_hide_details else R.string.components_show_details,
+        if (expanded) R.string.components_hide_details_format else R.string.components_show_details_format,
+        title,
     )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = AppSettingsLayout.entryRowMinHeight)
-            .padding(vertical = Spacing.s4),
+            .padding(vertical = Spacing.s4)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .toggleable(
-                    value = checked,
-                    role = Role.Switch,
-                    onValueChange = onCheckedChange,
-                ),
+            modifier = Modifier.weight(1f),
         ) {
             Text(
                 text = title,
@@ -835,8 +836,8 @@ internal fun SwitchRow(
         }
         AppFocusIconButton(
             onClick = { expanded = !expanded },
-            modifier = Modifier.size(AppIconSize.s36),
-            focusCornerRadius = 18.dp,
+            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
+            focusCornerRadius = 24.dp,
             tooltip = toggleLabel,
         ) {
             Icon(
@@ -849,7 +850,7 @@ internal fun SwitchRow(
         Spacer(Modifier.width(Spacing.s4))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = appSwitchColors(),
         )
     }

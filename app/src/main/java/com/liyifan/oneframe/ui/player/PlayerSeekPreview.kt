@@ -19,7 +19,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.liyifan.oneframe.domain.SeekPreviewPolicy
@@ -32,6 +34,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,18 +62,21 @@ internal fun rememberSeekFramePreview(
         }
     }
     var preview by remember(loader) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(loader, positionMs, active) {
+    val latestPositionMs by rememberUpdatedState(positionMs)
+    LaunchedEffect(loader, active) {
         if (!active || loader == null) {
             preview = null
             return@LaunchedEffect
         }
-        loader.nearestCached(positionMs)?.let { cached ->
-            preview = cached.asImageBitmap()
-        }
-        delay(SEEK_PREVIEW_DEBOUNCE_MS)
-        val bitmap = loader.load(positionMs)
-        if (bitmap != null) {
-            preview = bitmap.asImageBitmap()
+        snapshotFlow { latestPositionMs }.collectLatest { targetPositionMs ->
+            loader.nearestCached(targetPositionMs)?.let { cached ->
+                preview = cached.asImageBitmap()
+            }
+            delay(SEEK_PREVIEW_DEBOUNCE_MS)
+            val bitmap = loader.load(targetPositionMs)
+            if (bitmap != null) {
+                preview = bitmap.asImageBitmap()
+            }
         }
     }
     return if (active) preview else null

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Snackbar、SnackbarHost、SnackbarHostState、MaterialTheme）、runtime Composable、ui.Modifier、ui.theme（appColors）
 [OUTPUT]: 导出 AppSnackbarHost 可组合函数（主题化 SnackbarHost）
-[POS]: ui/components 的轻提示容器。所有页面 Snackbar 统一使用 surfaceElevated 容器、textPrimary 文本、accent 操作色与 small 圆角，保持八套主题一致。
+[POS]: ui/components 的轻提示容器。所有页面 Snackbar 统一使用 surfaceElevated 容器、textPrimary 文本、accent 操作色与 small 圆角，保持九套主题一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

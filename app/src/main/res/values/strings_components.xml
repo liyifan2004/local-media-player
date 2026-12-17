@@ -17,4 +17,6 @@
 
     <string name="components_show_details">查看说明</string>
     <string name="components_hide_details">收起说明</string>
+    <string name="components_show_details_format">查看说明：%1$s</string>
+    <string name="components_hide_details_format">收起说明：%1$s</string>
 </resources>

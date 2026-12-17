@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（DropdownMenu、MaterialTheme）、runtime Composable、ui.Modifier、ui.theme.appColors
 [OUTPUT]: 导出 AppDropdownMenu 可组合函数（主题化下拉菜单容器）
-[POS]: ui/components 的下拉菜单容器。统一 surfaceElevated 容器、medium 圆角与低阴影，各页面菜单复用保持八套主题一致。
+[POS]: ui/components 的下拉菜单容器。统一 surfaceElevated 容器、medium 圆角与低阴影，各页面菜单复用保持九套主题一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

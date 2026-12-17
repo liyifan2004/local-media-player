@@ -97,7 +97,7 @@ internal fun FolderTagDialog(
         sheetState = sheetState,
         containerColor = appColors.surface,
         shape = MaterialTheme.shapes.extraLarge,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.outline) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.controlBorder) },
         contentWindowInsets = { appSheetWindowInsets() },
     ) {
         Column(

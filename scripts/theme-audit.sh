@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 生成八套主题四屏巡检截图到 build/theme-audit/；传入 --compare 时与 docs/design-assets/theme-screens 基线做像素差异对比。
+# 生成九套主题四屏巡检截图到 build/theme-audit/；传入 --compare 时与 docs/design-assets/theme-screens 基线做像素差异对比。
 # 依赖：已连接模拟器/设备；对比模式额外需要 ImageMagick 的 magick 或 compare 命令。
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -289,9 +289,11 @@ fun AppColors.toColorScheme(): ColorScheme {
         surfaceVariant = surfaceElevated,
         onSurfaceVariant = textSecondary,
         surfaceTint = surface,
-        inverseSurface = surfaceElevated,
-        inverseOnSurface = textPrimary,
-        inversePrimary = accent,
+        inverseSurface = textPrimary,
+        inverseOnSurface = background,
+        inversePrimary = onAccent,
+        surfaceDim = if (isLight) surfaceElevated else background,
+        surfaceBright = if (isLight) surface else surfaceHigh,
         surfaceContainerLowest = background,
         surfaceContainerLow = surface,
         surfaceContainer = surface,
@@ -301,6 +303,8 @@ fun AppColors.toColorScheme(): ColorScheme {
         outlineVariant = borderSubtle,
         error = error,
         onError = if (isLight) onAccent else background,
+        errorContainer = surfaceHigh,
+        onErrorContainer = textPrimary,
         scrim = Color.Black,
     )
 }

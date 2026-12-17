@@ -181,7 +181,7 @@ internal fun RenameFolderDialog(
     }
 
     LaunchedEffect(summary.folder.id) {
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
     }
 
     AlertDialog(
