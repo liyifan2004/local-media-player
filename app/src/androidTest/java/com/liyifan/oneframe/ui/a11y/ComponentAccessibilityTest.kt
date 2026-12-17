@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、SemanticsMatcher、isHeading、assertHeightIsAtLeast、assertWidthIsAtLeast、assertHasClickAction、assertIsSelected、performClick）、androidx.compose.ui.semantics（Role、SemanticsProperties、ProgressBarRangeInfo、selectableGroup）、material3.Text、OneFrameTheme 与 ui.components 公共组件
-[OUTPUT]: 导出 ComponentAccessibilityTest（主/次按钮角色与 48dp 高度、ChoiceChip 单选角色/选中态/48dp 宽高与 role=Button 变体、FilterToggleChip Switch 角色/48dp 宽高与切换、TagFilterChip Button 角色/48dp 宽高、AppTopBar 标题 heading 与 paneTitle/返回按钮 48dp、AppOutlinedTextField 错误语义、PlaybackProgressBar 进度语义、AppAlertDialog 标题与按钮可见 10 个仪器测试）
-[POS]: androidTest 的无障碍语义断言套件。直接挂载通用组件，锁定可访问角色、标题语义、最小触摸高度、错误关联与进度播报，防止组件回归无形状可访问信息。
+[INPUT]: 依赖 Compose UI Test（createComposeRule、SemanticsMatcher、isHeading、assertHeightIsAtLeast、assertWidthIsAtLeast、assertHasClickAction、assertIsSelected、performClick）、androidx.compose.ui.semantics（Role、SemanticsProperties、ProgressBarRangeInfo、LiveRegionMode、liveRegion、selectableGroup、semantics、getOrNull）、material3.Text、OneFrameTheme、ui.theme.AppIcons 与 ui.components 公共组件
+[OUTPUT]: 导出 ComponentAccessibilityTest（主/次按钮角色与 48dp 高度、ChoiceChip 单选角色/选中态/48dp 宽高与 role=Button 变体、FilterToggleChip Switch 角色/48dp 宽高与切换、TagFilterChip Button 角色/48dp 宽高、AppTopBar 标题 heading 与 paneTitle/返回按钮 48dp、AppOutlinedTextField 错误语义、PlaybackProgressBar 进度语义、AppAlertDialog 标题与按钮可见、EmptyState 标题说明合并 polite liveRegion 且操作按钮独立、调用方额外设置 liveRegion 时仍只有单一含文本播报节点 12 个仪器测试）
+[POS]: androidTest 的无障碍语义断言套件。直接挂载通用组件，锁定可访问角色、标题语义、最小触摸高度、错误关联、进度播报与空态单次播报，防止组件回归无形状可访问信息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,9 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -41,9 +45,11 @@ import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.FilterToggleChip
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.components.TagFilterChip
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -271,5 +277,61 @@ class ComponentAccessibilityTest {
         chip.assertIsDisplayed()
         chip.performClick()
         chip.assertIsSelected()
+    }
+
+    @Test
+    fun empty_state_announces_merged_text_and_keeps_action_separate() {
+        var actionClicks = 0
+        composeRule.setContent {
+            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+                EmptyState(
+                    icon = AppIcons.FolderOpen,
+                    title = "还没有媒体",
+                    description = "导入文件夹后即可在这里浏览",
+                    action = {
+                        AppPrimaryButton(text = "导入文件夹", onClick = { actionClicks++ })
+                    },
+                )
+            }
+        }
+        composeRule.onAllNodes(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+        ).assertCountEquals(1)
+        composeRule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+                .and(
+                    SemanticsMatcher("空态朗读节点合并标题与说明") { node ->
+                        val texts = node.config.getOrNull(SemanticsProperties.Text)
+                            .orEmpty()
+                            .map { it.text }
+                        texts.containsAll(listOf("还没有媒体", "导入文件夹后即可在这里浏览"))
+                    },
+                ),
+        ).assertExists()
+        composeRule.onNodeWithText("导入文件夹")
+            .assertIsDisplayed()
+            .assertHasClickAction()
+            .performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, actionClicks)
+        }
+    }
+
+    @Test
+    fun empty_state_keeps_single_text_live_region_when_caller_sets_live_region() {
+        composeRule.setContent {
+            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+                EmptyState(
+                    icon = AppIcons.FolderOpen,
+                    title = "没有结果",
+                    description = "换个关键词试试",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
+        composeRule.onAllNodes(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+                .and(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)),
+        ).assertCountEquals(1)
     }
 }

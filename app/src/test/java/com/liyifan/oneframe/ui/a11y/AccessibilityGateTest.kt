@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源码
-[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或非空 semantics 描述（空串/空白/字符串内括号/注释不再放行），界面不再引用 Material 图标库，统一使用 Lucide AppIcons，页面禁止裸 Material3 IconButton/TextButton/Surface(onClick) 绕过焦点环，对话框必须使用 AppAlertDialog）
-[POS]: test/ui/a11y 的无障碍源码门禁。经 KotlinSourceScanner 词法解析调用块，守护 TalkBack 语义：图标必须显式声明装饰(null)或语义描述，纯图标按钮必须有可访问名称。
+[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或非空 semantics 描述（空串/空白/字符串内括号/注释不再放行），界面不再引用 Material 图标库，统一使用 Lucide AppIcons，页面禁止裸 Material3 IconButton/TextButton/Surface(onClick) 绕过焦点环，对话框必须使用 AppAlertDialog，ui/components 的 polite/assertive liveRegion 语义块必须合并子节点或自带文本/描述/状态，EmptyState 标题说明合并为单一 polite liveRegion）
+[POS]: test/ui/a11y 的无障碍源码门禁。经 KotlinSourceScanner 词法解析调用块，守护 TalkBack 语义：图标必须显式声明装饰(null)或语义描述，纯图标按钮必须有可访问名称，组件播报节点必须有可朗读内容。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -170,6 +170,51 @@ class AccessibilityGateTest {
         assertTrue(
             "对话框必须复用 AppAlertDialog：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun component_live_region_nodes_expose_text_or_merge_descendants() {
+        val liveRegionPattern = Regex("""\bliveRegion\s*=\s*LiveRegionMode\.(?:Polite|Assertive)\b""")
+        val textOrMergePattern = Regex(
+            """\bmergeDescendants\s*=\s*true\b|\bcontentDescription\s*=|\bstateDescription\s*=|\btext\s*=""",
+        )
+        val semanticCallNames = listOf("semantics", "clearAndSetSemantics")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (!path.startsWith("ui/components/")) return@flatMap emptyList()
+            val content = file.readText(Charsets.UTF_8)
+            semanticCallNames.flatMap { callName ->
+                val blocks = KotlinSourceScanner.callBlocks(content, callName) +
+                    KotlinSourceScanner.trailingLambdaBlocks(content, callName)
+                blocks.mapNotNull { block ->
+                    val masked = KotlinSourceScanner.maskNonCode(block.text)
+                    if (!liveRegionPattern.containsMatchIn(masked)) return@mapNotNull null
+                    if (textOrMergePattern.containsMatchIn(masked)) {
+                        null
+                    } else {
+                        "$path:${KotlinSourceScanner.lineOf(content, block.start)}: liveRegion 语义节点缺少文本、描述/状态或 mergeDescendants"
+                    }
+                }
+            }
+        }
+        assertTrue(
+            "组件 liveRegion 节点必须能朗读到文本（合并子节点或自带文本/描述/状态）：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun empty_state_merges_title_and_description_into_polite_live_region() {
+        val file = kotlinSources().first { relativePath(it) == "ui/components/EmptyState.kt" }
+        val code = KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+        assertTrue(
+            "EmptyState 标题与说明必须合并为单一 mergeDescendants 语义节点",
+            code.contains("mergeDescendants = true"),
+        )
+        assertTrue(
+            "EmptyState 标题与说明语义节点必须声明 polite liveRegion",
+            code.contains("liveRegion = LiveRegionMode.Polite"),
         )
     }
 

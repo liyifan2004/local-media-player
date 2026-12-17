@@ -9,6 +9,6 @@ members:
   WatchStatusBadgeVisibilityTest.kt: WatchStatusBadge 可见性纯规则测试（未看返回 null 隐藏、观看中与片尾阈值已看完返回状态、零进度有播放时间按已看完判定）
   MediaBadgesTest.kt: 续播进度条叠加轨纯规则测试（透明与同色 ProgressTrack 叠加轨不绘制避免双重轨道、异色叠加轨绘制）
   AppDropdownMenuFocusGateTest.kt: 菜单与导航焦点环源码门禁（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 豁免）、AppDropdownMenuItem 必须有 AppFocusIndication 与 Role.Button、AppDropdownMenu 展开时 TV/键盘聚焦首项并保留关闭归还、首页 NavigationRail/NavigationBar 导航项必须使用 appFocusRing 与共享 interactionSource，4 个用例）
-  ChipFocusGateTest.kt: 芯片与焦点环源码门禁（appFocusRingForShape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 形状焦点环与 48dp 宽高、TagFilterChip Button 角色与焦点归还、页面筛选控件复用共享芯片且禁止重定义同名芯片）
+  ChipFocusGateTest.kt: 芯片与焦点环源码门禁（appFocusRingForShape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 形状焦点环与 48dp 宽高、TagFilterChip Button 角色与焦点归还、页面筛选控件复用共享芯片且禁止重定义同名芯片、ui/components 的 11/12sp labelSmall/labelMedium 文本不覆盖字重）
   WatchStatusTerminologyTest.kt: 观看状态术语资源门禁（WATCHED 统一已播完/Finished、IN_PROGRESS 统一播放中/N% played，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

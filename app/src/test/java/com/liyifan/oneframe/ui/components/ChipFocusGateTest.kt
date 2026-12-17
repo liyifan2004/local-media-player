@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 ChipFocusGateTest（appFocusRingForShape 按 Shape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 保留形状焦点环与 48dp 触达、TagFilterChip 保留 ChoiceChip 触达与焦点归还、筛选页迁移文件复用共享芯片且页面不重定义同名芯片 5 个用例）
-[POS]: test/ui/components 的芯片与焦点环源码门禁。锁定页面迁移后的共享芯片焦点环、48dp 热区与焦点归还路径，防止回退为无焦点环或无触达保证的私有实现。
+[OUTPUT]: 导出 ChipFocusGateTest（appFocusRingForShape 按 Shape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 保留形状焦点环与 48dp 触达、TagFilterChip 保留 ChoiceChip 触达与焦点归还、筛选页迁移文件复用共享芯片且页面不重定义同名芯片、ui/components 的 11/12sp labelSmall/labelMedium 文本不覆盖字重，共 6 个用例）
+[POS]: test/ui/components 的芯片与焦点环源码门禁。锁定页面迁移后的共享芯片焦点环、48dp 热区、焦点归还路径与小字号字重规则，防止回退为无焦点环或无触达保证的私有实现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -62,6 +62,29 @@ class ChipFocusGateTest {
             "ChoiceChip 必须保留 48dp 最小宽高触控热区",
             code.contains("widthIn(min = AppComponentTokens.ChipMinWidth)") &&
                 code.contains("heightIn(min = AppComponentTokens.ChipMinHeight)"),
+        )
+    }
+
+    @Test
+    fun small_label_text_in_components_keeps_default_weight() {
+        val smallLabel = Regex("""\btypography\.label(?:Small|Medium)\b""")
+        val weightOverride = Regex("""\bFontWeight\s*\.\s*(?:SemiBold|Bold|ExtraBold|Black|Light|Thin|ExtraLight)\b""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (!path.startsWith("ui/components/")) return@flatMap emptyList()
+            val content = file.readText(Charsets.UTF_8)
+            KotlinSourceScanner.callBlocks(content, "Text").mapNotNull { block ->
+                val masked = KotlinSourceScanner.maskNonCode(block.text)
+                if (smallLabel.containsMatchIn(masked) && weightOverride.containsMatchIn(masked)) {
+                    "$path:${KotlinSourceScanner.lineOf(content, block.start)}: 11/12sp 小标签不得覆盖为 SemiBold 等字重（§9.5）"
+                } else {
+                    null
+                }
+            }
+        }
+        assertTrue(
+            "12sp 及以下标签必须保持 labelSmall/labelMedium 默认 Medium 字重：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
         )
     }
 
