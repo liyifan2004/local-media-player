@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、fillMaxWidth、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Surface、Text）、runtime（Composable、key、remember）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（appTopSafeInsets、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme（Spacing、appColors、MotionDuration）、R.string.player_incognito_badge、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、isExternalMediaId
-[OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier、downFocusRequester、onSettingsClick 与 settingsTriggerModifier）与 PlayerHudOverlay（带 revision 以重建 liveRegion 语义节点）可组合函数（BoxScope 扩展）
-[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；顶栏按 controlsVisible 与 hasPlaybackError 对音视频统一淡入淡出，锁定/PiP 隐藏；无痕播放开启时在顶栏外常驻可点「无痕播放中」徽标（控制层隐藏时仍可见），点按弹出确认对话框确认后经 actions.disableIncognito 关闭无痕；HUD 以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion。
+[INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、fillMaxWidth、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Surface、Text）、runtime（Composable、key、remember）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（appTopSafeInsets、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme（Spacing、appColors、MotionDuration）、ui.semantics.stateDescription、R.string.player_incognito_badge、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、isExternalMediaId
+[OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier、downFocusRequester、onSettingsClick 与 settingsTriggerModifier）与 PlayerHudOverlay（直接读取 PlayerScreenState 的 hud/hudVisible/hudRevision，仅在子组合内重组）可组合函数（BoxScope 扩展）
+[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；顶栏按 controlsVisible 与 hasPlaybackError 对音视频统一淡入淡出，锁定/PiP 隐藏；无痕播放开启时在顶栏外常驻可点「无痕播放中」徽标（控制层隐藏时仍可见），点按弹出确认对话框确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,7 +37,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import com.liyifan.oneframe.R
@@ -127,7 +127,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
                     top = Spacing.s56 + tvOverscanVertical,
                 )
                 .heightIn(min = AppComponentTokens.TouchTarget)
-                .semantics { contentDescription = "$badgeText, $disableLabel" },
+                .semantics { stateDescription = disableLabel },
             shape = MaterialTheme.shapes.extraSmall,
             color = if (isVideo) {
                 Color.Black.copy(alpha = 0.68f)
@@ -199,10 +199,11 @@ internal fun BoxScope.PlayerTopBarOverlay(
 
 @Composable
 internal fun BoxScope.PlayerHudOverlay(
-    hud: PlayerHud?,
-    visible: Boolean,
-    revision: Int = 0,
+    ui: PlayerScreenState,
+    isInPip: Boolean,
 ) {
+    val hud = ui.hud
+    val visible = !isInPip && ui.hudVisible && hud != null
     AnimatedVisibility(
         visible = visible,
         modifier = Modifier
@@ -216,7 +217,7 @@ internal fun BoxScope.PlayerHudOverlay(
             contentAlignment = Alignment.Center,
         ) {
             hud?.let { currentHud ->
-                key(revision) {
+                key(ui.hudRevision) {
                     PlayerHudPill(
                         hud = currentHud,
                         modifier = Modifier.offset(y = (-Spacing.s112)),

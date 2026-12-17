@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
 [POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.05 步进滑杆（百分比 stateDescription 与本地化范围文案 player_brightness_range_format 引用 BRIGHTNESS_MIN/MAX）、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行（选中勾选图标仅装饰，不重复 contentDescription）、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮与自定义步进按钮复用 AppFocusIconButton。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -30,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,6 +58,7 @@ import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appSliderColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -128,11 +128,7 @@ fun BrightnessSheetContent(
                 onBrightnessChange(stepBrightness(raw))
             },
             valueRange = BRIGHTNESS_MIN..BRIGHTNESS_MAX,
-            colors = SliderDefaults.colors(
-                thumbColor = appColors.textPrimary,
-                activeTrackColor = appColors.accent,
-                inactiveTrackColor = appColors.surfaceHigh,
-            ),
+            colors = appSliderColors(),
             interactionSource = sliderInteractionSource,
             modifier = Modifier
                 .fillMaxWidth()

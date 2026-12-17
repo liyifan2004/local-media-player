@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface/selectableGroup/interaction.MutableInteractionSource 与 CircleShape、图标 AppIcons.Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/Surface/selectableGroup/interaction.MutableInteractionSource 与 CircleShape、图标 AppIcons.Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 SpeedSheetContent（倍速弹层内容）与文件内私有 RoundStepButton
 [POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮（AppFocusIconButton）、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆（contentDescription 与格式化 stateDescription 避免读原始浮点）、selectableGroup 预设 ChoiceChip 与恢复 1x/完成；标题与作用域标题带 heading 语义；滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +54,7 @@ import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appSliderColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -186,11 +186,7 @@ fun SpeedSheetContent(
             onValueChange = { preview(PlaybackSpeedPolicy.snapToPreset(it)) },
             onValueChangeFinished = { onCommit(draftSpeed) },
             valueRange = PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED,
-            colors = SliderDefaults.colors(
-                thumbColor = appColors.textPrimary,
-                activeTrackColor = appColors.accent,
-                inactiveTrackColor = appColors.surfaceHigh,
-            ),
+            colors = appSliderColors(),
             interactionSource = sliderInteractionSource,
             modifier = Modifier
                 .fillMaxWidth()

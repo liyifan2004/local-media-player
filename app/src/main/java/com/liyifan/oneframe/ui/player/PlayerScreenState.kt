@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 android.os.SystemClock；依赖 Compose runtime（Composable、LaunchedEffect、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）、ui.focus.FocusRequester；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud、SleepTimerStorage/SharedPreferencesSleepTimerStorage/NoOpSleepTimerStorage 与 SleepTimerPersistence
 [OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类、PlayerScreenState.displayedPositionMs 扩展与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点记录与消费、HUD、手势、锁定与错误意图方法；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度与均衡器 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；PlayerSleepTimerState 以 rememberSaveable 与 SleepTimerStorage 持久化 wall-clock 截止时间。
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）随 listSaver 保存并在旋转/返回时恢复以识别同一次失败；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器与错误 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；PlayerSleepTimerState 以 rememberSaveable 与 SleepTimerStorage 持久化 wall-clock 截止时间。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,6 +71,8 @@ internal class PlayerScreenState(
     var playbackErrorCategory by mutableStateOf<PlaybackErrorCategory?>(null)
         private set
     var playbackErrorDetail by mutableStateOf<String?>(null)
+        private set
+    var errorPlayRequestId by mutableIntStateOf(-1)
         private set
     var controlsVisible by mutableStateOf(true)
         private set
@@ -238,15 +240,18 @@ internal class PlayerScreenState(
         category: PlaybackErrorCategory?,
         detail: String?,
         showControls: Boolean = true,
+        playRequestId: Int = -1,
     ) {
         playbackErrorCategory = category
         playbackErrorDetail = detail
+        errorPlayRequestId = if (category != null) playRequestId else -1
         if (category != null && showControls) controlsVisible = true
     }
 
     fun clearPlaybackErrorState() {
         playbackErrorCategory = null
         playbackErrorDetail = null
+        errorPlayRequestId = -1
     }
 
     fun openSheet(sheet: PlayerSheet) {
@@ -464,6 +469,17 @@ internal class PlayerScreenState(
         this.equalizerPreset = equalizerPreset
         this.equalizerValues = equalizerValues
     }
+
+    internal fun restorePlaybackError(
+        categoryName: String?,
+        detail: String?,
+        playRequestId: Int,
+    ) {
+        val category = PlaybackErrorCategory.entries.firstOrNull { it.name == categoryName }
+        playbackErrorCategory = category
+        playbackErrorDetail = if (category != null) detail else null
+        errorPlayRequestId = if (category != null) playRequestId else -1
+    }
 }
 
 /** 当前展示位置：拖动进度时取拖动位置，否则取播放快照位置。由进度叶子组件在自身重组域内读取。 */
@@ -661,6 +677,9 @@ internal fun rememberInitialPlayerScreenState(
                     state.equalizerEnabled,
                     state.equalizerPreset.name,
                     state.equalizerValues.joinToString(","),
+                    state.playbackErrorCategory?.name ?: "",
+                    state.playbackErrorDetail ?: "",
+                    state.errorPlayRequestId,
                 )
             },
             restore = { values ->
@@ -681,7 +700,13 @@ internal fun rememberInitialPlayerScreenState(
                             ?.mapNotNull { it.toIntOrNull() }
                             ?.takeIf { it.size == AudioEqualizerPolicy.BAND_COUNT }
                             ?: AudioEqualizerPolicy.resetCustom(),
-                    )
+                    ).also { restored ->
+                        restored.restorePlaybackError(
+                            categoryName = values.getOrNull(9) as? String,
+                            detail = values.getOrNull(10) as? String,
+                            playRequestId = values.getOrNull(11) as? Int ?: -1,
+                        )
+                    }
                 }
             },
         )

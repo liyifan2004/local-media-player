@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.Context、android.content.Intent、android.net.Uri；依赖 R.string.player_share_media_file、player_share_link 与 player_open_externally 选择器标题资源
 [OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink 与 launchOpenUriInBrowser
-[POS]: ui/player 的媒体外部动作工具。本地媒体构造带读取授权的文件选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器，不强制媒体 MIME；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
+[POS]: ui/player 的媒体外部动作工具。本地媒体构造带读取授权的文件选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器（直接启动并捕获 ActivityNotFoundException，不依赖 resolveActivity），不强制媒体 MIME；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -121,16 +121,12 @@ internal fun launchOpenUriInBrowser(
     uri: Uri,
 ): MediaFileActionOutcome = runCatching {
     val viewIntent = Intent(Intent.ACTION_VIEW, uri)
-    if (viewIntent.resolveActivity(context.packageManager) == null) {
-        MediaFileActionOutcome.NO_HANDLER
-    } else {
-        val launchContext: Context = activity ?: context
-        if (activity == null) {
-            viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        launchContext.startActivity(viewIntent)
-        MediaFileActionOutcome.STARTED
+    val launchContext: Context = activity ?: context
+    if (activity == null) {
+        viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
+    launchContext.startActivity(viewIntent)
+    MediaFileActionOutcome.STARTED
 }.getOrElse { error ->
     if (error is ActivityNotFoundException) {
         MediaFileActionOutcome.NO_HANDLER

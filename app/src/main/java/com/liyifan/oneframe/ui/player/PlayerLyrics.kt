@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、Stable、derivedStateOf、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_*、player_lyrics 与 player_hud_lyrics_* 资源、同包 PlayerHud 与 PlayerAudioLayout；kotlinx.coroutines 与 java.nio.charset
 [OUTPUT]: 导出 PlayerLyricsController、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数
-[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc）；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示。
+[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc）；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，歌词行不限制行数允许大字号完整换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.LyricsAssociationStore
@@ -295,8 +294,6 @@ internal fun AudioLyricsView(
                 fontWeight = FontWeight.SemiBold,
                 color = appColors.accent,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { liveRegion = LiveRegionMode.Polite },
@@ -308,8 +305,6 @@ internal fun AudioLyricsView(
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textSecondary,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -319,8 +314,6 @@ internal fun AudioLyricsView(
                 style = MaterialTheme.typography.bodyMedium,
                 color = appColors.textSecondary,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

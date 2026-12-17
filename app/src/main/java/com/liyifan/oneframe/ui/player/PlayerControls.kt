@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback、ui.graphics.Brush/Color；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、tabular）与 R.string.player_* 资源文案
+[INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback/LocalDensity、ui.graphics.Brush/Color、ui.geometry（CornerRadius、Offset、Size）；依赖 domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 isCompactDeviceConfiguration、PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、tabular）与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
+[POS]: ui/player 的播放控制层组件集合。视频进度条在深色遮罩下于 PlayerSeekBar 下方叠加同几何 MediaOverlayTokens.ScrubTrack 底层轨道（与组件轨道复合后对亮/暗画面均 ≥3:1 可见），不修改 ui/components 与 ui/theme；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -71,8 +72,6 @@ import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
@@ -162,8 +161,10 @@ fun TopBarOverlay(
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val isPortrait = configuration.screenHeightDp >= configuration.screenWidthDp
     val stackTitleBelow = showTitle && isPortrait
-    val compactWidth = ScreenLayoutPolicy.widthClass(configuration.screenWidthDp.toFloat()) ==
-        ScreenWidthClass.COMPACT
+    val compactWidth = isCompactDeviceConfiguration(
+        widthDp = configuration.screenWidthDp.toFloat(),
+        heightDp = configuration.screenHeightDp.toFloat(),
+    )
     val downRequester = downFocusRequester
     val downFocusModifier = if (downRequester != null) {
         Modifier.focusProperties { down = downRequester }
@@ -873,8 +874,29 @@ private fun LivePlayerSeekBar(
     abRepeatEnabled: Boolean,
     markerColor: Color,
 ) {
+    val density = LocalDensity.current
     val totalDurationMs = durationMs()
     Box(modifier = Modifier.fillMaxWidth()) {
+        if (darkOverlay) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val width = size.width
+                if (width <= 0f) return@Canvas
+                val centerY = with(density) { AppPlayerLayout.seekBarCenterY.toPx() }
+                val trackHeight = with(density) {
+                    (if (isScrubbing) {
+                        AppPlayerLayout.seekBarScrubTrackHeight
+                    } else {
+                        AppComponentTokens.ProgressHeight
+                    }).toPx()
+                }
+                drawRoundRect(
+                    color = MediaOverlayTokens.ScrubTrack,
+                    topLeft = Offset(0f, centerY - trackHeight / 2f),
+                    size = Size(width, trackHeight),
+                    cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f),
+                )
+            }
+        }
         PlayerSeekBar(
             positionMs = positionMs(),
             bufferedPositionMs = bufferedPositionMs(),
@@ -962,8 +984,6 @@ private fun LivePlaybackTimeTexts(
             text = formatPlaybackTime(currentPositionMs),
             style = MaterialTheme.typography.labelLarge.tabular(),
             color = primaryText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = if (totalDurationMs > 0L) {
@@ -973,8 +993,6 @@ private fun LivePlaybackTimeTexts(
             },
             style = MaterialTheme.typography.labelMedium.tabular(),
             color = secondaryText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
     }

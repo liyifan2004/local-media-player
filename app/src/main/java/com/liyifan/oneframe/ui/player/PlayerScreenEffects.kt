@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（PlaybackResumePolicy、PlaybackTrackPolicy、ScreenLayoutPolicy、ScreenWidthClass、SettingsCodec、SleepTimerPolicy、SleepTimerState、TrackChoice、TrackDescriptor）、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、同包 PlayerNotificationPermissionEffect 与 buildPlayerTechInfoState
-[OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect（pausePlayback 回调解耦 Player）、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
-[POS]: ui/player 的播放页副作用集合。KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 仅紧凑宽度非多窗口隐藏系统栏；RestoreSystemBarsEffect 离页按最新主题恢复；SleepTimerCountdownEffect 收尾只恢复一次音量；PlaybackProgressEffect 每 200ms 快照并节流落盘；rememberPlayerTrackUiState 输出本地化选项、原始轨道描述与 sourceMediaId（供手动轨道选择恢复校验）；PlayerChromeState.shouldAutoHideControls 对音视频统一生效。
+[INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/State/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（PlaybackResumePolicy、PlaybackTrackPolicy、SettingsCodec、SleepTimerPolicy、SleepTimerState、TrackChoice、TrackDescriptor）、playback.PlaybackEngine、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、同包 PlayerNotificationPermissionEffect、isCompactDeviceConfiguration 与 buildPlayerTechInfoState
+[OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、ScreenProgressObserverLifecycleEffect、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect（pausePlayback 回调解耦 Player）、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
+[POS]: ui/player 的播放页副作用集合。ScreenProgressObserverLifecycleEffect 将前台进度观察者登记绑定到 STARTED 生命周期（不可见释放计数让服务兜底落盘，回前台重新登记）；KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 按 min(宽,高) 判定紧凑手机并在非多窗口隐藏系统栏；RestoreSystemBarsEffect 离页按最新主题恢复；SleepTimerCountdownEffect 收尾只恢复一次音量；PlaybackProgressEffect 每 200ms 快照并节流落盘；PlayerChromeState.shouldAutoHideControls 对音视频统一生效且在触摸探索（TalkBack）下禁用自动隐藏；PlayerPlaybackLifecycleEffect 仅保留播放错误监听与离页清理，后台暂停由 PlaybackEngine 的 Activity 生命周期回调负责、播完自动连播由 PlayerViewModel 持有的后台控制器负责；rememberPlayerTrackUiState 输出本地化选项、原始轨道描述与 sourceMediaId（供手动轨道选择恢复校验）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,13 +43,12 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.PlaybackTrackPolicy
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.domain.TrackDescriptor
+import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.ui.theme.appColors
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +67,47 @@ fun NotificationPermissionEffect(
         isInPip = isInPip,
         playbackStarted = playbackStarted,
     )
+}
+
+/**
+ * 将前台进度观察者登记绑定到 STARTED 生命周期：Activity/页面不可见时释放计数，
+ * 让 PlaybackService 兜底恢复 5 秒落盘；回到前台重新登记避免重复写库。
+ */
+@Composable
+fun ScreenProgressObserverLifecycleEffect(
+    engine: PlaybackEngine,
+    lifecycleOwner: LifecycleOwner,
+) {
+    DisposableEffect(engine, lifecycleOwner) {
+        var acquired = false
+        fun acquire() {
+            if (!acquired) {
+                engine.acquireScreenProgressObserver()
+                acquired = true
+            }
+        }
+        fun release() {
+            if (acquired) {
+                engine.releaseScreenProgressObserver()
+                acquired = false
+            }
+        }
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            acquire()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> acquire()
+                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> release()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            release()
+        }
+    }
 }
 
 @Composable
@@ -125,6 +165,7 @@ data class PlayerChromeState(
     val isVerticalAdjusting: Boolean = false,
     val isLocked: Boolean = false,
     val hasControlFocus: Boolean = false,
+    val touchExplorationEnabled: Boolean = false,
 ) {
     val anySheetVisible: Boolean
         get() = speedSheetVisible || volumeSheetVisible || timerSheetVisible ||
@@ -138,7 +179,8 @@ data class PlayerChromeState(
     val shouldAutoHideControls: Boolean
         get() = controlsVisible && !isLocked && !hasControlFocus && isPlaying &&
             !isEnded && !longPressHolding && !anySheetVisible &&
-            !isDraggingSeek && !isVerticalAdjusting && !hasPlaybackError
+            !isDraggingSeek && !isVerticalAdjusting && !hasPlaybackError &&
+            !touchExplorationEnabled
 }
 
 @Composable
@@ -150,8 +192,10 @@ fun PlayerSystemBarsEffect(
 ) {
     val paletteIsLight = appColors.isLight
     val configuration = LocalConfiguration.current
-    val allowImmersive = ScreenLayoutPolicy.widthClass(configuration.screenWidthDp.toFloat()) ==
-        ScreenWidthClass.COMPACT
+    val allowImmersive = isCompactDeviceConfiguration(
+        widthDp = configuration.screenWidthDp.toFloat(),
+        heightDp = configuration.screenHeightDp.toFloat(),
+    )
     SideEffect {
         val window = activity?.window
         if (window != null && !isInPip) {
@@ -326,52 +370,20 @@ fun SleepTimerCountdownEffect(
 @Composable
 fun PlayerPlaybackLifecycleEffect(
     player: Player,
-    lifecycleOwner: LifecycleOwner,
-    backgroundPlayback: Boolean,
-    sleepTimerState: SleepTimerState,
-    onSleepTimerEndOfCurrent: () -> Unit,
-    onRecordPosition: (Long, Long) -> Unit,
-    onPlaybackEnded: () -> Unit,
     onPlayerError: (PlaybackException) -> Unit,
     onDisposeCleanup: () -> Unit,
-    isInPictureInPicture: () -> Boolean = { false },
 ) {
-    val currentBackgroundPlayback by rememberUpdatedState(backgroundPlayback)
-    val currentIsInPictureInPicture by rememberUpdatedState(isInPictureInPicture)
-    val currentSleepTimerState by rememberUpdatedState(sleepTimerState)
-    val currentOnSleepTimerEndOfCurrent by rememberUpdatedState(onSleepTimerEndOfCurrent)
-    val currentOnRecordPosition by rememberUpdatedState(onRecordPosition)
-    val currentOnPlaybackEnded by rememberUpdatedState(onPlaybackEnded)
     val currentOnPlayerError by rememberUpdatedState(onPlayerError)
     val currentOnDisposeCleanup by rememberUpdatedState(onDisposeCleanup)
     DisposableEffect(player) {
         val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) {
-                    if (SleepTimerPolicy.isEndOfCurrent(currentSleepTimerState)) {
-                        currentOnSleepTimerEndOfCurrent()
-                    }
-                    currentOnPlaybackEnded()
-                }
-            }
-
             override fun onPlayerError(error: PlaybackException) {
                 currentOnPlayerError(error)
             }
         }
         player.addListener(listener)
-        val lifecycleObserver = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                currentOnRecordPosition(player.currentPosition, player.duration)
-                if (!currentBackgroundPlayback && !currentIsInPictureInPicture()) {
-                    player.pause()
-                }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
         onDispose {
             currentOnDisposeCleanup()
-            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             player.removeListener(listener)
         }
     }

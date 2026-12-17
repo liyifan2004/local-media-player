@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.room 注解、协程 Flow；依赖同包的 MediaItemEntity 与 domain.MediaType
-[OUTPUT]: 导出 MediaLibraryTotals、FolderMediaSummary 与 MediaItemDao 接口（媒体条目观察与隐藏过滤（observeAll/observeByFolder/observeHistory 在 SQL 层排除 isHidden=1）、播放历史观察与 getRecentHistory(limit) 有界快照、收藏条目观察、隐藏条目观察、observeHiddenCount/observeVisibleTotals/observeVisibleFolderSummaries 轻量聚合、全库快照查询、按 id 列表查询与删除、按文件夹/兄弟查询、按标题或文件名 LIKE 搜索与 searchIdsByPattern id 投影、去重插入、按快照替换恢复、进度条件更新、仅进度精确写入 updatePosition 与 resetPlaybackProgress 重置进度并清历史、仅标题写入 updateTitle、单条与批量收藏标记更新、清空最近播放时间戳、单条置空与恢复最近播放时间戳、按 uri 写回备份条目）
+[OUTPUT]: 导出 MediaLibraryTotals、FolderMediaSummary 与 MediaItemDao 接口（媒体条目观察与隐藏过滤（observeAll/observeByFolder/observeHistory 在 SQL 层排除 isHidden=1）、播放历史观察、observeRecentHistory(limit) 有界 Flow 与 getRecentHistory(limit) 有界快照、收藏条目观察、隐藏条目观察、observeHiddenCount/observeVisibleTotals/observeVisibleFolderSummaries 轻量聚合、全库快照查询、按 id 列表查询与删除、按文件夹/兄弟查询、按标题或文件名 LIKE 搜索与 searchIdsByPattern id 投影、去重插入、按快照替换恢复、进度条件更新、仅进度精确写入 updatePosition 与 resetPlaybackProgress 重置进度并清历史、仅标题写入 updateTitle、单条与批量收藏标记更新、清空最近播放时间戳、单条置空与恢复最近播放时间戳、按 uri 写回备份条目）
 [POS]: data 层的媒体条目访问边界。仅被 MediaRepository 使用；常规列表/目录/历史/收藏查询均在 SQL 层排除隐藏条目（isHidden=0），隐藏媒体仅由 observeHidden 返回；播放历史按 lastPlayedAt 大于 0 过滤并按 lastPlayedAt、id 倒序返回；兄弟查询返回同目录同类型的原始条目，排序由上层用 NaturalOrder 完成；搜索与兄弟查询排除隐藏条目并接收已转义带通配符的 LIKE 模式；进度更新仅在 positionMs 变化时写库以减少无效写入；updatePosition 按 id 仅写入 positionMs 并返回受影响行数，保持 lastPlayedAt 与 isFavorite 不变；resetPlaybackProgress 将 positionMs 归零且 lastPlayedAt 置空，供重置观看进度使用；updateTitle 按 id 仅写入媒体库显示标题并返回受影响行数，保持 fileName、uri、路径、进度与收藏不变；收藏更新按 id 写入 isFavorite，批量收藏按 id 列表一次 UPDATE；清空最近播放只把 lastPlayedAt 置空，保留 positionMs 进度；clearLastPlayedAt 与 restoreLastPlayedAt 按 id 精确置空或写回 lastPlayedAt，不改 positionMs 与 isFavorite；getAll 提供导出与导入匹配的全库快照；getByIds 与 deleteByIds 供批量移除按 id 查询 uri 并删除媒体库记录；restoreAll 按快照原 id 以 REPLACE 批量恢复记录；applyBackupEntry 按唯一 uri 整体写回 positionMs、lastPlayedAt、isFavorite 与 isHidden。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -45,6 +45,13 @@ interface MediaItemDao {
             "ORDER BY lastPlayedAt DESC, id DESC",
     )
     fun observeHistory(): Flow<List<MediaItemEntity>>
+
+    /** 最近历史的有界 Flow：播放历史按 lastPlayedAt、id 倒序在 SQL 层 LIMIT，供动态快捷方式增量刷新避免读取全表。 */
+    @Query(
+        "SELECT * FROM media_items WHERE lastPlayedAt > 0 AND isHidden = 0 " +
+            "ORDER BY lastPlayedAt DESC, id DESC LIMIT :limit",
+    )
+    fun observeRecentHistory(limit: Int): Flow<List<MediaItemEntity>>
 
     /** 最近历史的有界快照：播放历史按 lastPlayedAt、id 倒序取前 limit 条，供快捷方式与挂件避免读取全表。 */
     @Query(

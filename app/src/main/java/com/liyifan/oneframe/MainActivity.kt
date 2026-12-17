@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、Media3 Player、util.AppLog、kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/first/map/distinctUntilChanged/combine/collect、launch、withContext）、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、AppThemeId、SettingsCodec、StartupThemePolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、Media3 Player、util.AppLog、kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、AppThemeId、SettingsCodec、StartupThemePolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
 [OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal；super.onCreate 前经 StartupThemePolicy 应用启动主题，启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，UpdatePromptHost 弹出更新提示；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志），对 content:// URI 尝试 takePersistableUriPermission 持久授权，onSaveInstanceState/restorePendingPayloads 保留未消费载荷与请求序号；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（PendingIntent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建）回退自动进入并失败 Toast 提示，视频宽高比与播放状态变化时同步刷新 PiP 参数；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后读取最近 HISTORY_FETCH_LIMIT 条历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 移除播放器监听。
+[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal；super.onCreate 前经 StartupThemePolicy 应用启动主题，启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，UpdatePromptHost 弹出更新提示；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权，onSaveInstanceState/restorePendingPayloads 保留未消费载荷与请求序号；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（PendingIntent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建）回退自动进入并失败 Toast 提示，视频宽高比与播放状态变化时同步刷新 PiP 参数；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 移除播放器监听。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -78,7 +78,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -211,19 +210,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
             return
         }
-        supportedUris.forEach { uriString ->
-            val uri = Uri.parse(uriString)
-            if (uri.scheme.equals("content", ignoreCase = true)) {
-                runCatching {
-                    contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    )
-                }.onFailure { error ->
-                    AppLog.d(TAG, "外部媒体 URI 不支持持久授权 uri=$uri error=${error.message}")
-                }
-            }
-        }
+        persistExternalUriPermissionsAsync(supportedUris)
         val mimeType = intent.type?.takeIf { it.isNotBlank() }
             ?: intent.clipData?.description?.getMimeType(0)?.takeIf { it.isNotBlank() }
         pendingExternalMedia.value = PendingExternalMedia(
@@ -231,6 +218,25 @@ class MainActivity : ComponentActivity() {
             mimeType = mimeType,
             requestId = ++externalMediaRequestId,
         )
+    }
+
+    /** 外部 content:// URI 的持久授权走系统 IPC，移到进程级 IO 作用域避免阻塞 onCreate 主线程。 */
+    private fun persistExternalUriPermissionsAsync(uris: List<String>) {
+        backgroundScope.launch {
+            uris.forEach { uriString ->
+                val uri = Uri.parse(uriString)
+                if (uri.scheme.equals("content", ignoreCase = true)) {
+                    runCatching {
+                        contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    }.onFailure { error ->
+                        AppLog.d(TAG, "外部媒体 URI 不支持持久授权 uri=$uri error=${error.message}")
+                    }
+                }
+            }
+        }
     }
 
     private fun extractSharedUris(intent: Intent, multiple: Boolean): List<Uri> {
@@ -297,7 +303,7 @@ class MainActivity : ComponentActivity() {
 
     /** 小组件刷新含 AppWidgetManager IPC，移到进程级 IO 作用域避免阻塞 onResume/onStop 主线程。 */
     private fun refreshWidgetsAsync() {
-        widgetRefreshScope.launch {
+        backgroundScope.launch {
             try {
                 ContinueWatchingWidgetProvider.updateAll(applicationContext)
             } catch (cancelled: CancellationException) {
@@ -308,15 +314,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 读取播放历史刷新动态快捷方式；DB 读取失败或协程取消时不写入，避免误清已有快捷方式。 */
+    /** 有界读取播放历史刷新动态快捷方式；DB 读取与映射在 IO，失败或协程取消时不写入，避免误清已有快捷方式。 */
     private fun refreshDynamicShortcuts() {
         val container = (application as? OneFrameApplication)?.container ?: return
         shortcutRefreshJob?.cancel()
         shortcutRefreshJob = lifecycleScope.launch {
             val entries: List<DynamicShortcutEntry>? = withContext(Dispatchers.IO) {
                 try {
-                    container.repository.observeHistory().first()
-                        .take(DynamicShortcutPolicy.HISTORY_FETCH_LIMIT)
+                    container.repository
+                        .getRecentHistory(DynamicShortcutPolicy.HISTORY_FETCH_LIMIT)
                         .map { item ->
                             DynamicShortcutEntry(
                                 mediaId = item.id,
@@ -638,7 +644,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
-        val widgetRefreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         const val STATE_PENDING_SHORTCUT = "main_pending_shortcut"
         const val STATE_PENDING_EXTERNAL_URIS = "main_pending_external_uris"
         const val STATE_PENDING_EXTERNAL_MIME = "main_pending_external_mime"

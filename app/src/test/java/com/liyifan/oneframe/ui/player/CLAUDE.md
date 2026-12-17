@@ -16,6 +16,6 @@ members:
   ExternalSubtitleTransformTest.kt: 外挂字幕编码与时间偏移纯规则单测（GBK/Big5/UTF-8 BOM 解码、SRT/VTT/ASS/TTML 时间轴偏移与负偏移夹取、偏好编解码与偏移标签 6 个用例）
   PlayerBrightnessPersistenceTest.kt: 播放亮度持久化纯规则单测（夹取/跟随系统、编解码损坏回退、系统亮度换算 3 个用例）
   PlayerTrackPreferencesTest.kt: 单媒体手动轨道选择纯规则单测（指纹匹配、编解码转义往返、轨道存在校验与关闭字幕互斥 4 个用例）
-  PlayerPlaybackPoliciesTest.kt: 播放页纯规则单测（字幕安全区适应屏幕留边/铺满裁剪/控制层高度、隐藏控制层方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎含负值外部 id 判定 6 个用例）
+  PlayerPlaybackPoliciesTest.kt: 播放页纯规则单测（字幕安全区适应屏幕留边/铺满裁剪/控制层高度、隐藏控制层方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎含负值外部 id 判定、ENDED 配置重建复用与用户重播重新准备判定、min(宽,高) 紧凑设备宽度判定 8 个用例）
   SleepTimerPersistenceTest.kt: 睡眠定时持久化纯规则单测（elapsed/wall 截止时间往返换算、过期返回 null、过去截止时间剩余夹取 3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

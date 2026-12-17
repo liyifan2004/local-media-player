@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、android.content.Context、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（Dispatchers、Flow 的 map/distinctUntilChanged/collectLatest 与 withContext）；依赖应用根包 AppDependencies 接口与 util.AppLog；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder、ui.player（EXTERNAL_MEDIA_ID）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.DynamicShortcutEntry；同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator/DynamicShortcutUpdater
+[INPUT]: 依赖 android.app.Application、android.content.Context、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（Dispatchers、FlowPreview、Flow 的 map/distinctUntilChanged/debounce/flowOn/collectLatest 与 withContext）；依赖应用根包 AppDependencies 接口与 util.AppLog；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder、ui.player（EXTERNAL_MEDIA_ID）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain（DynamicShortcutEntry、DynamicShortcutPolicy）；同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator/DynamicShortcutUpdater
 [OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷、PendingDeepLink 深链载荷、Routes 路由常量（含 KEY_IMPORT_RESULT/KEY_IMPORT_SOURCES）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
-[POS]: ui/navigation 的导航唯一入口。装配各页面与转场（进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate）；消费快捷方式、外部媒体与深链载荷（解析逻辑委托同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator）；导入完成经 savedStateHandle 回传格式化汇总与来源路径（共用 importflow.formatImportSummary）并返回首页，供首页结果 Snackbar 提供「打开」动作；目录与导入路由把 backStackEntry.savedStateHandle 传入 ViewModel 支持进程重建恢复；播放历史流变化时刷新动态快捷方式；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组。
+[POS]: ui/navigation 的导航唯一入口。装配各页面与转场（进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate）；消费快捷方式、外部媒体与深链载荷（解析逻辑委托同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator）；导入完成经 savedStateHandle 回传格式化汇总与来源路径（共用 importflow.formatImportSummary）并返回首页，供首页结果 Snackbar 提供「打开」动作；目录与导入路由把 backStackEntry.savedStateHandle 传入 ViewModel 支持进程重建恢复；经有界 observeRecentHistory(HISTORY_FETCH_LIMIT) 在 IO 映射并 300ms 防抖后在 IO 刷新动态快捷方式；播放器 ViewModel 注入 PlaybackEngine 与设置仓库支持后台连播与自动暂停；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,7 @@ import com.liyifan.oneframe.AppDependencies
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.DeepLinkPolicy
 import com.liyifan.oneframe.domain.DynamicShortcutEntry
+import com.liyifan.oneframe.domain.DynamicShortcutPolicy
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.ui.about.AboutRoute
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
@@ -66,9 +67,11 @@ import com.liyifan.oneframe.ui.tags.TagsViewModel
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import com.liyifan.oneframe.util.AppLog
@@ -132,6 +135,9 @@ data class PendingDeepLink(
     val requestId: Long,
 )
 
+private const val DYNAMIC_SHORTCUT_DEBOUNCE_MS = 300L
+
+@OptIn(FlowPreview::class)
 @Composable
 fun AppNavHost(
     dependencies: AppDependencies,
@@ -387,6 +393,8 @@ fun AppNavHost(
                         repository = dependencies.repository,
                         mediaId = mediaId,
                         resumeRewindMs = resumeRewindSeconds * 1000L,
+                        playbackEngine = dependencies.playbackEngine,
+                        settingsRepository = settingsRepository,
                     ),
                 ),
                 onBack = { navController.popBackStack() },
@@ -437,7 +445,8 @@ fun AppNavHost(
     }
 
     LaunchedEffect(dependencies.repository, context) {
-        dependencies.repository.observeHistory()
+        dependencies.repository
+            .observeRecentHistory(DynamicShortcutPolicy.HISTORY_FETCH_LIMIT)
             .map { history ->
                 history.map { item ->
                     DynamicShortcutEntry(
@@ -451,6 +460,8 @@ fun AppNavHost(
                 }
             }
             .distinctUntilChanged()
+            .flowOn(Dispatchers.IO)
+            .debounce(DYNAMIC_SHORTCUT_DEBOUNCE_MS)
             .collectLatest { entries ->
                 withContext(Dispatchers.IO) {
                     val updated = DynamicShortcutUpdater.update(context, entries)

@@ -1,13 +1,12 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 AutoMirrored ArrowBack/ArrowForward/OpenInNew、PhotoCamera/Share/StopCircle/Videocam、语义（Role、contentDescription、heading、semantics、stateDescription）、ui.res.stringResource、同包 seekPressRepeat 长按连续触发、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
-[OUTPUT]: 导出 internal 可组合 MediaInfoSection（含 onStepFrame 逐帧步进回调，默认 null）与文件内私有 MediaInfoRow、ScreenRecordingAction、CaptureFrameAction、FrameStepAction、SharePositionAction、ShareFileAction、OpenExternallyAction
-[POS]: ui/player 当前媒体信息区：标题行「媒体信息」带 heading 语义（不再用 paneTitle 标记子区块），FlowRow 操作区包含录制屏幕（视频时显示）、保存当前画面、逐帧步进（长按连续）、分享时间点、文件分享/链接分享与外部打开/浏览器打开（按 URI scheme 经 PlayerMediaSharePolicy 选择文案）；显示文件名/类型/时长/大小/相对路径/播放进度与本地化的画面/声音技术信息；可嵌入 PlayerSettingsSheetContent 折叠区（showTitle/showActions=false）。
+[INPUT]: 依赖 Compose（Composable、foundation Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/padding/widthIn）、Material3（MaterialTheme、Text）、ui.res.stringResource、同包 AppMediaActionRow、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
+[OUTPUT]: 导出 internal 可组合 MediaInfoSection（含 onStepFrame 逐帧步进回调，默认 null）与文件内私有 MediaInfoRow、ScreenRecordingAction、CaptureFrameAction、FrameStepAction、SharePositionAction、ShareFileAction、OpenExternallyAction（六个操作均委托 AppMediaActionRow）
+[POS]: ui/player 当前媒体信息区：标题行「媒体信息」带 heading 语义（不再用 paneTitle 标记子区块），FlowRow 操作区包含录制屏幕（视频时显示）、保存当前画面、逐帧步进（长按连续）、分享时间点、文件分享/链接分享与外部打开/浏览器打开（按 URI scheme 经 PlayerMediaSharePolicy 选择文案；分享动作的 onClickLabel 与可见「分享文件 / 分享链接」一致）；六个操作统一经 AppMediaActionRow 渲染，由可见文字提供可访问名称，仅用 stateDescription 补充状态；媒体信息标签使用 widthIn 最小宽度允许大字号自适应换行；显示文件名/类型/时长/大小/相对路径/播放进度与本地化的画面/声音技术信息；可嵌入 PlayerSettingsSheetContent 折叠区（showTitle/showActions=false）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,26 +15,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FileNameEllipsisPolicy
@@ -47,7 +37,6 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -204,36 +193,13 @@ private fun ScreenRecordingAction(
             R.string.player_record_screen_state_idle
         },
     )
-    val tint = if (isRecording) appColors.error else appColors.accent
-    Row(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = label,
-                onClick = onClick,
-            )
-            .heightIn(min = AppComponentTokens.TouchTarget)
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-                stateDescription = stateText
-            }
-            .padding(horizontal = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = if (isRecording) AppIcons.StopCircle else AppIcons.Videocam,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(AppIconSize.s20),
-        )
-        Spacer(Modifier.width(Spacing.s4))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = tint,
-        )
-    }
+    AppMediaActionRow(
+        icon = if (isRecording) AppIcons.StopCircle else AppIcons.Videocam,
+        label = label,
+        stateDescription = stateText,
+        onClick = onClick,
+        tint = if (isRecording) appColors.error else appColors.accent,
+    )
 }
 
 @Composable
@@ -252,36 +218,15 @@ private fun CaptureFrameAction(
     } else {
         stringResource(R.string.player_capture_state_ready)
     }
-    Row(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(
-                enabled = !isCapturing,
-                role = Role.Button,
-                onClickLabel = saveFrameLabel,
-                onClick = onClick,
-            )
-            .heightIn(min = AppComponentTokens.TouchTarget)
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-                stateDescription = stateText
-            }
-            .padding(horizontal = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = AppIcons.PhotoCamera,
-            contentDescription = null,
-            tint = if (isCapturing) appColors.textTertiary else appColors.accent,
-            modifier = Modifier.size(AppIconSize.s20),
-        )
-        Spacer(Modifier.width(Spacing.s4))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (isCapturing) appColors.textTertiary else appColors.accent,
-        )
-    }
+    AppMediaActionRow(
+        icon = AppIcons.PhotoCamera,
+        label = label,
+        stateDescription = stateText,
+        onClick = onClick,
+        enabled = !isCapturing,
+        tint = if (isCapturing) appColors.textTertiary else appColors.accent,
+        onClickLabel = saveFrameLabel,
+    )
 }
 
 @Composable
@@ -295,70 +240,25 @@ private fun FrameStepAction(
     val stateText = stringResource(
         if (forward) R.string.player_frame_next_state else R.string.player_frame_previous_state,
     )
-    Row(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .seekPressRepeat(onClickLabel = label, onClick = onClick)
-            .heightIn(min = AppComponentTokens.TouchTarget)
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-                stateDescription = stateText
-            }
-            .padding(horizontal = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = if (forward) {
-                AppIcons.ArrowForward
-            } else {
-                AppIcons.ArrowBack
-            },
-            contentDescription = null,
-            tint = appColors.accent,
-            modifier = Modifier.size(AppIconSize.s20),
-        )
-        Spacer(Modifier.width(Spacing.s4))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = appColors.accent,
-        )
-    }
+    AppMediaActionRow(
+        icon = if (forward) AppIcons.ArrowForward else AppIcons.ArrowBack,
+        label = label,
+        stateDescription = stateText,
+        onClick = onClick,
+        repeating = true,
+    )
 }
 
 @Composable
 private fun SharePositionAction(onClick: () -> Unit) {
     val label = stringResource(R.string.player_share_position)
     val stateText = stringResource(R.string.player_share_position_state)
-    Row(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = label,
-                onClick = onClick,
-            )
-            .heightIn(min = AppComponentTokens.TouchTarget)
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-                stateDescription = stateText
-            }
-            .padding(horizontal = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = AppIcons.Share,
-            contentDescription = null,
-            tint = appColors.accent,
-            modifier = Modifier.size(AppIconSize.s20),
-        )
-        Spacer(Modifier.width(Spacing.s4))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = appColors.accent,
-        )
-    }
+    AppMediaActionRow(
+        icon = AppIcons.Share,
+        label = label,
+        stateDescription = stateText,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -366,43 +266,16 @@ private fun ShareFileAction(networkMedia: Boolean, onClick: () -> Unit) {
     val label = stringResource(
         if (networkMedia) R.string.player_share_link else R.string.player_share_file,
     )
-    val actionLabel = if (networkMedia) {
-        label
-    } else {
-        stringResource(R.string.player_share_media_file)
-    }
     val stateText = stringResource(
         if (networkMedia) R.string.player_share_link_state else R.string.player_share_file_state,
     )
-    Row(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = actionLabel,
-                onClick = onClick,
-            )
-            .heightIn(min = AppComponentTokens.TouchTarget)
-            .semantics(mergeDescendants = true) {
-                contentDescription = actionLabel
-                stateDescription = stateText
-            }
-            .padding(horizontal = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = AppIcons.Share,
-            contentDescription = null,
-            tint = appColors.accent,
-            modifier = Modifier.size(AppIconSize.s20),
-        )
-        Spacer(Modifier.width(Spacing.s4))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = appColors.accent,
-        )
-    }
+    AppMediaActionRow(
+        icon = AppIcons.Share,
+        label = label,
+        stateDescription = stateText,
+        onClick = onClick,
+        onClickLabel = label,
+    )
 }
 
 @Composable
@@ -417,35 +290,12 @@ private fun OpenExternallyAction(networkMedia: Boolean, onClick: () -> Unit) {
             R.string.player_open_externally_state
         },
     )
-    Row(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = label,
-                onClick = onClick,
-            )
-            .heightIn(min = AppComponentTokens.TouchTarget)
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-                stateDescription = stateText
-            }
-            .padding(horizontal = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = AppIcons.OpenInNew,
-            contentDescription = null,
-            tint = appColors.accent,
-            modifier = Modifier.size(AppIconSize.s20),
-        )
-        Spacer(Modifier.width(Spacing.s4))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = appColors.accent,
-        )
-    }
+    AppMediaActionRow(
+        icon = AppIcons.OpenInNew,
+        label = label,
+        stateDescription = stateText,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -461,7 +311,7 @@ private fun MediaInfoRow(label: String, value: String) {
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = appColors.textTertiary,
-            modifier = Modifier.width(Spacing.s72),
+            modifier = Modifier.widthIn(min = Spacing.s72),
         )
         Text(
             text = value,

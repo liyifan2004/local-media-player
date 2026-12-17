@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/selectableGroup/verticalScroll、foundation.interaction.MutableInteractionSource、runtime（Composable、getValue、mutableIntStateOf、remember、setValue）、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、semantics（contentDescription、heading、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/selectableGroup/verticalScroll、foundation.interaction.MutableInteractionSource、runtime（Composable、getValue、mutableIntStateOf、remember、setValue）、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、semantics（contentDescription、heading、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 VolumeSheetContent（音量弹层内容，含 onBandChange 预览与 onBandChangeFinished 提交回调）与文件内私有 EqualizerSection
-[POS]: ui/player 弹层集合的音量调节层。音量滑杆经 VolumeGainPolicy.snapToKeyLevel 磁吸并带本地化 contentDescription 与百分比 stateDescription；均衡器频段滑杆拖动时仅调用 onBandChange 预览、松手调用 onBandChangeFinished 统一提交持久化（本地 pendingLevel 记录最终值），带频段语义；预设与均衡器芯片组均经 selectableGroup 分组，标题带 heading 语义；音量滑杆、频段滑杆与 Switch 均共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 ripple。
+[POS]: ui/player 弹层集合的音量调节层。音量滑杆使用 appSliderColors() 经 VolumeGainPolicy.snapToKeyLevel 磁吸并带本地化 contentDescription 与百分比 stateDescription；均衡器开关、预设与 5 段滑杆使用 appSliderColors()，频段频率与增益标签以 widthIn 最小宽度自适应大字号换行，拖动时仅调用 onBandChange 预览、松手调用 onBandChangeFinished 统一提交持久化（本地 pendingLevel 记录最终值），带频段语义；预设与均衡器芯片组均经 selectableGroup 分组，标题带 heading 语义；音量滑杆、频段滑杆与 Switch 均共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 ripple。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -53,6 +53,7 @@ import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appSliderColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
@@ -152,11 +153,7 @@ fun VolumeSheetContent(
             onValueChange = { onLevelChange(VolumeGainPolicy.snapToKeyLevel(it)) },
             onValueChangeFinished = { onCommit(level) },
             valueRange = VolumeGainPolicy.MIN_LEVEL..VolumeGainPolicy.MAX_LEVEL,
-            colors = SliderDefaults.colors(
-                thumbColor = appColors.textPrimary,
-                activeTrackColor = if (boosted) appColors.warning else appColors.accent,
-                inactiveTrackColor = appColors.surfaceHigh,
-            ),
+            colors = appSliderColors(),
             interactionSource = volumeSliderInteraction,
             modifier = Modifier
                 .fillMaxWidth()
@@ -337,8 +334,7 @@ private fun EqualizerSection(
                             text = frequencyLabel,
                             style = MaterialTheme.typography.labelSmall.tabular(),
                             color = appColors.textTertiary,
-                            maxLines = 1,
-                            modifier = Modifier.width(Spacing.s60),
+                            modifier = Modifier.widthIn(min = Spacing.s60),
                         )
                         Slider(
                             value = level.toFloat(),
@@ -352,11 +348,7 @@ private fun EqualizerSection(
                             },
                             valueRange = AudioEqualizerPolicy.MIN_GAIN_DB.toFloat()..AudioEqualizerPolicy.MAX_GAIN_DB.toFloat(),
                             enabled = enabled,
-                            colors = SliderDefaults.colors(
-                                thumbColor = appColors.textPrimary,
-                                activeTrackColor = appColors.accent,
-                                inactiveTrackColor = appColors.surfaceHigh,
-                            ),
+                            colors = appSliderColors(),
                             interactionSource = bandInteractionSource,
                             modifier = Modifier
                                 .weight(1f)
@@ -372,8 +364,7 @@ private fun EqualizerSection(
                             style = MaterialTheme.typography.labelMedium.tabular(),
                             color = appColors.textSecondary,
                             textAlign = TextAlign.End,
-                            maxLines = 1,
-                            modifier = Modifier.width(Spacing.s64),
+                            modifier = Modifier.widthIn(min = Spacing.s64),
                         )
                     }
                 }

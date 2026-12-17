@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、ScreenLayoutPolicy、ScreenWidthClass、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs、isCompactDeviceConfiguration
 [OUTPUT]: 导出 PlayerScreenActions（含 onEqualizerBandPreview、onEqualizerBandChange、persistBrightness/onBrightnessCommit、disableIncognito、onTrackSelectionFailed 等）、AB_LOOP_SEEK_THROTTLE_MS（250ms）与 abRepeatErrorMessage(context, error)
-[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交异步持久化，跟随系统异步读系统亮度并带代次防竞态；disableIncognito 关闭无痕并提示；弹层单源 activeSheet。
+[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；全屏方向切换以 min(宽,高) 判定紧凑手机；后台自动连播准备媒体后记录已处理 playRequestId；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交异步持久化，跟随系统异步读系统亮度并带代次防竞态；disableIncognito 关闭无痕并提示；弹层单源 activeSheet。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,8 +31,6 @@ import com.liyifan.oneframe.domain.PlaybackEndAction
 import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.RepeatMode
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
@@ -107,9 +105,11 @@ internal class PlayerScreenActions(
     fun toggleFullscreenOrientation(isLandscape: Boolean) {
         if (isTelevisionUi(context)) return
         val configuration = activity?.resources?.configuration ?: context.resources.configuration
-        val compactWidth = ScreenLayoutPolicy.widthClass(configuration.screenWidthDp.toFloat()) ==
-            ScreenWidthClass.COMPACT
-        if (!compactWidth || activity?.isInMultiWindowMode == true) return
+        val compactDevice = isCompactDeviceConfiguration(
+            widthDp = configuration.screenWidthDp.toFloat(),
+            heightDp = configuration.screenHeightDp.toFloat(),
+        )
+        if (!compactDevice || activity?.isInMultiWindowMode == true) return
         activity?.requestedOrientation = if (isLandscape) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         } else {
@@ -400,6 +400,7 @@ internal class PlayerScreenActions(
             displayTitle = item.title,
             mediaId = item.id,
         )
+        viewModel.markPlayRequestHandled(playRequestId)
         ui.markBackgroundPrepared(item.id, playRequestId)
     }
 

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.ActivityInfo、android.util.Rational、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember、rememberUpdatedState）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption、ScreenLayoutPolicy、ScreenWidthClass）、playback.PlaybackEngine；依赖同包 PipModeState、PlayerScreenState、PlayerItemState
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.ActivityInfo、android.util.Rational、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember、rememberUpdatedState）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine；依赖同包 isCompactDeviceConfiguration、PipModeState、PlayerScreenState、PlayerItemState
 [OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
-[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好（仅紧凑宽度且非多窗口），避免首帧后再翻转；PlayerVideoPipEffects 监听 VideoSize 更新 PiP 宽高比并在非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 写入 UI 状态。
+[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好（仅按 min(宽,高) 判定的紧凑手机且非多窗口，横竖屏切换保持生效），避免首帧后再翻转；PlayerVideoPipEffects 监听 VideoSize 更新 PiP 宽高比并在非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 写入 UI 状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,8 +27,6 @@ import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.PipAspectPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.PlayerOrientationOption
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.playback.PlaybackEngine
 
 @Composable
@@ -64,11 +62,13 @@ private fun applyRequestedOrientation(
 ) {
     val targetActivity = activity ?: return
     if (isInPip) return
-    // 大屏/平板/折叠屏与多窗口交由系统自由排布，仅紧凑宽度设备应用横竖屏偏好。
-    val compactWidth = ScreenLayoutPolicy.widthClass(
-        targetActivity.resources.configuration.screenWidthDp.toFloat(),
-    ) == ScreenWidthClass.COMPACT
-    if (!compactWidth || targetActivity.isInMultiWindowMode) return
+    // 大屏/平板/折叠屏与多窗口交由系统自由排布，仅紧凑手机（按 min(宽,高) 判定）应用横竖屏偏好。
+    val configuration = targetActivity.resources.configuration
+    val compactDevice = isCompactDeviceConfiguration(
+        widthDp = configuration.screenWidthDp.toFloat(),
+        heightDp = configuration.screenHeightDp.toFloat(),
+    )
+    if (!compactDevice || targetActivity.isInMultiWindowMode) return
     val requested = orientation.toRequestedOrientation()
     if (targetActivity.requestedOrientation != requested) {
         targetActivity.requestedOrientation = requested

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.semantics（heading、paneTitle）与 ui.res.stringResource、ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain.PlaybackErrorCategory、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction
+[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics）、ui.res.stringResource、ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain.PlaybackErrorCategory、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction
 [OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接）组合函数与 internal suspend requestFocusWithRetry(focusRequester, tag): Boolean
-[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold；主按钮焦点经 requestFocusWithRetry 等待一帧、失败重试一次并返回是否成功、记录 AppLog；标题带 heading；错误弹层按 PlaybackErrorCategory 调整主次操作与可折叠技术详情；媒体加载失败页在可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、次按钮返回媒体库，TV/键盘输入自动聚焦主按钮。
+[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因）；主按钮焦点经 requestFocusWithRetry 等待一帧、失败重试一次并返回是否成功、记录 AppLog；标题带 heading；错误弹层按 PlaybackErrorCategory 调整主次操作与可折叠技术详情并通过 liveRegion 播报标题原因；媒体加载失败页根容器带 paneTitle 并以 polite liveRegion 播报标题原因，在可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、次按钮返回媒体库，TV/键盘输入自动聚焦主按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -41,7 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -54,6 +58,7 @@ import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -71,10 +76,14 @@ private fun PlayerOverlayScaffold(
     horizontalPadding: Dp,
     verticalPadding: Dp,
     modifier: Modifier = Modifier,
+    announcement: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    LaunchedEffect(focusKey) {
-        requestFocusWithRetry(focusRequester, "PlayerStateViews")
+    val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
+    LaunchedEffect(focusKey, keyboardOrTelevisionInput) {
+        if (keyboardOrTelevisionInput) {
+            requestFocusWithRetry(focusRequester, "PlayerStateViews")
+        }
     }
     Box(
         modifier = modifier
@@ -107,6 +116,16 @@ private fun PlayerOverlayScaffold(
                 Spacer(Modifier.height(AppSpacing.inlineGap))
                 content()
             }
+        }
+        if (!announcement.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .size(AppComponentTokens.SemanticsAnchorSize)
+                    .semantics {
+                        contentDescription = announcement
+                        liveRegion = LiveRegionMode.Polite
+                    },
+            )
         }
     }
 }
@@ -208,6 +227,7 @@ fun ErrorOverlay(
         horizontalPadding = Spacing.s32,
         verticalPadding = Spacing.s24,
         modifier = modifier,
+        announcement = "$problemTitle, $message",
     ) {
         Text(
             text = message,
@@ -296,6 +316,7 @@ fun PlayerErrorContent(
 ) {
     val primaryButtonFocus = remember { FocusRequester() }
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
+    val title = stringResource(R.string.player_media_load_failed)
     LaunchedEffect(
         keyboardOrTelevisionInput,
         message,
@@ -310,12 +331,13 @@ fun PlayerErrorContent(
         modifier = Modifier
             .fillMaxSize()
             .background(appColors.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .semantics { paneTitle = title },
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(
             icon = AppIcons.Info,
-            title = stringResource(R.string.player_media_load_failed),
+            title = title,
             description = message,
             iconTint = appColors.error,
             iconContainer = MaterialTheme.colorScheme.errorContainer,
@@ -357,6 +379,14 @@ fun PlayerErrorContent(
                     }
                 }
             },
+        )
+        Box(
+            modifier = Modifier
+                .size(AppComponentTokens.SemanticsAnchorSize)
+                .semantics {
+                    contentDescription = "$title, $message"
+                    liveRegion = LiveRegionMode.Polite
+                },
         )
     }
 }

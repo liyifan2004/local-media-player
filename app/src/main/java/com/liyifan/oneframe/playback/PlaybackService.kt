@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.os.SystemClock、android.net.Uri、android.view.KeyEvent、Media3 MediaSessionService、MediaSession、SessionResult、DefaultMediaNotificationProvider、Player；依赖 PendingIntent、Intent、Context、util.AppLog、ContextCompat；依赖 OneFrameApplication、MainActivity、domain.DeepLinkPolicy、domain.IncognitoPolicy、domain.PlaybackResumePolicy、同包 PlaybackEngine/PlaybackQueueCommands 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
-[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有指向应用级 ExoPlayer 的 MediaSession，onConnect 仅接受可信系统/本应用控制者并拒绝未知第三方且补充上一首/下一首可用命令，onPlayerCommandRequest 与 onMediaButtonEvent 将上一首/下一首命令转发给 PlaybackQueueCommands 队列桥，sessionActivity 携带当前媒体的 oneframe://player/{id} 深链并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并启动服务端兜底进度观察协程，处理画中画 RemoteAction 的播放/暂停与 ±10 秒 seek 动作；companion 提供 isRunning、sync(context, title)、ensureRunning(context)、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)
-[POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面；画中画 RemoteAction 经 PendingIntent 触发服务动作直接控制共享 ExoPlayer。MediaSession 暴露上一首/下一首命令并经 PlaybackQueueCommands 转发到播放页队列，使锁屏、通知、蓝牙与车机的切集生效。服务内兜底进度观察仅在无前台播放页观察者、正 mediaId、时长已知且非无痕时，按 PlaybackResumePolicy 5 秒节流与暂停/媒体切换时写入 repository.saveProgressInBackground，播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消协程并落盘一次；离开播放页时 stop 停止服务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
+[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有指向应用级 ExoPlayer 的 MediaSession，onConnect 仅接受可信系统/本应用控制者并拒绝未知第三方并按 PlaybackQueueCommands 可执行性动态暴露上一首/下一首可用命令，监听 PlaybackQueueCommands 可用性变化对已连接控制者经 setAvailableCommands 刷新命令，onPlayerCommandRequest 与 onMediaButtonEvent 仅在队列命令可执行时转发给队列桥否则返回不支持/未消费，sessionActivity 携带当前媒体的 oneframe://player/{id} 深链并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并启动服务端兜底进度观察协程，处理画中画 RemoteAction 的播放/暂停与 ±10 秒 seek 动作；companion 提供 isRunning、sync(context, title)、ensureRunning(context)、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)
+[POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面；画中画 RemoteAction 经 PendingIntent 触发服务动作直接控制共享 ExoPlayer。MediaSession 仅在 PlaybackQueueCommands 可执行时暴露上一首/下一首命令并经其转发到播放页队列，使锁屏、通知、蓝牙与车机的切集生效；不可切时拒绝命令避免无反应。服务内兜底进度观察仅在无前台播放页观察者、正 mediaId、时长已知且非无痕时，按 PlaybackResumePolicy 5 秒节流与暂停/媒体切换时写入 repository.saveProgressInBackground，播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消协程并落盘一次；离开播放页时 stop 停止服务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,6 +45,7 @@ class PlaybackService : MediaSessionService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var progressObserverJob: Job? = null
     private var lastSeekPersistElapsedMs: Long = 0L
+    private val queueCommandsListener: () -> Unit = { refreshQueueCommands() }
 
     private val sessionCallback = object : MediaSession.Callback {
         override fun onConnect(
@@ -53,12 +54,11 @@ class PlaybackService : MediaSessionService() {
         ): MediaSession.ConnectionResult {
             val trusted = controller.isTrusted || controller.packageName == packageName
             if (!trusted) return MediaSession.ConnectionResult.reject()
-            val availableCommands = session.player.availableCommands.buildUpon()
-                .add(Player.COMMAND_SEEK_TO_NEXT)
-                .add(Player.COMMAND_SEEK_TO_PREVIOUS)
-                .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-                .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
-                .build()
+            val availableCommands = buildQueueAwarePlayerCommands(
+                baseCommands = session.player.availableCommands,
+                canGoNext = PlaybackQueueCommands.canGoNext(),
+                canGoPrevious = PlaybackQueueCommands.canGoPrevious(),
+            )
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailablePlayerCommands(availableCommands)
                 .build()
@@ -68,17 +68,24 @@ class PlaybackService : MediaSessionService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
             playerCommand: Int,
-        ): Int {
-            when (playerCommand) {
-                Player.COMMAND_SEEK_TO_NEXT,
-                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-                Player.COMMAND_SEEK_TO_NEXT_WINDOW -> PlaybackQueueCommands.goNext()
-                Player.COMMAND_SEEK_TO_PREVIOUS,
-                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-                Player.COMMAND_SEEK_TO_PREVIOUS_WINDOW -> PlaybackQueueCommands.goPrevious()
-                else -> Unit
+        ): Int = when (playerCommand) {
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_NEXT_WINDOW -> if (PlaybackQueueCommands.goNext()) {
+                SessionResult.RESULT_SUCCESS
+            } else {
+                SessionResult.RESULT_ERROR_NOT_SUPPORTED
             }
-            return SessionResult.RESULT_SUCCESS
+
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS_WINDOW -> if (PlaybackQueueCommands.goPrevious()) {
+                SessionResult.RESULT_SUCCESS
+            } else {
+                SessionResult.RESULT_ERROR_NOT_SUPPORTED
+            }
+
+            else -> SessionResult.RESULT_SUCCESS
         }
 
         @Suppress("DEPRECATION")
@@ -134,8 +141,26 @@ class PlaybackService : MediaSessionService() {
         mediaSession = session
         addSession(session)
         playbackEngine.player.addListener(playerListener)
+        PlaybackQueueCommands.addListener(queueCommandsListener)
+        refreshQueueCommands()
         updateSessionActivity()
         startProgressObserver()
+    }
+
+    /** 依据当前队列是否可上一首/下一首动态刷新 MediaSession 对已连接控制者暴露的播放器命令。 */
+    private fun refreshQueueCommands() {
+        val session = mediaSession ?: return
+        val commands = buildQueueAwarePlayerCommands(
+            baseCommands = session.player.availableCommands,
+            canGoNext = PlaybackQueueCommands.canGoNext(),
+            canGoPrevious = PlaybackQueueCommands.canGoPrevious(),
+        )
+        val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+        session.connectedControllers.forEach { controller ->
+            runCatching {
+                session.setAvailableCommands(controller, sessionCommands, commands)
+            }.onFailure { AppLog.w(TAG, "刷新媒体会话队列命令失败", it) }
+        }
     }
 
     private fun currentMediaId(): Long? =
@@ -338,6 +363,7 @@ class PlaybackService : MediaSessionService() {
         running = false
         progressObserverJob?.cancel()
         progressObserverJob = null
+        PlaybackQueueCommands.removeListener(queueCommandsListener)
         runCatching {
             (application as? OneFrameApplication)?.container?.playbackEngine?.player
                 ?.removeListener(playerListener)
@@ -424,6 +450,24 @@ class PlaybackService : MediaSessionService() {
         }
     }
 }
+
+/** 按队列能力构建 MediaSession 可用播放器命令：可切时补充上一首/下一首，不可切时移除对应命令。 */
+internal fun buildQueueAwarePlayerCommands(
+    baseCommands: Player.Commands,
+    canGoNext: Boolean,
+    canGoPrevious: Boolean,
+): Player.Commands = baseCommands.buildUpon()
+    .removeIf(Player.COMMAND_SEEK_TO_NEXT, !canGoNext)
+    .removeIf(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, !canGoNext)
+    .removeIf(Player.COMMAND_SEEK_TO_NEXT_WINDOW, !canGoNext)
+    .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS, !canGoPrevious)
+    .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, !canGoPrevious)
+    .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS_WINDOW, !canGoPrevious)
+    .addIf(Player.COMMAND_SEEK_TO_NEXT, canGoNext)
+    .addIf(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, canGoNext)
+    .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, canGoPrevious)
+    .addIf(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, canGoPrevious)
+    .build()
 
 /**
  * 服务端兜底进度落盘准入规则：仅正 mediaId（内部媒体）、时长已知（>0）、

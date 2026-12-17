@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext）与同包播放器组件/存储
 [OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
-[POS]: ui/player 的播放页编排入口。组合期间向 PlaybackQueueCommands 注册队列命令处理器，把 MediaSession 上一首/下一首转发到 PlayerViewModel 队列；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver）、rememberPlayerItemState、rememberPlayerSleepTimerState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层→退出分发；切集通过意图方法重置；挂载亮度/轨道偏好存储，轨道就绪后按媒体 URI 恢复手动轨道选择，亮度手势/面板变更写入持久化；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报并确认成功切换；进程恢复按 state.resumePaused 以 playWhenReady=false 准备且不自动开播；配置重建经 isEngineAlreadyPreparedForItem（含负值外部 id）复用已有引擎不重复准备；退出清理与配置重建保留会话逻辑。
+[POS]: ui/player 的播放页编排入口。组合期间向 PlaybackQueueCommands 注册队列命令处理器并在队列首尾可切状态变化时通知 MediaSession 刷新命令；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；向 PlayerViewModel 登记前台播完处理器（组合销毁后回退后台自动连播）；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态）、rememberPlayerItemState、rememberPlayerSleepTimerState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层→TouchBack 隐藏时唤回→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试；挂载亮度/轨道偏好存储，轨道就绪后恢复手动轨道选择；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；退出清理与配置重建保留会话逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,6 +38,7 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
+import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
@@ -108,10 +109,7 @@ internal fun PlayerScreen(
     val player = engine.player
     val item = state.item ?: return
     val itemId = item.id
-    DisposableEffect(engine) {
-        engine.acquireScreenProgressObserver()
-        onDispose { engine.releaseScreenProgressObserver() }
-    }
+    ScreenProgressObserverLifecycleEffect(engine = engine, lifecycleOwner = lifecycleOwner)
     val queueCommandHandler = remember(viewModel) {
         object : PlaybackQueueCommandHandler {
             override fun canGoNext(): Boolean = viewModel.uiState.value.hasNext
@@ -134,6 +132,9 @@ internal fun PlayerScreen(
     DisposableEffect(queueCommandHandler) {
         PlaybackQueueCommands.register(queueCommandHandler)
         onDispose { PlaybackQueueCommands.unregister(queueCommandHandler) }
+    }
+    LaunchedEffect(state.hasNext, state.hasPrevious) {
+        PlaybackQueueCommands.notifyChanged()
     }
     val persistProgress: (Long, Long) -> Unit = remember(viewModel, player, settingsRepository, itemId) {
         { position: Long, duration: Long ->
@@ -352,12 +353,30 @@ internal fun PlayerScreen(
         )
     }
 
+    DisposableEffect(viewModel, actions) {
+        viewModel.setForegroundPlaybackEndedHandler {
+            if (SleepTimerPolicy.isEndOfCurrent(sleepTimer.state)) {
+                sleepTimer.clear()
+                ui.applyEndedBySleepTimer(true)
+                showHud(PlayerHud(AppIcons.Timer, timerEndOfCurrentHudText))
+            }
+            actions.handlePlaybackEnded()
+        }
+        onDispose { viewModel.setForegroundPlaybackEndedHandler(null) }
+    }
+
     val hideControlsOnBack = !ui.isControlsLocked &&
         ui.controlsVisible &&
         !isInPip &&
         !ui.isEnded &&
         ui.playbackErrorCategory == null
-    // 返回键单一优先级分发：锁定先解锁 → 控制层可见先收起 → 其余经退出入口停止清理并出栈。
+    val revealControlsOnBack = !ui.isControlsLocked &&
+        !ui.controlsVisible &&
+        ui.touchExplorationEnabled &&
+        !isInPip &&
+        !ui.isEnded &&
+        ui.playbackErrorCategory == null
+    // 返回键单一优先级分发：锁定先解锁 → 控制层可见先收起 → TalkBack 下隐藏控制层先唤回 → 其余经退出入口出栈。
     BackHandler(enabled = true) {
         when {
             ui.isControlsLocked -> {
@@ -366,6 +385,10 @@ internal fun PlayerScreen(
             }
 
             hideControlsOnBack -> ui.hideControls()
+            revealControlsOnBack -> {
+                ui.showControls()
+                ui.noteInteraction()
+            }
             else -> actions.onBack()
         }
     }
@@ -457,6 +480,16 @@ internal fun PlayerScreen(
     }
 
     LaunchedEffect(item.id, state.playRequestId) {
+        val preservedError = ui.playbackErrorCategory != null &&
+            ui.errorPlayRequestId == state.playRequestId &&
+            lastPlayedItemId == item.id &&
+            player.mediaItemCount > 0 &&
+            player.currentMediaItem?.mediaId == item.id.toString()
+        if (preservedError) {
+            ui.applyControlsVisible(!ui.isControlsLocked)
+            ui.noteInteraction()
+            return@LaunchedEffect
+        }
         val preparedExternally = ui.backgroundPreparedItemId == item.id &&
             ui.backgroundPreparedPlayRequestId == state.playRequestId
         val preparedAndEnded = preparedExternally && ui.backgroundPreparedEnded
@@ -465,6 +498,7 @@ internal fun PlayerScreen(
         }
         if (preparedAndEnded) {
             lastPlayedItemId = item.id
+            viewModel.markPlayRequestHandled(state.playRequestId)
             ui.enterPreparedEndedState(item.durationMs)
             return@LaunchedEffect
         }
@@ -487,16 +521,21 @@ internal fun PlayerScreen(
             ui.hideLockOverlay()
         }
         ui.resetPlaybackForItemChange()
-        val engineAlreadyPrepared = !preparedExternally && isEngineAlreadyPreparedForItem(
+        val engineAlreadyPrepared = shouldReusePreparedEngine(
             itemId = item.id,
             currentMediaId = player.currentMediaItem?.mediaId,
             mediaItemCount = player.mediaItemCount,
-            isIdle = player.playbackState == androidx.media3.common.Player.STATE_IDLE,
+            isIdle = player.playbackState == androidx.media3.common.Player.STATE_IDLE ||
+                player.playerError != null,
+            isEnded = player.playbackState == androidx.media3.common.Player.STATE_ENDED,
+            playRequestId = state.playRequestId,
+            handledPlayRequestId = viewModel.handledPlayRequestId(),
+            preparedExternally = preparedExternally,
         )
-        val treatAsPrepared = preparedExternally || engineAlreadyPrepared
+        val treatAsPrepared = engineAlreadyPrepared
         if (treatAsPrepared) {
             val resolvedDurationMs = player.duration.takeIf { it > 0L } ?: item.durationMs
-            val engineEnded = engineAlreadyPrepared &&
+            val engineEnded = !preparedExternally &&
                 player.playbackState == androidx.media3.common.Player.STATE_ENDED
             ui.applyPreparedPlayerState(
                 currentPositionMs = player.currentPosition.coerceAtLeast(0L),
@@ -504,6 +543,7 @@ internal fun PlayerScreen(
                 durationMs = resolvedDurationMs,
                 ended = engineEnded,
             )
+            viewModel.markPlayRequestHandled(state.playRequestId)
         } else {
             ui.applyStartingPosition(effectiveStartPositionMs, item.durationMs)
         }
@@ -517,7 +557,7 @@ internal fun PlayerScreen(
                 preferredAudioLanguage = settings.preferredAudioLanguage,
                 preferredSubtitleLanguage = settings.preferredSubtitleLanguage,
             )
-        } else if (!engineAlreadyPrepared) {
+        } else if (!treatAsPrepared) {
             resetTrackSelection(player)
             applyTrackLanguagePreferences(
                 player = player,
@@ -535,6 +575,7 @@ internal fun PlayerScreen(
                 mediaId = item.id,
                 playWhenReady = shouldAutoPlay,
             )
+            viewModel.markPlayRequestHandled(state.playRequestId)
             if (!shouldAutoPlay) {
                 ui.applyPlayWhenReady(false)
             }
@@ -608,19 +649,9 @@ internal fun PlayerScreen(
 
     PlayerPlaybackLifecycleEffect(
         player = player,
-        lifecycleOwner = lifecycleOwner,
-        backgroundPlayback = settings.backgroundPlayback,
-        sleepTimerState = sleepTimerState,
-        onSleepTimerEndOfCurrent = {
-            sleepTimer.clear()
-            ui.applyEndedBySleepTimer(true)
-            showHud(PlayerHud(AppIcons.Timer, timerEndOfCurrentHudText))
-        },
-        onRecordPosition = { position, duration -> persistProgress(position, duration) },
-        onPlaybackEnded = { actions.handlePlaybackEnded() },
         onPlayerError = { error ->
             persistProgress(player.currentPosition, player.duration)
-            ui.showPlaybackError(error)
+            ui.showPlaybackError(error, state.playRequestId)
         },
         onDisposeCleanup = {
             currentPersistProgress(player.currentPosition, player.duration)
@@ -635,9 +666,6 @@ internal fun PlayerScreen(
                 engine.stopAndClear()
                 PlaybackService.stop(context)
             }
-        },
-        isInPictureInPicture = {
-            isInPip || activity?.isInPictureInPictureMode == true
         },
     )
 
@@ -695,6 +723,7 @@ internal fun PlayerScreen(
         isVerticalAdjusting = ui.verticalMode != VerticalMode.NONE,
         isLocked = ui.isControlsLocked,
         hasControlFocus = ui.controlsHaveFocus,
+        touchExplorationEnabled = ui.touchExplorationEnabled,
     )
 
     AutoHideControlsEffect(

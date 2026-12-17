@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId 与 PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem
-[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval）、PlayerUiState（resumePaused 标记进程恢复暂停态；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
-[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时经 SavedStateHandle 会话快照恢复队列/当前项/位置/重复与随机状态并置 resumePaused 禁止自动开播；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 惰性缓存；不持有 ExoPlayer 实例。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、AppSettingsRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖 playback.PlaybackEngine；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId、PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem 与 PlayerBackgroundPlaybackController
+[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval、markPlayRequestHandled/handledPlayRequestId、setForegroundPlaybackEndedHandler）、PlayerUiState（resumePaused 标记进程恢复暂停态；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
+[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时经 SavedStateHandle 会话快照恢复队列/当前项/位置/重复与随机状态并置 resumePaused 禁止自动开播；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 惰性缓存；注入引擎与设置仓库时创建 PlayerBackgroundPlaybackController 在离开播放页组合后维护播完自动连播，并以 handledPlayRequestId 区分配置重建复用与用户新请求；不持有 ExoPlayer 实例本身。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.MediaType
@@ -25,6 +26,7 @@ import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.QueueRemovalResult
 import com.liyifan.oneframe.domain.QueueRestoreResult
 import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.playback.PlaybackEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,9 +90,30 @@ class PlayerViewModel(
     private val mediaId: Long,
     private val resumeRewindMs: Long = 0L,
     private val savedStateHandle: SavedStateHandle? = null,
+    playbackEngine: PlaybackEngine? = null,
+    settingsRepository: AppSettingsRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    /** 已交给引擎准备/复用的 playRequestId；配置重建与返回页面沿用，用户重播/切集产生新 id 触发重新准备。 */
+    private var handledPlayRequestId: Int = -1
+
+    private val backgroundPlaybackController: PlayerBackgroundPlaybackController? = run {
+        val engine = playbackEngine ?: return@run null
+        val settings = settingsRepository ?: return@run null
+        PlayerBackgroundPlaybackController(
+            engine = engine,
+            settingsRepository = settings,
+            currentState = { _uiState.value },
+            persistEndedProgress = { item, durationMs ->
+                recordPositionForItem(item.id, durationMs, durationMs)
+            },
+            playIndex = { index -> playIndex(index) },
+            replayCurrent = { persist -> replayCurrent(persist) },
+            markPlayRequestHandled = { requestId -> markPlayRequestHandled(requestId) },
+        )
+    }
 
     /** 本次播放页会话内每个条目的最新位置，避免切换剧集时读到尚未落库的旧进度。 */
     private val latestPositions = mutableMapOf<Long, Long>()
@@ -308,6 +331,24 @@ class PlayerViewModel(
 
     private fun clearSavedSession() {
         savedStateHandle?.remove<String>(KEY_SESSION_SNAPSHOT)
+    }
+
+    /** 记录当前 playRequestId 已由播放页或后台自动连播交给引擎处理。 */
+    fun markPlayRequestHandled(requestId: Int) {
+        if (requestId >= 0) handledPlayRequestId = requestId
+    }
+
+    /** 最近一次已处理的 playRequestId；未处理为 -1。 */
+    fun handledPlayRequestId(): Int = handledPlayRequestId
+
+    /** 播放页组合存活期间登记结束处理器，组合销毁后回退后台自动连播实现。 */
+    fun setForegroundPlaybackEndedHandler(handler: (() -> Unit)?) {
+        backgroundPlaybackController?.setForegroundEndHandler(handler)
+    }
+
+    override fun onCleared() {
+        backgroundPlaybackController?.release()
+        super.onCleared()
     }
 
     /** 进程恢复暂停态已被播放页消费后清除标记，后续切集恢复正常自动播放。 */
@@ -700,8 +741,19 @@ class PlayerViewModel(
             repository: MediaRepository,
             mediaId: Long,
             resumeRewindMs: Long = 0L,
+            playbackEngine: PlaybackEngine? = null,
+            settingsRepository: AppSettingsRepository? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PlayerViewModel(repository, mediaId, resumeRewindMs, createSavedStateHandle()) }
+            initializer {
+                PlayerViewModel(
+                    repository = repository,
+                    mediaId = mediaId,
+                    resumeRewindMs = resumeRewindMs,
+                    savedStateHandle = createSavedStateHandle(),
+                    playbackEngine = playbackEngine,
+                    settingsRepository = settingsRepository,
+                )
+            }
         }
     }
 }

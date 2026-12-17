@@ -430,7 +430,7 @@ class PlayerSheetsTest {
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(undoLabel)
+        composeRule.onNode(hasText(undoLabel) and hasClickAction())
             .assertIsDisplayed()
             .performClick()
         assertEquals(1, undoCount)

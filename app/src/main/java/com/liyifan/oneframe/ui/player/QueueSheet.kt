@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（ButtonDefaults、MaterialTheme、Text、TextButton、Icon）、foundation（background、border、Box、Column、FlowRow、LazyColumn、itemsIndexed、selectableGroup、toggleable）、图标 AppIcons.Undo、ui.components.ChoiceChip、ui.res.stringResource、ui.semantics（Role、contentDescription、heading、semantics、stateDescription）、R.string.player_queue_*、player_repeat_* 与 player_action_done 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（background、border、Box、Column、FlowRow、LazyColumn、itemsIndexed、selectableGroup、toggleable、heightIn）、图标 AppIcons.Undo、ui.components.ChoiceChip、ui.res.stringResource、ui.semantics（Role、heading、semantics、stateDescription）、R.string.player_queue_*、player_repeat_* 与 player_action_done 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 QueueSheetContent（单一 LazyColumn 承载标题、播放顺序、随机播放、撤销移除、队列表头与队列条目，底部固定「完成」关闭动作；旧媒体/A-B 参数已移除，仅保留一个必需旧参数的 @Deprecated 编译兼容重载）
-[POS]: ui/player 弹层的播放队列层。整层改为单一 LazyColumn（头部区块与队列 items 同列滚动，不再使用 verticalScroll 嵌套 LazyColumn 或 300dp 限高），弹层高度由内容与 ModalBottomSheet 自适应；标题与分区标题带 heading 语义，循环模式经 selectableGroup 分组，随机播放为 toggleable(Role.Switch) 芯片；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent。
+[POS]: ui/player 弹层的播放队列层。整层改为单一 LazyColumn（头部区块与队列 items 同列滚动，不再使用 verticalScroll 嵌套 LazyColumn 或 300dp 限高），弹层高度由内容与 ModalBottomSheet 自适应；标题与分区标题带 heading 语义，循环模式经 selectableGroup 分组，随机播放为 toggleable(Role.Switch) 芯片；撤销移除复用 SheetTextAction（AppTextButton）并仅补充 stateDescription 避免重复朗读；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,11 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -51,7 +47,6 @@ import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -183,27 +178,13 @@ fun QueueSheetContent(
                     val undoStateLabel = stringResource(R.string.player_queue_undo_remove_state)
                     Column {
                         Spacer(Modifier.height(Spacing.s8))
-                        TextButton(
+                        SheetTextAction(
+                            text = undoLabel,
+                            enabled = true,
                             onClick = onUndoRemove,
-                            modifier = Modifier
-                                .heightIn(min = AppComponentTokens.TouchTarget)
-                                .semantics {
-                                    contentDescription = undoLabel
-                                    stateDescription = undoStateLabel
-                                },
-                            colors = ButtonDefaults.textButtonColors(contentColor = appColors.accent),
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Undo,
-                                contentDescription = null,
-                                modifier = Modifier.size(AppIconSize.s18),
-                            )
-                            Spacer(Modifier.width(AppSpacing.tightGap))
-                            Text(
-                                text = undoLabel,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
+                            modifier = Modifier.semantics { stateDescription = undoStateLabel },
+                            leadingIcon = AppIcons.Undo,
+                        )
                     }
                 }
             }
@@ -314,7 +295,7 @@ private fun ShuffleToggleChip(
             style = MaterialTheme.typography.labelMedium,
             color = if (checked) appColors.onAccent else appColors.textSecondary,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

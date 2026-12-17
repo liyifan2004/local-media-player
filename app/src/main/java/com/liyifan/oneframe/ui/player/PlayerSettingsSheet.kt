@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、toggleable、布局、FlowRow、clip）、Material3（Icon、MaterialTheme、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppSecondaryButton、AppTooltip、rememberTelevisionDevice）、ui.settings.SettingsCard、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
+[INPUT]: 依赖 Compose foundation（clickable、布局、FlowRow、clip）、Material3（Icon、MaterialTheme、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppSecondaryButton、AppTooltip、rememberTelevisionDevice）、ui.settings.SettingsCard、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
 [OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）与 PlayerSettingsRow
-[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppSecondaryButton 工具芯片（48dp 高度），删除私有卡片与自建 Surface 芯片分叉；标题与各分区标签带 heading 语义；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行以 toggleable 与 stateDescription 表达展开/收起。
+[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppSecondaryButton 工具芯片（48dp 高度），删除私有卡片与自建 Surface 芯片分叉；标题与各分区标签带 heading 语义；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行以 clickable 的 onClickLabel(player_settings_media_info_toggle) 与 stateDescription 表达展开/收起操作和状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -279,15 +278,16 @@ fun PlayerSettingsSheetContent(
                     R.string.player_settings_media_info_collapsed
                 },
             )
+            val mediaInfoToggleLabel = stringResource(R.string.player_settings_media_info_toggle)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = AppComponentTokens.TouchTarget)
                     .clip(MaterialTheme.shapes.small)
-                    .toggleable(
-                        value = infoExpanded,
+                    .clickable(
                         role = Role.Button,
-                        onValueChange = { infoExpanded = it },
+                        onClickLabel = mediaInfoToggleLabel,
+                        onClick = { infoExpanded = !infoExpanded },
                     )
                     .semantics { stateDescription = infoStateDescription }
                     .padding(vertical = Spacing.s8),

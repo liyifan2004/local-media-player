@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation、foundation（focusable、layout）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalInputModeManager、LocalLayoutDirection、HapticFeedback）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input InputMode/Key、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）、data、domain、ui.components、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件
-[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关与 persistentChrome 参数）与私有 PlayerVideoSurface/VideoControlsScrim/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost/BufferingOverlay
-[POS]: ui/player 的播放页视觉主体。音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；PlayerVideoSurface 配置 PlayerView 字幕样式，字幕底部安全区经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测底部控制层高度与弹层可见性计算；监听 Player.onCues 镜像字幕到 polite liveRegion；顶栏设置、底部速度/音量/定时/A-B 触发节点配置 FocusRequester，弹层关闭后经 PlayerScreenState.consumeSheetTriggerFocus 归还触发焦点，失败回退主播放键；缓冲指示复用 AppSpinner；抽离 VideoControlsScrim/BufferingOverlay/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost 独立层；根布局测量宽高供安全区计算；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；HUD、截图结果 Snackbar（分享/关闭）、liveAnnouncement 节点、REC 标识、锁定浮层与表面重建逻辑保持一致。
+[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation、foundation（focusable、layout、BoxWithConstraints）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、State、getValue、mutableIntStateOf、mutableStateOf、remember、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalDensity、LocalInputModeManager、LocalLayoutDirection、HapticFeedback、Dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input InputMode/Key、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics、stateDescription）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）、data、domain、ui.components、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件
+[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关与 persistentChrome 参数）与私有 PlayerVideoSurface/VideoSurfaceLayer/VideoControlsScrim/SubtitleCueSemanticsHost/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost/BufferingOverlay/BufferingOverlayHost
+[POS]: ui/player 的播放页视觉主体。根布局使用 BoxWithConstraints 获取约束替代 onSizeChanged 回写宽高状态；音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；VideoSurfaceLayer 仅在子组合内读取底部控制层高度状态并调用 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测控制层高度比例与弹层可见性计算字幕底部安全区；SubtitleCueSemanticsHost 独立监听 Player.onCues 并镜像字幕到 polite liveRegion，避免字幕高频状态驱动整页重组；HUD 经 PlayerHudOverlay 在子组合读取 ui.hud 状态，缓冲遮罩经 BufferingOverlayHost 局部读取；顶栏设置、底部速度/音量/定时/A-B 触发节点配置 FocusRequester，弹层关闭后经 consumeSheetTriggerFocus 归还触发焦点，失败回退主播放键；REC 指示条使用 BadgeScrim 底与 OverlayTextPrimary 图标且语义仅补充停止动作；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；截图结果 Snackbar（分享/关闭）、liveAnnouncement 节点、锁定浮层与表面重建逻辑保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,7 +44,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -64,6 +67,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +76,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
@@ -149,9 +155,7 @@ internal fun PlayerScreenLayout(
     onShareCapture: (() -> Unit)? = null,
     onDismissCaptureResult: () -> Unit = {},
 ) {
-    var viewWidth by remember { mutableStateOf(0) }
-    var viewHeight by remember { mutableStateOf(0) }
-    var bottomControlsHeight by remember { mutableStateOf(0) }
+    val bottomControlsHeightPx = remember { mutableIntStateOf(0) }
     val rootFocusRequester = remember { FocusRequester() }
     val videoPlayPauseFocusRequester = remember { FocusRequester() }
     val audioPlayPauseFocusRequester = remember { FocusRequester() }
@@ -180,18 +184,6 @@ internal fun PlayerScreenLayout(
         ui.tracksSheetVisible || ui.brightnessSheetVisible || ui.queueSheetVisible ||
         ui.settingsSheetVisible
     val surfaceHost = remember { PlayerSurfaceHost() }
-    var subtitleText by remember { mutableStateOf("") }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onCues(cueGroup: CueGroup) {
-                subtitleText = cueGroup.cues
-                    .mapNotNull { cue -> cue.text?.toString()?.trim()?.takeIf { it.isNotEmpty() } }
-                    .joinToString("\n")
-            }
-        }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
-    }
     val centerPlayFocusRequester = if (isVideo) videoPlayPauseFocusRequester else audioPlayPauseFocusRequester
     LaunchedEffect(canRevealControlsByKey, ui.controlsVisible) {
         if (canRevealControlsByKey && !ui.controlsVisible) {
@@ -419,14 +411,10 @@ internal fun PlayerScreenLayout(
         )
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(if (isVideo) Color.Black else appColors.background)
-            .onSizeChanged { size ->
-                viewWidth = size.width
-                viewHeight = size.height
-            }
             .onPreviewKeyEvent { event ->
                 when {
                     canHandleRemoteMediaKeys &&
@@ -502,36 +490,25 @@ internal fun PlayerScreenLayout(
             .focusable(interactionSource = remember { MutableInteractionSource() }),
     ) {
         if (isVideo) {
-            val resizeMode = PlayerResizeModes[ui.resizeIndex].first
-            val viewAspectRatio = if (viewWidth > 0 && viewHeight > 0) {
-                viewWidth.toFloat() / viewHeight.toFloat()
+            val rootAspectRatio = if (maxWidth.value > 0f && maxHeight.value > 0f) {
+                maxWidth.value / maxHeight.value
             } else {
                 null
             }
-            val controlsHeightFraction = if (viewHeight > 0) {
-                bottomControlsHeight.toFloat() / viewHeight.toFloat()
-            } else {
-                0f
-            }
-            val subtitleBottomPaddingFraction = SubtitleSafeAreaPolicy.bottomPaddingFraction(
-                positionFraction = subtitleStyle.position.bottomPaddingFraction,
-                controlsVisible = videoControlsVisible,
-                sheetVisible = anySheetVisible,
-                controlsHeightFraction = controlsHeightFraction,
-                resizeMode = resizeMode,
-                videoAspectRatio = videoAspectRatio,
-                viewAspectRatio = viewAspectRatio,
-            )
-            PlayerVideoSurface(
+            VideoSurfaceLayer(
                 player = player,
                 shouldKeepScreenOn = shouldKeepScreenOn,
-                resizeMode = resizeMode,
+                resizeMode = PlayerResizeModes[ui.resizeIndex].first,
                 subtitleStyle = subtitleStyle,
-                subtitleBottomPaddingFraction = subtitleBottomPaddingFraction,
+                viewAspectRatio = rootAspectRatio,
+                viewHeight = maxHeight,
+                controlsHeightPx = bottomControlsHeightPx,
+                controlsVisible = videoControlsVisible,
+                sheetVisible = anySheetVisible,
+                videoAspectRatio = videoAspectRatio,
                 surfaceHost = surfaceHost,
                 onPlayerViewAvailable = onPlayerViewAvailable,
             )
-            VideoControlsScrim(visible = videoControlsVisible)
         }
 
         PlayerGestureHost(
@@ -573,12 +550,11 @@ internal fun PlayerScreenLayout(
             )
         }
 
-        if (ui.isBuffering &&
-            !ui.isEnded &&
-            ui.playbackErrorCategory == null
-        ) {
-            BufferingOverlay(isVideo = isVideo)
-        }
+        BufferingOverlayHost(
+            ui = ui,
+            isVideo = isVideo,
+            isInPip = isInPip,
+        )
 
         AnimatedVisibility(
             visible = !isInPip && !ui.isControlsLocked && ui.longPressHolding,
@@ -654,7 +630,7 @@ internal fun PlayerScreenLayout(
                         .fillMaxWidth()
                         .background(overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops))
                         .navigationBarsPadding()
-                        .onSizeChanged { size -> bottomControlsHeight = size.height },
+                        .onSizeChanged { size -> bottomControlsHeightPx.intValue = size.height },
                 ) {
                     bottomControlsContent(controlsFocusModifier, true)
                 }
@@ -667,14 +643,13 @@ internal fun PlayerScreenLayout(
             PersistentChromeHost(item = item, ui = ui)
         }
 
-        if (isVideo && !isInPip && subtitleText.isNotEmpty()) {
-            SubtitleSemanticsNode(subtitleText = subtitleText)
+        if (isVideo && !isInPip) {
+            SubtitleCueSemanticsHost(player = player)
         }
 
         PlayerHudOverlay(
-            hud = ui.hud,
-            visible = !isInPip && ui.hudVisible && ui.hud != null,
-            revision = ui.hudRevision,
+            ui = ui,
+            isInPip = isInPip,
         )
 
         AnimatedVisibility(
@@ -775,6 +750,77 @@ private fun BoxScope.VideoControlsScrim(visible: Boolean) {
                 .background(Color.Black.copy(alpha = 0.3f)),
         )
     }
+}
+
+@Composable
+private fun BoxScope.VideoSurfaceLayer(
+    player: Player,
+    shouldKeepScreenOn: Boolean,
+    resizeMode: Int,
+    subtitleStyle: ResolvedSubtitleStyle,
+    viewAspectRatio: Float?,
+    viewHeight: Dp,
+    controlsHeightPx: State<Int>,
+    controlsVisible: Boolean,
+    sheetVisible: Boolean,
+    videoAspectRatio: Float?,
+    surfaceHost: PlayerSurfaceHost,
+    onPlayerViewAvailable: (PlayerView?) -> Unit,
+) {
+    val measuredControlsHeightPx = controlsHeightPx.value
+    val controlsHeightFraction = if (viewHeight.value > 0f) {
+        measuredControlsHeightPx / with(LocalDensity.current) { viewHeight.toPx() }
+    } else {
+        0f
+    }
+    val subtitleBottomPaddingFraction = SubtitleSafeAreaPolicy.bottomPaddingFraction(
+        positionFraction = subtitleStyle.position.bottomPaddingFraction,
+        controlsVisible = controlsVisible,
+        sheetVisible = sheetVisible,
+        controlsHeightFraction = controlsHeightFraction,
+        resizeMode = resizeMode,
+        videoAspectRatio = videoAspectRatio,
+        viewAspectRatio = viewAspectRatio,
+    )
+    PlayerVideoSurface(
+        player = player,
+        shouldKeepScreenOn = shouldKeepScreenOn,
+        resizeMode = resizeMode,
+        subtitleStyle = subtitleStyle,
+        subtitleBottomPaddingFraction = subtitleBottomPaddingFraction,
+        surfaceHost = surfaceHost,
+        onPlayerViewAvailable = onPlayerViewAvailable,
+    )
+    VideoControlsScrim(visible = controlsVisible)
+}
+
+@Composable
+private fun BoxScope.SubtitleCueSemanticsHost(player: Player) {
+    var subtitleText by remember { mutableStateOf("") }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onCues(cueGroup: CueGroup) {
+                subtitleText = cueGroup.cues
+                    .mapNotNull { cue -> cue.text?.toString()?.trim()?.takeIf { it.isNotEmpty() } }
+                    .joinToString("\n")
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    if (subtitleText.isNotEmpty()) {
+        SubtitleSemanticsNode(subtitleText = subtitleText)
+    }
+}
+
+@Composable
+private fun BoxScope.BufferingOverlayHost(
+    ui: PlayerScreenState,
+    isVideo: Boolean,
+    isInPip: Boolean,
+) {
+    if (isInPip || ui.isEnded || ui.playbackErrorCategory != null || !ui.isBuffering) return
+    BufferingOverlay(isVideo = isVideo)
 }
 
 @Composable
@@ -1007,7 +1053,7 @@ private fun RecordingIndicator(
             Icon(
                 imageVector = AppIcons.StopCircle,
                 contentDescription = null,
-                tint = appColors.error,
+                tint = MediaOverlayTokens.OverlayTextPrimary,
                 modifier = Modifier.size(AppIconSize.s16),
             )
             Spacer(Modifier.width(Spacing.s4))
@@ -1022,19 +1068,19 @@ private fun RecordingIndicator(
         AppClickableSurface(
             onClick = onStopRecording,
             modifier = modifier.semantics {
-                contentDescription = "$label, $stopLabel"
+                stateDescription = stopLabel
             },
             shape = MaterialTheme.shapes.extraSmall,
-            color = Color.Black.copy(alpha = 0.72f),
-            contentColor = Color.White,
+            color = MediaOverlayTokens.BadgeScrim,
+            contentColor = MediaOverlayTokens.OverlayTextPrimary,
             content = content,
         )
     } else {
         Surface(
             modifier = modifier,
             shape = MaterialTheme.shapes.extraSmall,
-            color = Color.Black.copy(alpha = 0.72f),
-            contentColor = Color.White,
+            color = MediaOverlayTokens.BadgeScrim,
+            contentColor = MediaOverlayTokens.OverlayTextPrimary,
             content = content,
         )
     }

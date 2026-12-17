@@ -1,13 +1,15 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState、withFrameNanos）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusProperties/focusRequester、graphics.Color、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics semantics/stateDescription）、ui.components（AppFocusIconButton、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、Spacing）、util.AppLog、R.string.player_* 资源、domain.PlayerLockPolicy、kotlinx.coroutines.delay
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState、withFrameNanos）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusProperties/focusRequester、graphics.Color、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics semantics/stateDescription）、ui.components（AppFocusIconButton、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、MediaOverlayTokens、Spacing）、util.AppLog、R.string.player_* 资源、domain.PlayerLockPolicy、kotlinx.coroutines.delay
 [OUTPUT]: 导出 PlayerLockOverlay（BoxScope 锁定态点击捕获、半透明锁徽标与 AppPlayerLayout.unlockButtonSize 解锁浮层）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮，支持 focusUpRequester），以及 internal 纯规则 shouldAutoHideLockOverlay(keyboardOrTelevisionInput, touchExplorationEnabled)
-[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键显示解锁浮层：触屏手机保留 3 秒自动隐藏；TV/非触控/键盘输入不自动隐藏；焦点请求先等一帧、失败延迟重试一次并在仍失败时记录 AppLog；锁定入口、解锁按钮与锁徽标统一复用 AppFocusIconButton 圆形焦点环与 ripple（不再使用 indication=null 手绘）；全屏捕获层只负责焦点承接不绘制焦点环；全部提示与无障碍文案取自 R.string.player_* 资源。
+[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键显示解锁浮层：触屏手机保留 3 秒自动隐藏；TV/非触控/键盘输入不自动隐藏；焦点请求先等一帧、失败延迟重试一次并在仍失败时记录 AppLog；锁定入口、解锁按钮与锁徽标统一复用 AppFocusIconButton 圆形焦点环与 ripple（不再使用 indication=null 手绘）；锁徽标与解锁按钮使用播放器局部 LockOverlayScrim（82% 黑）底色、OverlayTextPrimary 全不透明图标/文字与 OverlayTextSecondary 描边确保亮/暗画面 ≥3:1 可见；全屏捕获层只负责焦点承接不绘制焦点环；全部提示与无障碍文案取自 R.string.player_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -52,6 +54,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.delay
@@ -59,6 +62,9 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 
 internal const val LOCK_OVERLAY_AUTO_HIDE_MS: Long = 3_000L
+
+/** 锁定浮层固定深色底：82% 黑，高于 MediaOverlayTokens.BadgeScrim，亮画面上白图标/文字对比仍 >9:1。 */
+private val LockOverlayScrim = Color.Black.copy(alpha = 0.82f)
 
 /**
  * 解锁浮层是否启用定时自动隐藏：仅触屏（且未开启 TalkBack 触摸探索）保留 3 秒自动隐藏；
@@ -178,7 +184,12 @@ internal fun BoxScope.PlayerLockOverlay(
                 modifier = Modifier
                     .size(AppPlayerLayout.unlockButtonSize)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.72f))
+                    .background(LockOverlayScrim)
+                    .border(
+                        AppComponentTokens.CardBorderWidth,
+                        MediaOverlayTokens.OverlayTextSecondary,
+                        CircleShape,
+                    )
                     .focusRequester(unlockFocusRequester)
                     .semantics { stateDescription = lockedTapUnlockState },
                 focusCornerRadius = AppPlayerLayout.unlockButtonCornerRadius,
@@ -186,19 +197,23 @@ internal fun BoxScope.PlayerLockOverlay(
                 Icon(
                     imageVector = AppIcons.LockOpen,
                     contentDescription = unlockLabel,
-                    tint = Color.White,
+                    tint = MediaOverlayTokens.OverlayTextPrimary,
                     modifier = Modifier.size(AppIconSize.s28),
                 )
             }
             Spacer(Modifier.height(Spacing.s8))
             Surface(
-                color = Color.Black.copy(alpha = 0.68f),
+                color = LockOverlayScrim,
                 shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(
+                    AppComponentTokens.CardBorderWidth,
+                    MediaOverlayTokens.OverlayTextSecondary,
+                ),
             ) {
                 Text(
                     text = lockedTapUnlockText,
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
+                    color = MediaOverlayTokens.OverlayTextPrimary,
                     modifier = Modifier.padding(
                         horizontal = Spacing.s12,
                         vertical = Spacing.s4,
@@ -215,14 +230,19 @@ internal fun BoxScope.PlayerLockOverlay(
                 .align(Alignment.Center)
                 .size(AppComponentTokens.IconButtonSize)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.45f))
+                .background(LockOverlayScrim)
+                .border(
+                    AppComponentTokens.CardBorderWidth,
+                    MediaOverlayTokens.OverlayTextSecondary,
+                    CircleShape,
+                )
                 .semantics { stateDescription = lockedShowUnlockState },
             focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
         ) {
             Icon(
                 imageVector = AppIcons.Lock,
                 contentDescription = showUnlockLabel,
-                tint = Color.White.copy(alpha = 0.78f),
+                tint = MediaOverlayTokens.OverlayTextPrimary,
                 modifier = Modifier.size(AppIconSize.s20),
             )
         }
