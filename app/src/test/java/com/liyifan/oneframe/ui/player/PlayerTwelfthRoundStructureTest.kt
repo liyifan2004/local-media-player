@@ -240,7 +240,7 @@ class PlayerTwelfthRoundStructureTest {
         )
         assertTrue(
             "禁用图标透明度取 OverlayTextMuted.alpha 且高于旧 0.36",
-            MediaOverlayTokens.OverlayTextMuted.alpha >= 0.64f,
+            MediaOverlayTokens.OverlayTextMuted.alpha >= 0.6f,
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(

@@ -87,7 +87,8 @@ class SettingsFocusGateTest {
         )
         assertTrue(
             "关于页在 LifecycleResume 页面无焦点时补焦更新卡",
-            about.contains("LifecycleResumeEffect(televisionOrKeyboardInput, updateManager)") &&
+            about.contains("LifecycleResumeEffect(Unit)") &&
+                about.contains("val currentTvInput by rememberUpdatedState(televisionOrKeyboardInput)") &&
                 about.contains("currentFocusRequester.requestFocusVerified(focusManager)"),
         )
         assertTrue(

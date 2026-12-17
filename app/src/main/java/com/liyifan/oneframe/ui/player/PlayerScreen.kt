@@ -728,10 +728,16 @@ internal fun PlayerScreen(
         },
         onDisposeCleanup = {
             currentPersistProgress(player.currentPosition, player.duration)
+            val isChangingConfigurations = activity?.isChangingConfigurations == true
+            val isFinishing = activity?.isFinishing == true
+            viewModel.recordHostActivityDestroyState(
+                isChangingConfigurations = isChangingConfigurations,
+                isFinishing = isFinishing,
+            )
             val shouldStop = shouldStopPlaybackOnDispose(
                 exitRequested = sessionExitState.exitRequested,
-                isChangingConfigurations = activity?.isChangingConfigurations == true,
-                isFinishing = activity?.isFinishing == true,
+                isChangingConfigurations = isChangingConfigurations,
+                isFinishing = isFinishing,
             )
             if (shouldStop && !sessionExitState.cleaned) {
                 sessionExitState.cleaned = true

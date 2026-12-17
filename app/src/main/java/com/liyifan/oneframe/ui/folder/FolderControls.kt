@@ -175,7 +175,6 @@ internal fun FilterChipsRow(
             .padding(bottom = Spacing.s8),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (tags.isNotEmpty() || selectedTagId != null) {
             TagFilterChip(
@@ -190,8 +189,7 @@ internal fun FilterChipsRow(
                 .semantics { contentDescription = playbackGroupLabel },
             horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+            ) {
             Text(
                 text = playbackGroupLabel,
                 style = MaterialTheme.typography.labelMedium,
@@ -211,8 +209,7 @@ internal fun FilterChipsRow(
                 .semantics { contentDescription = mediaTypeGroupLabel },
             horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+            ) {
             Text(
                 text = mediaTypeGroupLabel,
                 style = MaterialTheme.typography.labelMedium,
@@ -262,7 +259,6 @@ internal fun ActiveFiltersSummaryRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(bottom = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = summary,
@@ -528,7 +524,6 @@ internal fun SelectionActionBar(
                 contentDescription = selectionCountDescription
                 liveRegion = LiveRegionMode.Polite
             },
-        verticalAlignment = Alignment.CenterVertically,
     ) {
         AppTextButton(
             onClick = onToggleSelectAll,
@@ -558,8 +553,7 @@ internal fun SelectionActionBar(
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+            ) {
             if (summary.totalDurationMs > 0L) {
                 Text(
                     text = stringResource(

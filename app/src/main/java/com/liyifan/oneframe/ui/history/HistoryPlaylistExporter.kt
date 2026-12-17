@@ -64,7 +64,7 @@ internal fun rememberHistoryPlaylistExport(
     onMessage: (String) -> Unit,
 ): HistoryPlaylistExport {
     val context = LocalContext.current
-    val controller = rememberM3uPlaylistExport { result ->
+    val controller = rememberM3uPlaylistExport(onResult = { result ->
         onMessage(
             when (result) {
                 is M3uPlaylistExportResult.Success -> context.resources.getQuantityString(
@@ -76,7 +76,7 @@ internal fun rememberHistoryPlaylistExport(
                     context.getString(R.string.history_export_playlist_failed)
             },
         )
-    }
+    })
     return HistoryPlaylistExport(
         isExporting = controller.isExporting,
         onExportRequested = { sourceName, entries ->

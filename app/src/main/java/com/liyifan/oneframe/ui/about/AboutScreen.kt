@@ -187,8 +187,9 @@ private fun AboutScreen(
     val currentUpdateCardHasFocus by rememberUpdatedState(updateCardHasFocus)
     val currentFocusRequester by rememberUpdatedState(initialFocusRequester)
     val resumeScope = rememberCoroutineScope()
-    LifecycleResumeEffect(televisionOrKeyboardInput, updateManager) {
-        if (televisionOrKeyboardInput && updateManager != null && !currentRootHasFocus) {
+    val currentTvInput by rememberUpdatedState(televisionOrKeyboardInput)
+    LifecycleResumeEffect(Unit) {
+        if (currentTvInput && updateManager != null && !currentRootHasFocus) {
             resumeScope.launch {
                 withFrameNanos { }
                 if (!currentRootHasFocus) {
@@ -365,9 +366,10 @@ private fun rememberFirstEntryFocusRequester(
     val focusManager = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(enabled, isReady, key) {
+    val currentEnabled by rememberUpdatedState(enabled)
+    LaunchedEffect(isReady, key) {
         val targetKey = key?.toString() ?: return@LaunchedEffect
-        if (!enabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
+        if (!currentEnabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
         val focused = requester.requestFocusVerified(focusManager, hasFocus)
         if (focused) lastRequestedKey = targetKey
     }

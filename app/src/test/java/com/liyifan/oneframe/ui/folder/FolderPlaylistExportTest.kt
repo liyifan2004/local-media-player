@@ -75,7 +75,7 @@ class FolderPlaylistExportTest {
             exporter.contains("onRejected = { reason ->") &&
                 exporter.contains("folderPlaylistExportRejectionMessage(context, reason)?.let(onMessage)"),
         )
-        val resRoot = File(workingDir, "app/src/main/res")
+        val resRoot = File(mainJavaDir.parentFile, "res")
         val zhStrings = File(resRoot, "values/strings_folder.xml").readText(Charsets.UTF_8)
         val enStrings = File(resRoot, "values-en/strings_folder.xml").readText(Charsets.UTF_8)
         listOf(zhStrings, enStrings).forEach { xml ->

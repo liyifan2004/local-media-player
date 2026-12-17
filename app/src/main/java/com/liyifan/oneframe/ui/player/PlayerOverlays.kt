@@ -149,7 +149,7 @@ internal fun IncognitoBadgeHost(
             .semantics { stateDescription = disableLabel },
         shape = MaterialTheme.shapes.extraSmall,
         color = if (isVideo) {
-            MediaOverlayTokens.BadgeScrim
+            MediaOverlayTokens.IncognitoBadgeScrim
         } else {
             appColors.surfaceElevated
         },

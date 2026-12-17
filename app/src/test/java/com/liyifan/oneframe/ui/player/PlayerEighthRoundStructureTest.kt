@@ -140,7 +140,7 @@ class PlayerEighthRoundStructureTest {
         )
         assertTrue(
             "PiP 下不得渲染 ErrorOverlay",
-            layout.contains("if (!isInPip && !ui.isControlsLocked)"),
+            layout.contains("visible = !isInPip && !ui.isControlsLocked"),
         )
         assertTrue(
             "PiP 下不得渲染 Snackbar",
