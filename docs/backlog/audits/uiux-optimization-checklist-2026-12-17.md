@@ -4660,7 +4660,7 @@
 - 现状与影响：`replaceCurrentMediaItem` 通过 `setMediaItem(updatedItem, positionMs) + prepare()` 插入/移除字幕，等于重建整条播放管线。网络媒体会重新发起请求与缓冲，本地大文件也可能黑帧/卡顿；`positionMs` 与播放状态虽保留，但已缓冲数据丢弃，且进度轮询可能短暂读到重置后的 0 覆盖 UI。
 - 优化建议：评估用 `MediaSource` 合并外挂字幕而不重建当期播放器（或至少保留相同 MediaItem 的本地配置缓存）；若必须重建，进入短暂 keepContent 状态并在 `replaceCurrentMediaItem` 前后冻结进度快照，补重缓冲体验测试。
 - 技能依据：compose-expert media3-compose（MediaItem 与播放状态过渡）；mobile-app-ux-auditor（媒体连续性）。
-- 状态：部分修复（v0.9.33 复核：移除字幕不重建，附加字幕仍重建 MediaItem）
+- 状态：已修复（v0.9.36 replaceMediaItem + 源修订键避免字幕变更 setMediaItem+prepare 重缓冲）
 
 ## [PL-23] 附加外挂字幕未显式选中该字幕轨，可能被内嵌默认字幕抢占
 - 优先级：P2
@@ -5583,7 +5583,7 @@
 - 现状与影响：`supportedIncomingUris(...).take(MAX_EXTERNAL_MEDIA_ITEMS)` 在用户一次分享超过 200 个文件时静默截断；`openIncomingExternalMedia` 的 `mapNotNull { runCatching { ... }.getOrNull() }` 对无法查询的 URI 静默跳过，部分成功时无「已忽略 N 个文件」提示。
 - 优化建议：截断或跳过时用 Toast/提示条说明数量与原因；限制场景提示「最多同时打开 200 个文件」；对单个失败项提供跳过原因（格式不支持/无法读取）。
 - 技能依据：unhappy-paths（Limits/Partial success）、ux-writing（结果透明）
-- 状态：部分修复（v0.9.33 复核：无法读取 URI 已有忽略提示，超 200 截断仍只写日志）
+- 状态：已修复（v0.9.36 外部批量截断 droppedCount 传入并复数 Toast 提示）
 
 ## [FT-91] 深链 folder 路径不存在时落成空文件夹页
 - 优先级：P3
@@ -5685,7 +5685,7 @@
 - 现状与影响：Android 对未匹配资源语言（日语、韩语、西班牙语、阿拉伯语等）回退到默认 `values/`，即中文界面；多数国际用户无法阅读，且与 `values-en` 提供完整英文的意图相反。
 - 优化建议：将英文作为默认回退或增加 `values-b+zh+Hans` 与资源限定策略，确认非中英系统语言显示英文；增加伪语言/本地化冒烟检查。
 - 技能依据：mobile-app-ux-auditor（国际化与本地化）、unhappy-paths（未知语言边界）
-- 状态：未修复（v0.9.33 复核：默认资源仍中文，非中英系统语言回退中文）
+- 状态：已修复（v0.9.36 resolveResourceLocaleOverride 在 Application/MainActivity 将非中英系统语言归一英文资源）
 
 ## [FT-111] 英文长文案未做长度回归，等分芯片可能被挤压
 - 优先级：P3

@@ -90,7 +90,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             context = context,
             appWidgetManager = appWidgetManager,
             appWidgetIds = intArrayOf(appWidgetId),
-            compactOverrides = mapOf(appWidgetId to isCompactWidgetHeight(minHeightDp)),
+            compactOverrides = mapOf(appWidgetId to WidgetPolicy.isCompactWidgetHeight(minHeightDp)),
         )
     }
 
@@ -577,7 +577,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             return false
         }
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-        return isCompactWidgetHeight(minHeight)
+        return WidgetPolicy.isCompactWidgetHeight(minHeight)
     }
 
     private fun snapshotSignature(
@@ -780,10 +780,6 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             "com.liyifan.oneframe.widget.action.TOGGLE_PLAYBACK"
         const val EXTRA_TOGGLE_TOKEN = "com.liyifan.oneframe.widget.extra.TOGGLE_TOKEN"
 
-        /** 挂件最小高度在 1..119dp 内视为紧凑布局并隐藏更新时间；0 表示 options 缺失按常规布局处理。 */
-        internal fun isCompactWidgetHeight(minHeightDp: Int): Boolean =
-            minHeightDp in 1 until COMPACT_WIDGET_MIN_HEIGHT_DP
-
         private const val TAG = "ContinueWatchingWidget"
         private const val REQUEST_CODE_OPEN_APP = 0
         private const val REQUEST_CODE_TOGGLE = 1
@@ -794,7 +790,6 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         private const val SNAPSHOT_CAPTURE_RETRY_MS = 200L
         private const val ERROR_DISPLAY_MS = 4_000L
         private const val ERROR_CLEAR_GRACE_MS = 250L
-        private const val COMPACT_WIDGET_MIN_HEIGHT_DP = 120
         private const val HISTORY_QUERY_LIMIT = 20
         private const val SEPARATOR = "\u0000"
         private const val SECURITY_PREFERENCES = "widget_security"

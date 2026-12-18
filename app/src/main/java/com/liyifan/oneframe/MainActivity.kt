@@ -10,6 +10,7 @@ package com.liyifan.oneframe
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -44,6 +45,7 @@ import androidx.media3.common.Player
 import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
 import com.liyifan.oneframe.domain.AutoPipPolicy
 import com.liyifan.oneframe.domain.DeepLinkPolicy
+import com.liyifan.oneframe.domain.resolveResourceLocaleOverride
 import com.liyifan.oneframe.domain.DynamicShortcutEntry
 import com.liyifan.oneframe.domain.DynamicShortcutPolicy
 import com.liyifan.oneframe.domain.ExternalFilePolicy
@@ -194,6 +196,19 @@ internal fun intentFingerprintForState(raw: String?): String? {
 }
 
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        val overrideLocale = resolveResourceLocaleOverride(newBase.resources.configuration.locales[0])
+        val resolvedBase = if (overrideLocale == null) {
+            newBase
+        } else {
+            val configuration = Configuration(newBase.resources.configuration).apply {
+                setLocale(overrideLocale)
+            }
+            newBase.createConfigurationContext(configuration)
+        }
+        super.attachBaseContext(resolvedBase)
+    }
     private val pendingShortcut = MutableStateFlow<AppShortcut?>(null)
     private val pendingExternalMedia = MutableStateFlow<PendingExternalMedia?>(null)
     private var externalMediaRequestId = 0L

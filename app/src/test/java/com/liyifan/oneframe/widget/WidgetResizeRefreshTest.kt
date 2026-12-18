@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 widget.ContinueWatchingWidgetProvider.isCompactWidgetHeight 与 widget/ContinueWatchingWidgetProvider.kt 源码
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 widget.WidgetPolicy.isCompactWidgetHeight 与 widget/ContinueWatchingWidgetProvider.kt 源码
 [OUTPUT]: 导出 WidgetResizeRefreshTest（挂件紧凑高度纯规则边界、onAppWidgetOptionsChanged 读取新 options 后 goAsync + 超时保护刷新对应实例源码门禁，2 个用例）
 [POS]: test/widget 的挂件尺寸调整刷新门禁。锁定调整大小后按新 options 重绘 compact 布局与更新时间，且刷新仍受 goAsync 与 8 秒超时保护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.widget
 
+import com.liyifan.oneframe.domain.WidgetPolicy
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import org.junit.Assert.assertFalse
@@ -28,12 +29,12 @@ class WidgetResizeRefreshTest {
 
     @Test
     fun compact_height_rule_treats_missing_regular_and_compact_sizes() {
-        assertFalse("options 缺失高度 0 按常规布局", ContinueWatchingWidgetProvider.isCompactWidgetHeight(0))
-        assertFalse("负高度按常规布局", ContinueWatchingWidgetProvider.isCompactWidgetHeight(-4))
-        assertTrue("1dp 属于紧凑布局", ContinueWatchingWidgetProvider.isCompactWidgetHeight(1))
-        assertTrue("119dp 仍属紧凑布局", ContinueWatchingWidgetProvider.isCompactWidgetHeight(119))
-        assertFalse("120dp 及以上为常规布局并显示更新时间", ContinueWatchingWidgetProvider.isCompactWidgetHeight(120))
-        assertFalse(ContinueWatchingWidgetProvider.isCompactWidgetHeight(240))
+        assertFalse("options 缺失高度 0 按常规布局", WidgetPolicy.isCompactWidgetHeight(0))
+        assertFalse("负高度按常规布局", WidgetPolicy.isCompactWidgetHeight(-4))
+        assertTrue("1dp 属于紧凑布局", WidgetPolicy.isCompactWidgetHeight(1))
+        assertTrue("119dp 仍属紧凑布局", WidgetPolicy.isCompactWidgetHeight(119))
+        assertFalse("120dp 及以上为常规布局并显示更新时间", WidgetPolicy.isCompactWidgetHeight(120))
+        assertFalse(WidgetPolicy.isCompactWidgetHeight(240))
     }
 
     @Test
@@ -51,7 +52,7 @@ class WidgetResizeRefreshTest {
             "尺寸变化回调必须读取系统传入的新 options 最小高度",
             optionsChanged.contains("newOptions: Bundle") &&
                 optionsChanged.contains("newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)") &&
-                optionsChanged.contains("compactOverrides = mapOf(appWidgetId to isCompactWidgetHeight(minHeightDp))"),
+                optionsChanged.contains("compactOverrides = mapOf(appWidgetId to WidgetPolicy.isCompactWidgetHeight(minHeightDp))"),
         )
         assertTrue(
             "尺寸变化只刷新对应实例",

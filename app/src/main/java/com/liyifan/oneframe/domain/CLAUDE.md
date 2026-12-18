@@ -52,6 +52,7 @@ members:
   PlaybackQueuePolicy.kt: 播放队列上一首/下一首、循环、移除与撤销顺序规则
   PlaybackRestartPolicy.kt: 播放器播放前准备纯规则（PlaybackRestartAction NONE/PREPARE/SEEK_TO_START，resolve(isIdle, isEnded) 空闲优先 prepare、结束态回到开头、其余无需准备），供挂件与磁贴在非播放态调用 play() 前使用
   PlayerLaunchRoutePolicy.kt: 挂件/磁贴回退打开页面路由与会话通知路由纯规则（PlayerLaunchRoute：LibraryMedia(mediaId)/ExternalMedia(uri)/AppHome；resolve(mediaId, mediaUri) 正 id 优先库内深链，null/外部媒体才取受支持外部 URI，否则首页；sessionActivityDeepLink 正 id 走库内深链、外部/空 id 走 oneframe://player/external；deepLinkForLibraryMedia 委托 DynamicShortcutPolicy.deepLinkFor，mediaIdFromPlayerString 仅解析正库内 id）
+  ResourceLocalePolicy.kt: 资源语言回退纯规则（resolveResourceLocaleOverride 对非 zh/en 系统语言返回 Locale.ENGLISH 覆盖，中/英返回 null 保留系统解析，供 Application 与 MainActivity attachBaseContext 使用）
   PlaybackResumePolicy.kt: 续播起点、进度落盘阈值与立即落盘准入规则
   PlaybackSharePolicy.kt: 播放时间点分享文本构建规则
   PlaybackShufflePolicy.kt: 播放队列洗牌与原始索引恢复规则
@@ -74,5 +75,5 @@ members:
   TileStatePolicy.kt: 快速设置磁贴状态、仅播放中激活、PLAY/PAUSE/APP 图标语义与文案规则
   VolumeGainPolicy.kt: 0–300% 应用音量映射、PCM16/Float 增益与软限幅规则（增益 ≤1 时采样原样直通不经软限幅，增益 0 输出静音）
   WidgetPlaybackPolicy.kt: 桌面小组件播放按钮状态与动作规则
-  WidgetPolicy.kt: 桌面小组件展示纯规则；displayTitle 折叠空白并按码点截断标题（默认总长 18 含省略号，空白回退未命名媒体）、progressPercent 夹取 0–100、isResumable 判断正进度且距片尾超过 3 秒、formatClock 与 progressLabel 生成「已播放 42% · 剩余 12:34」（未知时长回退时长未知）、formatUpdatedLabel 生成刚刚/分钟/小时/天前播放相对文案、emptyTitle/emptySubtitle 空态文案（「还没有播放记录」/「点此打开一格」），不依赖 Android
+  WidgetPolicy.kt: 桌面小组件展示纯规则（含 COMPACT_WIDGET_MIN_HEIGHT_DP=120 与 isCompactWidgetHeight 紧凑高度判定）；displayTitle 折叠空白并按码点截断标题（默认总长 18 含省略号，空白回退未命名媒体）、progressPercent 夹取 0–100、isResumable 判断正进度且距片尾超过 3 秒、formatClock 与 progressLabel 生成「已播放 42% · 剩余 12:34」（未知时长回退时长未知）、formatUpdatedLabel 生成刚刚/分钟/小时/天前播放相对文案、emptyTitle/emptySubtitle 空态文案（「还没有播放记录」/「点此打开一格」），不依赖 Android
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

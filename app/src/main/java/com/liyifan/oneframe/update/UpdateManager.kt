@@ -782,6 +782,7 @@ class UpdateManager private constructor(context: Context) {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                AppLog.w(TAG, "后台下载处理失败", error)
                 return handleDownloadError(latest = latest, manual = manual, error = error)
             }
         } catch (error: CancellationException) {

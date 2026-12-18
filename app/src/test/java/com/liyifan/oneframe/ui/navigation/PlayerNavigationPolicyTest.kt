@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 domain（DeepLinkTarget）与 ui/navigation（PlayerOpenDirectoryAction、resolvePlayerOpenDirectoryAction、PlayerTargetNavigationAction、resolvePlayerTargetNavigation、resolvePlayerNavigationPopUpTo、resolveShouldStopPlaybackForFolderDeepLink）
 [OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录 folderId+路径匹配复用/替换栈策略、播放器目标导航同目标保留/回退已有播放页决策、深链/外部媒体替换播放页保留 FOLDER 下层栈 popUpTo 规则、Folder 深链离开播放页前停播规则与进度落盘/停止引擎/停止前台服务结构门禁、AppNavHost 目录-播放器返回栈与 DeepLinkNavigator/ShortcutNavigator 复用结构门禁）
-[POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页，同 folderId 不同子目录不复用旧目录条目，深链/外部媒体按完整返回栈（currentBackStack.value）判断保留目录下层栈与目录深链停播，以及继续观看快捷方式复用同目标播放器深链逻辑避免重建丢失队列状态。
+[POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页，同 folderId 不同子目录不复用旧目录条目，深链/外部媒体按完整返回栈（visibleEntries.value）判断保留目录下层栈与目录深链停播，以及继续观看快捷方式复用同目标播放器深链逻辑避免重建丢失队列状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -201,8 +201,8 @@ class PlayerNavigationPolicyTest {
                     .containsMatchIn(navigation),
         )
         assertTrue(
-            "播放器导航必须读取完整返回栈（currentBackStack.value）而非只看 previous/current 两条",
-            navigation.contains("navController.currentBackStack.value") &&
+            "播放器导航必须读取完整返回栈（visibleEntries.value）而非只看 previous/current 两条",
+            navigation.contains("navController.visibleEntries.value") &&
                 navigation.contains("val backStackRoutes = resolveBackStackRoutes(navController)") &&
                 !navigation.contains("navController.previousBackStackEntry?.destination?.route"),
         )

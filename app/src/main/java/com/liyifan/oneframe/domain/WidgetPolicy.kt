@@ -1,6 +1,6 @@
 /*
 [INPUT]: 无外部依赖（纯 Kotlin），仅使用 kotlin.math.roundToInt
-[OUTPUT]: 导出 WidgetPolicy（桌面小组件文案与进度规则：标题截断、进度百分比、剩余时长文案、未看完判定、更新时间文案、空态文案与进度上限常量）
+[OUTPUT]: 导出 WidgetPolicy（桌面小组件文案与进度规则：标题截断、进度百分比、剩余时长文案、未看完判定、更新时间文案、空态文案、紧凑高度阈值 isCompactWidgetHeight 与进度上限常量）
 [POS]: domain 层的桌面小组件展示规则唯一入口。ContinueWatchingWidgetProvider 通过它把媒体条目转换为挂件文案；不依赖 Android，也不接触 data 层实体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,6 +18,11 @@ object WidgetPolicy {
     const val EMPTY_TITLE = "还没有播放记录"
     const val EMPTY_SUBTITLE = "点此打开一格"
     const val ELLIPSIS = "…"
+    const val COMPACT_WIDGET_MIN_HEIGHT_DP = 120
+
+    /** 挂件最小高度在 1..119dp 内视为紧凑布局并隐藏更新时间；0 表示 options 缺失按常规布局处理。 */
+    fun isCompactWidgetHeight(minHeightDp: Int): Boolean =
+        minHeightDp in 1 until COMPACT_WIDGET_MIN_HEIGHT_DP
 
     private const val MILLIS_PER_MINUTE = 60_000L
     private const val MILLIS_PER_HOUR = 3_600_000L

@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.23
+  version: 2.24
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -403,6 +403,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.24 | verified | 第十八轮验收：设置入口行统一复用 SettingsEntryRow、图标样式大字号单列、设置搜索关键词与结果数播报、非危险操作去红、相邻操作按钮 ≥8dp、选项组标题间距统一、多按钮空态等宽、播放步长按钮回归 52dp、顶栏/标签计数等宽、进展文案与 RTL 箭头修正 |
 | 2.23 | verified | 残余清单批次：设置概览搜索、关于页许可全文与可聚焦入口、隐藏恢复撤销与空态来源、Room v6 查询索引、五页滚动内容内边距（可滚到系统栏后）、统一进度比例函数、移除未用依赖、Gradle Wrapper 校验和 |
 | 2.22 | verified | 第十七轮收口：搜索空库直达导入、输入框标签槽固定高度与内置返回释放焦点、更新/备份文案中性化与离线关闭引导、忽略按钮非危险色、隐私文案再收敛、主题网格大字号单列、FilterToggleChip 勾选线索、侧栏选中配色、返回焦点统一校验兜底、设置二级页滚动保持、导入扫描进度、首页文件夹移除撤销 |
 | 2.21 | verified | 第十七轮验收同步：搜索空库主按钮直达导入、输入框预留标签行高保持高度稳定并内置 TV/键盘 Back/Escape 释放焦点、更新下载与备份导入统一中性错误文案（技术码仅记日志）、离线模式提供关闭入口与说明、忽略确认改 accent 主色、隐私说明收敛为普通用户表述、音量磁吸同步 0%/100%/300% 与主题卡改 Role.Button 无独立选中态 |
