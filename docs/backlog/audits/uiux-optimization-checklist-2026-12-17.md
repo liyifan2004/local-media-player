@@ -1546,7 +1546,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：全项目未监听 `WindowInfoTracker.windowLayoutInfo` / `FoldingFeature`；折叠屏半折放置时播放器与音频页无法把画面/封面放上半屏、把进度条/播放控制放下半屏，控件也可能跨越铰链区域。
 - 优化建议：在播放页与音频页读取 `FoldingFeature`（`HALF_OPENED` / `isSeparating`）并基于铰链位置调整布局；无折叠姿态时回退现有布局；为双屏/铰链添加测试或模拟器验证。
 - 技能依据：`adaptive`（Step 9、foldable-tabletop）
-- 状态：未修复（v0.9.33 复核：未监听折叠屏姿态与铰链）
+- 状态：已修复（v0.9.44 折叠屏 tabletop 半折态播放/音频页上下分区并避让铰链（androidx.window 1.3.0））
 
 ## [AND-09] 补全可保存状态与进程死亡恢复（含外部媒体/队列交接）
 - 优先级：P2
@@ -1564,7 +1564,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：应用声明 `resizeableActivity=true` 可在桌面模式/ChromeOS/外接键盘设备运行，但除播放器方向键唤出控制层与进度条 D-pad 微调外，没有空格/方向键播放控制、返回到处、搜索快捷键（Ctrl+F）等桌面键盘快捷键；工具提示仅是 long-press 语义，鼠标悬停不显示；默认箭头光标未按可交互/文本区域调整。
 - 优化建议：为播放页、搜索页、网格列表添加 `onPreviewKeyEvent` 快捷键映射并给出 `TooltipArea`（悬停+长按）提示；对 `clickable` 卡片使用可交互光标或手型光标，文本区使用 I-beam；在桌面/平板外接键盘设备上验证。
 - 技能依据：`adaptive`（Step 8 及 keyboard_shortcuts / tooltips / custom_cursors 参考）
-- 状态：部分修复（v0.9.33 复核：仅搜索 Enter 释放与长按提示，缺桌面快捷键/悬停提示/光标）
+- 状态：已修复（v0.9.44 播放页键盘快捷键、图标按钮鼠标悬停提示与手型光标）
 
 ## [AND-11] 缺少多形态因子预览与截图验证基础设施
 - 优先级：P2
@@ -1573,7 +1573,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：仅有一套设计系统画廊 `@Preview`，没有 Phone/Foldable/Tablet/Desktop 多形态预览注解，也没有接入 Compose Preview Screenshot Testing 或 Paparazzi/Roborazzi；`ThemeAuditScreenshotTest` 只是把 JPEG 写到外部存储供人工查看（见 AND-70），布局回归无法自动拦截。
 - 优化建议：按 `adaptive` Step 1 建立 `@FormFactorPreviews`（PHONE/FOLDABLE/TABLET/DESKTOP）与关键页面预览；AGP 8.7.3 低于 9.5.0-alpha03，按 `testing-setup` 采用已弃用的独立插件 `com.android.compose.screenshot` 或先用 Robolectric/Roborazzi 本地方案；不要为此升级 AGP，单独排期。
 - 技能依据：`adaptive`（Step 1）、`testing-setup`（Step 8、Step 3）
-- 状态：未修复（v0.9.33 复核：缺多形态因子预览与截图测试基础设施）
+- 状态：已修复（v0.9.44 新增 Phone/Foldable/Tablet/Desktop 多形态预览（FormFactorPreviews））
 
 ## [AND-12] 宽屏/多窗口下仍强制沉浸式隐藏系统栏
 - 优先级：P2
@@ -1712,7 +1712,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：TV 焦点反馈统一由自绘 `AppFocusIndication` 画 2dp accent 焦点环；没有 TV 标准的 1.1x 缩放焦点动画（`CardDefaults.scale`/`ClickableSurfaceDefaults.scale`），在 3 米观看距离下焦点变化不够醒目；焦点环颜色/对比度也未在 TV 低对比度面板上验证。
 - 优化建议：为 TV 卡片/按钮引入焦点 scale（基于 `androidx.tv.material3` 或自绘 `graphicsLayer` 动画，且提供关闭缩放选项）；焦点环可加粗/加内衬并做对比度验证；添加 TV 截图或设备验证用例检查聚焦态可辨识度。
 - 技能依据：`leanback-to-compose-tv-migration`（10-foot Color contrast、Focus zoom animation）
-- 状态：部分修复（v0.9.33 复核：TV 焦点环已增强但无焦点缩放）
+- 状态：已修复（v0.9.44 TV/键盘输入下主要卡片与按钮 1.05× 焦点缩放（graphicsLayer，不改布局），触屏不缩放）
 
 ## [AND-32] 桌面小组件仍是经典 RemoteViews，未使用 Glance 及响应式尺寸
 - 优先级：P2
@@ -4257,7 +4257,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：设计文档声明「界面图标统一使用 Lucide 24dp 描边 ImageVector」，但通知栏与快捷设置磁贴图标是手写实心矢量（简单路径近似、圆角矩形用 A 弧拼接），小组件播放图标是实心红色三角；`AppIcons` 内部也混用 Material 命名（`PlayArrow`、`FastForward`、`ArrowBack`、`MoreVert`、`CheckBox`、`ViewAgenda`、`GridView` 等）和手工近似的路径（如 `AspectRatio`、`MoreVert` 的圆点用 arc 路径），与「lucide-static v0.468.0 严格生成」的头注释不完全一致。
 - 优化建议：为系统表面（通知/磁贴/挂件）准备一套经主题着色的 Lucide 单色资产或使用 Android 自适应图标规范；统一 `AppIcons` 命名与来源清单（自动生成或保留生成脚本），避免手写路径漂移；设计文档如实注明哪些是品牌/系统专用资产。
 - 技能依据：docs/design-system.md §1.3 禁止混用图标风格；material-you.md（Material Symbols one style）；nudge 第 13 条 Visuals（icons share one size/stroke/style）。
-- 状态：部分修复（v0.9.33 复核：AppIcons 命名混用，系统图标仍为独立实心资产）
+- 状态：已修复（v0.9.44 通知/磁贴/小组件图标统一为 24dp/2dp 描边体系并记录规范与例外）
 
 ## [DSAD-16] 设计系统文档与代码存在 6 处以上漂移
 - 合并记录（R2）：已合并 R1F-05（R2E：设计文档 §9 漂移同段）
@@ -4298,7 +4298,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`onAccentContainer.copy(alpha = 0.86f / 0.8f)`、`accent.copy(alpha = 0.5f / 0.16f)`、`error.copy(alpha = 0.12f)`、`surface.copy(alpha = 0.85f / 0.9f)`、`textTertiary.copy(alpha = 0.55f)` 共 11 处临时透明度。半透明叠加后的对比度不在 `PaletteContrastTest` 断言范围，浅深主题或高对比模式可能低于 4.5:1；透明度数值也各写各的。
 - 优化建议：为这些角色补不透明容器 token（`errorContainer`、`accentSubtle`、`onAccentContainerMuted`、`thumbnailPlaceholder` 等），把 `0.86/0.8` 收敛为 `onAccentContainer` 的次级文字色，并在 `PaletteContrastTest` 对新 token 加成对断言。
 - 技能依据：docs/design-system.md §2.2（对比度规则）；material-you.md（角色 token，error container）；design-system-adoption Phase 2。
-- 状态：部分修复（v0.9.33 复核：仍有约 7 处 copy(alpha) 临时派生色）
+- 状态：已修复（v0.9.44 展示用派生色收敛为显式 token 并由门禁禁止新增 copy(alpha)）
 
 ## [DSAD-22] 组件级局部常量遮蔽语义 token（6dp/12dp/76dp/黑色遮罩）
 - 优先级：P3
@@ -5841,7 +5841,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`StringResourceParityTest` 只保证资源键/占位符一致，不检查领域层中文常量被直接展示到 UI；本次审计已发现「内部存储/网络媒体/未命名媒体/共享媒体」四处泄漏，后续新增领域文案仍会复发。
 - 优化建议：新增源码门禁：禁止 UI 包引用含中文的领域常量/字面量；领域回退值改为可空或枚举，由 UI 统一资源化；补英文界面关键路径截图检查。
 - 技能依据：mobile-app-ux-auditor（i18n 自动化验证）、shackles 思想（可执行门禁）
-- 状态：未修复（v0.9.33 复核：领域中文回退常量仍在，未纳入 i18n 门禁）
+- 状态：已修复（v0.9.44 领域用户可见回退词收敛为字符串资源并新增 DomainI18nGateTest 门禁）
 
 ## [FT-118] 设置页无搜索/快速定位，9 个分类需逐页查找
 - 优先级：P3
