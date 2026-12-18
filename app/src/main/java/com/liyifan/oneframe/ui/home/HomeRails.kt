@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、ui.focus（FocusRequester、focusRequester、focusRestorer）、data.MediaItemEntity、domain；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」（清空按钮可接外部焦点 requester）在常规字号下标题权重自适应、字号倍率 ≥1.3 时操作移至标题下方，按钮单行不压缩并保留 48dp 热区与标题 heading 语义；收藏卡片在续播时展示已播放位置文本（总时长只保留时长角标，避免重复），卡片点击暴露 Role.Button 与 onClickLabel；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；缩略图不叠双层描边且图标尺寸取 AppIconSize，进度轨道取 MediaOverlayTokens.ProgressTrack；全部可见文案取自字符串/复数资源。
+[POS]: ui/home 的横向轨道层。最近播放与收藏轨道标题统一复用 SectionHeader（titleMedium + heading 语义），最近播放「查看全部」与错误色「清空」（清空按钮可接外部焦点 requester）在常规字号下作为 trailing、字号倍率 ≥1.3 时操作移至标题下方，按钮单行不压缩并保留 48dp 热区；收藏卡片在续播时展示已播放位置文本（总时长只保留时长角标，避免重复），卡片点击暴露 Role.Button 与 onClickLabel，封面与卡片统一 shapes.medium 圆角且标题与封面间距 8dp；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；缩略图不叠双层描边且图标尺寸取 AppIconSize，进度轨道取 MediaOverlayTokens.ProgressTrack；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,8 +38,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,12 +72,11 @@ internal fun RecentRail(
     val stackHeaderActions = LocalDensity.current.fontScale >= LargeRecentHeaderFontScaleThreshold
     Column {
         if (stackHeaderActions) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = AppSpacing.tightGap),
-            ) {
-                RecentRailTitle(modifier = Modifier.fillMaxWidth())
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SectionHeader(
+                    title = stringResource(R.string.home_recently_played),
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -93,19 +90,16 @@ internal fun RecentRail(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = AppSpacing.tightGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RecentRailTitle(modifier = Modifier.weight(1f))
-                RecentRailActions(
-                    hasItems = items.isNotEmpty(),
-                    onHistoryClick = onHistoryClick,
-                    onClearRequest = onClearRequest,
-                )
-            }
+            SectionHeader(
+                title = stringResource(R.string.home_recently_played),
+                trailing = {
+                    RecentRailActions(
+                        hasItems = items.isNotEmpty(),
+                        onHistoryClick = onHistoryClick,
+                        onClearRequest = onClearRequest,
+                    )
+                },
+            )
         }
         Spacer(Modifier.height(Spacing.s4))
         LazyRow(
@@ -125,16 +119,6 @@ internal fun RecentRail(
             }
         }
     }
-}
-
-@Composable
-private fun RecentRailTitle(modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(R.string.home_recently_played),
-        style = MaterialTheme.typography.titleMedium,
-        color = appColors.textPrimary,
-        modifier = modifier.semantics { heading() },
-    )
 }
 
 @Composable
@@ -269,7 +253,7 @@ internal fun FavoriteCard(
     Column(
         modifier = Modifier
             .width(cardWidth.dp)
-            .clip(MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.medium)
             .clickable(
                 onClickLabel = stringResource(R.string.home_play_action),
                 role = Role.Button,
@@ -280,13 +264,13 @@ internal fun FavoriteCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(MaterialTheme.shapes.small),
+                .clip(MaterialTheme.shapes.medium),
         ) {
             MediaThumbnail(
                 uri = item.uri,
                 mediaType = item.mediaType,
                 modifier = Modifier.matchParentSize(),
-                shape = MaterialTheme.shapes.small,
+                shape = MaterialTheme.shapes.medium,
                 iconSize = com.liyifan.oneframe.ui.theme.AppIconSize.s24,
                 showBorder = false,
             )
@@ -306,7 +290,7 @@ internal fun FavoriteCard(
                 )
             }
         }
-        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Spacer(Modifier.height(Spacing.s8))
         Text(
             text = item.title,
             style = MaterialTheme.typography.titleSmall.tabular(),
@@ -366,7 +350,7 @@ internal fun RecentCard(
     Column(
         modifier = Modifier
             .width(cardWidth.dp)
-            .clip(MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.medium)
             .clickable(
                 onClickLabel = playLabel,
                 role = Role.Button,
@@ -377,13 +361,13 @@ internal fun RecentCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(MaterialTheme.shapes.small),
+                .clip(MaterialTheme.shapes.medium),
         ) {
             MediaThumbnail(
                 uri = item.uri,
                 mediaType = item.mediaType,
                 modifier = Modifier.matchParentSize(),
-                shape = MaterialTheme.shapes.small,
+                shape = MaterialTheme.shapes.medium,
                 iconSize = com.liyifan.oneframe.ui.theme.AppIconSize.s24,
                 showBorder = false,
             )
@@ -403,7 +387,7 @@ internal fun RecentCard(
                 )
             }
         }
-        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Spacer(Modifier.height(Spacing.s8))
         Text(
             text = item.title,
             style = MaterialTheme.typography.titleSmall,

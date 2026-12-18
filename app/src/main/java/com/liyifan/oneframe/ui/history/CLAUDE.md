@@ -7,7 +7,7 @@ members:
   HistoryMediaItemRow.kt: 历史媒体行；HistoryRow 经共享 MediaListRow 渲染无描边缩略图、时长角标、标题与收藏 Star 星标（history_favorite_indicator）、位置副标题、尾部 HistoryRowMenu，首项焦点经 mainRowModifier 挂在可点击主体行；续播进度由 progressLabel 插槽的 HistoryProgressBlock 合成单个块：AppLinearProgress（ProgressThinHeight）与等宽进度文案就近成组（未播完显示实际进度与时间、已播完显示满进度条与「已播完」、时长未知的已播放仅显示文案），块内 mergeDescendants 合并语义，缩略图不再叠加进度条；标记为已播完与重置进度均先经 AppAlertDialog 确认（标题 heading、说明覆盖进度且不可撤销）并归还行菜单按钮焦点；紧凑标志由 HistoryList 传入
   HistoryEntryActions.kt: 历史行进度快捷操作纯规则（HistoryRowProgressKind FINISHED/IN_PROGRESS/PLAYED；isHistoryFinished/canMarkWatched/canResetProgress/rowProgressKind/rowStateDescription/historyStats 委托 HistoryPolicy；结果提示文案函数）
   HistoryRowMenu.kt: 历史行尾 48dp 更多操作按钮与 AppDropdownMenu/AppDropdownMenuItem（统一焦点环，描述带媒体标题、收藏/取消收藏、标记为已播完/重置进度并移出历史（均确认后执行）/隐藏此媒体/错误色从历史中移除，48dp 项、禁用态、进度 stateDescription，经 returnFocusRequester 归还触发按钮，触发按钮 FocusRequester 可由 HistoryRow 传入供确认弹窗归还焦点）
-  HistoryDateHeader.kt: 历史日期分组标题行（结构化 HistoryDateLabel 经 formatHistoryDateLabel 与 history_date_* 中英资源渲染，复数条数文案、仅保留 heading 语义、单行省略）
+  HistoryDateHeader.kt: 历史日期分组标题行（结构化 HistoryDateLabel 经 formatHistoryDateLabel 与 history_date_* 中英资源渲染，标题 titleSmall textPrimary、复数条数 bodySmall 等宽 textTertiary、仅保留 heading 语义、单行省略）
   HistoryFiltering.kt: 历史标签筛选纯规则（effectiveHistoryTagId、filterHistoryByTag、filterHistoryRecords 叠加 HistoryFilter 与 MediaBrowsePolicy 标签规则并保持顺序）
   HistoryFilterControls.kt: 历史筛选控件 HistoryFilterChips（横向滚动，标签下拉复用共享 TagFilterChip，类型 48dp ChoiceChip 单选筛选位于内层 selectableGroup）
   HistoryPlaylistExporter.kt: 历史 M3U 导出协调器（按日期分组展示顺序展平可见历史、CreateDocument audio/x-mpegurl、IO UTF-8 写 buildM3u、导出中防重复）

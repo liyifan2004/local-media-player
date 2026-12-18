@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppLayout、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier，宽屏按 16:9 限宽）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，根文件夹隐藏重命名入口，显示名支持本地化根名与未命名回退，标题按 titleSmall 两行行高预留最小高度与页脚最小高度使同行卡片等高，整卡焦点修饰 cardModifier 与外层 modifier 分离，菜单操作经 onMenuActionTrigger 透出触发 requester）、FolderCoverMosaic（内部 MediaThumbnail 关闭描边避免卡片双线）、FolderGroupHeader、EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）、WIDE_HERO_ASPECT_RATIO 与 shouldUseWideHeroLayout 纯规则
-[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行仅保留「继续观看/接下来观看」标签（百分比只在底部进度块展示一次）与行尾目录按钮固定 48dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape，宽度 ≥840dp 时经 wideLayout 限制到 AppLayout.bannerMaxWidth 并按 16:9 比例撑高封面；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多按钮与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 无外框无底色，以留白与 titleSmall 标题层级分组，标题带 heading 语义，合并按钮固定在标题行尾右侧；叠加文字/轨道色复用 MediaOverlayTokens。
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier，宽屏按 16:9 限宽）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，根文件夹隐藏重命名入口，显示名支持本地化根名与未命名回退，标题按 titleMedium 两行行高预留最小高度与页脚最小高度使同行卡片等高，无描边纯 surface 底色 large 16dp 圆角，整卡焦点修饰 cardModifier 与外层 modifier 分离，菜单操作经 onMenuActionTrigger 透出触发 requester）、FolderCoverMosaic（内部 MediaThumbnail 关闭描边避免卡片双线）、FolderGroupHeader、EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口，宽度上限 AppLayout.dialogMaxWidth）、WIDE_HERO_ASPECT_RATIO 与 shouldUseWideHeroLayout 纯规则
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行仅保留「继续观看/接下来观看」标签（百分比只在底部进度块展示一次）与行尾目录按钮固定 48dp，内容区左右 16dp、上下 12dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行、水平内边距统一 20dp 且图标与文案间距 8dp，下一个按钮取 OverlayPillScrim 底色，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape，宽度 ≥840dp 时经 wideLayout 限制到 AppLayout.bannerMaxWidth 并按 16:9 比例撑高封面；FolderTile 封面 16:9（单文件夹宽屏 2.8:1）、标题 titleMedium、路径 bodySmall textTertiary、页脚 bodySmall tabular textSecondary，卡片无描边、Surface 底色与 shapes.large，扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作并限制说明区最大宽度；FolderTile 更多按钮以 28dp 遮罩圆承载 16dp 图标，与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 无外框无底色，以留白与 titleSmall 标题层级分组，标题带 heading 语义，合并按钮固定在标题行尾右侧；叠加文字/轨道色复用 MediaOverlayTokens。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.home
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,7 +167,7 @@ internal fun ContinueHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(Spacing.s12),
+                .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
@@ -239,7 +238,7 @@ internal fun ContinueHeroCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.height(AppSpacing.tightGap))
+                Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
@@ -255,13 +254,13 @@ internal fun ContinueHeroCard(
                         AppClickableSurface(
                             onClick = { onPlayItem(next.id) },
                             shape = MaterialTheme.shapes.small,
-                            color = MediaOverlayTokens.ProgressTrack,
+                            color = MediaOverlayTokens.OverlayPillScrim,
                             contentColor = MediaOverlayTokens.OverlayTextPrimary,
                             focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
                             modifier = Modifier.heightIn(min = AppComponentTokens.ButtonHeight),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s8),
+                                modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s8),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
@@ -269,7 +268,7 @@ internal fun ContinueHeroCard(
                                     contentDescription = null,
                                     modifier = Modifier.size(AppIconSize.s18),
                                 )
-                                Spacer(Modifier.width(Spacing.s4))
+                                Spacer(Modifier.width(Spacing.s8))
                                 Text(
                                     text = nextLabel,
                                     style = MaterialTheme.typography.labelLarge,
@@ -352,7 +351,7 @@ internal fun FolderTile(
         )
     }
     val titleLineHeight = with(LocalDensity.current) {
-        MaterialTheme.typography.titleSmall.lineHeight.toDp()
+        MaterialTheme.typography.titleMedium.lineHeight.toDp()
     }
     val titleMinHeight = titleLineHeight + titleLineHeight
     val canRename = !FolderAliasPolicy.isRootFolder(summary.folder.sourcePath)
@@ -392,16 +391,15 @@ internal fun FolderTile(
     Box(modifier = modifier.fillMaxWidth()) {
         AppClickableSurface(
             onClick = onClick,
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.large,
             color = appColors.surface,
-            border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
             modifier = cardModifier.fillMaxWidth(),
         ) {
             Column {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(if (wide) 2.8f else 1.9f),
+                        .aspectRatio(if (wide) 2.8f else 16f / 9f),
                 ) {
                     if (summary.coverItems.isEmpty()) {
                         Box(
@@ -425,13 +423,13 @@ internal fun FolderTile(
                     modifier = Modifier.padding(
                         start = Spacing.s12,
                         end = Spacing.s12,
-                        top = Spacing.s8,
-                        bottom = Spacing.s8,
+                        top = Spacing.s12,
+                        bottom = Spacing.s12,
                     ),
                 ) {
                     Text(
                         text = displayName,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         color = appColors.textPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -449,7 +447,7 @@ internal fun FolderTile(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(AppSpacing.tightGap))
+                    Spacer(Modifier.height(Spacing.s8))
                     if (isScanning) {
                         Row(
                             modifier = Modifier.heightIn(min = AppSpinnerDefaults.SmallSize),
@@ -484,7 +482,7 @@ internal fun FolderTile(
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(Spacing.s4),
+                .padding(Spacing.s8),
         ) {
             AppFocusIconButton(
                 onClick = { menuExpanded = true },
@@ -494,7 +492,7 @@ internal fun FolderTile(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(AppIconSize.s32)
+                        .size(AppIconSize.s28)
                         .clip(CircleShape)
                         .background(MediaOverlayTokens.BadgeScrim),
                     contentAlignment = Alignment.Center,
@@ -503,7 +501,7 @@ internal fun FolderTile(
                         imageVector = AppIcons.MoreVert,
                         contentDescription = folderActionsLabel,
                         tint = MediaOverlayTokens.OverlayTextPrimary,
-                        modifier = Modifier.size(AppIconSize.s18),
+                        modifier = Modifier.size(AppIconSize.s16),
                     )
                 }
             }
@@ -757,27 +755,33 @@ internal fun EmptyHome(
     onNetworkMediaClick: (() -> Unit)? = null,
     actionModifier: Modifier = Modifier,
 ) {
-    EmptyState(
-        icon = AppIcons.FolderOpen,
-        title = stringResource(R.string.home_empty_title),
-        description = stringResource(R.string.home_empty_description),
-        action = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                AppPrimaryButton(
-                    text = stringResource(R.string.home_import_folder),
-                    onClick = onImportClick,
-                    leadingIcon = AppIcons.Add,
-                    modifier = actionModifier,
-                )
-                if (onNetworkMediaClick != null) {
-                    Spacer(Modifier.height(AppSpacing.controlGap))
-                    AppSecondaryButton(
-                        text = stringResource(R.string.home_network_media),
-                        onClick = onNetworkMediaClick,
-                        leadingIcon = AppIcons.Link,
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        EmptyState(
+            icon = AppIcons.FolderOpen,
+            title = stringResource(R.string.home_empty_title),
+            description = stringResource(R.string.home_empty_description),
+            modifier = Modifier.widthIn(max = AppLayout.dialogMaxWidth),
+            action = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    AppPrimaryButton(
+                        text = stringResource(R.string.home_import_folder),
+                        onClick = onImportClick,
+                        leadingIcon = AppIcons.Add,
+                        modifier = actionModifier,
                     )
+                    if (onNetworkMediaClick != null) {
+                        Spacer(Modifier.height(AppSpacing.controlGap))
+                        AppSecondaryButton(
+                            text = stringResource(R.string.home_network_media),
+                            onClick = onNetworkMediaClick,
+                            leadingIcon = AppIcons.Link,
+                        )
+                    }
                 }
-            }
-        },
-    )
+            },
+        )
+    }
 }

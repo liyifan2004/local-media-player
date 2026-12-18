@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（NavigationRail、NavigationRailItem、Icon、Text）、foundation 布局与滚动（Column、Modifier、verticalScroll、rememberScrollState）、ui.res.stringResource、R.string（home_title、home_search_media、history_title、home_favorites、home_settings）、ui.theme.appColors 与 ui.theme.AppIcons
+[INPUT]: 依赖 Compose Material3（NavigationRail、NavigationRailItem、Icon、MaterialTheme、Text）、foundation 布局与滚动（Column、Modifier、size、verticalScroll、rememberScrollState）、ui.res.stringResource、R.string（home_nav_library、home_nav_search、home_nav_history、home_nav_favorites、home_nav_settings）、ui.theme（appColors、AppIcons、AppIconSize）与 ui.components.appFocusRing
 [OUTPUT]: 导出 internal HomeNavigationRail 可组合函数
-[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下与起始安全区，NavigationRail 内部 windowInsets 归零避免与外部安全区重复叠加，镜像底部导航提供媒体库（当前页选中）/搜索/播放历史/收藏/设置目的地；手机宽度不显示，点击回调由 HomeScreen 透传；各导航项共享 MutableInteractionSource 经 appFocusRing 绘制焦点环。
+[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下与起始安全区，NavigationRail 内部 windowInsets 归零避免与外部安全区重复叠加，以 home_nav_* 短标签（labelSmall 单行）与 AppIconSize.s22 图标镜像底部导航提供媒体库（当前页选中）/搜索/历史/收藏/设置目的地；手机宽度不显示，点击回调由 HomeScreen 透传；各导航项共享 MutableInteractionSource 经 appFocusRing 绘制焦点环。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,9 +11,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -22,7 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.components.appFocusRing
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
@@ -60,8 +64,14 @@ internal fun HomeNavigationRail(
             NavigationRailItem(
                 selected = true,
                 onClick = {},
-                icon = { Icon(AppIcons.FolderOpen, contentDescription = null) },
-                label = { Text(stringResource(R.string.home_title)) },
+                icon = {
+                    Icon(
+                        imageVector = AppIcons.FolderOpen,
+                        contentDescription = null,
+                        modifier = Modifier.size(AppIconSize.s22),
+                    )
+                },
+                label = { RailLabel(stringResource(R.string.home_nav_library)) },
                 colors = itemColors,
                 modifier = Modifier.appFocusRing(interactionSource = libraryInteractionSource),
                 interactionSource = libraryInteractionSource,
@@ -69,8 +79,14 @@ internal fun HomeNavigationRail(
             NavigationRailItem(
                 selected = false,
                 onClick = onSearchClick,
-                icon = { Icon(AppIcons.Search, contentDescription = null) },
-                label = { Text(stringResource(R.string.home_search_media)) },
+                icon = {
+                    Icon(
+                        imageVector = AppIcons.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(AppIconSize.s22),
+                    )
+                },
+                label = { RailLabel(stringResource(R.string.home_nav_search)) },
                 colors = itemColors,
                 modifier = Modifier.appFocusRing(interactionSource = searchInteractionSource),
                 interactionSource = searchInteractionSource,
@@ -78,8 +94,14 @@ internal fun HomeNavigationRail(
             NavigationRailItem(
                 selected = false,
                 onClick = onHistoryClick,
-                icon = { Icon(AppIcons.History, contentDescription = null) },
-                label = { Text(stringResource(R.string.history_title)) },
+                icon = {
+                    Icon(
+                        imageVector = AppIcons.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(AppIconSize.s22),
+                    )
+                },
+                label = { RailLabel(stringResource(R.string.home_nav_history)) },
                 colors = itemColors,
                 modifier = Modifier.appFocusRing(interactionSource = historyInteractionSource),
                 interactionSource = historyInteractionSource,
@@ -87,8 +109,14 @@ internal fun HomeNavigationRail(
             NavigationRailItem(
                 selected = false,
                 onClick = onFavoritesClick,
-                icon = { Icon(AppIcons.Star, contentDescription = null) },
-                label = { Text(stringResource(R.string.home_favorites)) },
+                icon = {
+                    Icon(
+                        imageVector = AppIcons.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(AppIconSize.s22),
+                    )
+                },
+                label = { RailLabel(stringResource(R.string.home_nav_favorites)) },
                 colors = itemColors,
                 modifier = Modifier.appFocusRing(interactionSource = favoritesInteractionSource),
                 interactionSource = favoritesInteractionSource,
@@ -96,12 +124,29 @@ internal fun HomeNavigationRail(
             NavigationRailItem(
                 selected = false,
                 onClick = onSettingsClick,
-                icon = { Icon(AppIcons.Settings, contentDescription = null) },
-                label = { Text(stringResource(R.string.home_settings)) },
+                icon = {
+                    Icon(
+                        imageVector = AppIcons.Settings,
+                        contentDescription = null,
+                        modifier = Modifier.size(AppIconSize.s22),
+                    )
+                },
+                label = { RailLabel(stringResource(R.string.home_nav_settings)) },
                 colors = itemColors,
                 modifier = Modifier.appFocusRing(interactionSource = settingsInteractionSource),
                 interactionSource = settingsInteractionSource,
             )
         }
     }
+}
+
+@Composable
+private fun RailLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

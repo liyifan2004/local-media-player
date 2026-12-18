@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation.layout（Row、Spacer、fillMaxWidth、padding、width）、material3（MaterialTheme、Text）、ui.Modifier、semantics（heading、paneTitle、semantics）、text.style.TextOverflow、ui.res.stringResource 与 R.string 的 history_date_header_* 字符串资源；依赖 domain.HistoryDateLabel（结构化日期标题）与 java.util.Locale；依赖 ui.theme（appColors、AppSpacing、tabular）
 [OUTPUT]: 导出 HistoryDateHeader 可组合函数（日期分组标题：标签文本 + 复数条数说明，保留 heading 语义）与 formatHistoryDateLabel 纯格式化函数（把 HistoryDateLabel 按调用方传入的中英文案与格式串渲染）
-[POS]: ui/history 的播放历史日期分组标题行。HistoryScreen 的 HistoryList 在每个日期组条目之前插入该组件，并用资源文案经 formatHistoryDateLabel 生成日期标签；标签单行省略、复数条数等宽数字。
+[POS]: ui/history 的播放历史日期分组标题行。HistoryScreen 的 HistoryList 在每个日期组条目之前插入该组件，并用资源文案经 formatHistoryDateLabel 生成日期标签；标签采用 titleSmall textPrimary、单行省略，复数条数 bodySmall 等宽 textTertiary，与 SectionHeader 层级一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -77,8 +77,8 @@ internal fun HistoryDateHeader(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = appColors.textSecondary,
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

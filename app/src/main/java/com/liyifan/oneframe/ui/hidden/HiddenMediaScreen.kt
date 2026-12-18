@@ -502,7 +502,7 @@ internal fun HiddenMediaScreen(
                                     top = Spacing.s8,
                                     bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
                                 ),
-                                verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
                             ) {
                                 items(
                                     items = filteredItems,

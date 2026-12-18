@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_title">媒体库</string>
+    <string name="home_nav_library">媒体库</string>
+    <string name="home_nav_search">搜索</string>
+    <string name="home_nav_history">历史</string>
+    <string name="home_nav_favorites">收藏</string>
+    <string name="home_nav_settings">设置</string>
     <string name="home_search_media">搜索媒体</string>
     <string name="home_settings">设置</string>
     <string name="home_more_actions">更多操作</string>

@@ -1,0 +1,88 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt、ui/folder/FolderMediaGridTile.kt 与 ui/folder/FolderScreen.kt
+[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组，2 个用例）
+[POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定排序与视图切换收进顶栏下方胶囊分组工具栏。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class FolderVisualModernizationTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun codeOf(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+
+    @Test
+    fun subfolder_and_media_grid_tiles_are_borderless_with_unified_large_radius() {
+        val items = codeOf("ui/folder/FolderMediaItems.kt")
+        val start = items.indexOf("internal fun SubfolderGridTile(")
+        val end = items.indexOf("internal fun SubfolderListRow(", start)
+        assertTrue("应找到 SubfolderGridTile", start >= 0 && end > start)
+        val tile = items.substring(start, end)
+        assertFalse("子文件夹网格卡不得再使用外框描边", tile.contains("BorderStroke") || tile.contains("border ="))
+        assertTrue(
+            "子文件夹网格卡必须使用 shapes.large 圆角与 surface 底色",
+            tile.contains("shape = MaterialTheme.shapes.large") && tile.contains("color = appColors.surface"),
+        )
+        assertTrue(
+            "子文件夹图标必须置于 surfaceElevated 圆角瓦片",
+            tile.contains("appColors.surfaceElevated") && tile.contains("MaterialTheme.shapes.small"),
+        )
+        assertTrue(
+            "子文件夹标题必须使用 titleMedium",
+            tile.contains("style = MaterialTheme.typography.titleMedium"),
+        )
+
+        val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
+        assertTrue(
+            "媒体网格卡与缩略图必须统一 shapes.large 圆角",
+            grid.contains("val shape = MaterialTheme.shapes.large") &&
+                grid.contains("shape = shape,"),
+        )
+        assertTrue(
+            "媒体网格卡仅选中态使用 accent 边框",
+            Regex("""if \(isSelected\) \{\s*Modifier\.border\(""").containsMatchIn(grid) &&
+                !grid.contains("BorderStroke(AppComponentTokens.CardBorderWidth"),
+        )
+    }
+
+    @Test
+    fun folder_toolbar_groups_sort_and_view_controls_in_one_pill() {
+        val screen = codeOf("ui/folder/FolderScreen.kt")
+        val topBarStart = screen.indexOf("topBar = {")
+        assertTrue("应找到 topBar", topBarStart >= 0)
+        val toolbarStart = screen.indexOf("Surface(", topBarStart)
+        assertTrue("目录顶栏下方应存在胶囊工具栏容器", toolbarStart >= 0)
+        val toolbarRegion = screen.substring(topBarStart, screen.indexOf("if (folder != null && searchExpanded)", topBarStart))
+        val toolbarBlock = screen.substring(toolbarStart, screen.indexOf("if (folder != null && searchExpanded)", toolbarStart))
+        assertTrue(
+            "工具栏容器必须使用 surfaceElevated 底色与 extraLarge 胶囊圆角",
+            toolbarBlock.contains("color = appColors.surfaceElevated") &&
+                toolbarBlock.contains("shape = MaterialTheme.shapes.extraLarge"),
+        )
+        assertTrue(
+            "工具栏内部必须成组容纳排序与视图切换两个 48dp 图标按钮",
+            toolbarBlock.contains("AppFocusIconButton(") &&
+                toolbarBlock.contains("AppIcons.Sort") &&
+                toolbarBlock.contains("AppIcons.GridView"),
+        )
+        assertTrue(
+            "工具栏行必须使用 SpaceBetween 对齐排序视图分组与进入多选按钮",
+            toolbarRegion.contains("horizontalArrangement = Arrangement.SpaceBetween"),
+        )
+        assertTrue(
+            "进入多选按钮保持 48dp 触达",
+            toolbarBlock.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+        )
+    }
+}

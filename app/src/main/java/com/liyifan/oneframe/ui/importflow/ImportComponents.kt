@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（含 FlowRow、LocalIndication）、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme（含 MotionEasing、rememberAppFocusIndicationForShape、tabular）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
 [OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口，可接收导入按钮修饰符用于焦点接线）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription、importedFolderStatus（O(路径段数) 预归一化已导入判定）与 selectedFolderRelativeLabel（相对根路径如 Movies / 2024）供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览（文件夹计数使用等宽数字）并可打开清单，导入按钮可接收焦点修饰符；GroupedRowContainer 以 drawWithContent 绘制整组单一外框与单一缩进分隔线，FolderNodeRow 复选框与进入区插入 8dp 间距，DirectMediaRow 位于统一外框内；文件夹/媒体行使用内联图标（无着色方块瓦片），复选框仅以 toggleable 选中态与可访问名称表达（不重复 stateDescription）；LimitedAccessBanner 以 surfaceElevated 底色与留白分层不描边，文案独占一行、双动作按钮经 FlowRow 移至文案下方自动换行以适配窄屏与 200% 字号，同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 与 FolderNodeRow 标题/元信息允许两行不强制单行省略、支持 enabled，复选框统一走 appCheckboxColors，选中描边取 SelectionBorderWidth；CurrentFolderCard 与 FolderNodeRow 选中背景动画使用 MotionDuration.Fast + MotionEasing.Emphasized，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 圆角对齐形状；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals（含已选文件夹名预览复数后缀），文件夹行 ChevronRight 在 RTL 下镜像。
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览（文件夹计数使用等宽数字）并可打开清单，导入按钮可接收焦点修饰符；GroupedRowContainer 以 surface 底色与分组圆角分层不描边、以 drawWithContent 仅绘制单一缩进分隔线，FolderNodeRow 复选框与进入区插入 8dp 间距，DirectMediaRow 位于同一组内；文件夹/媒体行使用内联图标（无着色方块瓦片），复选框仅以 toggleable 选中态与可访问名称表达（不重复 stateDescription）；LimitedAccessBanner 以 surfaceElevated 底色与留白分层不描边，文案独占一行、双动作按钮经 FlowRow 移至文案下方自动换行以适配窄屏与 200% 字号，同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 未选中态取 surfaceElevated 底色无描边、选中态取 accentContainer 底色与 SelectionBorderWidth accent 描边，与 FolderNodeRow 标题/元信息允许两行不强制单行省略、支持 enabled，复选框统一走 appCheckboxColors；CurrentFolderCard 与 FolderNodeRow 选中背景动画使用 MotionDuration.Fast + MotionEasing.Emphasized，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 圆角对齐形状；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals（含已选文件夹名预览复数后缀），文件夹行 ChevronRight 在 RTL 下镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,9 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -331,8 +329,7 @@ private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape =
     }
 
 /**
- * 分组行容器：整组仅绘制一条外框（首行含顶部圆角、末行含底部圆角、中间行只画左右边线），
- * 行间只保留单一缩进分隔线，消除逐行完整描边与额外分割线叠加造成的双线/三线。
+ * 分组行容器：整组以 surface 底色与圆角分层，不描边，行间保留单一缩进分隔线。
  */
 @Composable
 internal fun GroupedRowContainer(
@@ -340,11 +337,9 @@ internal fun GroupedRowContainer(
     isLast: Boolean,
     content: @Composable () -> Unit,
 ) {
-    val borderColor = appColors.borderSubtle
     val dividerColor = appColors.borderSubtle
     val density = LocalDensity.current
-    val borderWidthPx = with(density) { AppComponentTokens.CardBorderWidth.toPx() }
-    val cornerRadiusPx = with(density) { GroupedCornerRadius.toPx() }
+    val dividerWidthPx = with(density) { AppComponentTokens.CardBorderWidth.toPx() }
     val dividerStartPx = with(density) { Spacing.s56.toPx() }
     Column(
         modifier = Modifier
@@ -365,91 +360,14 @@ internal fun GroupedRowContainer(
                     .fillMaxWidth()
                     .drawWithContent {
                         drawContent()
-                        val stroke = Stroke(width = borderWidthPx)
-                        val inset = borderWidthPx / 2f
-                        val left = inset
-                        val right = size.width - inset
-                        val top = inset
-                        val bottom = size.height - inset
-                        val radius = cornerRadiusPx.coerceAtMost(minOf(size.width, size.height) / 2f)
-                        when {
-                            isFirst && isLast -> drawRoundRect(
-                                color = borderColor,
-                                topLeft = androidx.compose.ui.geometry.Offset(left, top),
-                                size = androidx.compose.ui.geometry.Size(
-                                    (right - left).coerceAtLeast(0f),
-                                    (bottom - top).coerceAtLeast(0f),
-                                ),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius),
-                                style = stroke,
-                            )
-
-                            isFirst -> {
-                                val path = Path().apply {
-                                    moveTo(left, size.height)
-                                    lineTo(left, top + radius)
-                                    arcTo(
-                                        rect = Rect(left, top, left + radius * 2f, top + radius * 2f),
-                                        startAngleDegrees = 180f,
-                                        sweepAngleDegrees = 90f,
-                                        forceMoveTo = false,
-                                    )
-                                    lineTo(right - radius, top)
-                                    arcTo(
-                                        rect = Rect(right - radius * 2f, top, right, top + radius * 2f),
-                                        startAngleDegrees = 270f,
-                                        sweepAngleDegrees = 90f,
-                                        forceMoveTo = false,
-                                    )
-                                    lineTo(right, size.height)
-                                }
-                                drawPath(path = path, color = borderColor, style = stroke)
-                            }
-
-                            isLast -> {
-                                val path = Path().apply {
-                                    moveTo(left, 0f)
-                                    lineTo(left, bottom - radius)
-                                    arcTo(
-                                        rect = Rect(left, bottom - radius * 2f, left + radius * 2f, bottom),
-                                        startAngleDegrees = 180f,
-                                        sweepAngleDegrees = -90f,
-                                        forceMoveTo = false,
-                                    )
-                                    lineTo(right - radius, bottom)
-                                    arcTo(
-                                        rect = Rect(right - radius * 2f, bottom - radius * 2f, right, bottom),
-                                        startAngleDegrees = 90f,
-                                        sweepAngleDegrees = -90f,
-                                        forceMoveTo = false,
-                                    )
-                                    lineTo(right, 0f)
-                                }
-                                drawPath(path = path, color = borderColor, style = stroke)
-                            }
-
-                            else -> {
-                                drawLine(
-                                    color = borderColor,
-                                    start = androidx.compose.ui.geometry.Offset(left, 0f),
-                                    end = androidx.compose.ui.geometry.Offset(left, size.height),
-                                    strokeWidth = borderWidthPx,
-                                )
-                                drawLine(
-                                    color = borderColor,
-                                    start = androidx.compose.ui.geometry.Offset(right, 0f),
-                                    end = androidx.compose.ui.geometry.Offset(right, size.height),
-                                    strokeWidth = borderWidthPx,
-                                )
-                            }
-                        }
                         if (!isLast) {
-                            val startX = dividerStartPx.coerceIn(left, right)
+                            val startX = dividerStartPx.coerceIn(0f, size.width)
+                            val dividerY = size.height - dividerWidthPx / 2f
                             drawLine(
                                 color = dividerColor,
-                                start = androidx.compose.ui.geometry.Offset(startX, bottom),
-                                end = androidx.compose.ui.geometry.Offset(right, bottom),
-                                strokeWidth = borderWidthPx,
+                                start = Offset(startX, dividerY),
+                                end = Offset(size.width, dividerY),
+                                strokeWidth = dividerWidthPx,
                             )
                         }
                     },
@@ -458,31 +376,6 @@ internal fun GroupedRowContainer(
             }
         }
     }
-}
-
-@Composable
-private fun ImportedFolderMarkerLabel(
-    status: ImportedFolderStatus,
-    checked: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val label = when (status) {
-        ImportedFolderStatus.NONE -> return
-        ImportedFolderStatus.EXACT -> stringResource(R.string.import_marker_imported)
-        ImportedFolderStatus.ANCESTOR_IMPORTED -> stringResource(R.string.import_marker_ancestor_imported)
-    }
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        color = when {
-            checked -> appColors.onAccentContainer
-            status == ImportedFolderStatus.EXACT -> appColors.accent
-            else -> appColors.textTertiary
-        },
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
-    )
 }
 
 @Composable
@@ -511,7 +404,7 @@ internal fun CurrentFolderCard(
         drawPressOverlay = true,
     )
     val backgroundColor by animateColorAsState(
-        targetValue = if (checked) appColors.accentContainer else appColors.surface,
+        targetValue = if (checked) appColors.accentContainer else appColors.surfaceElevated,
         animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
         label = "current-folder-bg",
     )
@@ -520,10 +413,11 @@ internal fun CurrentFolderCard(
         Surface(
             shape = cardShape,
             color = backgroundColor,
-            border = BorderStroke(
-                if (checked) AppComponentTokens.SelectionBorderWidth else AppComponentTokens.CardBorderWidth,
-                if (checked) appColors.accent else appColors.borderSubtle,
-            ),
+            border = if (checked) {
+                BorderStroke(AppComponentTokens.SelectionBorderWidth, appColors.accent)
+            } else {
+                null
+            },
             modifier = modifier.fillMaxWidth(),
         ) {
             Row(
