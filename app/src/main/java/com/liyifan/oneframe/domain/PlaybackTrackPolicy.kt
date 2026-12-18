@@ -1,7 +1,7 @@
 /*
-[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.util.Locale
-[OUTPUT]: 导出 TrackDescriptor、TrackChoice、TrackIndex 与 PlaybackTrackPolicy（轨道 id 生成/解析、语言代码归一与偏好匹配、偏好语言中文标签、语言与声道标签映射、音轨/字幕选项构建、排序、去重与关闭字幕选项）
-[POS]: domain 层的播放轨道规则。PlayerScreenEffects 把 Media3 Tracks 转成 TrackDescriptor 后交给它生成可读选项，并用偏好匹配规则决定轨道选择参数；PlayerSheets 渲染音轨/字幕弹层。
+[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.util.Locale；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 TrackDescriptor、TrackChoice、TrackIndex 与 PlaybackTrackPolicy（轨道 id 生成/解析、语言代码归一与偏好匹配、偏好语言本地化标签、语言与声道本地化标签映射（经 UserFacingText 读取资源）、legacyLanguageDisplayName 兼容旧存储中文前缀、音轨/字幕选项构建、排序、去重与关闭字幕选项）
+[POS]: domain 层的播放轨道规则。PlayerScreenEffects 把 Media3 Tracks 转成 TrackDescriptor 后经自身本地化标签构建选项，并用偏好匹配规则决定轨道选择参数；PlayerSheets 渲染音轨/字幕弹层；PlayerExternalSubtitle 用 legacyLanguageDisplayName 剥离旧版中文前缀存储标签；domain 标签方法共享同一资源键真相源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,8 +38,8 @@ data class TrackIndex(
 )
 
 object PlaybackTrackPolicy {
-    const val CLOSED_SUBTITLES_LABEL: String = "关闭字幕"
-    const val FOLLOW_DEFAULT_LABEL: String = "跟随默认"
+    val CLOSED_SUBTITLES_LABEL: String get() = UserFacingText.string(DomainStringKey.SUBTITLES_OFF)
+    val FOLLOW_DEFAULT_LABEL: String get() = UserFacingText.string(DomainStringKey.FOLLOW_DEFAULT)
     private const val LABEL_SEPARATOR = " · "
 
     private val NORMALIZED_LANGUAGE_ALIASES: Map<String, String> = mapOf(
@@ -70,7 +70,63 @@ object PlaybackTrackPolicy {
         "ita" to "it",
     )
 
-    private val LANGUAGE_NAMES: Map<String, String> = mapOf(
+    private val LANGUAGE_DISPLAY_KEYS: Map<String, DomainStringKey> = mapOf(
+        "zh" to DomainStringKey.LANGUAGE_ZH,
+        "chi" to DomainStringKey.LANGUAGE_ZH,
+        "zho" to DomainStringKey.LANGUAGE_ZH,
+        "cmn" to DomainStringKey.LANGUAGE_ZH,
+        "yue" to DomainStringKey.LANGUAGE_YUE,
+        "en" to DomainStringKey.LANGUAGE_EN,
+        "eng" to DomainStringKey.LANGUAGE_EN,
+        "ja" to DomainStringKey.LANGUAGE_JA,
+        "jpn" to DomainStringKey.LANGUAGE_JA,
+        "ko" to DomainStringKey.LANGUAGE_KO,
+        "kor" to DomainStringKey.LANGUAGE_KO,
+        "fr" to DomainStringKey.LANGUAGE_FR,
+        "fra" to DomainStringKey.LANGUAGE_FR,
+        "fre" to DomainStringKey.LANGUAGE_FR,
+        "de" to DomainStringKey.LANGUAGE_DE,
+        "deu" to DomainStringKey.LANGUAGE_DE,
+        "ger" to DomainStringKey.LANGUAGE_DE,
+        "es" to DomainStringKey.LANGUAGE_ES,
+        "spa" to DomainStringKey.LANGUAGE_ES,
+        "pt" to DomainStringKey.LANGUAGE_PT,
+        "por" to DomainStringKey.LANGUAGE_PT,
+        "ru" to DomainStringKey.LANGUAGE_RU,
+        "rus" to DomainStringKey.LANGUAGE_RU,
+        "it" to DomainStringKey.LANGUAGE_IT,
+        "ita" to DomainStringKey.LANGUAGE_IT,
+        "ar" to DomainStringKey.LANGUAGE_AR,
+        "ara" to DomainStringKey.LANGUAGE_AR,
+        "th" to DomainStringKey.LANGUAGE_TH,
+        "tha" to DomainStringKey.LANGUAGE_TH,
+        "vi" to DomainStringKey.LANGUAGE_VI,
+        "vie" to DomainStringKey.LANGUAGE_VI,
+        "id" to DomainStringKey.LANGUAGE_ID,
+        "ind" to DomainStringKey.LANGUAGE_ID,
+        "ms" to DomainStringKey.LANGUAGE_MS,
+        "msa" to DomainStringKey.LANGUAGE_MS,
+        "may" to DomainStringKey.LANGUAGE_MS,
+        "hi" to DomainStringKey.LANGUAGE_HI,
+        "hin" to DomainStringKey.LANGUAGE_HI,
+        "tr" to DomainStringKey.LANGUAGE_TR,
+        "tur" to DomainStringKey.LANGUAGE_TR,
+        "nl" to DomainStringKey.LANGUAGE_NL,
+        "nld" to DomainStringKey.LANGUAGE_NL,
+        "dut" to DomainStringKey.LANGUAGE_NL,
+        "pl" to DomainStringKey.LANGUAGE_PL,
+        "pol" to DomainStringKey.LANGUAGE_PL,
+        "sv" to DomainStringKey.LANGUAGE_SV,
+        "swe" to DomainStringKey.LANGUAGE_SV,
+        "uk" to DomainStringKey.LANGUAGE_UK,
+        "ukr" to DomainStringKey.LANGUAGE_UK,
+    )
+
+    /**
+     * 旧版外挂字幕关联存储标签使用的语言中文前缀：仅用于兼容读取历史存储值，
+     * 不作为界面展示文案（展示统一走 LANGUAGE_DISPLAY_KEYS 资源键）。
+     */
+    private val LEGACY_LANGUAGE_NAMES: Map<String, String> = mapOf(
         "zh" to "中文",
         "chi" to "中文",
         "zho" to "中文",
@@ -135,13 +191,22 @@ object PlaybackTrackPolicy {
         return TrackIndex(groupIndex, trackIndex)
     }
 
-    /** 语言代码映射为中文名；未知代码回退原码（小写规范化）；空、und 与 unknown 返回 null。 */
+    /** 语言代码映射为当前应用语言名称；未知代码回退原码（小写规范化）；空、und 与 unknown 返回 null。 */
     fun languageDisplayName(languageCode: String?): String? {
         val normalized = languageCode?.trim()?.lowercase(Locale.ROOT).orEmpty()
         if (normalized.isEmpty() || normalized == "und" || normalized == "unknown") return null
         val primary = normalized.substringBefore('-').substringBefore('_')
         if (primary.isEmpty()) return null
-        return LANGUAGE_NAMES[primary] ?: normalized
+        return LANGUAGE_DISPLAY_KEYS[primary]?.let(UserFacingText::string) ?: normalized
+    }
+
+    /** 旧版存储标签的中文语言前缀；仅用于解析历史持久化标签，不用于界面展示。 */
+    fun legacyLanguageDisplayName(languageCode: String?): String? {
+        val normalized = languageCode?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (normalized.isEmpty() || normalized == "und" || normalized == "unknown") return null
+        val primary = normalized.substringBefore('-').substringBefore('_')
+        if (primary.isEmpty()) return null
+        return LEGACY_LANGUAGE_NAMES[primary] ?: normalized
     }
 
     /** 将媒体语言标签归一为小写基础语言码（zh-Hans/chi/zho → zh，eng → en，jpn → ja）；空、und、unknown 返回 null。 */
@@ -168,33 +233,39 @@ object PlaybackTrackPolicy {
         return track == preferred
     }
 
-    /** 首选语言码对应的中文标签；空值或未知码回退「跟随默认」。 */
+    /** 首选语言码对应的本地化标签；空值或未知码回退本地化「跟随默认」。 */
     fun preferredLanguageLabel(code: String?): String = when (normalizeLanguageTag(code)) {
-        "zh" -> "中文"
-        "en" -> "英语"
-        "ja" -> "日语"
-        "ko" -> "韩语"
-        "fr" -> "法语"
-        "de" -> "德语"
-        "es" -> "西班牙语"
-        "ru" -> "俄语"
-        "pt" -> "葡萄牙语"
-        "it" -> "意大利语"
+        "zh" -> UserFacingText.string(DomainStringKey.LANGUAGE_ZH)
+        "en" -> UserFacingText.string(DomainStringKey.LANGUAGE_EN)
+        "ja" -> UserFacingText.string(DomainStringKey.LANGUAGE_JA)
+        "ko" -> UserFacingText.string(DomainStringKey.LANGUAGE_KO)
+        "fr" -> UserFacingText.string(DomainStringKey.LANGUAGE_FR)
+        "de" -> UserFacingText.string(DomainStringKey.LANGUAGE_DE)
+        "es" -> UserFacingText.string(DomainStringKey.LANGUAGE_ES)
+        "ru" -> UserFacingText.string(DomainStringKey.LANGUAGE_RU)
+        "pt" -> UserFacingText.string(DomainStringKey.LANGUAGE_PT)
+        "it" -> UserFacingText.string(DomainStringKey.LANGUAGE_IT)
         else -> FOLLOW_DEFAULT_LABEL
     }
 
     fun channelLabel(channelCount: Int): String? = when {
         channelCount <= 0 -> null
-        channelCount == 1 -> "单声道"
-        channelCount == 2 -> "立体声"
-        channelCount == 6 -> "5.1 环绕"
-        channelCount == 8 -> "7.1 环绕"
-        else -> "${channelCount} 声道"
+        channelCount == 1 -> UserFacingText.string(DomainStringKey.CHANNEL_MONO)
+        channelCount == 2 -> UserFacingText.string(DomainStringKey.CHANNEL_STEREO)
+        channelCount == 6 -> UserFacingText.string(DomainStringKey.CHANNEL_SURROUND_5_1)
+        channelCount == 8 -> UserFacingText.string(DomainStringKey.CHANNEL_SURROUND_7_1)
+        else -> UserFacingText.plural(
+            DomainPluralKey.CHANNEL_COUNT,
+            channelCount,
+            channelCount,
+        )
     }
 
-    fun audioLabel(descriptor: TrackDescriptor): String = buildLabel(descriptor, "音轨")
+    fun audioLabel(descriptor: TrackDescriptor): String =
+        buildLabel(descriptor, DomainStringKey.TRACK_AUDIO_FORMAT)
 
-    fun subtitleLabel(descriptor: TrackDescriptor): String = buildLabel(descriptor, "字幕")
+    fun subtitleLabel(descriptor: TrackDescriptor): String =
+        buildLabel(descriptor, DomainStringKey.TRACK_SUBTITLE_FORMAT)
 
     fun buildAudioChoices(descriptors: List<TrackDescriptor>): List<TrackChoice> =
         buildChoices(descriptors, ::audioLabel)
@@ -221,7 +292,7 @@ object PlaybackTrackPolicy {
 
     fun hasSubtitles(choices: List<TrackChoice>): Boolean = choices.any { it.id != null }
 
-    private fun buildLabel(descriptor: TrackDescriptor, fallbackPrefix: String): String {
+    private fun buildLabel(descriptor: TrackDescriptor, fallbackFormatKey: DomainStringKey): String {
         val languageLabel = languageDisplayName(descriptor.language)
         val displayName = descriptor.displayName?.trim().orEmpty()
         val parts = mutableListOf<String>()
@@ -233,14 +304,14 @@ object PlaybackTrackPolicy {
         } else if (languageLabel != null) {
             parts += languageLabel
         } else {
-            parts += "$fallbackPrefix ${descriptor.trackIndex + 1}"
+            parts += UserFacingText.string(fallbackFormatKey, descriptor.trackIndex + 1)
         }
         channelLabel(descriptor.channelCount)?.let { parts += it }
         if (descriptor.isForced) {
-            parts += "强制"
+            parts += UserFacingText.string(DomainStringKey.TRACK_FORCED_FLAG)
         }
         if (descriptor.isDefault) {
-            parts += "默认"
+            parts += UserFacingText.string(DomainStringKey.TRACK_DEFAULT_FLAG)
         }
         return parts.joinToString(LABEL_SEPARATOR)
     }
@@ -267,7 +338,11 @@ object PlaybackTrackPolicy {
         if (usedLabels.add(baseLabel)) return baseLabel
         var suffix = 2
         while (true) {
-            val candidate = "$baseLabel（$suffix）"
+            val candidate = UserFacingText.string(
+                DomainStringKey.TRACK_DUPLICATE_FORMAT,
+                baseLabel,
+                suffix,
+            )
             if (usedLabels.add(candidate)) return candidate
             suffix++
         }

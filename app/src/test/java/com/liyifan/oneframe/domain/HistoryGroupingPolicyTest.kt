@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +17,9 @@ import java.time.ZoneId
 import java.util.TimeZone
 
 class HistoryGroupingPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     private val utc: TimeZone = TimeZone.getTimeZone("UTC")
     private val shanghai: TimeZone = TimeZone.getTimeZone("Asia/Shanghai")
 

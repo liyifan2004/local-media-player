@@ -7,12 +7,17 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppSettingsBackupTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     private fun decodeSuccess(raw: String): AppSettings = when (val result = AppSettingsBackup.decode(raw)) {
         is AppSettingsBackup.DecodeResult.Success -> result.settings
         is AppSettingsBackup.DecodeResult.Failure -> throw AssertionError("解码失败：${result.message}")

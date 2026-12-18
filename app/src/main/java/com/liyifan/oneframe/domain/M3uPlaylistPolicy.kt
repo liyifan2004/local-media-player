@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone 与 Kotlin 标准库
-[OUTPUT]: 导出 M3uEntry、M3uMatchResult 与 M3uPlaylistPolicy（buildM3u、parseM3u、matchEntries、sanitizeTitle、sanitizeUri、durationSeconds、sanitizeFileNameStem、suggestedFileName（均接受可选本地化回退标题/文件名主干）与格式/安全上限常量）
+[INPUT]: 依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone 与 Kotlin 标准库；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 M3uEntry、M3uMatchResult 与 M3uPlaylistPolicy（buildM3u、parseM3u、matchEntries、sanitizeTitle、sanitizeUri、durationSeconds、sanitizeFileNameStem、suggestedFileName（默认回退词经 UserFacingText 读取资源，并接受可选本地化回退标题/文件名主干）与格式/安全上限常量）
 [POS]: domain 层的 M3U8 播放列表纯规则。buildM3u、sanitizeFileNameStem 与 suggestedFileName 供 FolderPlaylistExporter 生成 UTF-8 文本与文件名；parseM3u 与 matchEntries 供 FolderPlaylistImporter 解析导入文件并按 URI 顺序匹配当前文件夹媒体；不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,8 +26,9 @@ data class M3uMatchResult(
 
 object M3uPlaylistPolicy {
     const val HEADER: String = "#EXTM3U"
-    const val FALLBACK_TITLE: String = "未命名媒体"
-    const val FALLBACK_FILE_NAME_STEM: String = "播放列表"
+    val FALLBACK_TITLE: String get() = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA)
+    val FALLBACK_FILE_NAME_STEM: String
+        get() = UserFacingText.string(DomainStringKey.PLAYLIST_FILE_STEM)
     const val MAX_TITLE_CODE_POINTS: Int = 120
     const val MAX_FILE_NAME_STEM_CODE_POINTS: Int = 40
     const val MAX_ENTRY_COUNT: Int = 2_000
@@ -45,7 +46,10 @@ object M3uPlaylistPolicy {
 
     private val WHITESPACE_PATTERN = Regex("\\s+")
 
-    fun buildM3u(entries: List<M3uEntry>, fallbackTitle: String = FALLBACK_TITLE): String {
+    fun buildM3u(
+        entries: List<M3uEntry>,
+        fallbackTitle: String = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA),
+    ): String {
         val builder = StringBuilder()
         builder.append(HEADER).append('\n')
         for (entry in entries) {
@@ -136,7 +140,10 @@ object M3uPlaylistPolicy {
     fun durationSeconds(durationMs: Long): Long =
         if (durationMs <= 0L) UNKNOWN_DURATION_SECONDS else durationMs / 1_000L
 
-    fun sanitizeTitle(title: String, fallbackTitle: String = FALLBACK_TITLE): String =
+    fun sanitizeTitle(
+        title: String,
+        fallbackTitle: String = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA),
+    ): String =
         normalizeTitle(title).ifEmpty { fallbackTitle.ifBlank { FALLBACK_TITLE } }
 
     private fun normalizeTitle(title: String): String {
@@ -181,7 +188,7 @@ object M3uPlaylistPolicy {
 
     fun sanitizeFileNameStem(
         fileName: String,
-        fallbackStem: String = FALLBACK_FILE_NAME_STEM,
+        fallbackStem: String = UserFacingText.string(DomainStringKey.PLAYLIST_FILE_STEM),
     ): String {
         val fallback = fallbackStem.ifBlank { FALLBACK_FILE_NAME_STEM }
         val builder = StringBuilder(fileName.length)
@@ -203,7 +210,7 @@ object M3uPlaylistPolicy {
         folderName: String,
         nowMs: Long,
         timeZone: TimeZone,
-        fallbackStem: String = FALLBACK_FILE_NAME_STEM,
+        fallbackStem: String = UserFacingText.string(DomainStringKey.PLAYLIST_FILE_STEM),
     ): String {
         val formatter = SimpleDateFormat(FILE_NAME_TIMESTAMP_PATTERN, Locale.US).apply {
             this.timeZone = timeZone

@@ -7,11 +7,16 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class MediaFileSharePolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun detected_mime_type_is_used_after_trim() {
         assertEquals(

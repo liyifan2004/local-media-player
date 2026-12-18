@@ -7,11 +7,16 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaybackQueuePolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun next_userInitiated_advancesToFollowingItem() {
         assertEquals(2, PlaybackQueuePolicy.resolveNextIndex(1, 4, RepeatMode.OFF, userInitiated = true))
@@ -110,9 +115,9 @@ class PlaybackQueuePolicyTest {
 
     @Test
     fun repeatMode_hasExpectedChineseLabels() {
-        assertEquals("关闭循环", RepeatMode.OFF.labelZh)
-        assertEquals("列表循环", RepeatMode.ALL.labelZh)
-        assertEquals("单曲循环", RepeatMode.ONE.labelZh)
+        assertEquals("关闭循环", RepeatMode.OFF.label)
+        assertEquals("列表循环", RepeatMode.ALL.label)
+        assertEquals("单曲循环", RepeatMode.ONE.label)
         assertEquals(listOf(RepeatMode.OFF, RepeatMode.ALL, RepeatMode.ONE), RepeatMode.entries)
     }
 

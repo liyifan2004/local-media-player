@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import com.liyifan.oneframe.data.MediaTitleRenameResult
 import com.liyifan.oneframe.domain.MediaTitleError
 import com.liyifan.oneframe.testing.KotlinSourceScanner
@@ -18,6 +20,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FolderTitleRenameFeedbackTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun success_result_has_no_error_message() {
         assertNull(titleRenameErrorMessage(MediaTitleRenameResult.Success))

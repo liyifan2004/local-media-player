@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、VolumeGainPolicy、PlayerOrientationPolicy、AppLanguage、AppLanguagePolicy 与共享 BackupJson 解析/转义工具；仅使用 Kotlin 标准库（不依赖 Android org.json）
-[OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成含 autoPlayNext、subtitleTextColor、subtitlePosition 与 hapticsEnabled 的紧凑 JSON、decode 返回 DecodeResult.Success/Failure，Failure 携带 BackupDecodeError 结构化错误类型与可选 fieldName/position，并校验设置字段特征与拒绝媒体库预留 items 结构）、BackupDecodeError 枚举（EMPTY、FILE_TOO_LARGE、INVALID_JSON、INVALID_JSON_ROOT、UNSUPPORTED_VERSION、NOT_SETTINGS_BACKUP、FIELD_TYPE_ERROR、FIELD_VALUE_INVALID、MISSING_ITEMS、ENTRY_NOT_OBJECT、ENTRY_MISSING_URI、ENTRY_EMPTY_URI、ENTRY_STRUCTURE_INVALID、UNKNOWN）
+[INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、VolumeGainPolicy、PlayerOrientationPolicy、AppLanguage、AppLanguagePolicy 与共享 BackupJson 解析/转义工具；仅使用 Kotlin 标准库（不依赖 Android org.json）；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成含 autoPlayNext、subtitleTextColor、subtitlePosition 与 hapticsEnabled 的紧凑 JSON、decode 返回 DecodeResult.Success/Failure，Failure 携带本地化 message、BackupDecodeError 结构化错误类型与可选 fieldName/position，并校验设置字段特征与拒绝媒体库预留 items 结构）、BackupDecodeError 枚举（EMPTY、FILE_TOO_LARGE、INVALID_JSON、INVALID_JSON_ROOT、UNSUPPORTED_VERSION、NOT_SETTINGS_BACKUP、FIELD_TYPE_ERROR、FIELD_VALUE_INVALID、MISSING_ITEMS、ENTRY_NOT_OBJECT、ENTRY_MISSING_URI、ENTRY_EMPTY_URI、ENTRY_STRUCTURE_INVALID、UNKNOWN）
 [POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，先拒绝含媒体库 items 数组的文件，再校验版本为 1 或 2 且至少含一个已识别的设置字段，校验字段类型后经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、布尔 autoPlayNext、subtitleSize、subtitlePosition（low/standard/high）、subtitleBackground、subtitleTextColor、数值 fontScale、布尔 gestureHorizontalSeekEnabled、布尔 gestureDoubleTapSeekEnabled、布尔 gestureLongPressSpeedEnabled、布尔 equalizerEnabled、字符串 equalizerPreset（小写枚举名）、字符串 equalizerBands（逗号分隔 5 整数）、字符串 playerOrientation（auto/landscape/portrait）、布尔 hapticsEnabled 与字符串 appLanguage（system/zh/en），旧备份缺失字段回落默认（应用图标黑框白芯、自动画中画关闭、播完自动下一集开启、播放手势三个开关开启、触觉反馈开启、字幕大小 STANDARD、位置 STANDARD、背景 SEMI、文字颜色 WHITE、字体倍率 1.0f、均衡器关闭/FLAT/全 0、屏幕方向 AUTO、应用语言 SYSTEM），fontScale 非法数值、字幕位置非法字符串回退 STANDARD、均衡器非法值、屏幕方向非法值与应用语言非法值回退默认，字段类型不符触发类型失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -127,21 +127,36 @@ object AppSettingsBackup {
 
     fun decode(raw: String): DecodeResult {
         if (raw.isBlank()) {
-            return DecodeResult.Failure("备份文件为空", BackupDecodeError.EMPTY)
+            return DecodeResult.Failure(
+                UserFacingText.string(DomainStringKey.BACKUP_EMPTY),
+                BackupDecodeError.EMPTY,
+            )
         }
         if (raw.length > MAX_BYTES) {
-            return DecodeResult.Failure("备份文件超过 64KB 上限", BackupDecodeError.FILE_TOO_LARGE)
+            return DecodeResult.Failure(
+                UserFacingText.string(
+                    DomainStringKey.BACKUP_FILE_TOO_LARGE_FORMAT,
+                    "${MAX_BYTES / 1024}KB",
+                ),
+                BackupDecodeError.FILE_TOO_LARGE,
+            )
         }
         val root = try {
             BackupJson.parseObject(raw)
         } catch (error: BackupJsonFormatException) {
-            return DecodeResult.Failure("备份文件不是有效的 JSON", BackupDecodeError.INVALID_JSON)
+            return DecodeResult.Failure(
+                UserFacingText.string(DomainStringKey.BACKUP_INVALID_JSON),
+                BackupDecodeError.INVALID_JSON,
+            )
         }
         return try {
             decodeFields(root)
         } catch (error: FieldTypeException) {
             DecodeResult.Failure(
-                message = "备份字段类型错误：${error.field}",
+                message = UserFacingText.string(
+                    DomainStringKey.BACKUP_FIELD_TYPE_ERROR_FORMAT,
+                    error.field,
+                ),
                 errorKind = BackupDecodeError.FIELD_TYPE_ERROR,
                 fieldName = error.field,
             )
@@ -151,7 +166,7 @@ object AppSettingsBackup {
     private fun decodeFields(root: Map<String, BackupJsonValue>): DecodeResult {
         if (root["items"] is BackupJsonArray) {
             return DecodeResult.Failure(
-                "所选文件是媒体库备份，不是设置备份",
+                UserFacingText.string(DomainStringKey.BACKUP_IS_LIBRARY_BACKUP),
                 BackupDecodeError.NOT_SETTINGS_BACKUP,
             )
         }
@@ -159,13 +174,16 @@ object AppSettingsBackup {
         val supportedVersion = version == LEGACY_VERSION.toDouble() || version == VERSION.toDouble()
         if (!supportedVersion) {
             return DecodeResult.Failure(
-                "不支持的备份版本，请使用 v1–v$VERSION 导出的设置文件",
+                UserFacingText.string(
+                    DomainStringKey.BACKUP_UNSUPPORTED_SETTINGS_VERSION_FORMAT,
+                    VERSION,
+                ),
                 BackupDecodeError.UNSUPPORTED_VERSION,
             )
         }
         if (root.keys.none { key -> key in SETTINGS_FIELDS }) {
             return DecodeResult.Failure(
-                "所选文件不是有效的设置备份",
+                UserFacingText.string(DomainStringKey.BACKUP_NOT_SETTINGS),
                 BackupDecodeError.NOT_SETTINGS_BACKUP,
             )
         }

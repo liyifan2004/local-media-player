@@ -7,10 +7,15 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FontScalePolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun scale_options_expose_keys_labels_and_scales() {
         assertEquals(

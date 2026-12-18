@@ -1,6 +1,6 @@
 /*
-[INPUT]: 不依赖其他模块，仅使用 Kotlin 标准库；复用同包 NaturalOrder
-[OUTPUT]: 导出 TagSummary、MediaTagPair、TagNameError、TagSelection、TagMergeError、TagMergeStats 与 TagPolicy（名称规范化、名称校验与中文错误文案、合并校验与合并说明文案、合并目标候选、标签搜索匹配与摘要列表过滤、按自然序排序、多选媒体三态判定与勾选切换纯函数）
+[INPUT]: 不依赖其他模块，仅使用 Kotlin 标准库；复用同包 NaturalOrder；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 TagSummary、MediaTagPair、TagNameError、TagSelection、TagMergeError、TagMergeStats 与 TagPolicy（名称规范化、名称校验与经 UserFacingText 读取资源的错误文案、合并校验与合并说明文案、合并目标候选、标签搜索匹配与摘要列表过滤、按自然序排序、多选媒体三态判定与勾选切换纯函数）
 [POS]: domain 层的媒体标签纯规则。供 MediaRepository 校验写入名称与合并标签、TagsViewModel 管理标签与合并标签、MergeTagDialog 列出合并目标、FolderTagDialog 计算三态与更新乐观关联；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -84,9 +84,12 @@ object TagPolicy {
     fun isValidName(raw: String): Boolean = validateName(raw) == null
 
     fun nameErrorMessage(error: TagNameError): String = when (error) {
-        TagNameError.EMPTY -> "标签名称不能为空"
-        TagNameError.TOO_LONG -> "标签名称不能超过 $MAX_NAME_CODE_POINTS 个字"
-        TagNameError.INVALID_CHARACTER -> "标签名称不能包含换行、控制字符或斜杠"
+        TagNameError.EMPTY -> UserFacingText.string(DomainStringKey.TAG_NAME_ERROR_EMPTY)
+        TagNameError.TOO_LONG -> UserFacingText.string(
+            DomainStringKey.TAG_NAME_ERROR_TOO_LONG_FORMAT,
+            MAX_NAME_CODE_POINTS,
+        )
+        TagNameError.INVALID_CHARACTER -> UserFacingText.string(DomainStringKey.TAG_NAME_ERROR_INVALID)
     }
 
     /** 空白查询匹配全部标签；其余按规范化后不区分大小写子串匹配。 */
@@ -109,13 +112,13 @@ object TagPolicy {
     }
 
     fun mergeErrorMessage(error: TagMergeError): String = when (error) {
-        TagMergeError.SAME_TAG -> "不能将标签合并到自身"
-        TagMergeError.SOURCE_NOT_FOUND -> "来源标签已不存在"
-        TagMergeError.TARGET_NOT_FOUND -> "目标标签已不存在"
+        TagMergeError.SAME_TAG -> UserFacingText.string(DomainStringKey.TAG_MERGE_ERROR_SAME)
+        TagMergeError.SOURCE_NOT_FOUND -> UserFacingText.string(DomainStringKey.TAG_MERGE_ERROR_SOURCE_MISSING)
+        TagMergeError.TARGET_NOT_FOUND -> UserFacingText.string(DomainStringKey.TAG_MERGE_ERROR_TARGET_MISSING)
     }
 
     fun mergeDescription(sourceName: String): String =
-        "将「$sourceName」合并到目标：来源关联的所有媒体会同时归入目标，然后删除来源标签"
+        UserFacingText.string(DomainStringKey.TAG_MERGE_DESCRIPTION_FORMAT, sourceName)
 
     /** 可作为合并目标的标签：排除来源自身并保持既有排序。 */
     fun mergeTargets(tags: List<TagSummary>, sourceId: Long): List<TagSummary> =

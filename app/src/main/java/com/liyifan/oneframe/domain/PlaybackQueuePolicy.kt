@@ -1,16 +1,26 @@
 /*
-[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 RepeatMode（含中文标签 labelZh）、PlaybackEndAction（ADVANCE/REPLAY_CURRENT/SHOW_ENDED）、QueueRemovalRejection（INVALID_QUEUE/OUT_OF_RANGE/ONLY_ITEM/CURRENT_ITEM）、QueueRemovalResult（Removed/Unchanged）、QueueRestoreRejection（INVALID_QUEUE）、QueueRestoreResult（Restored/Unchanged）、PlaybackQueuePolicy（resolveNextIndex、resolvePreviousIndex、resolveEndAction、removeQueueItem、canRemoveQueueItem、restoreQueueItem）
-[POS]: domain 层的播放队列顺序规则。PlayerViewModel 依据用户手动上一首/下一首计算目标索引，并依据 removeQueueItem 校验从当前播放队列移除条目并调整 currentIndex，依据 restoreQueueItem 把撤销移除的条目夹取插入位置并调整 currentIndex；PlayerScreenActions 依据播放结束动作规则决定自动前进、重播当前项或停在结束页；PlayerSheets 与 PlayerScreen 使用 RepeatMode 与中文标签。
+[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 RepeatMode（含经 UserFacingText 读取资源的本地化 label）、PlaybackEndAction（ADVANCE/REPLAY_CURRENT/SHOW_ENDED）、QueueRemovalRejection（INVALID_QUEUE/OUT_OF_RANGE/ONLY_ITEM/CURRENT_ITEM）、QueueRemovalResult（Removed/Unchanged）、QueueRestoreRejection（INVALID_QUEUE）、QueueRestoreResult（Restored/Unchanged）、PlaybackQueuePolicy（resolveNextIndex、resolvePreviousIndex、resolveEndAction、removeQueueItem、canRemoveQueueItem、restoreQueueItem）
+[POS]: domain 层的播放队列顺序规则。PlayerViewModel 依据用户手动上一首/下一首计算目标索引，并依据 removeQueueItem 校验从当前播放队列移除条目并调整 currentIndex，依据 restoreQueueItem 把撤销移除的条目夹取插入位置并调整 currentIndex；PlayerScreenActions 依据播放结束动作规则决定自动前进、重播当前项或停在结束页；PlayerSheets 与 PlayerScreen 使用 RepeatMode 与本地化标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
-enum class RepeatMode(val labelZh: String) {
-    OFF("关闭循环"),
-    ALL("列表循环"),
-    ONE("单曲循环"),
+enum class RepeatMode {
+    OFF,
+    ALL,
+    ONE;
+
+    /** 循环模式展示标签，按当前应用语言读取 player_repeat_* 资源。 */
+    val label: String
+        get() = UserFacingText.string(
+            when (this) {
+                OFF -> DomainStringKey.REPEAT_OFF
+                ALL -> DomainStringKey.REPEAT_ALL
+                ONE -> DomainStringKey.REPEAT_ONE
+            },
+        )
 }
 
 enum class PlaybackEndAction {

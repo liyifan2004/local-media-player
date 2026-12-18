@@ -1,26 +1,25 @@
 /*
-[INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy、PlaybackTrackPolicy、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、SubtitleStylePolicy、AudioEqualizerPolicy、EqualizerPreset
-[OUTPUT]: 导出 AppThemeId（九套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、FontScaleOption（小 0.9 / 标准 1.0 / 大 1.15 / 超大 1.3 四档存储键与中文标签）、FontScalePolicy（scaleOptions、resolve、parse、storageKey、label、clampedThemeScale）、PlayerOrientationOption（AUTO/LANDSCAPE/PORTRAIT 存储键与中文标签）、PlayerOrientationPolicy（options、parse、storageKey、label）、AppLanguage（SYSTEM/CHINESE/ENGLISH 存储键与 AppLanguagePolicy options、parse、storageKey）、AppSettings（含 followSystemTheme、longPressSpeed、gestureHorizontalSeekEnabled、gestureDoubleTapSeekEnabled、gestureLongPressSpeedEnabled、hapticsEnabled、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、autoPlayNext、subtitleSize、subtitlePosition、subtitleBackground、subtitleTextColor、fontScale、equalizerEnabled、equalizerPreset、equalizerBandValues、playerOrientation、persistentPlayerChrome、abRepeatEnabled、appLanguage）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化、字幕大小/位置/背景/文字颜色解析回退、字体大小解析回退、播放器屏幕方向解析回退、应用语言解析回退、均衡器开关/预设键/5 段增益编解码与回退、播放手势三个开关键常量与解析回退、触觉反馈键 KEY_HAPTICS_ENABLED 常量与解析回退、播完自动下一集键 KEY_AUTO_PLAY_NEXT 常量与解析回退、应用语言键 KEY_APP_LANGUAGE 编解码与解析回退、app_settings 存储键常量与解析回退）
+[INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy、PlaybackTrackPolicy、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、SubtitleStylePolicy、AudioEqualizerPolicy、EqualizerPreset；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 AppThemeId（九套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId，title/description 经 UserFacingText 读取资源）、FontScaleOption（小 0.9 / 标准 1.0 / 大 1.15 / 超大 1.3 四档存储键与本地化 label）、FontScalePolicy（scaleOptions、resolve、parse、storageKey、label、clampedThemeScale）、PlayerOrientationOption（AUTO/LANDSCAPE/PORTRAIT 存储键与本地化 label）、PlayerOrientationPolicy（options、parse、storageKey、label）、AppLanguage（SYSTEM/CHINESE/ENGLISH 存储键与 AppLanguagePolicy options、parse、storageKey）、AppSettings（含 followSystemTheme、longPressSpeed、gestureHorizontalSeekEnabled、gestureDoubleTapSeekEnabled、gestureLongPressSpeedEnabled、hapticsEnabled、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、autoPlayNext、subtitleSize、subtitlePosition、subtitleBackground、subtitleTextColor、fontScale、equalizerEnabled、equalizerPreset、equalizerBandValues、playerOrientation、persistentPlayerChrome、abRepeatEnabled、appLanguage）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化、字幕大小/位置/背景/文字颜色解析回退、字体大小解析回退、播放器屏幕方向解析回退、应用语言解析回退、均衡器开关/预设键/5 段增益编解码与回退、播放手势三个开关键常量与解析回退、触觉反馈键 KEY_HAPTICS_ENABLED 常量与解析回退、播完自动下一集键 KEY_AUTO_PLAY_NEXT 常量与解析回退、应用语言键 KEY_APP_LANGUAGE 编解码与解析回退、app_settings 存储键常量与解析回退）
 [POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题；跟随系统深浅时按浅深配对主题解析生效主题；首选音轨/字幕语言只接受 zh/en/ja 规范码，其余回退空串（跟随默认）；offlineMode、incognitoPlayback 与 autoPipEnabled 默认关闭，subtitleSize 默认 STANDARD、subtitlePosition 默认 STANDARD（底部距离 0.08 与 Media3 默认一致）、subtitleBackground 默认 SEMI（半透明黑）、subtitleTextColor 默认 WHITE，fontScale 只接受四档合法倍率其余回退 1.0f，OneFrameTheme 用 clampedThemeScale 将倍率夹取到 0.8–1.4 叠加到系统字体缩放，UpdateManager 直接读取 SettingsCodec 的 app_settings 离线键，MainActivity 用 autoPipEnabled 判断离开视频时是否自动进入画中画。播放手势三个独立开关（横向滑动调进度、双击快进/快退、长按临时倍速）默认开启，键为 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled，缺失或非法值回退 true；播放页手势层按三个开关分别禁用对应手势。触觉反馈开关默认开启，键为 haptics_enabled，缺失或非法值回退 true；关闭后播放页自定义触觉不触发。播完自动下一集默认开启，键为 auto_play_next，缺失或非法值回退 true；播放结束处理按该开关与循环模式决定自动前进、重播当前项或停在结束页。均衡器默认关闭、预设 FLAT、5 段增益全 0；预设键以小写枚举名存储（flat/rock/pop/classical/bass_boost/custom），经 AudioEqualizerPolicy.parsePreset 忽略大小写解析，非法值回退 FLAT；5 段增益以逗号分隔 5 个整数编码，解码经 normalizeBandValues 夹取到 -15..+15，非法数字或错长度回退全 0。播放器屏幕方向默认 AUTO，以 auto/landscape/portrait 存储键持久化，忽略大小写解析，非法值回退 AUTO；domain 层只持有纯值键，不引用 Android ActivityInfo 常量。应用语言默认跟随系统（SYSTEM），以 system/zh/en 存储键持久化，忽略大小写解析，非法值回退 SYSTEM；只影响界面资源语言，不影响音轨/字幕首选语言。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
-enum class AppThemeId(
-    val storageKey: String,
-    val title: String,
-    val description: String,
-) {
-    ZINC_LIGHT("zinc_light", "锌白石墨", "日间通用 · 中性 Zinc 灰阶 · 近黑主色 · 发丝描边"),
-    ZINC_DARK("zinc_dark", "锌夜石墨", "夜间通用 · 深 Zinc 灰阶 · 近白主色 · 低对比描边"),
-    PAPER_CINNABAR("paper_cinnabar", "宣纸朱砂", "日间阅读 · 暖纸底 · 墨色文字 · 朱砂强调"),
-    INK_GILT("ink_gilt", "墨夜鎏金", "影院观影 · 暖墨底 · 黄铜强调 · 影院感"),
-    PINE_PERSIMMON("pine_persimmon", "松烟柿渋", "夜间护眼 · 松墨绿底 · 柿渋橘强调"),
-    MOON_BAMBOO("moon_bamboo", "月白竹青", "日间护眼 · 月白底 · 深竹青强调"),
-    ROSE_PLUM("rose_plum", "藕粉梅子", "日间柔光 · 灰粉纸底 · 梅子紫红强调"),
-    NIGHT_BERRY("night_berry", "夜莓酒红", "夜间氛围 · 近黑紫底 · 莓果玫瑰强调"),
-    AMOLED_BLACK("amoled_black", "纯黑 OLED", "夜间省电 · 纯黑底 · 高对比浅色强调");
+enum class AppThemeId(val storageKey: String) {
+    ZINC_LIGHT("zinc_light"),
+    ZINC_DARK("zinc_dark"),
+    PAPER_CINNABAR("paper_cinnabar"),
+    INK_GILT("ink_gilt"),
+    PINE_PERSIMMON("pine_persimmon"),
+    MOON_BAMBOO("moon_bamboo"),
+    ROSE_PLUM("rose_plum"),
+    NIGHT_BERRY("night_berry"),
+    AMOLED_BLACK("amoled_black");
+
+    val title: String get() = UserFacingText.string(themeTitleKey(this))
+    val description: String get() = UserFacingText.string(themeDescriptionKey(this))
 
     fun darkCounterpart(): AppThemeId = when (this) {
         ZINC_LIGHT, ZINC_DARK -> ZINC_DARK
@@ -47,15 +46,47 @@ enum class AppThemeId(
     }
 }
 
+private fun themeTitleKey(themeId: AppThemeId): DomainStringKey = when (themeId) {
+    AppThemeId.ZINC_LIGHT -> DomainStringKey.THEME_ZINC_LIGHT_TITLE
+    AppThemeId.ZINC_DARK -> DomainStringKey.THEME_ZINC_DARK_TITLE
+    AppThemeId.PAPER_CINNABAR -> DomainStringKey.THEME_PAPER_CINNABAR_TITLE
+    AppThemeId.INK_GILT -> DomainStringKey.THEME_INK_GILT_TITLE
+    AppThemeId.PINE_PERSIMMON -> DomainStringKey.THEME_PINE_PERSIMMON_TITLE
+    AppThemeId.MOON_BAMBOO -> DomainStringKey.THEME_MOON_BAMBOO_TITLE
+    AppThemeId.ROSE_PLUM -> DomainStringKey.THEME_ROSE_PLUM_TITLE
+    AppThemeId.NIGHT_BERRY -> DomainStringKey.THEME_NIGHT_BERRY_TITLE
+    AppThemeId.AMOLED_BLACK -> DomainStringKey.THEME_AMOLED_BLACK_TITLE
+}
+
+private fun themeDescriptionKey(themeId: AppThemeId): DomainStringKey = when (themeId) {
+    AppThemeId.ZINC_LIGHT -> DomainStringKey.THEME_ZINC_LIGHT_DESCRIPTION
+    AppThemeId.ZINC_DARK -> DomainStringKey.THEME_ZINC_DARK_DESCRIPTION
+    AppThemeId.PAPER_CINNABAR -> DomainStringKey.THEME_PAPER_CINNABAR_DESCRIPTION
+    AppThemeId.INK_GILT -> DomainStringKey.THEME_INK_GILT_DESCRIPTION
+    AppThemeId.PINE_PERSIMMON -> DomainStringKey.THEME_PINE_PERSIMMON_DESCRIPTION
+    AppThemeId.MOON_BAMBOO -> DomainStringKey.THEME_MOON_BAMBOO_DESCRIPTION
+    AppThemeId.ROSE_PLUM -> DomainStringKey.THEME_ROSE_PLUM_DESCRIPTION
+    AppThemeId.NIGHT_BERRY -> DomainStringKey.THEME_NIGHT_BERRY_DESCRIPTION
+    AppThemeId.AMOLED_BLACK -> DomainStringKey.THEME_AMOLED_BLACK_DESCRIPTION
+}
+
 enum class FontScaleOption(
     val storageKey: String,
-    val label: String,
     val scale: Float,
 ) {
-    SMALL("small", "小", 0.9f),
-    STANDARD("standard", "标准", 1.0f),
-    LARGE("large", "大", 1.15f),
-    XLARGE("xlarge", "超大", 1.3f),
+    SMALL("small", 0.9f),
+    STANDARD("standard", 1.0f),
+    LARGE("large", 1.15f),
+    XLARGE("xlarge", 1.3f);
+
+    val label: String get() = UserFacingText.string(fontScaleKey(this))
+}
+
+private fun fontScaleKey(option: FontScaleOption): DomainStringKey = when (option) {
+    FontScaleOption.SMALL -> DomainStringKey.FONT_SIZE_SMALL
+    FontScaleOption.STANDARD -> DomainStringKey.FONT_SIZE_STANDARD
+    FontScaleOption.LARGE -> DomainStringKey.FONT_SIZE_LARGE
+    FontScaleOption.XLARGE -> DomainStringKey.FONT_SIZE_XLARGE
 }
 
 object FontScalePolicy {
@@ -89,13 +120,18 @@ object FontScalePolicy {
 }
 
 /** 播放页屏幕方向偏好：以纯存储键表达，由 UI 层映射为 ActivityInfo.SCREEN_ORIENTATION_*。 */
-enum class PlayerOrientationOption(
-    val storageKey: String,
-    val label: String,
-) {
-    AUTO("auto", "跟随系统"),
-    LANDSCAPE("landscape", "锁定横屏"),
-    PORTRAIT("portrait", "锁定竖屏"),
+enum class PlayerOrientationOption(val storageKey: String) {
+    AUTO("auto"),
+    LANDSCAPE("landscape"),
+    PORTRAIT("portrait");
+
+    val label: String get() = UserFacingText.string(orientationKey(this))
+}
+
+private fun orientationKey(option: PlayerOrientationOption): DomainStringKey = when (option) {
+    PlayerOrientationOption.AUTO -> DomainStringKey.ORIENTATION_AUTO
+    PlayerOrientationOption.LANDSCAPE -> DomainStringKey.ORIENTATION_LANDSCAPE
+    PlayerOrientationOption.PORTRAIT -> DomainStringKey.ORIENTATION_PORTRAIT
 }
 
 object PlayerOrientationPolicy {

@@ -2,6 +2,7 @@ module: test/testing/
 level: L2
 parent: ../../../../../../CLAUDE.md
 members:
+  DomainStringsTestRule.kt: 领域文案测试支撑（TestUserFacingStrings 按 DomainStringKey/DomainPluralKey.resourceName 解析 values/strings*.xml 中文资源并按参数格式化，DomainStringsTestRule 测试前注入 UserFacingText 结束后 reset）
   MainDispatcherRule.kt: JUnit TestWatcher 规则，测试前 setMain 为测试调度器（默认 StandardTestDispatcher）并在结束后 resetMain
   FakeMediaStorage.kt: 内存 Fake DAO（FakeImportedFolderDao/FakeMediaItemDao/FakeTagDao）与 makeMediaItem 工厂，支持失败注入（含 insertAllFailureUri）与 Flow 推送，FakeMediaItemDao 对齐 DAO 契约在观察流排除隐藏条目并提供 observeRecentHistory、getRecentHistory 与含隐藏条目的 getHistoryIncludingHidden、searchByPatterns（8 个 LIKE 模式逐个反解字面量并按多词 AND 子串交集过滤可见条目，支持 searchFailure 注入并统计 searchCalls）、observeHiddenCount、observeVisibleTotals、observeVisibleFolderSummaries 聚合投影，FakeImportedFolderDao.runImportTransaction 失败或取消时回滚文件夹与媒体条目快照，供 ViewModel 单测构造真实 MediaRepository
   KotlinSourceScanner.kt: 门禁测试共用词法扫描器（resolveMainJavaDir/kotlinSources/relativePath、保留行号注释剥离 stripComments、注释与字符串遮蔽 maskNonCode、跳过声明的 callBlocks 与 trailingLambdaBlocks、contentDescription 非空与 semantics 块判定、顶层命名参数检测）

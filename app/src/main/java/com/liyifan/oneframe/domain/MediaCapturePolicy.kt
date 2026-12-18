@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone 与 Kotlin 标准库
-[OUTPUT]: 导出 CaptureImageFormat、CaptureDimensions 与 MediaCapturePolicy（标题清洗、时间戳文件名、尺寸校验与等比缩放、保存路径与 MIME 常量）
+[INPUT]: 依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone 与 Kotlin 标准库；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 CaptureImageFormat、CaptureDimensions 与 MediaCapturePolicy（标题清洗与经 UserFacingText 读取资源的回退标题、时间戳文件名、尺寸校验与等比缩放、保存路径与 MIME 常量）
 [POS]: domain 层的视频截图纯规则。PlayerCapture 用它生成文件名、计算安全尺寸与保存目录，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,7 +25,7 @@ data class CaptureDimensions(val width: Int, val height: Int) {
 object MediaCapturePolicy {
     const val MAX_EDGE_PX: Int = 4096
     const val MAX_TITLE_LENGTH: Int = 60
-    const val FALLBACK_TITLE: String = "截图"
+    val FALLBACK_TITLE: String get() = UserFacingText.string(DomainStringKey.CAPTURE_FALLBACK_TITLE)
     const val DIRECTORY_NAME: String = "OneFrame"
     const val RELATIVE_PATH: String = "Pictures/OneFrame"
     const val PNG_MIME_TYPE: String = "image/png"

@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,6 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TagPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun normalizeName_trims_and_collapses_consecutive_whitespace() {
         assertEquals("动作 电影", TagPolicy.normalizeName("  动作 \t  电影  "))

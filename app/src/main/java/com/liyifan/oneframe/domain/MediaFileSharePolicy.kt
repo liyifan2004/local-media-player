@@ -1,6 +1,6 @@
 /*
-[INPUT]: 无外部依赖（纯 Kotlin），仅使用 Kotlin 标准库、java.util.Locale 与同包 MediaType
-[OUTPUT]: 导出 MediaFileSharePolicy（媒体文件分享纯规则：resolveMimeType 规范化分享/打开 MIME 并在空白、通配 MIME、`application/octet-stream` 时按媒体类型回退、shareSubject（接受可选本地化 fallbackTitle）生成主题、MAX_TITLE_CODE_POINTS=80、FALLBACK_TITLE、VIDEO_FALLBACK_MIME、AUDIO_FALLBACK_MIME、SHARE_CHOOSER_TITLE、OPEN_CHOOSER_TITLE）
+[INPUT]: 无外部依赖（纯 Kotlin），仅使用 Kotlin 标准库、java.util.Locale 与同包 MediaType；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 MediaFileSharePolicy（媒体文件分享纯规则：resolveMimeType 规范化分享/打开 MIME 并在空白、通配 MIME、`application/octet-stream` 时按媒体类型回退、shareSubject（接受可选本地化 fallbackTitle）经资源模板生成主题、MAX_TITLE_CODE_POINTS=80、经 UserFacingText 读取资源的 FALLBACK_TITLE/CHOOSER 标题属性、VIDEO_FALLBACK_MIME、AUDIO_FALLBACK_MIME）
 [POS]: domain 层的媒体文件分享与外部打开文案及 MIME 规则唯一入口。供播放页在队列弹层点击「分享文件」与「用其他应用打开」时构造 ACTION_SEND / ACTION_VIEW；不依赖 Android，也不接触 data 层实体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,11 +11,11 @@ import java.util.Locale
 
 object MediaFileSharePolicy {
     const val MAX_TITLE_CODE_POINTS = 80
-    const val FALLBACK_TITLE = "未命名媒体"
+    val FALLBACK_TITLE: String get() = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA)
     const val VIDEO_FALLBACK_MIME = "video/*"
     const val AUDIO_FALLBACK_MIME = "audio/*"
-    const val SHARE_CHOOSER_TITLE = "分享媒体文件"
-    const val OPEN_CHOOSER_TITLE = "用其他应用打开"
+    val SHARE_CHOOSER_TITLE: String get() = UserFacingText.string(DomainStringKey.SHARE_CHOOSER_TITLE)
+    val OPEN_CHOOSER_TITLE: String get() = UserFacingText.string(DomainStringKey.OPEN_CHOOSER_TITLE)
 
     /**
      * 解析媒体 MIME：ContentResolver 检测值去首尾空白与参数后，若为空白、通配 MIME 或
@@ -42,12 +42,15 @@ object MediaFileSharePolicy {
 
     private const val GENERIC_BINARY_MIME = "application/octet-stream"
 
-    /** 生成 Intent EXTRA_SUBJECT 主题文本：标题优先，空白回退文件名，再回退 fallbackTitle（默认「未命名媒体」）；折叠空白并按码点截断。 */
+    /** 生成 Intent EXTRA_SUBJECT 主题文本：标题优先，空白回退文件名，再回退 fallbackTitle（默认本地化未命名媒体）；折叠空白并按码点截断。 */
     fun shareSubject(
         title: String,
         fileName: String,
-        fallbackTitle: String = FALLBACK_TITLE,
-    ): String = "分享《${resolveTitle(title, fileName, fallbackTitle)}》"
+        fallbackTitle: String = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA),
+    ): String = UserFacingText.string(
+        DomainStringKey.SHARE_FILE_SUBJECT_FORMAT,
+        resolveTitle(title, fileName, fallbackTitle),
+    )
 
     private fun resolveTitle(title: String, fileName: String, fallbackTitle: String): String {
         val primary = collapseWhitespace(title)

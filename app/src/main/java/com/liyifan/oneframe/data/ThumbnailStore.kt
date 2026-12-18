@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.os.Build、MediaMetadataRetriever、BitmapFactory、LruCache、util.AppLog、kotlinx.coroutines（含 CancellationException）与 domain.MediaType；依赖同包 ThumbnailDecodePolicy
+[INPUT]: 依赖 android.content.Context、android.os.Build、MediaMetadataRetriever、BitmapFactory、LruCache、R.string/R.plurals 缓存错误资源、util.AppLog、util.withAppLocale、kotlinx.coroutines（含 CancellationException）与 domain.MediaType；依赖同包 ThumbnailDecodePolicy
 [OUTPUT]: 导出 ThumbnailStore（视频帧/音频内嵌封面提取、内存 LRU 与磁盘 JPEG 缓存、按 URI 清理缓存、缓存统计 cacheUsage 与全量清理 clearCache）及 ThumbnailCacheUsage、ThumbnailCacheClearResult 数据类
-[POS]: data 层的媒体缩略图读取器。构造期不执行磁盘操作，thumbnails 目录在首次加载并写入缓存时于 IO 线程按需创建；UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；同 URI 加载互斥使用固定 64 段 Mutex 条带（按 uri.hashCode 映射，无按 URI 增长的内存表）；API 27+ 视频经 getScaledFrameAtTime 按 ThumbnailDecodePolicy 计算的目标尺寸直接缩放抽帧，API 26 回退全尺寸抽帧后缩放；提取、磁盘解码、缩放与内嵌封面解码均捕获 OutOfMemoryError，视频抽帧按 ThumbnailDecodePolicy.fallbackFrameBounds 逐档降半重试，仍不足或其它路径内存不足时记录 AppLog 并返回 null 占位不崩溃；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；每次写入磁盘缓存后经 ThumbnailCachePolicy.filesToEvict 把 thumbnails 目录压回 128MB 上限（按最旧修改时间淘汰至 85%）；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常记录 AppLog 并返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身，并用清除代数保证清理期间在途提取完成后不写回旧缓存；提取、写缓存、淘汰、释放与清理异常均记录 AppLog 后降级。
+[POS]: data 层的媒体缩略图读取器。构造期不执行磁盘操作，thumbnails 目录在首次加载并写入缓存时于 IO 线程按需创建；UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；同 URI 加载互斥使用固定 64 段 Mutex 条带（按 uri.hashCode 映射，无按 URI 增长的内存表）；API 27+ 视频经 getScaledFrameAtTime 按 ThumbnailDecodePolicy 计算的目标尺寸直接缩放抽帧，API 26 回退全尺寸抽帧后缩放；提取、磁盘解码、缩放与内嵌封面解码均捕获 OutOfMemoryError，视频抽帧按 ThumbnailDecodePolicy.fallbackFrameBounds 逐档降半重试，仍不足或其它路径内存不足时记录 AppLog 并返回 null 占位不崩溃；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；每次写入磁盘缓存后经 ThumbnailCachePolicy.filesToEvict 把 thumbnails 目录压回 128MB 上限（按最旧修改时间淘汰至 85%）；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常记录 AppLog 并返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身（失败明细经当前应用语言资源读取），并用清除代数保证清理期间在途提取完成后不写回旧缓存；提取、写缓存、淘汰、释放与清理异常均记录 AppLog 后降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,8 +14,10 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.util.LruCache
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.withAppLocale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -165,7 +167,13 @@ class ThumbnailStore(context: Context) {
                 val files = thumbnailDirectory.listFiles()
                 if (files == null) {
                     if (thumbnailDirectory.exists()) {
-                        ThumbnailCacheClearResult(0L, 0, "无法读取缓存目录")
+                        ThumbnailCacheClearResult(
+                            0L,
+                            0,
+                            appContext.withAppLocale().getString(
+                                R.string.settings_cache_error_unreadable_dir,
+                            ),
+                        )
                     } else {
                         ThumbnailCacheClearResult(0L, 0)
                     }
@@ -185,7 +193,15 @@ class ThumbnailStore(context: Context) {
                         }
                     }
                     if (failedFiles > 0) {
-                        ThumbnailCacheClearResult(clearedBytes, clearedFiles, "有 $failedFiles 个缓存文件无法删除")
+                        ThumbnailCacheClearResult(
+                            clearedBytes,
+                            clearedFiles,
+                            appContext.withAppLocale().resources.getQuantityString(
+                                R.plurals.settings_cache_error_delete_partial_format,
+                                failedFiles,
+                                failedFiles,
+                            ),
+                        )
                     } else {
                         ThumbnailCacheClearResult(clearedBytes, clearedFiles)
                     }
@@ -195,7 +211,11 @@ class ThumbnailStore(context: Context) {
             throw error
         } catch (error: Exception) {
             AppLog.e(TAG, "清理缩略图缓存失败", error)
-            ThumbnailCacheClearResult(0L, 0, error.message ?: "无法清理缓存")
+            ThumbnailCacheClearResult(
+                0L,
+                0,
+                appContext.withAppLocale().getString(R.string.settings_cache_error_clear_failed),
+            )
         }
     }
 

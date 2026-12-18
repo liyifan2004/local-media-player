@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖同包的 MediaType、NaturalOrder、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey 与 MediaTagPair，仅使用 Kotlin 标准库
+[INPUT]: 依赖同包的 MediaType、NaturalOrder、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey 与 MediaTagPair，仅使用 Kotlin 标准库；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
 [OUTPUT]: 导出 HomePlayedKey、HomeFavoriteKey、FavoriteFolderGroup、HomeSection、FavoritesFilter、FavoritesKey、FavoritesStats、FavoriteLocationGroup 与 HomeLibraryPolicy（首页区块顺序与可见性、空态判断、最近播放排序截断、收藏展示标签与按文件夹分组、收藏页类型筛选/标签过滤/统计/字段排序与按位置分组）
 [POS]: domain 层的首页与收藏页纯规则。HomeViewModel 用 recentlyPlayedIds 生成最近播放列表，HomeScreen 用 visibleSections 决定区块与空态，收藏卡片用 favoriteMetaLabel 展示目录与类型；FavoritesViewModel 用 favoritesForTag、filterFavorites、favoritesStats 与 groupFavoritesByLocation 生成收藏页标签与类型叠加筛选、五种字段排序、计数与位置分组；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -147,12 +147,12 @@ object HomeLibraryPolicy {
         folderCount = folderCount,
     ).isEmpty()
 
-    /** 收藏卡片所在目录标签：文件夹名优先，拼接相对目录；两者皆空回落「媒体库」。 */
+    /** 收藏卡片所在目录标签：文件夹名优先，拼接相对目录；两者皆空回退本地化媒体库名。 */
     fun favoriteLocationLabel(folderName: String, parentPath: String): String {
         val folder = folderName.trim()
         val path = parentPath.trim().trim('/', '\\')
         return when {
-            folder.isEmpty() && path.isEmpty() -> "媒体库"
+            folder.isEmpty() && path.isEmpty() -> UserFacingText.string(DomainStringKey.MEDIA_LIBRARY)
             path.isEmpty() -> folder
             folder.isEmpty() -> path
             else -> "$folder / $path"
@@ -160,16 +160,20 @@ object HomeLibraryPolicy {
     }
 
     fun favoriteTypeLabel(mediaType: MediaType): String = when (mediaType) {
-        MediaType.VIDEO -> "视频"
-        MediaType.AUDIO -> "音频"
+        MediaType.VIDEO -> UserFacingText.string(DomainStringKey.FAVORITE_TYPE_VIDEO)
+        MediaType.AUDIO -> UserFacingText.string(DomainStringKey.FAVORITE_TYPE_AUDIO)
     }
 
-    /** 收藏卡片元信息：所在目录 · 媒体类型。 */
+    /** 收藏卡片元信息：所在目录与媒体类型按 home_favorite_meta_format 资源拼接。 */
     fun favoriteMetaLabel(
         folderName: String,
         parentPath: String,
         mediaType: MediaType,
-    ): String = "${favoriteLocationLabel(folderName, parentPath)} · ${favoriteTypeLabel(mediaType)}"
+    ): String = UserFacingText.string(
+        DomainStringKey.FAVORITE_META_FORMAT,
+        favoriteLocationLabel(folderName, parentPath),
+        favoriteTypeLabel(mediaType),
+    )
 
     /** 按 folderId 分组，分组按首次出现顺序排列，组内保持输入顺序。 */
     fun groupFavoritesByFolder(favorites: List<HomeFavoriteKey>): List<FavoriteFolderGroup> {

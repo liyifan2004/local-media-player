@@ -7,11 +7,16 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubtitleStylePolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun size_fractional_text_size_matches_four_levels() {
         assertEquals(0.75f, SubtitleStylePolicy.fractionalTextSize(SubtitleSize.SMALL), 0.0001f)

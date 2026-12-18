@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Kotlin 标准库
-[OUTPUT]: 导出 MediaTitleError、MediaTitlePolicy（normalizeTitle、validateTitle、titleErrorMessage、displayTitle 与提示文案常量）
+[INPUT]: 依赖 Kotlin 标准库；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 MediaTitleError、MediaTitlePolicy（normalizeTitle、validateTitle、titleErrorMessage、displayTitle 与经 UserFacingText 读取资源的回退/提示属性）
 [POS]: domain 层的媒体库显示标题纯规则。MediaRepository 校验并规范化标题更新输入，FolderTitleController 映射结果文案，RenameMediaDialog 实时校验并回退预填文本，目录/搜索结果展示经数据库 title 读取；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,10 +15,10 @@ enum class MediaTitleError {
 
 object MediaTitlePolicy {
     const val MAX_TITLE_CODE_POINTS: Int = 80
-    const val FALLBACK_TITLE: String = "未命名媒体"
-    const val MESSAGE_MEDIA_MISSING: String = "该媒体已不在媒体库中"
-    const val MESSAGE_RENAME_FAILED: String = "标题更新失败，请重试"
-    const val MESSAGE_RENAMED: String = "标题已更新"
+    val FALLBACK_TITLE: String get() = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA)
+    val MESSAGE_MEDIA_MISSING: String get() = UserFacingText.string(DomainStringKey.TITLE_MEDIA_MISSING)
+    val MESSAGE_RENAME_FAILED: String get() = UserFacingText.string(DomainStringKey.TITLE_RENAME_FAILED)
+    val MESSAGE_RENAMED: String get() = UserFacingText.string(DomainStringKey.TITLE_RENAMED)
 
     /** 去首尾空白并把连续空白（空格、Tab、换行）折叠为单个空格；保留中文、Emoji 与斜杠。 */
     fun normalizeTitle(raw: String): String {
@@ -52,9 +52,12 @@ object MediaTitlePolicy {
     }
 
     fun titleErrorMessage(error: MediaTitleError): String = when (error) {
-        MediaTitleError.EMPTY -> "标题不能为空"
-        MediaTitleError.TOO_LONG -> "标题不能超过 $MAX_TITLE_CODE_POINTS 个字"
-        MediaTitleError.INVALID_CHARACTER -> "标题不能包含控制字符"
+        MediaTitleError.EMPTY -> UserFacingText.string(DomainStringKey.TITLE_ERROR_EMPTY)
+        MediaTitleError.TOO_LONG -> UserFacingText.string(
+            DomainStringKey.TITLE_ERROR_TOO_LONG_FORMAT,
+            MAX_TITLE_CODE_POINTS,
+        )
+        MediaTitleError.INVALID_CHARACTER -> UserFacingText.string(DomainStringKey.TITLE_ERROR_INVALID)
     }
 
     /** 展示标题优先非空规范化 title；否则规范化 fileName；再否则「未命名媒体」。 */

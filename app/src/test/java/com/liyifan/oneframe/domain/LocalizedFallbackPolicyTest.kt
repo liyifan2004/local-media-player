@@ -7,12 +7,17 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalizedFallbackPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun network_media_fallback_accepts_localized_title() {
         assertEquals("网络媒体", NetworkMediaPolicy.titleFromUrl("https://example.com/"))

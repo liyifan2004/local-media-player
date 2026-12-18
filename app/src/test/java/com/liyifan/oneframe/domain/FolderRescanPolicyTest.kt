@@ -7,11 +7,16 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FolderRescanPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     private fun candidate(
         fileName: String,
         directoryPath: String,

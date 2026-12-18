@@ -1,7 +1,7 @@
 /*
-[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.util.Locale
-[OUTPUT]: 导出 PlaybackErrorCategory、PlaybackErrorClassification 与 PlaybackErrorPolicy（classifyErrorCode、friendlyErrorMessage、isRetryable、truncateRawDetail 与中文错误文案常量）
-[POS]: domain 层的播放错误归类纯规则。PlayerScreen 在 ExoPlayer onPlayerError 时传入 Media3 errorCodeName 与原始 message，得到用户可读主文案与截断后的原始详情；按文件不可访问、格式或解码不支持、网络连接失败、网络超时、网络 HTTP 错误、IO 读取失败、未知七类给出固定中文提示与恢复方向；isRetryable 把文件不可访问与格式不支持判定为不可重试，供错误弹层隐藏重试并改提供恢复动作。
+[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.util.Locale；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 PlaybackErrorCategory、PlaybackErrorClassification 与 PlaybackErrorPolicy（classifyErrorCode、friendlyErrorMessage、isRetryable、truncateRawDetail 与经 UserFacingText 读取资源的本地化错误文案属性）
+[POS]: domain 层的播放错误归类纯规则。PlayerScreen 在 ExoPlayer onPlayerError 时传入 Media3 errorCodeName 与原始 message，得到用户可读主文案与截断后的原始详情；按文件不可访问、格式或解码不支持、网络连接失败、网络超时、网络 HTTP 错误、IO 读取失败、未知七类给出本地化固定提示与恢复方向；isRetryable 把文件不可访问与格式不支持判定为不可重试，供错误弹层隐藏重试并改提供恢复动作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,13 +28,20 @@ data class PlaybackErrorClassification(
 object PlaybackErrorPolicy {
     const val MAX_RAW_DETAIL_CODE_POINTS: Int = 120
 
-    const val MESSAGE_FILE_UNAVAILABLE: String = "无法访问媒体文件，可能已被移动或删除"
-    const val MESSAGE_UNSUPPORTED_FORMAT: String = "当前设备无法解码此媒体格式"
-    const val MESSAGE_NETWORK_CONNECTION_FAILED: String = "网络连接失败，请检查网络后重试"
-    const val MESSAGE_NETWORK_TIMEOUT: String = "网络连接超时，请检查网络后重试"
-    const val MESSAGE_NETWORK_HTTP_ERROR: String = "网络媒体加载失败，服务器返回错误"
-    const val MESSAGE_READ_FAILED: String = "读取媒体时出现问题，请重试"
-    const val MESSAGE_UNKNOWN: String = "播放遇到问题，请重试"
+    val MESSAGE_FILE_UNAVAILABLE: String
+        get() = UserFacingText.string(DomainStringKey.PLAYBACK_ERROR_FILE_UNAVAILABLE)
+    val MESSAGE_UNSUPPORTED_FORMAT: String
+        get() = UserFacingText.string(DomainStringKey.PLAYBACK_ERROR_UNSUPPORTED_FORMAT)
+    val MESSAGE_NETWORK_CONNECTION_FAILED: String
+        get() = UserFacingText.string(DomainStringKey.PLAYBACK_ERROR_NETWORK_CONNECTION)
+    val MESSAGE_NETWORK_TIMEOUT: String
+        get() = UserFacingText.string(DomainStringKey.PLAYBACK_ERROR_NETWORK_TIMEOUT)
+    val MESSAGE_NETWORK_HTTP_ERROR: String
+        get() = UserFacingText.string(DomainStringKey.PLAYBACK_ERROR_NETWORK_HTTP)
+    val MESSAGE_READ_FAILED: String
+        get() = UserFacingText.string(DomainStringKey.PLAYBACK_ERROR_READ_FAILED)
+    val MESSAGE_UNKNOWN: String
+        get() = UserFacingText.string(DomainStringKey.PLAYBACK_ERROR_UNKNOWN)
 
     private val WHITESPACE_REGEX = Regex("\\s+")
 

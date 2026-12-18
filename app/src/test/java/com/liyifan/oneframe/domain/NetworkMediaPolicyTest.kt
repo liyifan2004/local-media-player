@@ -7,12 +7,17 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NetworkMediaPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun validate_rejects_empty_and_blank_as_empty() {
         assertEquals(NetworkUrlError.EMPTY, NetworkMediaPolicy.validateNetworkUrl(""))

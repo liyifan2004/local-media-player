@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.ui.history
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
@@ -23,6 +25,9 @@ import org.w3c.dom.Element
 import org.w3c.dom.Node
 
 class HistoryPlaylistExportTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     private val utc: TimeZone = TimeZone.getTimeZone("UTC")
     private val nowMs: Long = millis(2026, 12, 17, 12)
 

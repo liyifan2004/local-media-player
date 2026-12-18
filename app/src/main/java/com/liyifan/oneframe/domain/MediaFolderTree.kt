@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖同包的 MediaCandidate、MediaType、NaturalOrder
-[OUTPUT]: 导出 ImportFolderTreeNode、Breadcrumb、PlannedImportItem、PlannedImportFolder 与 MediaFolderTree（构树、查找、面包屑、勾选归一化、导入计划；build 与 planImport 支持传入本地化根目录名）
+[INPUT]: 依赖同包的 MediaCandidate、MediaType、NaturalOrder；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 ImportFolderTreeNode、Breadcrumb、PlannedImportItem、PlannedImportFolder 与 MediaFolderTree（构树、查找、面包屑、勾选归一化、导入计划；STORAGE_ROOT_NAME 经 UserFacingText 读取资源，build、breadcrumbs 与 planImport 支持传入本地化根目录名）
 [POS]: domain 层的导入核心规则。ImportViewModel 用它展示系统文件夹层级并生成导入计划；MediaRepository 按计划落库。所有路径为相对存储根的 POSIX 形式（不含首尾斜杠，根为空字符串）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -34,11 +34,11 @@ data class PlannedImportFolder(
 )
 
 object MediaFolderTree {
-    const val STORAGE_ROOT_NAME: String = "内部存储"
+    val STORAGE_ROOT_NAME: String get() = UserFacingText.string(DomainStringKey.INTERNAL_STORAGE)
 
     fun build(
         candidates: List<MediaCandidate>,
-        rootName: String = STORAGE_ROOT_NAME,
+        rootName: String = UserFacingText.string(DomainStringKey.INTERNAL_STORAGE),
     ): ImportFolderTreeNode {
         val allDirectories = mutableSetOf("")
         val directMediaByDirectory = mutableMapOf<String, MutableList<MediaCandidate>>()
@@ -70,7 +70,10 @@ object MediaFolderTree {
         return current
     }
 
-    fun breadcrumbs(path: String, rootLabel: String = STORAGE_ROOT_NAME): List<Breadcrumb> {
+    fun breadcrumbs(
+        path: String,
+        rootLabel: String = UserFacingText.string(DomainStringKey.INTERNAL_STORAGE),
+    ): List<Breadcrumb> {
         val normalized = normalizePath(path)
         val result = mutableListOf(Breadcrumb(path = "", label = rootLabel))
         if (normalized.isEmpty()) return result

@@ -7,11 +7,16 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaybackErrorPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun classify_fileNotFound_mapsToFileUnavailable() {
         val classification = PlaybackErrorPolicy.classifyErrorCode(
@@ -278,7 +283,7 @@ class PlaybackErrorPolicyTest {
             ).friendlyMessage,
         )
         assertEquals(
-            "播放遇到问题，请重试",
+            "无法播放此媒体，请重试",
             PlaybackErrorPolicy.classifyErrorCode("ERROR_CODE_UNSPECIFIED", null).friendlyMessage,
         )
     }

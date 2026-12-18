@@ -7,11 +7,16 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ImportedFolderOrganizationPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun pathKey_is_stable_across_merge_and_split() {
         val original = ImportedFolderOrganizationPolicy.pathKey("Movies/A", "Season1/01.mp4")

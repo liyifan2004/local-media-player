@@ -415,4 +415,23 @@
     <string name="about_open_github_failed">Unable to open a browser</string>
     <string name="about_copy_github_repo">Copy repository URL</string>
     <string name="about_github_repo_copied">Repository URL copied</string>
+    <string name="settings_backup_detail_invalid_json">Backup file is not valid JSON</string>
+    <string name="settings_backup_detail_field_type_format">Backup field type error: %1$s</string>
+    <string name="settings_backup_detail_is_library_backup">The selected file is a media library backup, not a settings backup</string>
+    <string name="settings_backup_detail_unsupported_version_format">Unsupported backup version. Use a v1–v%1$d settings backup file.</string>
+    <string name="settings_backup_detail_not_settings_backup">The selected file is not a valid settings backup</string>
+    <string name="library_backup_detail_invalid_json_root">Backup file is not valid JSON: the root must be an object</string>
+    <string name="library_backup_detail_unsupported_version_format">Unsupported backup version. Only v1–v%1$d are supported.</string>
+    <string name="library_backup_detail_missing_items">Backup file is missing the items list</string>
+    <string name="library_backup_detail_field_value_invalid_format">Invalid backup field value: %1$s</string>
+    <string name="library_backup_detail_entry_not_object_format">Invalid backup entry: item %1$d is not an object</string>
+    <string name="library_backup_detail_entry_missing_uri_format">Backup entry is missing uri: item %1$d</string>
+    <string name="library_backup_detail_entry_empty_uri_format">Backup entry uri is empty: item %1$d</string>
+    <string name="library_backup_detail_entry_invalid">Invalid backup entry</string>
+    <string name="settings_cache_error_unreadable_dir">Unable to read cache directory</string>
+    <string name="settings_cache_error_clear_failed">Unable to clear cache</string>
+    <plurals name="settings_cache_error_delete_partial_format">
+        <item quantity="one">%1$d cache file could not be deleted</item>
+        <item quantity="other">%1$d cache files could not be deleted</item>
+    </plurals>
 </resources>

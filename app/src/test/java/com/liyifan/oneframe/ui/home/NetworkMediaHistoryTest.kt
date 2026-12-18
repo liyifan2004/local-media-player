@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.ui.home
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import com.liyifan.oneframe.domain.MediaType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -19,6 +21,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NetworkMediaHistoryTest {
+
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
 
     private fun entry(
         url: String,

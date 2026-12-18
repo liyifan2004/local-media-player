@@ -7,12 +7,17 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaWatchStatusConsistencyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun zero_progress_with_play_time_and_duration_is_watched_everywhere() {
         val position = 0L
@@ -58,7 +63,7 @@ class MediaWatchStatusConsistencyTest {
         )
         assertEquals(100, FolderListMetaPolicy.progressPercent(position, duration, playedAt))
         assertEquals(
-            "已播放 100%",
+            "已播完",
             FolderListMetaPolicy.listMetaText(
                 sortField = MediaSortField.PROGRESS,
                 sizeBytes = 0L,

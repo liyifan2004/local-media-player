@@ -179,13 +179,14 @@ class SettingsRound22GateTest {
         val policy = rawSource("domain/SubtitleStylePolicy.kt")
         assertTrue(
             "NONE 与 OUTLINE 背景必须真透明且 OUTLINE 使用描边边线类型",
-            policy.contains("NONE(\"none\", \"无\", SUBTITLE_COLOR_TRANSPARENT, SubtitleEdgeType.NONE)") &&
-                policy.contains("OUTLINE(\"outline\", \"描边\", SUBTITLE_COLOR_TRANSPARENT, SubtitleEdgeType.OUTLINE)"),
+            policy.contains("NONE(\"none\", SUBTITLE_COLOR_TRANSPARENT, SubtitleEdgeType.NONE)") &&
+                policy.contains("OUTLINE(\"outline\", SUBTITLE_COLOR_TRANSPARENT, SubtitleEdgeType.OUTLINE)"),
         )
         assertTrue(
-            "旧 cyan 存储值映射为 AMBER，枚举只保留暖调/中性色",
-            policy.contains("AMBER(\"amber\", \"琥珀\", 0xFFFFD54F.toInt())") &&
+            "旧 cyan 存储值映射为 AMBER，枚举只保留暖调/中性色且标签经资源键注入",
+            policy.contains("AMBER(\"amber\", 0xFFFFD54F.toInt())") &&
                 policy.contains("if (raw == LEGACY_SUBTITLE_COLOR_CYAN_STORAGE_KEY) return SubtitleTextColor.AMBER") &&
+                policy.contains("DomainStringKey.SUBTITLE_COLOR_AMBER") &&
                 !policy.contains("SubtitleTextColor.CYAN") && !policy.contains("CYAN(\""),
         )
         val preview = rawSource("ui/settings/SubtitlePreviewSection.kt")

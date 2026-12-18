@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,6 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaSearchPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun normalizeQuery_trims_outer_whitespace_and_keeps_inner_text() {
         assertEquals("hello world", MediaSearchPolicy.normalizeQuery("  hello world  "))
@@ -192,8 +197,8 @@ class MediaSearchPolicyTest {
 
     @Test
     fun buildLocationLabel_falls_back_to_root() {
-        assertEquals("根目录", MediaSearchPolicy.buildLocationLabel("", ""))
-        assertEquals("根目录", MediaSearchPolicy.buildLocationLabel("  ", " / "))
+        assertEquals("根文件夹", MediaSearchPolicy.buildLocationLabel("", ""))
+        assertEquals("根文件夹", MediaSearchPolicy.buildLocationLabel("  ", " / "))
     }
 
     @Test

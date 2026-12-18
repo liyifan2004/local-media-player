@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.ui.history
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import com.liyifan.oneframe.domain.HistoryDateLabel
 import com.liyifan.oneframe.domain.HistoryGroupingPolicy
 import org.junit.Assert.assertEquals
@@ -20,6 +22,9 @@ import java.util.TimeZone
 import javax.xml.parsers.DocumentBuilderFactory
 
 class HistoryDateLabelTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     private val utc: TimeZone = TimeZone.getTimeZone("UTC")
     private val shanghai: TimeZone = TimeZone.getTimeZone("Asia/Shanghai")
 

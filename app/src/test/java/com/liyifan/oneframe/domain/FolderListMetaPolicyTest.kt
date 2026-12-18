@@ -7,12 +7,17 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FolderListMetaPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     private val utc = TimeZone.getTimeZone("UTC")
     private val shanghai = TimeZone.getTimeZone("Asia/Shanghai")
 
@@ -166,11 +171,11 @@ class FolderListMetaPolicyTest {
 
     @Test
     fun progress_meta_rounds_percentage_and_clamps_to_hundred() {
-        assertEquals("已播放 25%", meta(MediaSortField.PROGRESS, positionMs = 2_500L, durationMs = 10_000L))
-        assertEquals("已播放 33%", meta(MediaSortField.PROGRESS, positionMs = 10_000L, durationMs = 30_000L))
-        assertEquals("已播放 67%", meta(MediaSortField.PROGRESS, positionMs = 20_000L, durationMs = 30_000L))
-        assertEquals("已播放 1%", meta(MediaSortField.PROGRESS, positionMs = 100L, durationMs = 10_000L))
-        assertEquals("已播放 100%", meta(MediaSortField.PROGRESS, positionMs = 12_000L, durationMs = 10_000L))
+        assertEquals("播放中 25%", meta(MediaSortField.PROGRESS, positionMs = 2_500L, durationMs = 10_000L))
+        assertEquals("播放中 33%", meta(MediaSortField.PROGRESS, positionMs = 10_000L, durationMs = 30_000L))
+        assertEquals("播放中 67%", meta(MediaSortField.PROGRESS, positionMs = 20_000L, durationMs = 30_000L))
+        assertEquals("播放中 1%", meta(MediaSortField.PROGRESS, positionMs = 100L, durationMs = 10_000L))
+        assertEquals("已播完", meta(MediaSortField.PROGRESS, positionMs = 12_000L, durationMs = 10_000L))
     }
 
     @Test

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math.roundToInt
-[OUTPUT]: 导出 EqualizerPreset（FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM 与中文标签）、AudioEqualizerPolicy（5 段中心频率、-15..+15 dB 增益范围、预设段增益表 valuesFor、预设解析与非法回退、增益夹取 clampBandLevel、数值归一化与校验、增益格式化 formatGain、设备段数映射 mapValuesToBandCount、自定义调节 updateBand/assignedPresetAfterManualEdit/resetCustom/normalizeBandValues/customLabel 与 frequencyLabel）
+[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math.roundToInt；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 EqualizerPreset（FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM，标签经 presetLabel 读取 UserFacingText 资源）、AudioEqualizerPolicy（5 段中心频率、-15..+15 dB 增益范围、预设段增益表 valuesFor、预设解析与非法回退、增益夹取 clampBandLevel、数值归一化与校验、增益格式化 formatGain、设备段数映射 mapValuesToBandCount、自定义调节 updateBand/assignedPresetAfterManualEdit/resetCustom/normalizeBandValues/presetLabel/customLabel 与 frequencyLabel）
 [POS]: domain 层的音频均衡器纯规则。PlaybackEngine 用预设增益表与自定义 5 段增益驱动 Android Equalizer 并映射到设备实际段数；PlayerScreenActions 用自定义调节规则更新状态并判定归属预设；VolumeSheets 用预设标签、频段标签与增益格式化渲染均衡器区块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,13 +9,13 @@ package com.liyifan.oneframe.domain
 
 import kotlin.math.roundToInt
 
-enum class EqualizerPreset(val labelZh: String) {
-    FLAT("平坦"),
-    ROCK("摇滚"),
-    POP("流行"),
-    CLASSICAL("古典"),
-    BASS_BOOST("低音增强"),
-    CUSTOM("自定义"),
+enum class EqualizerPreset {
+    FLAT,
+    ROCK,
+    POP,
+    CLASSICAL,
+    BASS_BOOST,
+    CUSTOM,
 }
 
 object AudioEqualizerPolicy {
@@ -52,7 +52,17 @@ object AudioEqualizerPolicy {
         EqualizerPreset.CUSTOM -> FLAT_GAINS_DB
     }
 
-    fun presetLabelZh(preset: EqualizerPreset): String = preset.labelZh
+    /** 预设展示标签，按当前应用语言读取 player_eq_preset_* 资源。 */
+    fun presetLabel(preset: EqualizerPreset): String = UserFacingText.string(
+        when (preset) {
+            EqualizerPreset.FLAT -> DomainStringKey.EQ_PRESET_FLAT
+            EqualizerPreset.ROCK -> DomainStringKey.EQ_PRESET_ROCK
+            EqualizerPreset.POP -> DomainStringKey.EQ_PRESET_POP
+            EqualizerPreset.CLASSICAL -> DomainStringKey.EQ_PRESET_CLASSICAL
+            EqualizerPreset.BASS_BOOST -> DomainStringKey.EQ_PRESET_BASS_BOOST
+            EqualizerPreset.CUSTOM -> DomainStringKey.EQ_PRESET_CUSTOM
+        },
+    )
 
     /** 解析存储或外部传入的预设名，忽略大小写；非法值回退默认预设 FLAT。 */
     fun parsePreset(raw: String?): EqualizerPreset {

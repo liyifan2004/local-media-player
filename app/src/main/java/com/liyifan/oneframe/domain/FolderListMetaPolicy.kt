@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 MediaSortField、MediaBrowsePolicy.playbackProgress、MediaWatchStatusPolicy 与 ImportSelectionPreviewPolicy.formatSelectionSize；依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone
-[OUTPUT]: 导出 FolderListMetaPolicy（formatAddedDate、progressPercent、nameMeta、listMetaText），按目录排序字段生成列表行的元信息文本
-[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、播放进度或目录路径，名称排序直接复用公开的 nameMeta；播放进度按可选 lastPlayedAt 委托 MediaWatchStatusPolicy（零进度自然播完显示已播放 100%）；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
+[INPUT]: 依赖同包的 MediaSortField、MediaBrowsePolicy.playbackProgress、MediaWatchStatusPolicy 与 ImportSelectionPreviewPolicy.formatSelectionSize；依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 FolderListMetaPolicy（formatAddedDate、progressPercent、nameMeta、listMetaText），按目录排序字段生成列表行的元信息文本，标签经 UserFacingText 读取资源
+[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、播放进度或目录路径，名称排序直接复用公开的 nameMeta；播放进度按可选 lastPlayedAt 委托 MediaWatchStatusPolicy（零进度自然播完显示已播完资源文案）；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,9 +14,9 @@ import java.util.TimeZone
 import kotlin.math.roundToInt
 
 object FolderListMetaPolicy {
-    const val UNKNOWN_DATE_LABEL: String = "未知"
-    const val UNKNOWN_ADDED_LABEL: String = "添加时间未知"
-    const val UNWATCHED_LABEL: String = "未播放"
+    val UNKNOWN_DATE_LABEL: String get() = UserFacingText.string(DomainStringKey.UNKNOWN)
+    val UNKNOWN_ADDED_LABEL: String get() = UserFacingText.string(DomainStringKey.ADDED_UNKNOWN)
+    val UNWATCHED_LABEL: String get() = UserFacingText.string(DomainStringKey.UNWATCHED)
 
     /** 把 epoch 毫秒按指定时区格式化为 yyyy-MM-dd；非正时间戳返回「未知」。 */
     fun formatAddedDate(
@@ -70,13 +70,18 @@ object FolderListMetaPolicy {
         MediaSortField.ADDED_AT -> if (addedAtMs <= 0L) {
             UNKNOWN_ADDED_LABEL
         } else {
-            "添加于 ${formatAddedDate(addedAtMs, timeZone)}"
+            UserFacingText.string(
+                DomainStringKey.ADDED_FORMAT,
+                formatAddedDate(addedAtMs, timeZone),
+            )
         }
 
         MediaSortField.DURATION -> ""
 
-        MediaSortField.SIZE ->
-            "大小 ${ImportSelectionPreviewPolicy.formatSelectionSize(sizeBytes)}"
+        MediaSortField.SIZE -> UserFacingText.string(
+            DomainStringKey.SIZE_FORMAT,
+            ImportSelectionPreviewPolicy.formatSelectionSize(sizeBytes),
+        )
 
         MediaSortField.PROGRESS -> progressMeta(
             positionMs = positionMs,
@@ -108,10 +113,10 @@ object FolderListMetaPolicy {
     ): String {
         if (durationMs <= 0L) return ""
         if (MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt)) {
-            return "已播放 100%"
+            return UserFacingText.string(DomainStringKey.PROGRESS_COMPLETE)
         }
         if (positionMs <= 0L) return UNWATCHED_LABEL
         val percent = progressPercent(positionMs, durationMs, lastPlayedAt) ?: return ""
-        return "已播放 $percent%"
+        return UserFacingText.string(DomainStringKey.PROGRESS_FORMAT, percent)
     }
 }

@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -14,6 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AudioEqualizerPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun preset_values_match_fixed_five_band_tables() {
         assertEquals(listOf<Short>(0, 0, 0, 0, 0), AudioEqualizerPolicy.valuesFor(EqualizerPreset.FLAT))
@@ -103,12 +108,12 @@ class AudioEqualizerPolicyTest {
 
     @Test
     fun preset_labels_cover_all_entries_in_chinese() {
-        assertEquals("平坦", AudioEqualizerPolicy.presetLabelZh(EqualizerPreset.FLAT))
-        assertEquals("摇滚", AudioEqualizerPolicy.presetLabelZh(EqualizerPreset.ROCK))
-        assertEquals("流行", AudioEqualizerPolicy.presetLabelZh(EqualizerPreset.POP))
-        assertEquals("古典", AudioEqualizerPolicy.presetLabelZh(EqualizerPreset.CLASSICAL))
-        assertEquals("低音增强", AudioEqualizerPolicy.presetLabelZh(EqualizerPreset.BASS_BOOST))
-        assertEquals("自定义", AudioEqualizerPolicy.presetLabelZh(EqualizerPreset.CUSTOM))
+        assertEquals("平坦", AudioEqualizerPolicy.presetLabel(EqualizerPreset.FLAT))
+        assertEquals("摇滚", AudioEqualizerPolicy.presetLabel(EqualizerPreset.ROCK))
+        assertEquals("流行", AudioEqualizerPolicy.presetLabel(EqualizerPreset.POP))
+        assertEquals("古典", AudioEqualizerPolicy.presetLabel(EqualizerPreset.CLASSICAL))
+        assertEquals("低音增强", AudioEqualizerPolicy.presetLabel(EqualizerPreset.BASS_BOOST))
+        assertEquals("自定义", AudioEqualizerPolicy.presetLabel(EqualizerPreset.CUSTOM))
     }
 
     @Test

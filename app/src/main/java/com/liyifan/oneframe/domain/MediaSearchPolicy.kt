@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖同包 MediaType、MediaBrowsePolicy、MediaWatchStatusPolicy、MediaSortField、SortDirection、MediaSortKey 与 Kotlin/Java 标准库 Locale
+[INPUT]: 依赖同包 MediaType、MediaBrowsePolicy、MediaWatchStatusPolicy、MediaSortField、SortDirection、MediaSortKey 与 Kotlin/Java 标准库 Locale；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
 [OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完/仅收藏）及 MediaSearchPolicy（查询规范化与 MAX_QUERY_LENGTH=200 截断、词元拆分 tokenizeQuery 与 MAX_QUERY_TOKENS=8、LIKE 转义与 buildLikePattern、查询匹配、关键词匹配区间 matchRanges、单项与组合筛选判定、目录位置标签、搜索历史规范化/长度上限/去重/限制条数/删除与转义编解码（总长 MAX_HISTORY_STORAGE_LENGTH=4096）、默认排序常量 DEFAULT_SORT_FIELD/DEFAULT_SORT_DIRECTION 与排序纯函数 sortSearchResults）
 [POS]: domain 层的搜索规则纯函数。isUnfinished 委托 MediaWatchStatusPolicy 表示仅观看中；搜索筛选 UNFINISHED 排除已看完并包含未看零进度条目。MediaRepository 用 tokenizeQuery 拆分多词 AND 查询，对每个词元用 buildLikePattern 生成 LIKE 子串模式后执行单次多模式扫描；用单项与组合 matchesFilter 叠加类型、未播完、仅收藏与标签筛选结果，经 sortSearchResults 先筛选后按目录浏览规则排序，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；matchesQuery 按词元 AND 语义判定标题或文件名命中；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -262,7 +262,7 @@ object MediaSearchPolicy {
         val folder = folderName.trim()
         val parent = parentPath.trim().trim('/')
         return when {
-            folder.isEmpty() && parent.isEmpty() -> "根目录"
+            folder.isEmpty() && parent.isEmpty() -> UserFacingText.string(DomainStringKey.ROOT_LOCATION)
             folder.isEmpty() -> parent
             parent.isEmpty() -> folder
             else -> "$folder / $parent"

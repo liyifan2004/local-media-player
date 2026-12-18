@@ -7,11 +7,16 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FolderAliasPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun normalizeAlias_trims_and_collapses_whitespace() {
         assertEquals("我的 电影 收藏", FolderAliasPolicy.normalizeAlias("  我的\t电影\n\n收藏  "))

@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -15,6 +17,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaFolderTreeTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     private fun candidate(
         fileName: String,
         directoryPath: String,

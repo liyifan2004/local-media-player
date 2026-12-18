@@ -415,4 +415,23 @@
     <string name="about_open_github_failed">无法打开浏览器</string>
     <string name="about_copy_github_repo">复制仓库地址</string>
     <string name="about_github_repo_copied">已复制仓库地址</string>
+    <string name="settings_backup_detail_invalid_json">备份文件不是有效的 JSON</string>
+    <string name="settings_backup_detail_field_type_format">备份字段类型错误：%1$s</string>
+    <string name="settings_backup_detail_is_library_backup">所选文件是媒体库备份，不是设置备份</string>
+    <string name="settings_backup_detail_unsupported_version_format">不支持的备份版本，请使用 v1–v%1$d 导出的设置文件</string>
+    <string name="settings_backup_detail_not_settings_backup">所选文件不是有效的设置备份</string>
+    <string name="library_backup_detail_invalid_json_root">备份文件不是有效的 JSON：根节点必须是对象</string>
+    <string name="library_backup_detail_unsupported_version_format">不支持的备份版本，仅支持 v1–v%1$d</string>
+    <string name="library_backup_detail_missing_items">备份文件缺少条目列表</string>
+    <string name="library_backup_detail_field_value_invalid_format">备份字段值无效：%1$s</string>
+    <string name="library_backup_detail_entry_not_object_format">备份条目格式错误：第 %1$d 条不是对象</string>
+    <string name="library_backup_detail_entry_missing_uri_format">备份条目缺少 uri：第 %1$d 条</string>
+    <string name="library_backup_detail_entry_empty_uri_format">备份条目 uri 为空：第 %1$d 条</string>
+    <string name="library_backup_detail_entry_invalid">备份条目格式错误</string>
+    <string name="settings_cache_error_unreadable_dir">无法读取缓存目录</string>
+    <string name="settings_cache_error_clear_failed">无法清理缓存</string>
+    <plurals name="settings_cache_error_delete_partial_format">
+        <item quantity="one">有 %1$d 个缓存文件无法删除</item>
+        <item quantity="other">有 %1$d 个缓存文件无法删除</item>
+    </plurals>
 </resources>

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Kotlin 标准库；复用同包 MediaFolderTree 的路径规范化与末段提取
-[OUTPUT]: 导出 FolderAliasError、FolderAliasPolicy（normalizeAlias、validateAlias、aliasErrorMessage、displayName 支持传入本地化回退名、isRootFolder、renameSuccessMessage 与提示文案常量）
+[INPUT]: 依赖 Kotlin 标准库；复用同包 MediaFolderTree 的路径规范化与末段提取；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 FolderAliasError、FolderAliasPolicy（normalizeAlias、validateAlias、aliasErrorMessage、displayName 支持传入本地化回退名、isRootFolder、renameSuccessMessage 与经 UserFacingText 读取资源的回退/提示属性）
 [POS]: domain 层的导入文件夹显示名称纯规则。MediaRepository 校验并规范化重命名输入，HomeViewModel 映射结果文案，HomeDialogs 实时校验，HomeComponents 与 HomeScreen 展示显示名；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,9 +15,9 @@ enum class FolderAliasError {
 
 object FolderAliasPolicy {
     const val MAX_ALIAS_CODE_POINTS: Int = 40
-    const val FALLBACK_NAME: String = "未命名文件夹"
-    const val MESSAGE_FOLDER_MISSING: String = "该文件夹已不在媒体库中"
-    const val MESSAGE_RENAME_FAILED: String = "重命名失败，请重试"
+    val FALLBACK_NAME: String get() = UserFacingText.string(DomainStringKey.UNTITLED_FOLDER)
+    val MESSAGE_FOLDER_MISSING: String get() = UserFacingText.string(DomainStringKey.FOLDER_MISSING)
+    val MESSAGE_RENAME_FAILED: String get() = UserFacingText.string(DomainStringKey.FOLDER_RENAME_FAILED)
 
     /** 去首尾空白并把连续空白（空格、Tab、换行）折叠为单个空格；保留中文与 Emoji。 */
     fun normalizeAlias(raw: String): String {
@@ -51,9 +51,14 @@ object FolderAliasPolicy {
     }
 
     fun aliasErrorMessage(error: FolderAliasError): String = when (error) {
-        FolderAliasError.EMPTY -> "显示名称不能为空"
-        FolderAliasError.TOO_LONG -> "显示名称不能超过 $MAX_ALIAS_CODE_POINTS 个字"
-        FolderAliasError.INVALID_CHARACTER -> "显示名称不能包含控制字符或斜杠"
+        FolderAliasError.EMPTY -> UserFacingText.string(DomainStringKey.FOLDER_ALIAS_ERROR_EMPTY)
+        FolderAliasError.TOO_LONG -> UserFacingText.string(
+            DomainStringKey.FOLDER_ALIAS_ERROR_TOO_LONG_FORMAT,
+            MAX_ALIAS_CODE_POINTS,
+        )
+        FolderAliasError.INVALID_CHARACTER -> UserFacingText.string(
+            DomainStringKey.FOLDER_ALIAS_ERROR_INVALID,
+        )
     }
 
     /** 判断是否为导入文件夹中的存储根文件夹：路径规范化后为空。根文件夹不提供重命名入口。 */
@@ -64,7 +69,7 @@ object FolderAliasPolicy {
     fun displayName(
         storedName: String,
         sourcePath: String,
-        fallbackName: String = FALLBACK_NAME,
+        fallbackName: String = UserFacingText.string(DomainStringKey.UNTITLED_FOLDER),
     ): String {
         val stored = normalizeAlias(storedName)
         if (stored.isNotEmpty()) return stored
@@ -76,5 +81,8 @@ object FolderAliasPolicy {
         return fallbackName
     }
 
-    fun renameSuccessMessage(name: String): String = "已重命名为「${normalizeAlias(name)}」"
+    fun renameSuccessMessage(name: String): String = UserFacingText.string(
+        DomainStringKey.FOLDER_RENAMED_FORMAT,
+        normalizeAlias(name),
+    )
 }

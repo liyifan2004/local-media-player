@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,6 +17,9 @@ import org.junit.Test
 import java.util.TimeZone
 
 class M3uPlaylistPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     private val utc: TimeZone = TimeZone.getTimeZone("UTC")
     private val fixedTimestampMs: Long = 1_700_000_000_000L // 2023-11-14T22:13:20Z
 

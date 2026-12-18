@@ -1,6 +1,6 @@
 /*
-[INPUT]: 无外部依赖（纯 Kotlin），仅使用 Kotlin 标准库
-[OUTPUT]: 导出 PlaybackSharePolicy（播放时间点分享纯规则：buildShareText 生成分享正文、shareSubject 生成分享主题（两者接受可选本地化 fallbackTitle）、CHOOSER_TITLE 选择器标题、MAX_TITLE_CODE_POINTS=80、FALLBACK_TITLE、UNKNOWN_DURATION_LABEL）
+[INPUT]: 无外部依赖（纯 Kotlin），仅使用 Kotlin 标准库；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 PlaybackSharePolicy（播放时间点分享纯规则：buildShareText 生成分享正文、shareSubject 生成分享主题按资源模板构建（两者接受可选本地化 fallbackTitle）、经 UserFacingText 读取资源的 CHOOSER_TITLE/FALLBACK_TITLE/UNKNOWN_DURATION_LABEL 属性、MAX_TITLE_CODE_POINTS=80）
 [POS]: domain 层的播放时间点分享文案唯一入口。供播放页在队列弹层点击「分享播放时间点」时生成 ACTION_SEND 文本；不依赖 Android，也不接触 data 层实体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,9 +9,10 @@ package com.liyifan.oneframe.domain
 
 object PlaybackSharePolicy {
     const val MAX_TITLE_CODE_POINTS = 80
-    const val FALLBACK_TITLE = "未命名媒体"
-    const val UNKNOWN_DURATION_LABEL = "时长未知"
-    const val CHOOSER_TITLE = "分享播放时间点"
+    val FALLBACK_TITLE: String get() = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA)
+    val UNKNOWN_DURATION_LABEL: String get() = UserFacingText.string(DomainStringKey.UNKNOWN_DURATION)
+    val CHOOSER_TITLE: String
+        get() = UserFacingText.string(DomainStringKey.SHARE_POSITION_CHOOSER_TITLE)
 
     /**
      * 生成分享正文：标题优先非空 title，否则回退 fileName，再回退「未命名媒体」。
@@ -24,18 +25,27 @@ object PlaybackSharePolicy {
         relativePath: String,
         positionMs: Long,
         durationMs: Long,
-        fallbackTitle: String = FALLBACK_TITLE,
+        fallbackTitle: String = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA),
     ): String {
         val displayTitle = resolveTitle(title, fileName, fallbackTitle)
         val position = formatClock(positionMs.coerceAtLeast(0L))
         val durationLabel = if (durationMs > 0L) formatClock(durationMs) else UNKNOWN_DURATION_LABEL
         val location = collapseWhitespace(relativePath)
-        return buildString {
-            append("我正在用一格播放《").append(displayTitle).append("》\n")
-            append("进度 ").append(position).append(" / ").append(durationLabel)
-            if (location.isNotEmpty()) {
-                append("\n位置 ").append(location)
-            }
+        return if (location.isNotEmpty()) {
+            UserFacingText.string(
+                DomainStringKey.SHARE_POSITION_BODY_FORMAT,
+                displayTitle,
+                position,
+                durationLabel,
+                location,
+            )
+        } else {
+            UserFacingText.string(
+                DomainStringKey.SHARE_POSITION_BODY_NO_LOCATION_FORMAT,
+                displayTitle,
+                position,
+                durationLabel,
+            )
         }
     }
 
@@ -43,8 +53,11 @@ object PlaybackSharePolicy {
     fun shareSubject(
         title: String,
         fileName: String,
-        fallbackTitle: String = FALLBACK_TITLE,
-    ): String = "分享《${resolveTitle(title, fileName, fallbackTitle)}》播放时间点"
+        fallbackTitle: String = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA),
+    ): String = UserFacingText.string(
+        DomainStringKey.SHARE_POSITION_SUBJECT_FORMAT,
+        resolveTitle(title, fileName, fallbackTitle),
+    )
 
     private fun resolveTitle(title: String, fileName: String, fallbackTitle: String): String {
         val primary = collapseWhitespace(title)

@@ -10,7 +10,7 @@ members:
   PlaybackTransportPolicyTest.kt: 播放传输纯规则测试：HTTP/HTTPS 判定网络传输、content/file/android.resource/裸路径/ftp/null/空白判定本地、超时/重试/缓冲阈值正数与顺序约束（3 个用例）
   PlaybackShufflePolicyTest.kt: 播放队列洗牌纯规则测试：空/单/越界、当前项索引保留、元素完整性、注入随机源确定性与越界夹取、重复调用、originalIndexOf 与关闭洗牌恢复定位（12 个用例）
   QueuePlaybackPolicyTest.kt: 整目录播放队列纯规则测试：过滤非法/去重保序、空输入、顺序不调用随机源、Fisher-Yates 注入随机源确定性/越界/完整置换/首项可变、起始媒体解析与下标（17 个用例）
-  PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与中文标签；resolveEndAction 与 autoPlayNext 组合；removeQueueItem 移除当前项/前后项/单条目/越界/下标调整与 restoreQueueItem 撤销恢复（36 个用例）
+  PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与本地化标签（经 DomainStringsTestRule 注入中文资源）；resolveEndAction 与 autoPlayNext 组合；removeQueueItem 移除当前项/前后项/单条目/越界/下标调整与 restoreQueueItem 撤销恢复（36 个用例）
   ContinueWatchingShortcutPolicyTest.kt: 继续观看快捷方式目标选择测试：空/无效时间戳/乱序/跳过已看完与零进度/未知时长/片尾 3 秒边界/同 id 去重/并列 id 兜底/全看完返回 null（10 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（11 个用例：手动标记已播完与片尾阈值推进下一项、已看完回退未看完、目录隔离与自然排序）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）
@@ -50,10 +50,10 @@ members:
   InteractionTimingTest.kt: 交互时序常量（含弹层焦点/手势提示/轨道确认/焦点重试/帧预览防抖/进度快照/弹层退场轮询）与 PlayerControlMath 长按常量引用一致性测试（2 个用例）
   PlaybackSpeedPolicyTest.kt: 倍速范围、步进、预设、预设磁吸、长按 2x 与格式化测试（6 个用例）
   VolumeGainPolicyTest.kt: 应用内音量 0–300% 映射、拖拽、关键档位磁吸、1x 采样原样直通、0 增益静音、PCM16/PCM Float 线性区与软限幅、softLimit 单调不硬削波与非有限值保护测试（11 个用例）
-  AudioEqualizerPolicyTest.kt: 音频均衡器纯规则测试：六种预设固定 5 段增益表与范围、5 个中心频率升序、增益格式化、默认与自定义边界夹取及上下界颠倒、归一化越界夹取与错长度/null 回退、5 段范围校验、预设解析大小写与非法回退 FLAT、中文标签、可选项不含 CUSTOM、默认常量、5→3/1/10 段与非法段数映射、resetCustom/normalizeBandValues/updateBand 编辑夹取与非法长度回退、assignedPresetAfterManualEdit 归属识别为预设或 CUSTOM、frequencyLabel/customLabel 频段标签（20 个用例）
+  AudioEqualizerPolicyTest.kt: 音频均衡器纯规则测试：六种预设固定 5 段增益表与范围、5 个中心频率升序、增益格式化、默认与自定义边界夹取及上下界颠倒、归一化越界夹取与错长度/null 回退、5 段范围校验、预设解析大小写与非法回退 FLAT、资源化预设标签、可选项不含 CUSTOM、默认常量、5→3/1/10 段与非法段数映射、resetCustom/normalizeBandValues/updateBand 编辑夹取与非法长度回退、assignedPresetAfterManualEdit 归属识别为预设或 CUSTOM、frequencyLabel/customLabel 频段标签（20 个用例）
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式、播完停止、自定义分钟夹取上下界/0/负数/超大值、startCustom 截止时间与 customMinutes、CUSTOM 不触发播完停止与渐弱因子线性/越界夹取/单调性/暂停判定/常量一致性测试（12 个用例）
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）
-  PlaybackTrackPolicyTest.kt: 语言代码中文映射与未知回退、语言标签归一、等价与偏好匹配（空偏好不覆盖默认）、偏好标签（含 zh/en/ja/ko/fr/de/es/ru/pt/it 别名）、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项、设置语言偏好解析与 id 解析测试（16 个用例）
+  PlaybackTrackPolicyTest.kt: 语言代码本地化映射与未知回退、语言标签归一、等价与偏好匹配（空偏好不覆盖默认）、偏好标签（含 zh/en/ja/ko/fr/de/es/ru/pt/it 别名）、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项、设置语言偏好解析与 id 解析测试（16 个用例）
   SubtitleFilePolicyTest.kt: 外挂字幕文件规则测试：MIME/语言/标签推断、关联编解码边界、UTF-8/UTF-16/GB18030 编码识别与 SRT/VTT/SSA/TTML 结构校验（23 个用例）
   SubtitleAutoMatchPolicyTest.kt: 同目录同名字幕/歌词自动匹配纯规则测试：同名大小写不敏感与语言/标记后缀接受、语言后缀优先于标记与无后缀、srt 优先于其余字幕格式、候选顺序无关确定性、字幕/歌词分池与不支持扩展名跳过、异名/非法后缀/目录不符/空文件名/缺媒体名跳过原因、mediaStem 去目录去扩展名、存储根相对目录键与规范化/合成（根目录空键仅匹配根目录）、API ≤ 29 目录扫描能力矩阵（14 个用例）
   ScreenLayoutPolicyTest.kt: 横竖屏判断、扣除页面内边距与列间距的自适应列数（含 1280dp 6 列与最小瓦片校验）、主题网格列数与字体倍率 ≥1.5× 降单列与音频封面尺寸测试（5 个用例）
@@ -61,14 +61,14 @@ members:
   AutoPipPolicyTest.kt: 自动画中画纯规则测试：进入条件与各否决条件（含配置重建与应用内主动启动外部 Activity）、API 31+ 旧回调边界、宽高比回退与夹取（12 个用例）
   BackupJsonTest.kt: 共享手写 JSON 解析器测试（嵌套对象/数组/标量、转义与 Unicode 代理对、长字符串、重复键、深度上限、畸形输入与 parseObject 根类型，8 个用例）
   AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试（含字幕文字颜色、均衡器、屏幕方向、手势开关、自动连播等字段 round-trip/旧备份缺省/非法回退/类型错误/字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份，24 个用例）：v2 全字段（含首选音轨/字幕语言及扩充语言码 fr/ko 与 ger/por 别名、续播回退、仅离线模式、无痕播放、自动画中画与字幕大小/背景）与非默认设置 round-trip、九套主题与默认值 round-trip、v1 旧备份兼容导入且新字段用默认值、离线/无痕/自动画中画布尔解析、默认 false 及类型错误、字幕大小/背景存储键解析、未知值回退 STANDARD/SEMI 与字段类型错误、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退（未知码 ar/xx 回退空串）、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（16 个用例）
-  SubtitleStylePolicyTest.kt: 字幕样式纯规则测试：四档字号 fractionalTextSize、NONE/OUTLINE 真透明底与黑色描边/85% 半透明底/实底、WHITE/YELLOW/AMBER/GREEN 文字颜色 ARGB（旧 cyan 映射 AMBER）、resolve 组合、存储键解析与未知值回退 STANDARD/SEMI/WHITE、默认值与中文显示标签、4 色 × SEMI/SOLID × 白/中灰/黑帧合成对比度 ≥4.5:1 门禁与不透明度递进（19 个用例）
+  SubtitleStylePolicyTest.kt: 字幕样式纯规则测试：四档字号 fractionalTextSize、NONE/OUTLINE 真透明底与黑色描边/85% 半透明底/实底、WHITE/YELLOW/AMBER/GREEN 文字颜色 ARGB（旧 cyan 映射 AMBER）、resolve 组合、存储键解析与未知值回退 STANDARD/SEMI/WHITE、默认值与资源化显示标签、4 色 × SEMI/SOLID × 白/中灰/黑帧合成对比度 ≥4.5:1 门禁与不透明度递进（19 个用例）
   IncognitoPolicyTest.kt: 无痕播放纯规则测试：进度落盘与最近播放更新禁止、非无痕正常记录、位置记录需非无痕且时长为正、无痕标识显示、开启无痕时全部规则一致性（5 个用例）
-  AppThemePairingTest.kt: 四组浅深配对主题与跟随系统深浅解析测试（2 个用例）
+  AppThemePairingTest.kt: 四组浅深配对主题、跟随系统深浅解析与资源化主题描述测试（3 个用例）
   MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、仅收藏过滤、标签过滤 mediaIdsForTag/matchesTag（null/存在/不存在/重复对去重）、进度归一化、五种排序字段与升降序及兜底顺序测试（22 个用例）
   PlayerOrientationPolicyTest.kt: 播放器屏幕方向偏好纯规则测试：解析忽略大小写与非法回退 AUTO、存储键/标签/选项顺序（3 个用例）
   FontScalePolicyTest.kt: 字体大小四档存储键/标签/倍率、resolve/parse 合法值与非法值回退、storageKey/label 重载与主题倍率 0.8–1.4 夹取测试（5 个用例）
   MediaSelectionPolicyTest.kt: 目录页多选规则测试：选择模式派生、切换选中、非媒体目标忽略、仅媒体全选、全选/取消全选切换、可见保留、选中媒体 id 提取（过滤文件夹/未选/未知 id、去重、空输入）、部分/全选汇总与总时长夹取、批量收藏目标推导与空选择（23 个用例）
-  MediaInfoPolicyTest.kt: 媒体信息纯规则测试：文件大小单位、时长 mm:ss/h:mm:ss 与中文详述、分辨率非法值、编码 MIME 映射与后缀回退、码率/采样率、声道标签、流摘要、画面/声音技术行、轨道摘要与轨道选取规则（16 个用例）
+  MediaInfoPolicyTest.kt: 媒体信息纯规则测试：文件大小单位、时长 mm:ss/h:mm:ss 与本地化详述、分辨率非法值、编码 MIME 映射与后缀回退、码率/采样率、声道标签、流摘要、画面/声音技术行、轨道摘要与轨道选取规则（16 个用例）
   LibraryStatsAggregateTest.kt: computeAggregated 从 SQL 聚合输入组装媒体库统计、缺失文件夹汇总补零、重复文件夹保留首次、排序与去重一致及负值夹取（2 个用例）
   MediaSearchQueryLimitsTest.kt: 搜索查询与历史长度上限测试：normalizeQuery tokenizeQuery 截断到 MAX_QUERY_LENGTH=200、normalizeHistoryQuery 与 updateHistory 截断、encodeHistory 总存储长度不超过 MAX_HISTORY_STORAGE_LENGTH=4096 且保留最新条目、转义换行不突破总上限（4 个用例）
   MediaSearchPolicyTest.kt: 查询规范化、LIKE 通配符转义、标题/文件名不区分大小写匹配、未看完与类型筛选、仅收藏与标签组合筛选叠加、目录标签组装、匹配区间（空白查询、单次多次不重叠、忽略大小写、多词拆分、重叠与相邻合并、正则元字符字面量、emoji 代理对与长文本边界、大小写折叠长度变化）、多词 tokenizeQuery/AND 匹配与上限测试、搜索历史规范化/置顶/大小写去重/条数限制/删除/转义编解码与坏数据回退测试（41 个用例）

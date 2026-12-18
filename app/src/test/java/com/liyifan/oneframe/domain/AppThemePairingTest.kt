@@ -7,10 +7,15 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AppThemePairingTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun four_theme_pairs_map_to_dark_and_light_counterparts() {
         assertEquals(AppThemeId.ZINC_DARK, AppThemeId.ZINC_LIGHT.darkCounterpart())
@@ -40,8 +45,8 @@ class AppThemePairingTest {
         descriptions.forEach { description ->
             org.junit.Assert.assertTrue("主题描述为空", description.isNotBlank())
             org.junit.Assert.assertTrue(
-                "主题描述缺少场景定位：$description",
-                description.contains("·") || description.contains("影院") || description.contains("日间") || description.contains("夜间"),
+                "主题描述缺少逗号分隔的场景与配色说明：$description",
+                description.contains("，"),
             )
         }
         org.junit.Assert.assertEquals(AppThemeId.entries.size, descriptions.toSet().size)

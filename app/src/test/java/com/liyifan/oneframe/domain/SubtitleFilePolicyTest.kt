@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import java.nio.charset.Charset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +18,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubtitleFilePolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun infer_mime_type_maps_supported_extensions_case_insensitively() {
         assertEquals("application/x-subrip", SubtitleFilePolicy.inferMimeType("movie.srt"))

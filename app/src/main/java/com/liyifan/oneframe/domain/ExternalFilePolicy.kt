@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 java.io.ByteArrayOutputStream、java.net（URI、URISyntaxException）、java.util.Locale；依赖同包 MediaType、MediaTitlePolicy、NetworkMediaPolicy
-[OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE、SHARED_FALLBACK_TITLE、isSupportedIncomingUri、supportedIncomingUris、selectIncomingUris 截断结果与丢弃计数、firstSupportedIncomingUri、displayTitleFromUri（接受可选 fallbackTitle/sharedFallbackTitle）、mediaTypeFromMime）
+[INPUT]: 依赖 java.io.ByteArrayOutputStream、java.net（URI、URISyntaxException）、java.util.Locale；依赖同包 MediaType、MediaTitlePolicy、NetworkMediaPolicy；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE/SHARED_FALLBACK_TITLE 本地化回退词属性、isSupportedIncomingUri、supportedIncomingUris、selectIncomingUris 截断结果与丢弃计数、firstSupportedIncomingUri、displayTitleFromUri（接受可选 fallbackTitle/sharedFallbackTitle）、mediaTypeFromMime）
 [POS]: domain 层的系统「打开方式」与分享音视频纯规则。MainActivity 校验 URI 并筛选多文件；AppNavHost 查询 displayName 与 MIME 后调用本规则生成标题与媒体类型并写入 ExternalMediaHandoff；content:// 要求非空 authority，file:// 仅接受共享存储根（/sdcard/、/storage/、/mnt/sdcard/）下的绝对路径并拒绝 authority、查询/片段、. 与 .. 路径段及编码穿越，防止读取任意应用私有路径；不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,8 +15,8 @@ import java.util.Locale
 object ExternalFilePolicy {
     const val MAX_URI_LENGTH: Int = 4096
     const val MAX_TITLE_CODE_POINTS: Int = 80
-    const val FALLBACK_TITLE: String = "未命名媒体"
-    const val SHARED_FALLBACK_TITLE: String = "共享媒体"
+    val FALLBACK_TITLE: String get() = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA)
+    val SHARED_FALLBACK_TITLE: String get() = UserFacingText.string(DomainStringKey.SHARED_MEDIA)
 
     private const val CONTENT_PREFIX = "content://"
     private const val FILE_PREFIX = "file://"
@@ -119,8 +119,8 @@ object ExternalFilePolicy {
         uriString: String,
         displayName: String?,
         fallbackType: MediaType,
-        fallbackTitle: String = FALLBACK_TITLE,
-        sharedFallbackTitle: String = SHARED_FALLBACK_TITLE,
+        fallbackTitle: String = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA),
+        sharedFallbackTitle: String = UserFacingText.string(DomainStringKey.SHARED_MEDIA),
     ): String {
         val fromDisplayName = cleanTitle(displayName)
         if (fromDisplayName.isNotEmpty()) {

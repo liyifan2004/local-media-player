@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,6 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryBackupTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     private fun decodeSuccess(raw: String): List<LibraryBackupEntry> =
         when (val result = LibraryBackup.decode(raw)) {
             is LibraryBackup.DecodeResult.Success -> result.entries

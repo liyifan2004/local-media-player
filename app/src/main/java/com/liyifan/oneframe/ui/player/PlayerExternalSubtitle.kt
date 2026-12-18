@@ -962,8 +962,8 @@ private fun stripLegacyLanguagePrefix(
     if (separatorIndex <= 0) return label
     val prefix = label.substring(0, separatorIndex)
     val localizedName = localizedLanguageDisplayName(context, language)
-    val chineseName = PlaybackTrackPolicy.languageDisplayName(language)
-    return if (prefix == localizedName || prefix == chineseName) {
+    val legacyName = PlaybackTrackPolicy.legacyLanguageDisplayName(language)
+    return if (prefix == localizedName || prefix == legacyName) {
         label.substring(separatorIndex + separator.length)
     } else {
         label

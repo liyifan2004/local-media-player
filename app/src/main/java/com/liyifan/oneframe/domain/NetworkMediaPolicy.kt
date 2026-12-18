@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Kotlin 标准库、java.net（URI、URISyntaxException）与同包 MediaTitlePolicy、MediaType
-[OUTPUT]: 导出 NetworkUrlError、NetworkMediaPolicy（validateNetworkUrl、titleFromUrl（接受可选本地化 fallbackTitle）、mediaTypeFromUrl、errorMessage、MAX_URL_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE）
+[INPUT]: 依赖 Kotlin 标准库、java.net（URI、URISyntaxException）与同包 MediaTitlePolicy、MediaType；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 NetworkUrlError、NetworkMediaPolicy（validateNetworkUrl、titleFromUrl（接受可选本地化 fallbackTitle）、mediaTypeFromUrl、errorMessage（经 UserFacingText 读取资源）、MAX_URL_LENGTH、MAX_TITLE_CODE_POINTS、经 UserFacingText 读取资源的 FALLBACK_TITLE）
 [POS]: domain 层的网络媒体直链纯规则。首页网络媒体对话框实时校验并映射错误文案；播放器用标题与类型构造临时外部媒体条目。仅允许 HTTPS 直链，不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,7 +23,7 @@ enum class NetworkUrlError {
 object NetworkMediaPolicy {
     const val MAX_URL_LENGTH: Int = 2048
     const val MAX_TITLE_CODE_POINTS: Int = 80
-    const val FALLBACK_TITLE: String = "网络媒体"
+    val FALLBACK_TITLE: String get() = UserFacingText.string(DomainStringKey.NETWORK_MEDIA)
 
     private const val HTTPS_PREFIX = "https://"
     private const val HTTP_PREFIX = "http://"
@@ -84,7 +84,10 @@ object NetworkMediaPolicy {
     }
 
     /** 从解码后的路径末段生成展示标题；去除查询与片段，清理控制字符并截断到 80 码点。fallbackTitle 供调用层传入当前语言回退标题。 */
-    fun titleFromUrl(url: String, fallbackTitle: String = FALLBACK_TITLE): String {
+    fun titleFromUrl(
+        url: String,
+        fallbackTitle: String = UserFacingText.string(DomainStringKey.NETWORK_MEDIA),
+    ): String {
         val trimmed = url.trim()
         val path = parsePathOrFallback(trimmed)
         val segment = path.substringAfterLast('/')
@@ -107,14 +110,18 @@ object NetworkMediaPolicy {
         return if (extension in AUDIO_EXTENSIONS) MediaType.AUDIO else MediaType.VIDEO
     }
 
-    /** 错误类别对应的中文默认文案；界面优先经字符串资源本地化。 */
+    /** 错误类别对应的本地化文案；经 UserFacingText 读取当前应用语言资源。 */
     fun errorMessage(error: NetworkUrlError): String = when (error) {
-        NetworkUrlError.EMPTY -> "请输入网络媒体链接"
-        NetworkUrlError.TOO_LONG -> "链接过长，最多 $MAX_URL_LENGTH 个字符"
-        NetworkUrlError.INVALID_FORMAT -> "链接格式不正确"
-        NetworkUrlError.INSECURE_SCHEME -> "仅支持 HTTPS 链接，请将 http:// 改为 https://"
-        NetworkUrlError.UNSUPPORTED_SCHEME -> "仅支持 HTTPS 链接"
-        NetworkUrlError.MISSING_HOST -> "链接缺少主机地址"
+        NetworkUrlError.EMPTY -> UserFacingText.string(DomainStringKey.NETWORK_ERROR_EMPTY)
+        NetworkUrlError.TOO_LONG -> UserFacingText.string(DomainStringKey.NETWORK_ERROR_TOO_LONG)
+        NetworkUrlError.INVALID_FORMAT -> UserFacingText.string(DomainStringKey.NETWORK_ERROR_INVALID_FORMAT)
+        NetworkUrlError.INSECURE_SCHEME -> UserFacingText.string(
+            DomainStringKey.NETWORK_ERROR_INSECURE_SCHEME,
+        )
+        NetworkUrlError.UNSUPPORTED_SCHEME -> UserFacingText.string(
+            DomainStringKey.NETWORK_ERROR_UNSUPPORTED_SCHEME,
+        )
+        NetworkUrlError.MISSING_HOST -> UserFacingText.string(DomainStringKey.NETWORK_ERROR_MISSING_HOST)
     }
 
     private fun parsePathOrFallback(trimmed: String): String {

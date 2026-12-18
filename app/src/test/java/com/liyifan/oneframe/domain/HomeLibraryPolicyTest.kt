@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,6 +16,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeLibraryPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun section_order_places_favorites_between_recently_played_and_folders() {
         assertEquals(
@@ -127,7 +132,7 @@ class HomeLibraryPolicyTest {
     @Test
     fun favorite_meta_label_combines_location_and_media_type() {
         assertEquals(
-            "电影 / Season1 · 视频",
+            "电影 / Season1，视频",
             HomeLibraryPolicy.favoriteMetaLabel(
                 folderName = "电影",
                 parentPath = "/Season1/",
@@ -135,7 +140,7 @@ class HomeLibraryPolicyTest {
             ),
         )
         assertEquals(
-            "音乐 · 音频",
+            "音乐，音频",
             HomeLibraryPolicy.favoriteMetaLabel(
                 folderName = "音乐",
                 parentPath = "",

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖同包 HistoryPolicy（有效历史时间戳）与 WidgetPolicy（未看完 3 秒阈值判定）；仅使用 Kotlin 标准库
-[OUTPUT]: 导出 DynamicShortcutEntry、DynamicShortcutTarget 与 DynamicShortcutPolicy（buildDynamicShortcuts、deepLinkFor、displayLabel、sanitizeTitle、signature、shouldUpdate、HISTORY_FETCH_LIMIT 与上限常量）
+[INPUT]: 依赖同包 HistoryPolicy（有效历史时间戳）、WidgetPolicy（未看完 3 秒阈值判定）与 MediaTitlePolicy（本地化回退标题）；仅使用 Kotlin 标准库
+[OUTPUT]: 导出 DynamicShortcutEntry、DynamicShortcutTarget 与 DynamicShortcutPolicy（buildDynamicShortcuts、deepLinkFor、displayLabel（空标题经 MediaTitlePolicy 本地化回退）、sanitizeTitle、signature、shouldUpdate、HISTORY_FETCH_LIMIT 与上限常量）
 [POS]: domain 层的动态应用快捷方式纯规则。DynamicShortcutUpdater 把播放历史映射为 DynamicShortcutEntry 后调用 buildDynamicShortcuts 得到最多 3 个「继续观看」目标，并用 signature 与上次结果比较避免重复写入系统；不依赖 Android，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -31,7 +31,7 @@ object DynamicShortcutPolicy {
     const val HISTORY_FETCH_LIMIT: Int = 20
     const val SHORT_LABEL_MAX_CODE_POINTS: Int = 12
     const val LONG_LABEL_MAX_CODE_POINTS: Int = 24
-    const val FALLBACK_TITLE: String = MediaTitlePolicy.FALLBACK_TITLE
+    val FALLBACK_TITLE: String get() = MediaTitlePolicy.FALLBACK_TITLE
     const val ELLIPSIS: String = "…"
 
     private const val DEEP_LINK_PREFIX: String = "oneframe://player/"

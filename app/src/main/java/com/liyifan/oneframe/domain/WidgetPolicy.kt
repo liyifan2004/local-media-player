@@ -1,6 +1,6 @@
 /*
-[INPUT]: 无外部依赖（纯 Kotlin），仅使用 kotlin.math.roundToInt
-[OUTPUT]: 导出 WidgetPolicy（桌面小组件文案与进度规则：标题截断、进度百分比、剩余时长文案、未看完判定、更新时间文案、空态文案、紧凑高度阈值 isCompactWidgetHeight 与进度上限常量）
+[INPUT]: 无外部依赖（纯 Kotlin），仅使用 kotlin.math.roundToInt；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 WidgetPolicy（桌面小组件文案与进度规则：标题截断、进度百分比、经 UserFacingText 读取资源的剩余时长/更新时间/空态文案与回退标题属性、未看完判定、紧凑高度阈值 isCompactWidgetHeight 与进度上限常量）
 [POS]: domain 层的桌面小组件展示规则唯一入口。ContinueWatchingWidgetProvider 通过它把媒体条目转换为挂件文案；不依赖 Android，也不接触 data 层实体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,10 +13,11 @@ object WidgetPolicy {
     const val DEFAULT_MAX_TITLE_CHARS = 18
     const val PROGRESS_MAX = 100
     const val COMPLETION_THRESHOLD_MS = 3_000L
-    const val UNKNOWN_TITLE = "未命名媒体"
-    const val UNKNOWN_DURATION_LABEL = "时长未知"
-    const val EMPTY_TITLE = "还没有播放记录"
-    const val EMPTY_SUBTITLE = "点此打开一格"
+    val UNKNOWN_TITLE: String get() = UserFacingText.string(DomainStringKey.WIDGET_UNKNOWN_TITLE)
+    val UNKNOWN_DURATION_LABEL: String
+        get() = UserFacingText.string(DomainStringKey.WIDGET_UNKNOWN_DURATION)
+    val EMPTY_TITLE: String get() = UserFacingText.string(DomainStringKey.WIDGET_EMPTY_TITLE)
+    val EMPTY_SUBTITLE: String get() = UserFacingText.string(DomainStringKey.WIDGET_EMPTY_SUBTITLE)
     const val ELLIPSIS = "…"
     const val COMPACT_WIDGET_MIN_HEIGHT_DP = 120
 
@@ -67,29 +68,42 @@ object WidgetPolicy {
         }
     }
 
-    /** 进度副文案，例如「已播放 42% · 剩余 12:34」；时长未知时返回固定提示。 */
+    /** 进度副文案，按 widget_progress_format 资源拼接；时长未知时返回本地化时长未知文案。 */
     fun progressLabel(positionMs: Long, durationMs: Long): String {
         if (durationMs <= 0L) return UNKNOWN_DURATION_LABEL
         val percent = progressPercent(positionMs, durationMs)
         val remainingMs = (durationMs - positionMs.coerceAtLeast(0L)).coerceAtLeast(0L)
-        return "已播放 $percent% · 剩余 ${formatClock(remainingMs)}"
+        return UserFacingText.string(
+            DomainStringKey.WIDGET_PROGRESS_FORMAT,
+            percent,
+            formatClock(remainingMs),
+        )
     }
 
     fun emptyTitle(): String = EMPTY_TITLE
 
     fun emptySubtitle(): String = EMPTY_SUBTITLE
 
-    /** 最近播放时间的相对文案；缺失或非正时间戳返回空串，未来时间按刚播放处理。 */
+    /** 最近播放时间的相对文案；缺失或非正时间戳返回空串，未来时间按刚刚播放处理，文案按资源键解析。 */
     fun formatUpdatedLabel(lastPlayedAtMs: Long?, nowMs: Long): String {
         if (lastPlayedAtMs == null || lastPlayedAtMs <= 0L) return ""
         val elapsedMs = nowMs - lastPlayedAtMs
-        if (elapsedMs <= 0L) return "刚刚播放"
+        if (elapsedMs <= 0L) return UserFacingText.string(DomainStringKey.WIDGET_UPDATED_JUST_NOW)
         val minutes = elapsedMs / MILLIS_PER_MINUTE
         return when {
-            minutes < 1L -> "刚刚播放"
-            minutes < 60L -> "$minutes 分钟前播放"
-            elapsedMs < MILLIS_PER_DAY -> "${elapsedMs / MILLIS_PER_HOUR} 小时前播放"
-            else -> "${elapsedMs / MILLIS_PER_DAY} 天前播放"
+            minutes < 1L -> UserFacingText.string(DomainStringKey.WIDGET_UPDATED_JUST_NOW)
+            minutes < 60L -> UserFacingText.string(
+                DomainStringKey.WIDGET_UPDATED_MINUTES_FORMAT,
+                minutes,
+            )
+            elapsedMs < MILLIS_PER_DAY -> UserFacingText.string(
+                DomainStringKey.WIDGET_UPDATED_HOURS_FORMAT,
+                elapsedMs / MILLIS_PER_HOUR,
+            )
+            else -> UserFacingText.string(
+                DomainStringKey.WIDGET_UPDATED_DAYS_FORMAT,
+                elapsedMs / MILLIS_PER_DAY,
+            )
         }
     }
 

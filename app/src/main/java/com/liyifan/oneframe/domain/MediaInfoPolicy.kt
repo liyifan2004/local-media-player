@@ -1,6 +1,6 @@
 /*
-[INPUT]: 无外部依赖（纯 Kotlin），仅使用 kotlin.math.roundToInt
-[OUTPUT]: 导出 MediaInfoPolicy（媒体属性展示纯规则：文件大小、时长、分辨率、码率、采样率、声道、编码友好名称与未知回退文案，画面/声音技术信息行与轨道格式摘要，以及 MediaTrackKind/TrackFormatCandidate/TrackFormatSelection 与 selectTrackFormat 轨道选取规则）
+[INPUT]: 无外部依赖（纯 Kotlin），仅使用 kotlin.math.roundToInt；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 MediaInfoPolicy（媒体属性展示纯规则：文件大小、时长、分辨率、码率、采样率、声道、编码友好名称与经 UserFacingText 读取资源的未知/声道/时长/分隔符文案，画面/声音技术信息行与轨道格式摘要，以及 MediaTrackKind/TrackFormatCandidate/TrackFormatSelection 与 selectTrackFormat 轨道选取规则）
 [POS]: domain 层的媒体属性格式化唯一入口。供播放页与目录页的媒体信息弹层复用；不依赖 Android，也不接触 data 层实体或 Media3 类型。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,7 +10,7 @@ package com.liyifan.oneframe.domain
 import kotlin.math.roundToInt
 
 object MediaInfoPolicy {
-    const val UNKNOWN_LABEL = "未知"
+    val UNKNOWN_LABEL: String get() = UserFacingText.string(DomainStringKey.UNKNOWN)
 
     private const val BYTES_PER_KB = 1_024.0
     private const val BYTES_PER_MB = 1_048_576.0
@@ -93,12 +93,16 @@ object MediaInfoPolicy {
         return "${oneDecimal(sampleRateHz / 1_000.0)} kHz"
     }
 
-    /** 声道数转中文标签；0 或负数返回「未知」。 */
+    /** 声道数转本地化标签；0 或负数返回本地化未知文案。 */
     fun formatChannels(channelCount: Int): String = when {
         channelCount <= 0 -> UNKNOWN_LABEL
-        channelCount == 1 -> "单声道"
-        channelCount == 2 -> "立体声"
-        else -> "$channelCount 声道"
+        channelCount == 1 -> UserFacingText.string(DomainStringKey.CHANNEL_MONO)
+        channelCount == 2 -> UserFacingText.string(DomainStringKey.CHANNEL_STEREO)
+        else -> UserFacingText.plural(
+            DomainPluralKey.CHANNEL_COUNT,
+            channelCount,
+            channelCount,
+        )
     }
 
     /** 音视频流摘要：未知字段安全跳过，全未知返回「未知」。 */
@@ -108,7 +112,7 @@ object MediaInfoPolicy {
             if (channels > 0) add(formatChannels(channels))
             if (sampleRateHz > 0) add(formatSampleRate(sampleRateHz))
         }
-        return parts.joinToString(" · ").ifEmpty { UNKNOWN_LABEL }
+        return parts.joinToString(infoSeparator()).ifEmpty { UNKNOWN_LABEL }
     }
 
     /** 把总时长毫秒拆为小时/分钟/秒展示文本，用于详情行。 */
@@ -118,9 +122,15 @@ object MediaInfoPolicy {
         val minutes = (durationMs % MILLIS_PER_HOUR) / MILLIS_PER_MINUTE
         val seconds = (durationMs % MILLIS_PER_MINUTE) / 1_000L
         return buildList {
-            if (hours > 0L) add("$hours 小时")
-            if (minutes > 0L) add("$minutes 分钟")
-            if (seconds > 0L || isEmpty()) add("$seconds 秒")
+            if (hours > 0L) {
+                add(UserFacingText.string(DomainStringKey.DURATION_HOURS_FORMAT, hours))
+            }
+            if (minutes > 0L) {
+                add(UserFacingText.string(DomainStringKey.DURATION_MINUTES_FORMAT, minutes))
+            }
+            if (seconds > 0L || isEmpty()) {
+                add(UserFacingText.string(DomainStringKey.DURATION_SECONDS_FORMAT, seconds))
+            }
         }.joinToString(" ")
     }
 
@@ -136,7 +146,7 @@ object MediaInfoPolicy {
             if (!mimeType.isNullOrBlank()) add(codecLabel(mimeType))
             if (bitrateBps > 0L) add(formatBitrate(bitrateBps))
         }
-        return parts.joinToString(" · ").ifEmpty { UNKNOWN_LABEL }
+        return parts.joinToString(infoSeparator()).ifEmpty { UNKNOWN_LABEL }
     }
 
     /** 声音技术行：音频编码 · 声道 · 采样率 · 码率；未知项跳过，全未知返回「未知」。 */
@@ -152,7 +162,7 @@ object MediaInfoPolicy {
             if (sampleRateHz > 0) add(formatSampleRate(sampleRateHz))
             if (bitrateBps > 0L) add(formatBitrate(bitrateBps))
         }
-        return parts.joinToString(" · ").ifEmpty { UNKNOWN_LABEL }
+        return parts.joinToString(infoSeparator()).ifEmpty { UNKNOWN_LABEL }
     }
 
     /** 由已选轨道格式生成画面行与声音行；轨道缺失对应行为 null。 */
@@ -196,6 +206,8 @@ object MediaInfoPolicy {
                 channelCount > 0 ||
                 bitrateBps > 0L
         }
+
+    private fun infoSeparator(): String = UserFacingText.string(DomainStringKey.MEDIA_INFO_SEPARATOR)
 
     private fun oneDecimal(value: Double): String {
         val rounded = (value * 10.0).roundToInt() / 10.0

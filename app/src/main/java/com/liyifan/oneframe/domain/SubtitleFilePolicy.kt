@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖同包 PlaybackTrackPolicy 的语言中文名映射，使用 Kotlin 标准库、java.nio（ByteBuffer、charset）与 java.util.Locale
+[INPUT]: 依赖同包 PlaybackTrackPolicy 的本地化语言名映射与 UserFacingText 文案注入点，使用 Kotlin 标准库、java.nio（ByteBuffer、charset）与 java.util.Locale
 [OUTPUT]: 导出 SubtitleFilePolicy（inferMimeType、inferLanguage、displayLabel、associationKey、encodeAssociation、decodeAssociation、decodeContent、isValidContent、MAX_SUBTITLE_BYTES）、SubtitleTextEncoding、DecodedSubtitleContent 与数据类 SubtitleAssociation（uri、mimeType、language、label）
 [POS]: domain 层的外挂字幕文件规则与关联编解码。PlayerExternalSubtitle 据此判定字幕格式、推断语言标签并生成显示标签；PlaybackEngine.attachExternalSubtitle 用 decodeContent 做 BOM/UTF-8/UTF-16/GB18030 编码识别与 isValidContent 结构校验，非 UTF-8 内容改写为 UTF-8 临时文件后再交给 Media3；SubtitleAssociationStore 用关联键与编解码保存媒体 URI 关联。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -37,7 +37,8 @@ data class DecodedSubtitleContent(
 
 object SubtitleFilePolicy {
     private const val LABEL_SEPARATOR = " · "
-    private const val FALLBACK_LABEL = "外挂字幕"
+    private val FALLBACK_LABEL: String
+        get() = UserFacingText.string(DomainStringKey.EXTERNAL_SUBTITLE_FALLBACK)
     private const val ASSOCIATION_VERSION = "v1"
     private const val ASSOCIATION_FIELD_SEPARATOR = '|'
     private const val MAX_ASSOCIATION_FIELD_LENGTH = 8192
@@ -145,7 +146,7 @@ object SubtitleFilePolicy {
         return null
     }
 
-    /** 生成字幕标签：已知语言加中文前缀，如「中文 · movie.srt」；否则返回文件名。 */
+    /** 生成字幕标签：已知语言加本地化语言名前缀，如「中文 · movie.srt」；否则返回文件名。 */
     fun displayLabel(fileName: String, language: String?): String {
         val baseName = fileName.trim()
             .substringAfterLast('/')

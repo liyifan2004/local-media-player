@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 java.time（Instant、LocalDate、DateTimeException）与 java.util.TimeZone；仅使用 Kotlin 标准库
-[OUTPUT]: 导出 HistoryGroupKey、HistoryDateGroup、HistoryDateLabel（Today/Yesterday/Unknown/MonthDay/FullDate 结构化日期标题）与 HistoryGroupingPolicy（dateKey 本地日期键、dateLabel 结构化标题、groupLabel 今天/昨天/M月d日/yyyy年M月d日 中文标签、groupHistoryPages 按本地播放日期分组）
+[INPUT]: 依赖 java.time（Instant、LocalDate、DateTimeException）与 java.util.TimeZone；仅使用 Kotlin 标准库；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 HistoryGroupKey、HistoryDateGroup、HistoryDateLabel（Today/Yesterday/Unknown/MonthDay/FullDate 结构化日期标题）与 HistoryGroupingPolicy（dateKey 本地日期键、dateLabel 结构化标题、groupLabel 经 UserFacingText 读取今天/昨天/M月d日/yyyy年M月d日 资源、groupHistoryPages 按本地播放日期分组）
 [POS]: domain 层的播放历史日期分组纯规则。HistoryScreen 把筛选后的 HistoryEntry 映射为 HistoryGroupKey 并调用 groupHistoryPages 生成日期分组，再用 dateLabel 与本地字符串资源渲染日期标题；无 Android 依赖，时区与 nowMs 由调用方注入，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -42,9 +42,9 @@ sealed interface HistoryDateLabel {
 
 object HistoryGroupingPolicy {
     const val UNKNOWN_DATE_KEY: String = "unknown"
-    const val UNKNOWN_LABEL: String = "未知时间"
-    const val TODAY_LABEL: String = "今天"
-    const val YESTERDAY_LABEL: String = "昨天"
+    val UNKNOWN_LABEL: String get() = UserFacingText.string(DomainStringKey.HISTORY_UNKNOWN_DATE)
+    val TODAY_LABEL: String get() = UserFacingText.string(DomainStringKey.HISTORY_TODAY)
+    val YESTERDAY_LABEL: String get() = UserFacingText.string(DomainStringKey.HISTORY_YESTERDAY)
 
     /** 按指定时区把 epoch 毫秒转换为 yyyy-MM-dd 本地日期键；非正或越界时间返回 [UNKNOWN_DATE_KEY]。 */
     fun dateKey(epochMs: Long, timeZone: TimeZone): String {
@@ -156,10 +156,18 @@ object HistoryGroupingPolicy {
         today == null -> fullDateLabel(date)
         date == today -> TODAY_LABEL
         date == today.minusDays(1) -> YESTERDAY_LABEL
-        date.year == today.year -> "${date.monthValue}月${date.dayOfMonth}日"
+        date.year == today.year -> UserFacingText.string(
+            DomainStringKey.HISTORY_MONTH_DAY_FORMAT,
+            date.monthValue,
+            date.dayOfMonth,
+        )
         else -> fullDateLabel(date)
     }
 
-    private fun fullDateLabel(date: LocalDate): String =
-        "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
+    private fun fullDateLabel(date: LocalDate): String = UserFacingText.string(
+        DomainStringKey.HISTORY_FULL_DATE_FORMAT,
+        date.year,
+        date.monthValue,
+        date.dayOfMonth,
+    )
 }

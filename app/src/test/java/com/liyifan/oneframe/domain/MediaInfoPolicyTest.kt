@@ -7,10 +7,15 @@
 
 package com.liyifan.oneframe.domain
 
+import org.junit.Rule
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MediaInfoPolicyTest {
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
     @Test
     fun formatFileSize_usesReadableUnits() {
         assertEquals("未知", MediaInfoPolicy.formatFileSize(-1L))

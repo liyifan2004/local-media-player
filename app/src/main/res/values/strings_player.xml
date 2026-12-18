@@ -474,4 +474,5 @@
     <string name="player_error_retry_load">重新加载</string>
     <string name="player_playback_channel_name">播放控制</string>
     <string name="player_playback_channel_description">显示正在播放的媒体与播放控制按钮</string>
+    <string name="player_capture_fallback_title">截图</string>
 </resources>

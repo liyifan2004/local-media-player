@@ -474,4 +474,5 @@
     <string name="player_error_retry_load">Reload</string>
     <string name="player_playback_channel_name">Playback controls</string>
     <string name="player_playback_channel_description">Shows the media now playing and playback controls</string>
+    <string name="player_capture_fallback_title">Screenshot</string>
 </resources>

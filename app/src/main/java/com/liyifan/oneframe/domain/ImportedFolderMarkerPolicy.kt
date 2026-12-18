@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖同包 MediaFolderTree 的 normalizePath，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 ImportedFolderStatus（NONE / EXACT / ANCESTOR_IMPORTED）与 ImportedFolderMarkerPolicy（normalizeImportedPaths、importedStatus、label）
+[INPUT]: 依赖同包 MediaFolderTree 的 normalizePath，仅使用 Kotlin 标准库；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 ImportedFolderStatus（NONE / EXACT / ANCESTOR_IMPORTED）与 ImportedFolderMarkerPolicy（normalizeImportedPaths、importedStatus、经 UserFacingText 读取资源的 label 与标签属性）
 [POS]: domain 层的导入页已导入标记纯规则。ImportViewModel 把已导入 sourcePath 集合写入状态，ImportScreen 与搜索结果用 importedStatus 判断文件夹行标记；无 Android 依赖，大小写敏感与 planImport 一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,8 +14,8 @@ enum class ImportedFolderStatus {
 }
 
 object ImportedFolderMarkerPolicy {
-    const val LABEL_EXACT: String = "已导入"
-    const val LABEL_ANCESTOR: String = "已包含在已导入中"
+    val LABEL_EXACT: String get() = UserFacingText.string(DomainStringKey.IMPORT_MARKER_EXACT)
+    val LABEL_ANCESTOR: String get() = UserFacingText.string(DomainStringKey.IMPORT_MARKER_ANCESTOR)
 
     fun normalizeImportedPaths(importedPaths: Set<String>): Set<String> =
         importedPaths.mapTo(mutableSetOf<String>()) { MediaFolderTree.normalizePath(it) }

@@ -1,6 +1,6 @@
 /*
-[INPUT]: Kotlin 标准库（不依赖 Android org.json）；复用同包 TagPolicy 的名称校验/规范化、NaturalOrder 自然排序与共享 BackupJson 解析/转义工具
-[OUTPUT]: 导出 LibraryBackupEntry（含 tags、isHidden）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=3、MAX_BYTES=2MB、MAX_SIZE_LABEL="2MB"、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting；DecodeResult.Failure 携带 BackupDecodeError 结构化错误类型与可选 fieldName/position）
+[INPUT]: Kotlin 标准库（不依赖 Android org.json）；复用同包 TagPolicy 的名称校验/规范化、NaturalOrder 自然排序与共享 BackupJson 解析/转义工具；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
+[OUTPUT]: 导出 LibraryBackupEntry（含 tags、isHidden）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=3、MAX_BYTES=2MB、MAX_SIZE_LABEL="2MB"、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting；DecodeResult.Failure 携带经 UserFacingText 解析的本地化 message、BackupDecodeError 结构化错误类型与可选 fieldName/position）
 [POS]: domain 层的媒体库备份纯规则。v3 JSON 记录 uri、positionMs、lastPlayedAt、isFavorite、tags 与 isHidden（始终输出 tags 数组与 isHidden），不包含文件名与路径；decode 兼容 v1/v2（tags 为空或按规则解析，isHidden 缺失默认 false）与 v3（isHidden 必须为布尔），内置解析器忽略未知字段、校验版本与字段类型/整数范围、夹取负进度；mergeIntoExisting 按 URI 匹配现有条目、重复 URI 合并标签并保留最近播放时间、跳过未知/空 URI；shouldExport 判定进度、收藏、标签或隐藏任一存在的导出范围。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -70,35 +70,56 @@ object LibraryBackup {
 
     fun decode(raw: String): DecodeResult {
         if (raw.isBlank()) {
-            return DecodeResult.Failure("备份文件为空", BackupDecodeError.EMPTY)
+            return DecodeResult.Failure(
+                UserFacingText.string(DomainStringKey.BACKUP_EMPTY),
+                BackupDecodeError.EMPTY,
+            )
         }
         if (raw.length > MAX_BYTES || raw.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
-            return DecodeResult.Failure("备份文件超过 $MAX_SIZE_LABEL 上限", BackupDecodeError.FILE_TOO_LARGE)
+            return DecodeResult.Failure(
+                UserFacingText.string(
+                    DomainStringKey.BACKUP_FILE_TOO_LARGE_FORMAT,
+                    MAX_SIZE_LABEL,
+                ),
+                BackupDecodeError.FILE_TOO_LARGE,
+            )
         }
         val root = try {
             BackupJson.parse(raw)
         } catch (error: BackupJsonFormatException) {
-            return DecodeResult.Failure("备份文件不是有效的 JSON", BackupDecodeError.INVALID_JSON)
+            return DecodeResult.Failure(
+                UserFacingText.string(DomainStringKey.BACKUP_INVALID_JSON),
+                BackupDecodeError.INVALID_JSON,
+            )
         }
         if (root !is BackupJsonObject) {
             return DecodeResult.Failure(
-                "备份文件不是有效的 JSON：根节点必须是对象",
+                UserFacingText.string(DomainStringKey.BACKUP_INVALID_JSON_ROOT),
                 BackupDecodeError.INVALID_JSON_ROOT,
             )
         }
         val version = (root.entries["version"] as? BackupJsonNumber)?.value
         if (version == null || (version != 1.0 && version != 2.0 && version != 3.0)) {
             return DecodeResult.Failure(
-                "不支持的备份版本，仅支持 v1–v$VERSION",
+                UserFacingText.string(
+                    DomainStringKey.BACKUP_UNSUPPORTED_LIBRARY_VERSION_FORMAT,
+                    VERSION,
+                ),
                 BackupDecodeError.UNSUPPORTED_VERSION,
             )
         }
         val versionNumber = version.toInt()
         val itemsValue = root.entries["items"]
-            ?: return DecodeResult.Failure("备份文件缺少条目列表", BackupDecodeError.MISSING_ITEMS)
+            ?: return DecodeResult.Failure(
+            UserFacingText.string(DomainStringKey.BACKUP_MISSING_ITEMS),
+            BackupDecodeError.MISSING_ITEMS,
+        )
         val items = itemsValue as? BackupJsonArray
             ?: return DecodeResult.Failure(
-                message = "备份字段类型错误：items",
+                message = UserFacingText.string(
+                    DomainStringKey.BACKUP_FIELD_TYPE_ERROR_FORMAT,
+                    "items",
+                ),
                 errorKind = BackupDecodeError.FIELD_TYPE_ERROR,
                 fieldName = "items",
             )
@@ -106,19 +127,25 @@ object LibraryBackup {
             DecodeResult.Success(decodeEntries(items.items, versionNumber))
         } catch (error: LibraryFieldTypeException) {
             DecodeResult.Failure(
-                message = "备份字段类型错误：${error.field}",
+                message = UserFacingText.string(
+                    DomainStringKey.BACKUP_FIELD_TYPE_ERROR_FORMAT,
+                    error.field,
+                ),
                 errorKind = BackupDecodeError.FIELD_TYPE_ERROR,
                 fieldName = error.field,
             )
         } catch (error: LibraryFieldValueException) {
             DecodeResult.Failure(
-                message = "备份字段值无效：${error.field}",
+                message = UserFacingText.string(
+                    DomainStringKey.BACKUP_FIELD_VALUE_INVALID_FORMAT,
+                    error.field,
+                ),
                 errorKind = BackupDecodeError.FIELD_VALUE_INVALID,
                 fieldName = error.field,
             )
         } catch (error: LibraryEntryStructureException) {
             DecodeResult.Failure(
-                message = error.message ?: "备份条目格式错误",
+                message = error.message ?: UserFacingText.string(DomainStringKey.BACKUP_ENTRY_INVALID),
                 errorKind = error.kind,
                 position = error.position,
             )
@@ -193,13 +220,19 @@ object LibraryBackup {
                 ?: throw LibraryEntryStructureException(
                     kind = BackupDecodeError.ENTRY_NOT_OBJECT,
                     position = position,
-                    message = "备份条目格式错误：第 $position 条不是对象",
+                    message = UserFacingText.string(
+                        DomainStringKey.BACKUP_ENTRY_NOT_OBJECT_FORMAT,
+                        position,
+                    ),
                 )
             val uri = when (val rawUri = obj.entries["uri"]) {
                 null -> throw LibraryEntryStructureException(
                     kind = BackupDecodeError.ENTRY_MISSING_URI,
                     position = position,
-                    message = "备份条目缺少 uri：第 $position 条",
+                    message = UserFacingText.string(
+                        DomainStringKey.BACKUP_ENTRY_MISSING_URI_FORMAT,
+                        position,
+                    ),
                 )
                 is BackupJsonString -> rawUri.value
                 else -> throw LibraryFieldTypeException("uri")
@@ -208,7 +241,10 @@ object LibraryBackup {
                 throw LibraryEntryStructureException(
                     kind = BackupDecodeError.ENTRY_EMPTY_URI,
                     position = position,
-                    message = "备份条目 uri 为空：第 $position 条",
+                    message = UserFacingText.string(
+                        DomainStringKey.BACKUP_ENTRY_EMPTY_URI_FORMAT,
+                        position,
+                    ),
                 )
             }
             val positionMs = obj.entries["positionMs"].optionalWholeLong("positionMs") ?: 0L
