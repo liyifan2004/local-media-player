@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（resolveChipVisualState、ChipVisualState）；读取 ui/components/ChoiceChip.kt 源码
-[OUTPUT]: 导出 ChipVisualStateTest（resolveChipVisualState 禁用优先于选中/未选的纯规则、shouldShowChipSelectedMark 禁用优先于选中的纯规则，ChoiceChip tonal 选中态/未选态/禁用态配色与 1dp 描边及选中 14dp Check 勾选图标非颜色线索源码门禁，FilterToggleChip 复用同一勾选线索、内边距与 Switch 语义源码门禁，4 个用例）
-[POS]: test/ui/components 的芯片视觉状态门禁。锁定 ChoiceChip 与 FilterToggleChip 共享容器的 tonal 选中语义，防止回退为实色 accent 大块选中底。
+[INPUT]: 依赖 JUnit 4、java.io.File、androidx.compose.ui.semantics.Role 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（resolveChipVisualState、ChipVisualState、chipUsesSelectableSemantics）；读取 ui/components/ChoiceChip.kt 源码
+[OUTPUT]: 导出 ChipVisualStateTest（resolveChipVisualState 禁用优先于选中/未选的纯规则、shouldShowChipSelectedMark 禁用优先于选中的纯规则，ChoiceChip tonal 选中态/未选态/禁用态配色与 1dp 描边及选中 14dp Check 勾选图标非颜色线索源码门禁，FilterToggleChip 复用同一勾选线索、内边距与 Switch 语义源码门禁，chipUsesSelectableSemantics 纯规则与 Role.Button 走 clickable 不暴露 Selected 语义的源码门禁，5 个用例）
+[POS]: test/ui/components 的芯片视觉状态与语义门禁。锁定 ChoiceChip 与 FilterToggleChip 共享容器的 tonal 选中语义，并锁定 Role.Button 操作型芯片仅触发点击而不播报已选中/未选中状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import androidx.compose.ui.semantics.Role
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,6 +78,44 @@ class ChipVisualStateTest {
                 code.contains("contentDescription = null") &&
                 code.contains("AppIconSize.s14") &&
                 code.contains("if (showSelectedMark)"),
+        )
+    }
+
+    @Test
+    fun choice_chip_button_role_uses_clickable_without_selected_semantics() {
+        assertFalse(chipUsesSelectableSemantics(Role.Button))
+        assertTrue(chipUsesSelectableSemantics(Role.RadioButton))
+        assertTrue(chipUsesSelectableSemantics(Role.Checkbox))
+        assertTrue(chipUsesSelectableSemantics(Role.Switch))
+
+        val raw = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/components/ChoiceChip.kt" }
+            .readText(Charsets.UTF_8)
+        val code = KotlinSourceScanner.maskNonCode(raw)
+        assertTrue(
+            "ChoiceChip 必须经 chipUsesSelectableSemantics 分流选择角色与按钮角色",
+            code.contains("if (chipUsesSelectableSemantics(role))") &&
+                code.contains("Modifier.selectable(") &&
+                code.contains("role = role,"),
+        )
+        val clickableBlocks = KotlinSourceScanner.callBlocks(raw, "clickable")
+        assertTrue(
+            "Role.Button 必须改用 clickable(role = Role.Button, indication = focusIndication) 保留焦点环与按压覆盖层",
+            clickableBlocks.any { block ->
+                val masked = KotlinSourceScanner.maskNonCode(block.text)
+                masked.contains("role = Role.Button") &&
+                    masked.contains("indication = focusIndication") &&
+                    masked.contains("onClick = onClick") &&
+                    masked.contains("enabled = enabled")
+            },
+        )
+        assertTrue(
+            "Role.Button 的 clickable 分支不得携带 selectable 的 selected 参数或暴露 Selected 语义",
+            clickableBlocks.none { block ->
+                val masked = KotlinSourceScanner.maskNonCode(block.text)
+                Regex("""\bselected\s*=""").containsMatchIn(masked) ||
+                    masked.contains("toggleable")
+            },
         )
     }
 
