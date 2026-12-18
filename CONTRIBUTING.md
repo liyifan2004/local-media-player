@@ -54,7 +54,7 @@ CI（`.github/workflows/android-ci.yml`）会在推送 `main` 与 PR 时运行�
 
 ## 发布流程
 
-- 正式发布统一由维护者执行 `scripts/release.sh <versionName> "更新说明"`：递增 `versionCode`、写入 `versionName`、运行构建与测试、校验签名、提交并推送 tag 与 GitHub Release。
+- 正式发布统一由维护者执行 `scripts/release.sh <versionName> "更新说明"`：递增 `app/build.gradle.kts` 的 `versionCode`、更新 `gradle/libs.versions.toml` 的 `appVersionName`（版本号唯一来源）、运行构建与测试、校验签名、提交并推送 tag 与 GitHub Release。
 - 发布前请对照 [docs/release-checklist.md](docs/release-checklist.md) 检查。
 - 不要手动创建 Release 或绕过脚本修改发布版本。
 

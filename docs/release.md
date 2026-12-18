@@ -4,6 +4,7 @@
 
 - **更新源**：公开 GitHub 仓库 `liyifan2004/oneframe-player` 的 Releases。应用读取网页端 `https://github.com/liyifan2004/oneframe-player/releases/latest` 的 302 跳转地址（不使用 GitHub REST API，无匿名限流），**不内置任何 GitHub token 或密钥**；因此仓库必须保持公开。
 - **版本契约**：
+  - `versionName` 唯一来源是 `gradle/libs.versions.toml` 的 `appVersionName`，`app/build.gradle.kts` 只通过 `libs.versions.appVersionName.get()` 读取；`versionCode` 位于 `app/build.gradle.kts`。`scripts/release.sh` 只改写这两处，`scripts/preflight.sh` 校验唯一来源未被绕过。
   - GitHub Release 的 `tag_name` 为 `v<versionName>`（如 `v0.2.1`），其中 `<versionName>` 必须与 APK 的 `versionName` 完全一致。
   - Release 至少包含一个 `.apk` 资产（本仓库固定上传 `app-release.apk`）。
   - `versionCode` 必须严格大于上一版本；应用下载后会校验 APK 的包名、`versionCode` 与 `versionName`，不合法则拒绝。
@@ -41,9 +42,17 @@
    ```bash
    scripts/release.sh 0.2.1 "本次更新说明" [--with-device-tests]
    ```
-   脚本会：校验 `gh` 登录与远端无同名 tag/Release → 递增 `versionCode`、写入递增语义校验收过的 `versionName` → 运行 `scripts/preflight.sh`（`docs-gate.py`、设计采用度基线、`testDebugUnitTest`、`lintDebug`；带 `--with-device-tests` 时追加 `connectedDebugAndroidTest` 与 `theme-audit.sh --compare`，否则在 `build/preflight-skip-reason.txt` 记录跳过原因）→ 构建 Debug/Release APK → 用 `apksigner verify` 校验签名 → 提交 `chore(release): v0.2.1` 并建本地 tag → **先创建 draft Release 并上传 `app-release.apk`** → `git push --atomic` 原子推送 `main` 与 tag → 发布 draft Release。构建、签名、推送或草稿创建任一环节失败时自动恢复 `app/build.gradle.kts` 并清理本地提交/草稿；发布 draft 失败时保留草稿并打印恢复命令 `gh release edit v0.2.1 --draft=false`。
+   脚本会：校验 `gh` 登录与远端无同名 tag/Release → 递增 `app/build.gradle.kts` 的 `versionCode`、更新 `gradle/libs.versions.toml` 的 `appVersionName`（经递增语义校验）→ 运行 `scripts/preflight.sh`（`docs-gate.py`、设计采用度基线、版本唯一来源校验、`testDebugUnitTest`、`lintDebug`；带 `--with-device-tests` 时追加 `connectedDebugAndroidTest` 与 `theme-audit.sh --compare`，否则在 `build/preflight-skip-reason.txt` 记录跳过原因）→ 构建 Debug/Release APK → 用 `apksigner verify` 校验签名 → 提交 `chore(release): v0.2.1`（含两处版本文件）并建本地 tag → **先创建 draft Release 并上传 `app-release.apk`** → `git push --atomic` 原子推送 `main` 与 tag → 发布 draft Release。构建、签名、推送或草稿创建任一环节失败时自动恢复 `app/build.gradle.kts` 与 `gradle/libs.versions.toml` 并清理本地提交/草稿；发布 draft 失败时保留草稿并打印恢复命令 `gh release edit v0.2.1 --draft=false`。
 3. 如需手动复核，可运行 `./scripts/preflight.sh --with-device-tests`。
 4. 用户首次手动安装一次新签名规则的 Release APK（从 GitHub Releases 页面下载安装）；之后应用内即可自动检查、Wi‑Fi 下载并一键更新。
+
+## 构建诊断与仪器测试隔离
+
+- **Compose 编译器报告**：`app/build.gradle.kts` 的 `composeCompiler` DSL 将指标与稳定性报告输出到 `app/build/reports/compose/`（位于被 gitignore 的 `build/`，无需提交）。执行任一 Kotlin 编译任务（如 `./gradlew compileDebugKotlin` 或 `./gradlew assembleDebug`）后查看：
+  - `module*.json` / `module*.txt`：统计 Composable 数量、skippable/restartable 计数与编译耗时；
+  - `classes*.txt` 与 `composables*.txt`：标记 unstable 参数类型，并列出每个 Composable 的稳定性与是否可跳过。
+  CI 的 `Android CI` 在工作流中上传可选产物 `compose-compiler-reports`（目录不存在时忽略）。
+- **AndroidX Test Orchestrator**：`app/build.gradle.kts` 声明 `androidTestUtil(libs.androidx.test.orchestrator)`（`androidx.test:orchestrator:1.6.1`）、`testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"` 与 `testInstrumentationRunnerArguments["clearPackageData"] = "true"`。运行 `./gradlew connectedDebugAndroidTest` 或 `./scripts/preflight.sh --with-device-tests` 时 Gradle 自动安装 Orchestrator APK，每个用例在独立进程运行并在用例前后清空应用数据。直接执行 `adb shell am instrument`（例如 `scripts/theme-audit.sh` 的单类巡检）不经过 Orchestrator；需要进程隔离时统一走 Gradle 任务。
 
 ## android-cli 发布巡检（只读，可选）
 
@@ -261,4 +270,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本以 `app/build.gradle.kts` 与 GitHub Releases 最新发布为准（当前源码为 `versionCode=183 / versionName=0.9.7`，包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本以 `gradle/libs.versions.toml` 的 `appVersionName`、`app/build.gradle.kts` 的 `versionCode` 与 GitHub Releases 最新发布为准（当前源码为 `versionCode=214 / versionName=0.9.38`，包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

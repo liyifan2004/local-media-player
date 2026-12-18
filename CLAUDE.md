@@ -4,13 +4,13 @@ directory:
   app/: Android 应用模块（build.gradle.kts、schemas/ Room 迁移基线、src/main、src/test、src/androidTest）
   app/src/main/java/com/liyifan/oneframe/: 应用源码根（3 个根文件 + 9 个子包：data/、domain/、playback/、recording/、system/、ui/、update/、util/、widget/）
   docs/: 架构说明、设计系统、功能账簿与发布流程文档
-  scripts/: 发布脚本 release.sh（递增版本、构建签名 APK、推送 tag 与 GitHub Release）
+  scripts/: 发布脚本 release.sh（递增 versionCode 与 libs.versions.toml 的 appVersionName、构建签名 APK、推送 tag 与 GitHub Release）
   gradle/: 版本目录 libs.versions.toml 与 Gradle Wrapper
 config:
   settings.gradle.kts: 仓库源与模块包含（:app）
   build.gradle.kts: 根插件声明
-  gradle/libs.versions.toml: 全部依赖与插件版本唯一来源
-  app/build.gradle.kts: 应用模块配置、版本号、release 签名（读取 gitignored keystore.properties）、release R8 混淆与资源精简、BuildConfig 与 Room schema 导出目录
+  gradle/libs.versions.toml: 全部依赖与插件版本唯一来源，并持有应用版本号唯一来源 appVersionName
+  app/build.gradle.kts: 应用模块配置、读取 libs.versions.appVersionName 与 versionCode、release 签名（读取 gitignored keystore.properties）、release R8 混淆与资源精简、BuildConfig 与 Room schema 导出目录、AndroidX Test Orchestrator 仪器测试隔离、Compose 编译器报告输出
   app/proguard-rules.pro: Release R8 保留规则（Manifest 组件、WorkManager Worker、Room 实体/DAO/数据库、Parcelable/Serializable）
   app/src/main/baseline-prof.txt: 手工冷启动 Baseline Profile 规则（AGP 与库基线合并，profileinstaller 安装）
   keystore.properties.example: release 签名配置示例（真实 keystore.properties 与 keystore/ 均被 .gitignore 忽略）

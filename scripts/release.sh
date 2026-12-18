@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 发布新版本：递增 versionCode、写入 versionName、运行发布门禁与构建、校验签名、
+# 发布新版本：递增 versionCode、更新 libs.versions.toml 的 appVersionName、运行发布门禁与构建、校验签名、
 # 先创建 draft Release 并上传 APK，再原子推送 main 与 tag，最后发布 draft。
 # 依赖：keystore.properties + keystore 文件（均被 .gitignore 忽略）、gh CLI 已登录、当前位于干净的 main 分支。
 set -euo pipefail
@@ -77,8 +77,11 @@ export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 
 BUILD_FILE="app/build.gradle.kts"
-BACKUP_FILE="$(mktemp "${TMPDIR:-/tmp}/oneframe-build-gradle.XXXXXX")"
-cp "$BUILD_FILE" "$BACKUP_FILE"
+VERSION_FILE="gradle/libs.versions.toml"
+BUILD_BACKUP_FILE="$(mktemp "${TMPDIR:-/tmp}/oneframe-build-gradle.XXXXXX")"
+VERSION_BACKUP_FILE="$(mktemp "${TMPDIR:-/tmp}/oneframe-libs-versions.XXXXXX")"
+cp "$BUILD_FILE" "$BUILD_BACKUP_FILE"
+cp "$VERSION_FILE" "$VERSION_BACKUP_FILE"
 COMMITTED=0
 PUSHED=0
 DRAFT_CREATED=0
@@ -91,9 +94,10 @@ cleanup() {
     COMMITTED=0
   fi
   if [ "$COMMITTED" = "0" ]; then
-    cp "$BACKUP_FILE" "$BUILD_FILE" 2>/dev/null || true
+    cp "$BUILD_BACKUP_FILE" "$BUILD_FILE" 2>/dev/null || true
+    cp "$VERSION_BACKUP_FILE" "$VERSION_FILE" 2>/dev/null || true
     if [ "$status" -ne 0 ]; then
-      echo "发布失败：已恢复 $BUILD_FILE 到修改前状态。" >&2
+      echo "发布失败：已恢复 $BUILD_FILE 与 $VERSION_FILE 到修改前状态。" >&2
     fi
   fi
   if [ "$DRAFT_CREATED" = "1" ] && [ "$PUSHED" = "0" ]; then
@@ -106,7 +110,7 @@ cleanup() {
       git push origin ":refs/tags/v$VERSION_NAME" >/dev/null 2>&1 || true
     fi
   fi
-  rm -f "$BACKUP_FILE"
+  rm -f "$BUILD_BACKUP_FILE" "$VERSION_BACKUP_FILE"
   exit "$status"
 }
 trap cleanup EXIT
@@ -114,21 +118,34 @@ trap cleanup EXIT
 python3 - "$VERSION_NAME" <<'PY'
 import pathlib, re, sys
 version = sys.argv[1]
-path = pathlib.Path("app/build.gradle.kts")
-text = path.read_text(encoding="utf-8")
-code_match = re.search(r"versionCode = (\d+)", text)
-name_match = re.search(r'versionName = "([^"]+)"', text)
-if not code_match or not name_match:
-    raise SystemExit("未找到 versionCode 或 versionName")
+build_path = pathlib.Path("app/build.gradle.kts")
+version_path = pathlib.Path("gradle/libs.versions.toml")
+build_text = build_path.read_text(encoding="utf-8")
+version_text = version_path.read_text(encoding="utf-8")
+code_match = re.search(r"versionCode = (\d+)", build_text)
+if not code_match:
+    raise SystemExit("未找到 app/build.gradle.kts 中的 versionCode")
+if "versionName = libs.versions.appVersionName.get()" not in build_text:
+    raise SystemExit("app/build.gradle.kts 必须从 libs.versions.appVersionName 读取 versionName")
+name_matches = re.findall(r'(?m)^appVersionName = "([^"]+)"$', version_text)
+if len(name_matches) != 1:
+    raise SystemExit('gradle/libs.versions.toml 必须且只能有一行 appVersionName = "x.y.z"')
+current_name = name_matches[0]
 def parse(raw: str) -> tuple[int, ...]:
     return tuple(int(part) for part in raw.split("."))
-if parse(version) <= parse(name_match.group(1)):
-    raise SystemExit(f"versionName 必须递增：{name_match.group(1)} -> {version}")
+if parse(version) <= parse(current_name):
+    raise SystemExit(f"versionName 必须递增：{current_name} -> {version}")
 new_code = int(code_match.group(1)) + 1
-text = re.sub(r"versionCode = \d+", f"versionCode = {new_code}", text, count=1)
-text = re.sub(r'versionName = "[^"]+"', f'versionName = "{version}"', text, count=1)
-path.write_text(text, encoding="utf-8")
-print(f"版本更新为 versionCode={new_code}, versionName={version}（原 {name_match.group(1)}）")
+build_text = re.sub(r"versionCode = \d+", f"versionCode = {new_code}", build_text, count=1)
+version_text = re.sub(
+    r'(?m)^appVersionName = "[^"]+"$',
+    f'appVersionName = "{version}"',
+    version_text,
+    count=1,
+)
+build_path.write_text(build_text, encoding="utf-8")
+version_path.write_text(version_text, encoding="utf-8")
+print(f"版本更新为 versionCode={new_code}, versionName={version}（原 {current_name}）")
 PY
 
 PREFLIGHT_ARGS=()
@@ -167,7 +184,7 @@ if ! PATH="$JAVA_HOME/bin:$PATH" "$APKSIGNER" verify --verbose --print-certs "$A
   exit 1
 fi
 
-git add app/build.gradle.kts
+git add "$BUILD_FILE" "$VERSION_FILE"
 git commit -m "chore(release): v$VERSION_NAME"
 git tag -a "v$VERSION_NAME" -m "v$VERSION_NAME"
 COMMITTED=1

@@ -24,8 +24,9 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 214
-        versionName = "0.9.38"
+        versionName = libs.versions.appVersionName.get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
     }
 
     signingConfigs {
@@ -64,10 +65,21 @@ android {
         jvmTarget = "17"
     }
 
+    testOptions {
+        // 每个仪器测试用例使用独立进程，避免全局状态（单例、SharedPreferences、数据库）串扰。
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
     }
+}
+
+// Compose 编译器指标与稳定性报告输出到 app/build/reports/compose（被 .gitignore 的 build 目录忽略）。
+composeCompiler {
+    metricsDestination.set(layout.buildDirectory.dir("reports/compose"))
+    reportsDestination.set(layout.buildDirectory.dir("reports/compose"))
 }
 
 ksp {
@@ -108,5 +120,6 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestUtil(libs.androidx.test.orchestrator)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

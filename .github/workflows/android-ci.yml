@@ -66,6 +66,14 @@ jobs:
       - name: Assemble release APK (R8 enabled; debug signing fallback without keystore.properties)
         run: ./gradlew assembleRelease --console=plain
 
+      - name: Upload Compose compiler reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: compose-compiler-reports
+          path: app/build/reports/compose/
+          if-no-files-found: ignore
+
       - name: Record release APK metadata
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
@@ -111,4 +119,7 @@ jobs:
 
       # Instrumentation tests (connectedDebugAndroidTest) are NOT run in CI:
       # they require a connected device or emulator. Run them locally on the
-      # emulator before release (see docs/release-checklist.md).
+      # emulator before release (see docs/release-checklist.md). When run
+      # locally, AndroidX Test Orchestrator (declared via androidTestUtil and
+      # testOptions.execution = ANDROIDX_TEST_ORCHESTRATOR) is installed by
+      # Gradle automatically and isolates each test with clearPackageData=true.

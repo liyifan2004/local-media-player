@@ -63,6 +63,30 @@ if errors:
 print(f"商店素材命名与尺寸一致：{len(expected)} 个文件")
 PY
 
+echo "==> 版本唯一来源校验（gradle/libs.versions.toml appVersionName）"
+python3 - <<'PY'
+import pathlib
+import re
+import sys
+
+version_text = pathlib.Path("gradle/libs.versions.toml").read_text(encoding="utf-8")
+build_text = pathlib.Path("app/build.gradle.kts").read_text(encoding="utf-8")
+errors = []
+names = re.findall(r'(?m)^appVersionName = "([^"]+)"$', version_text)
+if len(names) != 1 or not re.fullmatch(r"\d+\.\d+\.\d+", names[0] if names else ""):
+    errors.append('gradle/libs.versions.toml 必须且只能有一行格式为 x.y.z 的 appVersionName = "..."')
+if "versionName = libs.versions.appVersionName.get()" not in build_text:
+    errors.append("app/build.gradle.kts 必须通过 libs.versions.appVersionName.get() 读取 versionName")
+if re.search(r'(?m)^\s*versionName = "', build_text):
+    errors.append("app/build.gradle.kts 不得硬编码 versionName")
+if errors:
+    print("版本唯一来源校验失败：", file=sys.stderr)
+    for error in errors:
+        print(f"- {error}", file=sys.stderr)
+    raise SystemExit(1)
+print(f"版本唯一来源一致：versionName={names[0]}（gradle/libs.versions.toml）")
+PY
+
 echo "==> 单元测试与 Lint"
 ./gradlew testDebugUnitTest lintDebug --console=plain
 

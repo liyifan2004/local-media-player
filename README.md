@@ -2,7 +2,7 @@
 
 Android / Android TV 本地音视频播放器。中文名「一格」，英文名 OneFrame，仓库名 oneframe-player。
 
-> 状态：v0.9.7（版本以 `app/build.gradle.kts` 与 GitHub Releases 最新发布为准）· 2026-12-18
+> 状态：v0.9.38（版本以 `gradle/libs.versions.toml` 的 `appVersionName` 与 GitHub Releases 最新发布为准）· 2026-12-18
 
 ## 定位
 
@@ -100,7 +100,7 @@ Android / Android TV 本地音视频播放器。中文名「一格」，英文�
 - 发现新版本后：Wi‑Fi/不计费网络立即静默下载到应用目录；移动网络下排队等待连接 Wi‑Fi 自动下载
 - 下载后校验包名、`versionCode`、`versionName`，通过后应用内弹出「新版本已就绪」对话框与设置页「立即更新」按钮
 - 一键更新通过 FileProvider + 系统安装器安装；首次需允许「安装未知应用」（自动跳转设置页，返回后自动继续安装）
-- 正式 APK 使用独立 release 密钥签名（`keystore/`、`keystore.properties` 均被 gitignore）；通过 `scripts/release.sh` 一键递增版本、构建、推送并发布 GitHub Release
+- 正式 APK 使用独立 release 密钥签名（`keystore/`、`keystore.properties` 均被 gitignore）；版本号唯一来源是 `gradle/libs.versions.toml` 的 `appVersionName`，通过 `scripts/release.sh` 一键同步递增版本、构建、推送并发布 GitHub Release
 
 ### 6. 进度记录与续播
 
@@ -194,9 +194,9 @@ scripts/release.sh 0.2.1 "本次更新说明" --with-device-tests   # 额外执�
 Compose UI 仪器测试（模拟器已连接时）：
 
 ```bash
-./gradlew connectedDebugAndroidTest
+./gradlew connectedDebugAndroidTest   # 经 AndroidX Test Orchestrator 逐用例独立进程并清空包数据
 
-# 备选：直接通过 adb 运行已编译的测试 APK（无需 Gradle UTP）
+# 备选：直接通过 adb 运行已编译的测试 APK（无需 Gradle UTP，也不经过 Orchestrator）
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w com.liyifan.oneframe.test/androidx.test.runner.AndroidJUnitRunner

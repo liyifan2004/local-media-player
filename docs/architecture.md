@@ -103,7 +103,8 @@ domain（纯 Kotlin，无 Android 依赖）
 | 九套浅深主题（含纯黑 OLED）+ CompositionLocal Token + 对比度单测门禁 | 覆盖浅色/深色与非蓝强调色，shadcn/ui 式发丝描边与圆角体系，不改组件 API 即可全局换肤 | 跟随系统明暗与用户自定义主题后续再评估 |
 | 手势与自动化的纯规则抽离到 domain | 双击区域、倍速、增益、定时、布局、设置编解码可 TDD 单测 | Compose 手势层本身仍需仪器测试覆盖 |
 | 更新源选公开 GitHub Releases | 无需自建服务器、无需在应用内保存 GitHub token；APK 与版本说明集中管理 | 仓库必须公开；使用网页端 302 重定向而非 REST API，避免匿名限流；APK 资产名固定为 app-release.apk；标签版本必须与 APK versionName 一致 |
-| 独立 release 签名密钥 + `scripts/release.sh` | 保证后续 APK 可覆盖安装；发布流程可重复 | 密钥文件与密码必须本地备份，丢失后无法原地升级 |
+| 独立 release 签名密钥 + `scripts/release.sh` | 保证后续 APK 可覆盖安装；发布流程可重复；`versionName` 唯一来源为 `gradle/libs.versions.toml` 的 `appVersionName` | 密钥文件与密码必须本地备份，丢失后无法原地升级 |
+| AndroidX Test Orchestrator 与 Compose 编译器报告 | 仪器测试每用例独立进程并清空包数据；编译器将稳定性与可跳过性报告输出到 `app/build/reports/compose/` | 直接 `adb shell am instrument` 不经过 Orchestrator；报告产物位于 gitignored `build/`，由 CI 可选上传 |
 | Release 开启 R8 混淆、资源精简与 Baseline Profile | 缩减 APK 并优化启动与协程分发字节码；AGP 合并库基线与手写冷启动规则，`profileinstaller` 自动安装 | 混淆堆栈需用 `mapping.txt` 还原；当前基线为手写冷启动子集，待接入 Macrobenchmark 生成与回归 |
 | 休眠定时用 `elapsedRealtime` | 不受系统时间调整影响，息屏休眠后仍准确 | 进程被杀后定时不保留（随播放会话存在） |
 | 前台服务仅在播放时持唤醒锁 | 保证息屏播放不断播，暂停即释放避免耗电 | 厂商省电策略仍需真机验证 |

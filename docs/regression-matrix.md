@@ -42,3 +42,6 @@
 ./gradlew connectedDebugAndroidTest
 ./scripts/theme-audit.sh --compare
 ```
+
+- 仪器测试经 `testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"` 使用 AndroidX Test Orchestrator（`androidx.test:orchestrator:1.6.1`），每个用例独立进程且 `clearPackageData=true`；Gradle 自动安装 Orchestrator APK，CI 不运行设备测试。
+- Compose 编译器指标与稳定性报告输出在 `app/build/reports/compose/`（被 gitignore），查看方式见 `docs/release.md`「构建诊断与仪器测试隔离」。
