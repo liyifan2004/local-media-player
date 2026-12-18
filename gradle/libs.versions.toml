@@ -1,6 +1,6 @@
 [versions]
 # 应用版本号唯一来源：scripts/release.sh 只改写此值，app/build.gradle.kts 只读此值。
-appVersionName = "0.9.52"
+appVersionName = "0.9.53"
 agp = "8.9.1"
 kotlin = "2.0.21"
 ksp = "2.0.21-1.0.28"
