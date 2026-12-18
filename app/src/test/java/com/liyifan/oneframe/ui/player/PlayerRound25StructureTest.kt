@@ -269,7 +269,6 @@ class PlayerRound25StructureTest {
             0.001f,
         )
         assertTrue("空间充足时不启用歌词滚动视口", tall.lyricsViewportHeightDp == 0f)
-        assertTrue("无歌词时不启用歌词滚动视口", noLyrics.lyricsViewportHeightDp == 0f)
 
         val noLyrics = resolveTabletopAudioContentBudget(
             artworkSizeDp = 196,
@@ -280,6 +279,7 @@ class PlayerRound25StructureTest {
         )
         assertEquals(0, noLyrics.lyricsMaxLines)
         assertFalse(noLyrics.needsScroll)
+        assertTrue("无歌词时不启用歌词滚动视口", noLyrics.lyricsViewportHeightDp == 0f)
 
         val noDirectory = resolveTabletopAudioContentBudget(
             artworkSizeDp = 196,
