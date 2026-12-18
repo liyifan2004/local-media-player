@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""只读审计 ui/theme/Color.kt：输出 OKLCH 色阶与 WCAG 对比度矩阵（Markdown）。"""
+"""只读审计 ui/theme/Color.kt：输出 OKLCH 色阶与 WCAG 对比度矩阵（Markdown）。
+
+语义配对唯一事实源为 app/src/test/resources/theme/contrast-pairs.txt，
+与 PaletteContrastTest 共用，禁止在本脚本内另存一份配对表。
+"""
 import math
 import pathlib
 import re
@@ -7,18 +11,31 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 COLOR_KT = ROOT / "app/src/main/java/com/liyifan/oneframe/ui/theme/Color.kt"
+PAIRS_FILE = ROOT / "app/src/test/resources/theme/contrast-pairs.txt"
 OUT = ROOT / "docs/design-assets/contrast-matrix.md"
 
-PAIRS = [
-    ("textPrimary", "background"), ("textPrimary", "surface"),
-    ("textSecondary", "background"), ("textSecondary", "surface"),
-    ("textSecondary", "surfaceElevated"), ("textTertiary", "background"),
-    ("textTertiary", "surface"), ("textTertiary", "surfaceElevated"),
-    ("accent", "background"), ("accent", "surface"), ("accent", "surfaceElevated"),
-    ("onAccent", "accent"), ("accent", "accentContainer"),
-    ("onAccentContainer", "accentContainer"), ("warning", "background"),
-    ("warning", "surface"), ("error", "background"), ("error", "surface"),
-]
+
+def load_pairs() -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    for line_number, raw in enumerate(PAIRS_FILE.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        tokens = line.split()
+        if len(tokens) != 2:
+            raise ValueError(f"{PAIRS_FILE}:{line_number} 配对格式应为「前景 token 背景 token」：{raw}")
+        pairs.append((tokens[0], tokens[1]))
+    if not pairs:
+        raise ValueError(f"{PAIRS_FILE} 未定义任何对比度配对")
+    return pairs
+
+
+def resolve_token(columns: dict[str, str], is_light: bool, token: str) -> str:
+    if token == "onError":
+        return columns["onAccent"] if is_light else columns["background"]
+    if token not in columns:
+        raise KeyError(f"Color.kt 调色板缺少 token：{token}")
+    return columns[token]
 
 def srgb_to_linear(c: float) -> float:
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
@@ -46,7 +63,14 @@ def oklch(h: str) -> str:
 
 def main() -> int:
     text = COLOR_KT.read_text(encoding="utf-8")
-    lines = ["# 九套主题对比度矩阵（只读生成）", "", "> 由 `python3 scripts/design-token-audit.py` 生成；色值来源 `ui/theme/Color.kt`。", ""]
+    pairs = load_pairs()
+    lines = [
+        "# 九套主题对比度矩阵（只读生成）",
+        "",
+        "> 由 `python3 scripts/design-token-audit.py` 生成；色值来源 `ui/theme/Color.kt`；"
+        "语义配对唯一事实源 `app/src/test/resources/theme/contrast-pairs.txt`（与 `PaletteContrastTest` 共用）。",
+        "",
+    ]
     failures = 0
     palette_count = 0
     for match in re.finditer(r"val (\w+Palette) = AppColors\((.*?)\n\)", text, re.S):
@@ -54,15 +78,21 @@ def main() -> int:
         cols = dict(re.findall(r"(\w+) = Color\(0xFF([0-9A-Fa-f]{6})\)", body))
         if len(cols) < 10:
             continue
+        is_light_match = re.search(r"isLight\s*=\s*(true|false)", body)
+        if not is_light_match:
+            raise ValueError(f"{name} 缺少 isLight 字段")
+        is_light = is_light_match.group(1) == "true"
         palette_count += 1
         lines.append(f"\n## {name}\n")
         lines.append("| 配对 | 对比度 | OKLCH（前景） |")
         lines.append("|---|---|---|")
-        for fg, bg in PAIRS:
-            ratio = contrast(cols[fg], cols[bg])
+        for fg, bg in pairs:
+            foreground = resolve_token(cols, is_light, fg)
+            background = resolve_token(cols, is_light, bg)
+            ratio = contrast(foreground, background)
             if ratio < 4.5:
                 failures += 1
-            lines.append(f"| {fg}/{bg} | {ratio:.2f}:1 | {oklch(cols[fg])} |")
+            lines.append(f"| {fg}/{bg} | {ratio:.2f}:1 | {oklch(foreground)} |")
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"已生成 {OUT}，主题数: {palette_count}，低于 4.5:1 的配对: {failures}")
     return 1 if failures else 0

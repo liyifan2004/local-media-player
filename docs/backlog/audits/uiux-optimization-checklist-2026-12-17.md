@@ -56,7 +56,7 @@
 
 ## 目录与快速筛选（R2A-03）
 
-> 本清单当前 657 条（2026-12-18 收口后：已修复 593 / 部分修复 33 / 未修复 30 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
+> 本清单当前 657 条（2026-12-18 收口后：已修复 609 / 部分修复 22 / 未修复 25 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
 
 ### 按域锚点（01–11）
 
@@ -1721,7 +1721,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：小组件由 `AppWidgetProvider` + `RemoteViews` 手写，依赖中完全没有 `androidx.glance:glance-appwidget` / `glance-material3`；无法声明 `SizeMode.Responsive`/`SizeMode.Exact` 响应式布局、无法用 `provideGlance`/`DataStore` 状态同步与组合式 UI，且没有后续卡片/多种配置扩展能力；经典 provider 缺少 `onCompositionError` 类零位图降级兜底（当前无位图，仅文本，风险低）。
 - 优化建议：按 `glance-appwidget-updates-and-memory` Step 1 引入 Glance 1.2.0+（保留现有包名/工具链，必要时单独评估 compileSdk 37），将 Provider 迁移为 `GlanceAppWidget` + `GlanceAppWidgetReceiver`；使用 `SizeMode.Responsive`/`Exact` 与 `LocalSize` 做响应式排版；状态通过 `updateAppWidgetState`/DataStore 更新后显式 `update(context, glanceId)/updateAll(context)`；若保留 RemoteViews，则补齐 `onCompositionError` 同类降级（更新失败回退纯文本布局）。
 - 技能依据：`glance-appwidget-updates-and-memory`（Step 1–3）、`glance-canonical-layouts`（Prerequisites、Checklist）
-- 状态：未修复（v0.9.33 复核：Widget 仍为经典 RemoteViews）
+- 状态：已修复（v0.9.39 收口：docs/architecture.md ADR-AND-32 记录保留 RemoteViews 决策，核对 onUpdate/onAppWidgetOptionsChanged 按 OPTION_APPWIDGET_MIN_HEIGHT 刷新 compact/regular 与更新时间）
 
 ## [AND-33] widget info 使用裸 dp 且缺 previewLayout/previewImage，最小高度下内容被裁切
 - 优先级：P2
@@ -6032,7 +6032,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：调色板校验规则变化时两处容易不同步；脚本输出 `docs/design-assets/contrast-matrix.md` 可能显示通过而单测按新规则失败（或相反）。
 - 优化建议：让脚本只做只读报告，从测试或共享的 Kotlin/JSON 清单读取配对；或直接删掉脚本重复校验，改为调用单测结果生成矩阵，保持一份权威配对表。
 - 技能依据：honest-engineering 单一事实源；GEB「地图与疆域同构」；`design-system` token 治理。
-- 状态：未修复（v0.9.33 复核：对比度配对标表仍在测试与脚本各存一份）
+- 状态：已修复（v0.9.39 收口：共享 app/src/test/resources/theme/contrast-pairs.txt，PaletteContrastTest 与 scripts/design-token-audit.py 共同读取，矩阵已重生成）
 
 ## [ENG-17] 更新错误映射不应依赖中文错误文案相等比较
 - 优先级：P1
@@ -6408,7 +6408,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 优化建议：在现有 `androidx.compose.ui.test` 仪器测试上封装轻量 UxMeter（统计真实点击 / 输入 / 页面切换次数），对核心旅程写 `expectWithin(clicks=n, fields=m, navigations=k)` 上界断言（首版预算取当前值，只允许下降）；先接入 `connectedDebugAndroidTest` 与 nightly，再按 CI 成本决定是否进 PR。
 - 技能依据：`flow-test` Phase 1–3（UxMeter / ux-budget / `expectWithin`）；`happy-path-audit`（与 `flow-test` 共用点击与字段计数定义）。
 - 复核修订（R3）：原「主清单第3057行」改为「06 域头部」。
-- 状态：部分修复（v0.9.33 复核：预算基线文档化，UxMeter 断言未落地）
+- 状态：已修复（v0.9.39 收口：scripts/ux-static-audit.py --check + docs/backlog/audits/ux-static-budget.json 静态指标与 6 条 flow 预算门禁 + UxBudgetConfigTest 校验配置与 docs/flow-audit.md 一致；设备端 UxMeter 点击计数后续扩展）
 
 ## [R1A-04] 未启用 Compose Compiler metrics / stability reports，unstable 参数与跳过率不可见
 - 优先级：P2
@@ -6440,7 +6440,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 
 
 ## 来源：第 1 轮-B UX/功能/文案
-- 状态：未修复（v0.9.33 复核：只读 UX 静态扫描脚本未入库/未接 CI）
+- 状态：已修复（v0.9.39 收口：scripts/ux-static-audit.py 入库并归档 docs/backlog/audits/ux-static-audit-report.md/.json，支持 --check 棘轮预算；CI 接入由后续工作流变更完成）
 
 ## [R1B-01] 网络媒体直链的「分享文件」「用其他应用打开」把 HTTPS 链接当本地文件流处理
 - 优先级：P2

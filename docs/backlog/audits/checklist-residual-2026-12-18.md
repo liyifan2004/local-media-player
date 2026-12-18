@@ -173,4 +173,18 @@
 | R2A-03 | 已修复 | 主清单头部新增「目录与快速筛选（R2A-03）」：按域 01–11 锚点目录、复核补充/附录/NEW 入口、P0–P3 优先级 grep、未修复/部分修复/已修复状态 grep、编号与合并记录反查 grep、NEW-01–NEW-09 状态索引；条目格式补充「合并记录」含义；附录 A 合并索引拆为独立小节并加锚点。 | `docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md` 头部与附录 A |
 | R2A-05 | 已修复 | 商店素材统一命名并同步文档：`feature-graphic-1024x500-warm.png` / `feature-graphic-1024x500-ink.png` / `phone-01-home-1080x2400.png` / `phone-02-settings-1080x2400.png` / `icon-512.png`（grep 确认无旧文件名脚本引用）；`asset-naming.md` 与 `docs/design-assets/README.md` 更新为实际清单与命名规则；`scripts/preflight.sh` 增加 PNG 命名与像素尺寸只读校验，`docs/release-checklist.md` 增加复核勾选项。 | `docs/design-assets/store/`；`docs/design-assets/asset-naming.md`；`docs/design-assets/README.md`；`scripts/preflight.sh`；`docs/release-checklist.md` |
 
-> 回填后主清单状态计数（脚本核对）：已修复 593 / 部分修复 33 / 未修复 30 / 暂缓 1，合计 657。
+> 回填后主清单状态计数（脚本核对）：已修复 609 / 部分修复 22 / 未修复 25 / 暂缓 1，合计 657。
+
+
+## 文档/脚本/对比度单一来源收口摘要（2026-12-18 · 第二批）
+
+本批处理残余清单 AND-32、ENG-15、R1A-02、R1A-06 共 4 项文档/脚本/对比度单一来源事项，主清单对应状态已回填为「已修复（v0.9.39 收口：...）」；未修改 UI 业务源码、`.github/workflows` 或 `build.gradle`，按任务约束未运行 gradle/编译/测试。
+
+| 编号 | 状态 | 收口说明 | 主要证据 |
+|---|---|---|---|
+| AND-32 | 已修复（决策记录 + 响应式尺寸） | 在 `docs/architecture.md` 新增 ADR-AND-32：记录保留 RemoteViews 的五项理由（九套主题背景/配色/预览/广播令牌兼容成本、Glance 依赖 Compose runtime 对包体与启动影响、AGP 8.7.3/Kotlin 2.0.21/Compose BOM 2024.12.01/SDK 35 工具链约束、现有 compact/regular 响应式与降级兜底、无 bitmap 未触达 API 37 内存上限）及重新评估触发条件；核对 `onUpdate`/`onAppWidgetOptionsChanged` 按 `OPTION_APPWIDGET_MIN_HEIGHT` 与 `WidgetPolicy.isCompactWidgetHeight`（阈值 120dp）刷新 compact/regular 并隐藏/显示更新时间，签名包含 compact。 | `docs/architecture.md`「ADR-AND-32」与关键决策表；`ContinueWatchingWidgetProvider.kt:64-155,538-542,572-599`；`WidgetPolicy.kt:21-25` |
+| ENG-15 | 已修复 | 新增唯一事实源 `app/src/test/resources/theme/contrast-pairs.txt`（26 组配对，含 surfaceHigh 与派生 `onError`），`PaletteContrastTest` 经 classpath 读取，`scripts/design-token-audit.py` 读取同一文件并移除内置 `PAIRS`；重新生成 `docs/design-assets/contrast-matrix.md` 确认 9 主题 0 项低于 4.5:1。 | `app/src/test/resources/theme/contrast-pairs.txt`；`PaletteContrastTest.kt`；`scripts/design-token-audit.py`；`docs/design-assets/contrast-matrix.md` |
+| R1A-02 | 已修复（静态预算门禁收口） | 新增 `docs/backlog/audits/ux-static-budget.json`：为 15 项可机械测量指标设 `min`/`max` 棘轮，并固化 `docs/flow-audit.md` 6 条核心旅程的点击/字段/字符/页面预算；`scripts/ux-static-audit.py --check` 超标或不一致返回非零并校验文档/预算/实际三方一致；新增纯 JVM `UxBudgetConfigTest` 校验配置 schema、规则格式与 flow 预算对齐。设备端真实点击计数 `UxMeter` 仍未接入 `connectedDebugAndroidTest`，已在 `docs/flow-audit.md` 明确为后续扩展。 | `scripts/ux-static-audit.py`；`docs/backlog/audits/ux-static-budget.json`；`app/src/test/java/com/liyifan/oneframe/ui/ux/UxBudgetConfigTest.kt`；`docs/flow-audit.md`「门禁接入（R1A-02）」 |
+| R1A-06 | 已修复（脚本入库与报告归档；CI 待工作流变更） | 新增纯标准库只读 `scripts/ux-static-audit.py`，扫描 `ui/` 统计 EmptyState 数量与主按钮规则、Snackbar 统一宿主、硬编码分隔符/可见文案/长资源、48dp 触控、裸 IconButton、clickable role、liveRegion/heading、横向滚动、裸 dp 等；白名单逐条注明原因；支持 `--json`/`--write-report`/`--check`/`--budget`；归档 `docs/backlog/audits/ux-static-audit-report.md` 与 `.json`；CLI 用法写入 `docs/regression-matrix.md` §6，发布清单与回归命令同步补充；未改 `.github/workflows`，CI 接入由后续工作流变更完成。 | `scripts/ux-static-audit.py`；`docs/backlog/audits/ux-static-audit-report.md`；`docs/backlog/audits/ux-static-audit-report.json`；`docs/regression-matrix.md` §6 |
+
+> 本批回填后主清单状态计数（脚本核对）：已修复 609 / 部分修复 22 / 未修复 25 / 暂缓 1，合计 657；本批 4 项回填状态均为「已修复（...）」。

@@ -45,6 +45,12 @@
 - 不为旅程 6 在首页增加主题/字号快捷入口来省 1 次点击：设置已由底部导航/侧轨一键直达，再增入口会造成顶栏拥挤并分散单屏主操作焦点。
 - 不省略首次导入的权限说明页：系统权限弹窗对普通用户缺少上下文，直接拉起会降低授权率并违反可解释性原则。
 
-## 后续门禁接入（R1A-02）
+## 门禁接入（R1A-02）
 
-当前仓库尚无在 `connectedDebugAndroidTest` 中统计真实点击/字段/页面并断言上表的 `UxMeter`（该落地需要修改 `app/src/androidTest`，不在本轮工程/文档所有权内）。本文件先固化口径与上界预算，后续在 `androidTest/.../flow` 中封装 `UxMeter` 并以本表预算作为 `expectWithin` 上界。
+已落地（2026-12-18）：
+
+- **预算配置唯一入口**：`docs/backlog/audits/ux-static-budget.json` 的 `flow_budgets.journeys` 保存上表 6 条核心旅程的点击/字段/字符/页面预算（与上表「基线预算」列一一对应）。
+- **静态预算门禁**：`python3 scripts/ux-static-audit.py --check` 扫描 UI 静态 UX 指标（空态主按钮、Snackbar 统一宿主、硬编码分隔符与可见文案、触控/语义/横向滚动等）并校验棘轮阈值，同时解析本文件旅程表校验实际值、预算列与配置三方一致；任一超标或不一致退出码 1。归档报告见 `docs/backlog/audits/ux-static-audit-report.md` / `.json`，CLI 用法见 `docs/regression-matrix.md` §6。
+- **纯 JVM 预算配置测试**：`app/src/test/java/com/liyifan/oneframe/ui/ux/UxBudgetConfigTest.kt` 读取预算配置校验 schema、棘轮规则格式与 6 条核心旅程预算存在且与本文件表格一致。
+
+尚未落地：在 `connectedDebugAndroidTest` 中统计真实点击/字段/页面并断言上表的 `UxMeter`（`app/src/androidTest/.../flow/AppPlayerFlowTest.kt` 仍只做节点可见/文本断言）；本文件与预算配置已作为后续设备端 `expectWithin` 断言的唯一上界来源。

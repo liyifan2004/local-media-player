@@ -64,3 +64,10 @@
 3. NEW-09 友好容错自动静默恢复：瞬时错误自动重试/自动消失机制统一；目录 SelectionActionBar 横向滚动收敛。
 4. 五路独立验收循环（UX/无障碍/Compose/平台/设计）尚未全部收敛；v0.9.23 起无障碍路曾给出 NO_BASE_A11Y_ISSUES，其余路仍有少量 P2 与新发现待清零。
 5. 最终审计：全量测试、lint、docs-gate、设计采用度门禁、发布前检查。
+
+
+## 六、文档/脚本/对比度单一来源收口（2026-12-18 · 第二批）
+
+- **AND-32**：`docs/architecture.md` 新增 ADR-AND-32（保留 RemoteViews 理由与重新评估触发条件），核对挂件已按 `OPTION_APPWIDGET_MIN_HEIGHT` 刷新 compact/regular；回填已修复。
+- **ENG-15**：对比度配对唯一事实源 `app/src/test/resources/theme/contrast-pairs.txt`，测试与 `scripts/design-token-audit.py` 共用，矩阵重生成；回填已修复。
+- **R1A-02 / R1A-06**：`scripts/ux-static-audit.py`（只读标准库）+ `docs/backlog/audits/ux-static-budget.json` + `UxBudgetConfigTest` 落地静态 UX 预算门禁，报告归档 `docs/backlog/audits/ux-static-audit-report.md/.json`，CLI 用法见 `docs/regression-matrix.md` §6；回填已修复（CI 工作流接入与设备端 UxMeter 留待后续）。

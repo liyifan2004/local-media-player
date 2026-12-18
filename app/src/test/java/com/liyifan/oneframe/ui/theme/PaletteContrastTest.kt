@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）；读取测试资源 theme/contrast-pairs.txt（与 scripts/design-token-audit.py 共用的语义配对唯一事实源）
 [OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/ScrubBufferedTrack/ScrubFill 最坏白帧+底栏遮罩 ≥3:1、HudTrack/HudFill 最坏 HUD 合成底 ≥3:1、锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、inactiveTrack/inactiveTrackSeparator 双色轨道表面与 accent ≥3:1、thumbnailPlaceholderIcon 对 surfaceElevated ≥3:1 且不透明、errorContainerColor 与 ColorScheme.errorContainer 同源且对全部表面层 ≥3:1、音频页 audioProgressTrack/Buffered/Fill 九套主题 ≥3:1、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充/底轨对表面对比 ≥3:1、焦点环颜色与 TV 描边/焦点底色参数、芯片 tonal 选中/未选/禁用文字与描边对比、浅深色标记断言）
 [POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环/进度轨道/音频进度/占位图标/错误容器/挂件进度对实际容器与最坏合成底跌破 3:1 即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -36,38 +36,56 @@ class PaletteContrastTest {
         alpha = 1f,
     )
 
-    private fun pairs(palette: AppColors): List<Triple<String, Color, Color>> = listOf(
-        Triple("textPrimary / background", palette.textPrimary, palette.background),
-        Triple("textPrimary / surface", palette.textPrimary, palette.surface),
-        Triple("textSecondary / background", palette.textSecondary, palette.background),
-        Triple("textSecondary / surface", palette.textSecondary, palette.surface),
-        Triple("textSecondary / surfaceElevated", palette.textSecondary, palette.surfaceElevated),
-        Triple("textSecondary / surfaceHigh", palette.textSecondary, palette.surfaceHigh),
-        Triple("textTertiary / background", palette.textTertiary, palette.background),
-        Triple("textTertiary / surface", palette.textTertiary, palette.surface),
-        Triple("textTertiary / surfaceElevated", palette.textTertiary, palette.surfaceElevated),
-        Triple("textTertiary / surfaceHigh", palette.textTertiary, palette.surfaceHigh),
-        Triple("accent / background", palette.accent, palette.background),
-        Triple("accent / surface", palette.accent, palette.surface),
-        Triple("accent / surfaceElevated", palette.accent, palette.surfaceElevated),
-        Triple("accent / surfaceHigh", palette.accent, palette.surfaceHigh),
-        Triple("onAccent / accent", palette.onAccent, palette.accent),
-        Triple("accent / accentContainer", palette.accent, palette.accentContainer),
-        Triple("onAccentContainer / accentContainer", palette.onAccentContainer, palette.accentContainer),
-        Triple("warning / background", palette.warning, palette.background),
-        Triple("warning / surface", palette.warning, palette.surface),
-        Triple("warning / surfaceElevated", palette.warning, palette.surfaceElevated),
-        Triple("warning / surfaceHigh", palette.warning, palette.surfaceHigh),
-        Triple("error / background", palette.error, palette.background),
-        Triple("error / surface", palette.error, palette.surface),
-        Triple("error / surfaceElevated", palette.error, palette.surfaceElevated),
-        Triple("error / surfaceHigh", palette.error, palette.surfaceHigh),
-        Triple(
-            "onError / error",
-            if (palette.isLight) palette.onAccent else palette.background,
-            palette.error,
-        ),
-    )
+    private data class ContrastPair(
+        val foregroundToken: String,
+        val backgroundToken: String,
+    ) {
+        val label: String get() = "$foregroundToken / $backgroundToken"
+    }
+
+    private val contrastPairs: List<ContrastPair> by lazy {
+        val resource = "theme/contrast-pairs.txt"
+        val stream = requireNotNull(javaClass.classLoader?.getResourceAsStream(resource)) {
+            "缺少对比度配对唯一事实源 $resource"
+        }
+        stream.bufferedReader(Charsets.UTF_8).use { reader ->
+            reader.readLines()
+                .map { it.trim() }
+                .filter { line -> line.isNotEmpty() && !line.startsWith("#") }
+                .map { line ->
+                    val tokens = line.split(Regex("\\s+"))
+                    require(tokens.size == 2) { "$resource 配对格式应为「前景 token 背景 token」：$line" }
+                    ContrastPair(tokens[0], tokens[1])
+                }
+        }
+    }
+
+    private fun tokenColor(palette: AppColors, token: String): Color = when (token) {
+        "textPrimary" -> palette.textPrimary
+        "textSecondary" -> palette.textSecondary
+        "textTertiary" -> palette.textTertiary
+        "accent" -> palette.accent
+        "onAccent" -> palette.onAccent
+        "accentContainer" -> palette.accentContainer
+        "onAccentContainer" -> palette.onAccentContainer
+        "warning" -> palette.warning
+        "error" -> palette.error
+        "background" -> palette.background
+        "surface" -> palette.surface
+        "surfaceElevated" -> palette.surfaceElevated
+        "surfaceHigh" -> palette.surfaceHigh
+        "onError" -> if (palette.isLight) palette.onAccent else palette.background
+        else -> error("contrast-pairs.txt 出现未知 token：$token")
+    }
+
+    private fun pairs(palette: AppColors): List<Triple<String, Color, Color>> =
+        contrastPairs.map { pair ->
+            Triple(
+                pair.label,
+                tokenColor(palette, pair.foregroundToken),
+                tokenColor(palette, pair.backgroundToken),
+            )
+        }
 
     @Test
     fun all_theme_palettes_meet_wcag_aa_for_text_and_semantic_colors() {

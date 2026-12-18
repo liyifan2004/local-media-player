@@ -41,7 +41,30 @@
 ./gradlew lintDebug assembleDebug compileDebugAndroidTestKotlin
 ./gradlew connectedDebugAndroidTest
 ./scripts/theme-audit.sh --compare
+python3 scripts/ux-static-audit.py --check
 ```
 
 - 仪器测试经 `testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"` 使用 AndroidX Test Orchestrator（`androidx.test:orchestrator:1.6.1`），每个用例独立进程且 `clearPackageData=true`；Gradle 自动安装 Orchestrator APK，CI 不运行设备测试。
 - Compose 编译器指标与稳定性报告输出在 `app/build/reports/compose/`（被 gitignore），查看方式见 `docs/release.md`「构建诊断与仪器测试隔离」。
+
+## 6. UX 静态扫描与预算门禁（R1A-02 / R1A-06）
+
+`scripts/ux-static-audit.py` 为纯标准库、只读扫描脚本，扫描 `app/src/main/java/com/liyifan/oneframe/ui` 与字符串资源，输出可复跑的 UX 静态指标；预算定义在 `docs/backlog/audits/ux-static-budget.json`，归档报告位于 `docs/backlog/audits/ux-static-audit-report.md` 与 `.json`。
+
+```bash
+# 扫描并打印摘要（读取默认预算文件，不写文件）
+python3 scripts/ux-static-audit.py
+# 打印结构化 JSON
+python3 scripts/ux-static-audit.py --json
+# 按预算校验静态指标上限/下限与 6 条核心旅程预算，失败退出码 1
+python3 scripts/ux-static-audit.py --check
+# 重新生成归档 Markdown + JSON 报告（同时校验预算）
+python3 scripts/ux-static-audit.py --check --write-report
+# 指定其他预算文件
+python3 scripts/ux-static-audit.py --check --budget path/to/budget.json
+```
+
+- **扫描项**：`EmptyState(` 调用数及 `action = { ... }` 内必须使用 `AppPrimaryButton`；Material3 裸 `SnackbarHost(`/`Snackbar(`（统一宿主 `AppSnackbarHost`/`AppUndoSnackbarHost` 之外）；硬编码分隔符字面量与生产界面中文字面量；单资源 key 超过 120 字符的长文案；小于 48dp 的尺寸字面量；裸 `IconButton(`；`.clickable(` 缺 `role =`；`liveRegion`/`heading` 语义声明；`horizontalScroll(`（白名单外为 0）；`LazyRow(`；`ui/theme` 外裸 dp 字面量。
+- **白名单**：脚本内 `ALLOWLISTS` 逐条注明原因（面包屑横向滚动、挂件/旧标签分隔符、`AppSnackbarHost` 唯一 Material3 宿主实现、静态预览样张等），报告归档同步列出；新增命中不得增加，需修复或附原因入白名单。
+- **预算**：`ux-static-budget.json` 的 `ratchet.metrics` 设各指标 `min`/`max` 棘轮；`flow_budgets.journeys` 保存 6 条核心旅程的点击/字段/字符/页面预算，`--check` 会解析 `docs/flow-audit.md` 校验实际值、预算列与配置三方一致；纯 JVM 测试 `app/src/test/java/com/liyifan/oneframe/ui/ux/UxBudgetConfigTest.kt` 同步校验预算配置格式与 `docs/flow-audit.md` 对齐。
+- **边界**：设备端 `connectedDebugAndroidTest` 的真实点击计数 `UxMeter` 尚未实现（`AppPlayerFlowTest` 仍只做可见/文本断言）；当前 R1A-02 以静态指标 + flow 预算配置门禁收口。CI 工作流接入由后续工作流变更处理，本轮不修改 `.github/workflows`。
