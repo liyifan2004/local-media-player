@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 domain（ScreenLayoutPolicy、ScreenWidthClass）与 ui.folder 纯规则 shouldUseFolderDualPane，并读取 ui/folder 下 FolderScreen.kt、FolderDualPane.kt、FolderMediaItems.kt、FolderUiState.kt、FolderViewModel.kt、FolderContent.kt 源码与 values/values-en strings_folder.xml
-[OUTPUT]: 导出 FolderDualPaneLayoutTest（展开宽度子文件夹导航双窗格纯规则与源码门禁：宽度分级判定、FolderScreen 按展开宽度 + 有子文件夹 + 非搜索态收起双窗格、左栏子文件夹导航语义与路径切换重置滚动、多选隐藏左栏面包屑与返回上级、右栏单栏同源媒体与筛选 header、1dp 分隔与安全区不重复叠加、引导空态、子文件夹行仅 Role.Button、FolderUiState/ViewModel 无详情选中模型，6 个用例）
+[OUTPUT]: 导出 FolderDualPaneLayoutTest（展开宽度子文件夹导航双窗格纯规则与源码门禁：宽度分级判定、FolderScreen 按展开宽度 + 有子文件夹 + 非搜索态收起双窗格、左栏子文件夹导航语义与路径切换重置滚动、左栏大字号加宽、多选隐藏左栏面包屑与返回上级、右栏单栏同源媒体与筛选 header、右栏列表不限宽居中、scrollKey 区分双窗格与单栏、1dp 分隔与安全区不重复叠加、引导空态、子文件夹行仅 Role.Button 且元信息大字号两行、FolderUiState/ViewModel 无详情选中模型，6 个用例）
 [POS]: test/ui/folder 的展开宽度子文件夹导航双窗格门禁。锁定仅 ScreenWidthClass.EXPANDED（≥840dp）启用双窗格且当前目录无子文件夹或搜索态时回退单栏，左栏点击子文件夹走同一 openDirectory 进入该目录、不加选中态，右栏复用 FolderGridContent/FolderListContent 渲染 uiState.items，紧凑/中等宽度路径保持原整页网格/列表，返回与单栏一致直接返回上级目录。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -102,13 +102,18 @@ class FolderDualPaneLayoutTest {
                 body.contains("if (uiState.items.isNotEmpty()) {"),
         )
         assertFalse(
-            "FolderScreen 不得残留详情选中、详情媒体集合或 dual 滚动 key",
+            "FolderScreen 不得残留详情选中、详情媒体集合或 detail 滚动 key",
             body.contains("detailSubfolderPath") ||
                 body.contains("detailItems") ||
                 body.contains("detailHeader") ||
                 body.contains("onSelectDetailSubfolder") ||
                 body.contains("visibleItems") ||
                 body.contains(":dual:"),
+        )
+        assertTrue(
+            "scrollKey 必须区分双窗格与单栏，使右栏与单栏列表的条目索引基准不混用",
+            rawCodeOf("ui/folder/FolderScreen.kt")
+                .contains("append(':').append(if (dualPane) \"dual\" else \"single\")"),
         )
         assertTrue(
             "必须提供展开宽度页面级 @Preview",
@@ -121,10 +126,16 @@ class FolderDualPaneLayoutTest {
     fun folder_dual_pane_navigates_subfolders_and_reuses_current_directory_media_content() {
         val pane = codeOf("ui/folder/FolderDualPane.kt")
         assertTrue(
-            "左栏宽度 280dp 并与右侧以 1dp borderSubtle 分隔",
+            "左栏宽度 280dp（大字号 ≥1.3× 加宽 56dp）并与右侧以 1dp borderSubtle 分隔",
             pane.contains("private val FolderDualPaneListWidth = Spacing.s176 + Spacing.s104") &&
+                pane.contains("private val FolderDualPaneLargeFontListWidth = FolderDualPaneListWidth + Spacing.s56") &&
+                pane.contains("if (shouldWrapSubfolderMetaText(LocalDensity.current.fontScale))") &&
                 pane.contains(".width(AppComponentTokens.ProgressSeparatorWidth)") &&
                 pane.contains(".background(appColors.borderSubtle)"),
+        )
+        assertTrue(
+            "右栏列表不限宽居中，使列表首列与网格首列同样距分隔线一个栅格间距",
+            pane.contains("constrainContentWidth = false"),
         )
         assertTrue(
             "左栏复用 BreadcrumbBar、返回上级行与 SubfolderListRow 导航语义并调用与单栏相同的 onOpenDirectory",
@@ -239,6 +250,11 @@ class FolderDualPaneLayoutTest {
                 row.contains("Role.Tab") ||
                 row.contains("accentContainer") ||
                 row.contains("SelectionBorderWidthCompact"),
+        )
+        assertTrue(
+            "子文件夹列表行的元信息在大字号（≥1.3×）允许两行，避免左栏窄宽截断",
+            row.contains("val metaMaxLines = if (shouldWrapSubfolderMetaText(LocalDensity.current.fontScale)) 2 else 1") &&
+                row.contains("maxLines = metaMaxLines"),
         )
     }
 

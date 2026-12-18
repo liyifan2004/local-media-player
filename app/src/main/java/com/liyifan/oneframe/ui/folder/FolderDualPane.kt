@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、focusGroup、LazyColumn/items、rememberLazyListState、rememberScrollState、verticalScroll、PaddingValues 与布局）、Material3（Icon/Text/MaterialTheme）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 folder_* 资源、ui.platform.LocalLayoutDirection 与 DrawScope.scale；依赖同包 FolderUiState、FolderUiActions、SubfolderListRow、FolderGridContent、FolderListContent 与 ui.components（AppClickableSurface、BreadcrumbBar、EmptyState、SectionHeader）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、appColors）、domain.Breadcrumb 与 data.MediaItemEntity
-[OUTPUT]: 导出 internal FolderDualPane（展开宽度子文件夹导航双窗格容器，左栏 FolderSubfolderPane 复用 SubfolderListRow 导航语义与面包屑/返回上级，右栏复用 FolderGridContent/FolderListContent 渲染当前目录直属媒体）与 internal FolderSubfolderPane；文件内私有 FolderBackToParentRow、FolderNoDirectMediaEmpty 与双窗格左栏宽度常量
-[POS]: ui/folder 的展开宽度子文件夹导航双窗格布局层，仅由 FolderScreen 在 shouldUseFolderDualPane(widthClass) 为真、当前目录有子文件夹且非搜索态时挂载。左栏为当前目录子文件夹导航列表（非多选态展示 BreadcrumbBar 与返回上级行，SubfolderListRow clickable/Role.Button 48dp 触达与共享焦点环，点击经 onNavigate 调用与单栏相同的 openDirectory 进入该目录；currentPath 变化重置左栏滚动到顶部；多选态隐藏面包屑与返回上级并禁用子文件夹行），右侧 1dp borderSubtle 分隔线。右栏经 uiState.copy(subfolders = emptyList()) 复用现有网格/列表媒体渲染与筛选 header，媒体数据源与单栏同为 uiState.items；左栏已消费起始安全区，右栏 contentPadding 的 start 归零只承接结束安全区，分隔线两侧左右栅格间距对称（AppSpacing.screenHorizontal）；有子文件夹但当前目录无直属媒体且非搜索/筛选态时展示引导空态；两栏 focusGroup 配合既有方向键焦点遍历。不持有业务状态。
+[INPUT]: 依赖 Compose foundation（background、focusGroup、LazyColumn/items、rememberLazyListState、rememberScrollState、verticalScroll、PaddingValues 与布局）、Material3（Icon/Text/MaterialTheme）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 folder_* 资源、ui.platform.LocalLayoutDirection/LocalDensity 与 DrawScope.scale；依赖同包 FolderUiState、FolderUiActions、SubfolderListRow、FolderGridContent、FolderListContent、FolderGridPolicy.shouldWrapSubfolderMetaText 与 ui.components（AppClickableSurface、BreadcrumbBar、EmptyState、SectionHeader）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、appColors）、domain.Breadcrumb 与 data.MediaItemEntity
+[OUTPUT]: 导出 internal FolderDualPane（展开宽度子文件夹导航双窗格容器，左栏 FolderSubfolderPane 复用 SubfolderListRow 导航语义与面包屑/返回上级，右栏复用 FolderGridContent/FolderListContent 渲染当前目录直属媒体）与 internal FolderSubfolderPane；文件内私有 FolderBackToParentRow、FolderNoDirectMediaEmpty 与双窗格左栏宽度常量（常规 280dp，大字号 ≥1.3× 加宽 56dp）
+[POS]: ui/folder 的展开宽度子文件夹导航双窗格布局层，仅由 FolderScreen 在 shouldUseFolderDualPane(widthClass) 为真、当前目录有子文件夹且非搜索态时挂载。左栏为当前目录子文件夹导航列表（非多选态展示 BreadcrumbBar 与返回上级行，SubfolderListRow clickable/Role.Button 48dp 触达与共享焦点环，点击经 onNavigate 调用与单栏相同的 openDirectory 进入该目录；currentPath 相对上一次组合发生变化才重置左栏滚动到顶部，配置重建与返回页面保留已存位置；多选态隐藏面包屑与返回上级并禁用子文件夹行），右侧 1dp borderSubtle 分隔线。右栏经 uiState.copy(subfolders = emptyList()) 复用现有网格/列表媒体渲染与筛选 header，列表分支传 constrainContentWidth = false 不限宽居中，媒体数据源与单栏同为 uiState.items；左栏已消费起始安全区，右栏 contentPadding 的 start 归零只承接结束安全区，分隔线两侧左右栅格间距对称（AppSpacing.screenHorizontal）；有子文件夹但当前目录无直属媒体且非搜索/筛选态时展示引导空态；两栏 focusGroup 配合既有方向键焦点遍历。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -60,6 +61,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
 private val FolderDualPaneListWidth = Spacing.s176 + Spacing.s104
+private val FolderDualPaneLargeFontListWidth = FolderDualPaneListWidth + Spacing.s56
 
 @Composable
 internal fun FolderDualPane(
@@ -81,6 +83,11 @@ internal fun FolderDualPane(
         bottom = innerPadding.calculateBottomPadding(),
     )
     val mediaState = remember(uiState) { uiState.copy(subfolders = emptyList()) }
+    val listWidth = if (shouldWrapSubfolderMetaText(LocalDensity.current.fontScale)) {
+        FolderDualPaneLargeFontListWidth
+    } else {
+        FolderDualPaneListWidth
+    }
     val showNoDirectMediaEmpty = uiState.subfolders.isNotEmpty() &&
         uiState.items.isEmpty() &&
         uiState.mediaInDirectoryCount == 0 &&
@@ -94,7 +101,7 @@ internal fun FolderDualPane(
             onNavigateUp = actions.onNavigateUp,
             innerPadding = innerPadding,
             modifier = Modifier
-                .width(FolderDualPaneListWidth)
+                .width(listWidth)
                 .fillMaxHeight(),
         )
         Box(
@@ -153,6 +160,7 @@ internal fun FolderDualPane(
                     scrollKey = scrollKey,
                     innerPadding = rightPanePadding,
                     header = header,
+                    constrainContentWidth = false,
                 )
             }
         }

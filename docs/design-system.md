@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.36
+  version: 2.37
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -276,8 +276,8 @@ omitted: []
 - 顶栏只保留标题/返回、播放队列与搜索；排序/视图/多选位于第二行；面包屑、筛选摘要与筛选芯片作为内容列表首个 header 项随列表滚动，横屏（370–425dp 高度）与 IME 弹出时不再挤占顶栏导致结果区被裁剪。
 - `PlaybackFilter` 与 `MediaTypeFilter` 两个 `selectableGroup` 分别以分组标题作为 `contentDescription`，TalkBack 可区分分组。
 - 排序按钮以 `stateDescription` 播报当前排序字段与方向（`folder_sort_state_description`，随 `uiState` 更新）；搜索展开状态与上次路径使用 `rememberSaveable` 保留，仅 `currentPath` 实际变化时收起搜索（旋转与从播放页返回保留输入与展开）；播放列表导入确认弹窗正文限高可垂直滚动，超大字号把未匹配标题预览折叠为前 2 条并汇总剩余数量。
-- 滚动位置：每个「视图 + 目录路径」独立记忆；进入子目录从顶部开始，返回上级恢复原位；仅 `scrollKey` 实际变化时滚动，配置重建由 LazyState Saver 恢复位置，滚动位置持续经 `snapshotFlow` 写回 `FolderScrollMemory`。TV/键盘输入下目录路径等业务 key 变化时重新请求首项焦点；从下级页面返回且页面无焦点时回落请求首项，已有焦点记忆时不覆盖；进入/退出多选时关闭搜索并聚焦操作栏或归还搜索按钮/首项焦点。
-- 展开宽度（≥840dp）且当前目录有子文件夹、非搜索态时采用「子文件夹 | 当前目录媒体」双窗格：左栏宽 280dp，复用面包屑、返回上级与 `SubfolderListRow` 导航语义（`Role.Button`，点击即进入该子目录），不设选中态、不用 `Role.Tab` 或 `accentContainer` 高亮；左栏切换目录后滚动重置到顶部；多选态隐藏左栏面包屑与返回上级并禁用子文件夹行。左右栏以 1dp `borderSubtle` 分隔线分隔且两侧栅格间距对称（`AppSpacing.screenHorizontal`），左栏消费起始安全区，右栏内容不再重复叠加起始安全区。右栏复用单栏网格/列表渲染当前目录直属媒体与筛选 header，数据源同为 `uiState.items`；有子文件夹但当前目录无直属媒体且非搜索/筛选态时右栏展示引导空态（提示可从左侧进入子文件夹）。当前目录无子文件夹（纯媒体目录）或搜索态收起左栏直接单窗格，紧凑/中等宽度路径不变；顶栏返回与系统返回都直接返回上级目录。
+- 滚动位置：每个「视图 + 目录路径」独立记忆；进入子目录从顶部开始，返回上级恢复原位；仅 `scrollKey` 实际变化时滚动，配置重建由 LazyState Saver 恢复位置，滚动位置持续经 `snapshotFlow` 写回 `FolderScrollMemory`；`scrollKey` 末段区分双窗格与单栏，使右栏与单栏列表的条目索引基准不混用。TV/键盘输入下目录路径等业务 key 变化时重新请求首项焦点；从下级页面返回且页面无焦点时回落请求首项，已有焦点记忆时不覆盖；进入/退出多选时关闭搜索并聚焦操作栏或归还搜索按钮/首项焦点。
+- 展开宽度（≥840dp）且当前目录有子文件夹、非搜索态时采用「子文件夹 | 当前目录媒体」双窗格：左栏宽 280dp（字体倍率 ≥1.3× 时加宽 56dp，子文件夹计数允许两行），复用面包屑、返回上级与 `SubfolderListRow` 导航语义（`Role.Button`，点击即进入该子目录），不设选中态、不用 `Role.Tab` 或 `accentContainer` 高亮；左栏切换目录后滚动重置到顶部，配置重建与返回页面保留已存位置；多选态隐藏左栏面包屑与返回上级并禁用子文件夹行。左右栏以 1dp `borderSubtle` 分隔线分隔且两侧栅格间距对称（`AppSpacing.screenHorizontal`），左栏消费起始安全区，右栏内容不再重复叠加起始安全区。右栏复用单栏网格/列表渲染当前目录直属媒体与筛选 header，数据源同为 `uiState.items`；右栏列表不限宽居中，列表首列与网格首列同样距分隔线一个栅格间距；有子文件夹但当前目录无直属媒体且非搜索/筛选态时右栏展示引导空态（提示可从左侧进入子文件夹）。当前目录无子文件夹（纯媒体目录）或搜索态收起左栏直接单窗格，紧凑/中等宽度路径不变；顶栏返回与系统返回都直接返回上级目录。
 
 ### 6.3 导入页
 - 权限页 `EmptyState`（锁图标）+ 纵向全宽等宽主次按钮：常规拒绝态主按钮为「允许访问媒体」（再次请求权限），永久拒绝时先展示中性说明并将主按钮改为「打开系统设置」；次按钮恒为「暂不授权，返回媒体库」（`AppSecondaryButton`）；`PermissionContent` Scaffold 显式 `contentWindowInsets = WindowInsets.safeDrawing` 并消费内边距避让显示开孔。
@@ -424,6 +424,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.37 | verified | 第三十二轮验收：双窗格滚动与对齐修正——`scrollKey` 末段区分双窗格与单栏使右栏与单栏列表的条目索引基准不混用，左栏仅在路径相对上一次组合变化时重置滚动（配置重建与返回页面保留位置），右栏列表不限宽居中使首列与网格同样距分隔线一个栅格间距，左栏在字体倍率 ≥1.3× 加宽 56dp 且子文件夹计数允许两行 |
 | 2.36 | verified | 第三十一轮验收：展开宽度目录双窗格改为「子文件夹导航 | 当前目录媒体」模型——左栏复用 `SubfolderListRow` 导航语义进入子目录并保留面包屑/返回上级、切换目录重置左栏滚动、多选隐藏面包屑与返回上级，右栏复用单栏网格/列表与筛选 header 且与单栏同源 `uiState.items`、不重复叠加起始安全区并保持分隔线两侧间距对称，无子文件夹/搜索态收起左栏，有子文件夹无直属媒体展示引导空态；移除 detail 选中模型与返回清空分支 |
 | 2.35 | verified | 第二十七轮验收：同步半折态 48dp `primaryOnly` 紧凑主播放键（底栏与净距上方不重叠，空间不足隐藏中心控制组、音频 tabletop 复用同一 placement/compact 判定）、静音 HUD「已静音」文案与 `VolumeX` 图标（键盘/音量手势/弹层一致）、键盘播停 HUD、tabletop 音频歌词区按实测剩余高度（weight）滚动且视口至少容纳一行当前歌词并支持整块上区滚动兜底 |
 | 2.34 | verified | 第二十五轮验收：字幕绿色提亮为 `#FFC8E6C9`（对 `SubtitlePreviewBackground` `#5E5953` 约 5.16:1，白/黄/琥珀/绿四色均 ≥4.5:1、黑色描边 ≥3:1），`SettingsRound22GateTest` 与 `PaletteContrastTest` 收紧四色预览对比度门禁；多形态预览保真：首页文件夹网格复用 `ScreenLayoutPolicy.gridColumns` 真实列数并在 ≥600dp 接入 `HomeNavigationRail`，设置概览经共享 `SettingsOverviewPreviewContent` 复用真实 `settingsOverviewGroups`、摘要生成、`SettingsEntryRow` 与搜索框（首页明确为组件级样张）；文档同步 2.33 隐藏标签槽为 `appColors.hiddenLabelSlotColor`、通知小图标描边为 `@android:color/white` |
