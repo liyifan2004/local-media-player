@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime、foundation.layout（Column、Spacer、height）、Material3.HorizontalDivider、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖同包 SettingLabel、SwitchRow 与 ui.theme（Spacing、appColors）
 [OUTPUT]: 导出 PlayerGestureSettingsSection（横向滑动调进度、双击快进/快退、长按临时倍速三个独立开关与触觉反馈开关区块）
-[POS]: ui/settings 的播放手势与触觉开关控件。SettingsScreen 在播放与手势分组中调用；四个 SwitchRow 的标题与说明经 stringResource 读取设置资源并实时经回调写回设置仓库，不持有状态；长按倍速档位选项保留在原设置卡中。
+[POS]: ui/settings 的播放手势与触觉开关控件。SettingsGesturesPage 在播放与手势分组中调用；四个 SwitchRow 的标题与说明经 stringResource 读取设置资源并实时经回调写回设置仓库，不持有状态；长按倍速档位选项保留在原设置卡中。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

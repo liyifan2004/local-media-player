@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、layout、clip）、Material3（MaterialTheme、Text）、ui.geometry（Offset）、ui.graphics（Color、Shadow）、ui.text（style、TextAlign）、semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleStylePolicy、SubtitleTextColor）与 ui.theme（AppSpacing、Spacing、appColors、MediaOverlayTokens）
 [OUTPUT]: 导出 SubtitlePreviewSection 字幕样式实时预览卡
-[POS]: ui/settings 的字幕页预览区。SettingsScreen 在字幕选项上方调用；按当前字幕大小、位置、背景、文字颜色经 SubtitleStylePolicy 解析成样张预览，样张底色取 MediaOverlayTokens.SubtitlePreviewBackground 中灰暖调纯色（不使用渐变），使白/黄/琥珀/绿四种文字色均 ≥4.5:1（白色约 6.93:1、黄色约 5.68:1、琥珀约 4.91:1、绿色约 5.16:1）且黑色描边阴影约 3.03:1 可辨，heightIn 最小高度自适应并同步字号与 lineHeight，实时更新底部距离与背景/描边，标题采用与 SettingLabel/SectionHeader 一致的 titleMedium 并带 heading 语义，预览画面带 polite liveRegion，不持有状态。
+[POS]: ui/settings 的字幕页预览区。SettingsSubtitlesPage 在字幕选项上方调用；按当前字幕大小、位置、背景、文字颜色经 SubtitleStylePolicy 解析成样张预览，样张底色取 MediaOverlayTokens.SubtitlePreviewBackground 中灰暖调纯色（不使用渐变），使白/黄/琥珀/绿四种文字色均 ≥4.5:1（白色约 6.93:1、黄色约 5.68:1、琥珀约 4.91:1、绿色约 5.16:1）且黑色描边阴影约 3.03:1 可辨，heightIn 最小高度自适应并同步字号与 lineHeight，实时更新底部距离与背景/描边，标题采用与 SettingLabel/SectionHeader 一致的 titleMedium 并带 heading 语义，预览画面带 polite liveRegion，不持有状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

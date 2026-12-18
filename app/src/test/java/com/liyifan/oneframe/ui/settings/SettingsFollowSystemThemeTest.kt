@@ -64,7 +64,7 @@ class SettingsFollowSystemThemeTest {
 
     @Test
     fun settings_design_tokens_heading_and_disabled_appearance_are_unified() {
-        val screen = source("ui/settings/SettingsScreen.kt")
+        val screen = source("ui/settings/SettingsOverviewPage.kt")
         val components = source("ui/settings/SettingsComponents.kt")
         assertTrue(
             "概览行复用 SettingsEntryRow 且入口行 ChevronRight 统一使用 AppIconSize.s20 并 RTL 镜像",

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings.doubleTapStepColumns、DOUBLE_TAP_STEP_COLUMNS_DEFAULT 与 DOUBLE_TAP_STEP_COLUMNS_COMPACT；读取 ui/settings 下 SettingsScreen.kt、SettingsOverviewContent.kt、SettingsComponents.kt、SettingsMissingMediaSection.kt、SettingsBackupSection.kt、SettingsLabelMappings.kt、SettingsThemeSection.kt 与 strings_settings 中英资源
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings.doubleTapStepColumns、DOUBLE_TAP_STEP_COLUMNS_DEFAULT 与 DOUBLE_TAP_STEP_COLUMNS_COMPACT；读取 ui/settings 下 SettingsScreen.kt、SettingsPlaybackPage.kt、SettingsGesturesPage.kt、SettingsOverviewContent.kt、SettingsComponents.kt、SettingsMissingMediaSection.kt、SettingsBackupSection.kt、SettingsLabelMappings.kt、SettingsThemeSection.kt 与 strings_settings 中英资源
 [OUTPUT]: 导出 SettingsRound20GateTest（倍速生效范围与双击步长等宽分段及窄宽/大字号降列纯规则与源码门禁、字幕概览含标签摘要与中英资源门禁、单向系统设置跳转 suppressPause=false 且结果型选择器保持抑制暂停门禁，共 3 个用例）
 [POS]: test/ui/settings 的第二十轮验收回归门禁。锁定设置页分段芯片等宽与自适应列数、字幕摘要信息量与本地化、系统设置单向跳转不抑制后台暂停。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -47,11 +47,11 @@ class SettingsRound20GateTest {
         assertEquals(4, doubleTapStepColumns(availableWidthDp = 411f, fontScale = Float.NaN))
         assertEquals(4, doubleTapStepColumns(availableWidthDp = Float.NaN, fontScale = 1f))
 
-        val screen = rawSource("ui/settings/SettingsScreen.kt")
-        val speedStart = screen.indexOf("item(key = \"speed-scope-card\"")
-        val speedEnd = screen.indexOf("item(key = \"playback-switches-card\"", speedStart)
+        val playbackPage = rawSource("ui/settings/SettingsPlaybackPage.kt")
+        val speedStart = playbackPage.indexOf("item(key = \"speed-scope-card\"")
+        val speedEnd = playbackPage.indexOf("item(key = \"playback-switches-card\"", speedStart)
         assertTrue("找不到倍速生效范围卡片", speedStart >= 0 && speedEnd > speedStart)
-        val speedBlock = screen.substring(speedStart, speedEnd)
+        val speedBlock = playbackPage.substring(speedStart, speedEnd)
         assertTrue(
             "倍速生效范围必须用 BoxWithConstraints + shouldStackSpeedScopeChips 自适应等宽分段 ChoiceChip",
             speedBlock.contains("BoxWithConstraints(") &&
@@ -63,10 +63,11 @@ class SettingsRound20GateTest {
                 speedBlock.contains("Arrangement.spacedBy(AppSpacing.controlGap)") &&
                 !speedBlock.contains("FlowRow("),
         )
-        val doubleTapStart = screen.indexOf("val doubleTapTitle")
-        val doubleTapEnd = screen.indexOf("PlayerGestureSettingsSection(", doubleTapStart)
+        val gesturesPage = rawSource("ui/settings/SettingsGesturesPage.kt")
+        val doubleTapStart = gesturesPage.indexOf("val doubleTapTitle")
+        val doubleTapEnd = gesturesPage.indexOf("PlayerGestureSettingsSection(", doubleTapStart)
         assertTrue("找不到双击步长选项块", doubleTapStart >= 0 && doubleTapEnd > doubleTapStart)
-        val doubleTapBlock = screen.substring(doubleTapStart, doubleTapEnd)
+        val doubleTapBlock = gesturesPage.substring(doubleTapStart, doubleTapEnd)
         assertTrue(
             "双击步长必须用 BoxWithConstraints + doubleTapStepColumns 等宽分段并降列避免截断",
             doubleTapBlock.contains("BoxWithConstraints(") &&

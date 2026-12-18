@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsScreen.kt
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsPlaybackPage.kt
 [OUTPUT]: 导出 SettingsPlaybackSwitchCardTest（播放页自动下一集与常驻标题两个开关合卡并以分割线分隔的源码门禁，1 个用例）
 [POS]: test/ui/settings 的播放页开关分组门禁。锁定相邻同类开关合于同一个 SettingsCard item，且两项之间使用 1dp borderSubtle HorizontalDivider。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -23,11 +23,8 @@ class SettingsPlaybackSwitchCardTest {
 
     @Test
     fun playback_switches_share_one_card_with_divider() {
-        val raw = rawSource("ui/settings/SettingsScreen.kt")
-        val pageStart = raw.indexOf("SettingsPage.PLAYBACK -> {")
-        val pageEnd = raw.indexOf("SettingsPage.GESTURES -> {", pageStart)
-        assertTrue("应找到播放页区块", pageStart >= 0 && pageEnd > pageStart)
-        val block = raw.substring(pageStart, pageEnd)
+        val block = rawSource("ui/settings/SettingsPlaybackPage.kt")
+        assertTrue("应找到播放页区块", block.contains("internal fun LazyListScope.settingsPlaybackItems("))
         assertFalse(
             "自动下一集与常驻标题不得再各占一张开关卡",
             block.contains("auto-play-next-card") || block.contains("persistent-chrome-card"),
@@ -46,8 +43,8 @@ class SettingsPlaybackSwitchCardTest {
         assertTrue(
             "同卡两开关复用 SwitchRow 并保留各自回调",
             Regex("""SwitchRow\(""").findAll(cardBlock).count() == 2 &&
-                cardBlock.contains("onCheckedChange = onAutoPlayNextChange") &&
-                cardBlock.contains("onCheckedChange = onPersistentPlayerChromeChange"),
+                cardBlock.contains("onCheckedChange = actions.onAutoPlayNextChange") &&
+                cardBlock.contains("onCheckedChange = actions.onPersistentPlayerChromeChange"),
         )
     }
 }

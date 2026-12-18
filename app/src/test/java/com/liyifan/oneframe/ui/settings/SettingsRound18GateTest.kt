@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings.appIconStyleGridColumns；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsMissingMediaSection.kt、SettingsBackupSection.kt、SubtitlePositionSection.kt、SubtitleColorSection.kt、PlayerOrientationSection.kt 与 strings_settings 中英资源
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings.appIconStyleGridColumns；读取 ui/settings 下 SettingsScreen.kt 与各 Settings*Page.kt、SettingsComponents.kt、SettingsMissingMediaSection.kt、SettingsBackupSection.kt、SubtitlePositionSection.kt、SubtitleColorSection.kt、PlayerOrientationSection.kt 与 strings_settings 中英资源
 [OUTPUT]: 导出 SettingsRound18GateTest（概览行与二级页入口行统一 SettingsEntryRow、应用图标样式大字号单列纯规则与源码门禁、选项组标题到芯片间距统一 sectionHeaderGap、手势副标题去内部术语、返回迁移 PredictiveBackHandler 保留优先级、失效媒体与备份选择器外部启动守卫，共 6 个用例）
 [POS]: test/ui/settings 的第十八轮验收回归门禁。锁定设置搜索关键词、入口行统一、大字号图标卡降单列、结果数播报、选项组间距、文案、预测性返回与外部 Activity 守卫的结构约束。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -57,11 +57,12 @@ class SettingsRound18GateTest {
             4,
             Regex("""SettingsEntryRow\(""").findAll(components).count(),
         )
-        val screen = rawSource("ui/settings/SettingsScreen.kt")
-        val overviewStart = screen.indexOf("SettingsPage.OVERVIEW -> {")
-        val overviewEnd = screen.indexOf("SettingsPage.APPEARANCE -> {", overviewStart)
-        assertTrue("找不到概览页区块", overviewStart >= 0 && overviewEnd > overviewStart)
-        val overviewBlock = screen.substring(overviewStart, overviewEnd)
+        val screen = rawSource("ui/settings/SettingsOverviewPage.kt")
+        val overviewBlock = screen
+        assertTrue(
+            "找不到概览页区块",
+            overviewBlock.contains("internal fun LazyListScope.settingsOverviewItems("),
+        )
         assertTrue(
             "概览页复用唯一 SettingsEntryRow 并引用 menuRow token，不得保留第二套概览行实现",
             Regex("""SettingsEntryRow\(""").findAll(overviewBlock).count() == 1 &&
@@ -109,7 +110,21 @@ class SettingsRound18GateTest {
 
     @Test
     fun option_group_headers_share_section_header_gap_across_settings_pages() {
-        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        val pageFiles = listOf(
+            "ui/settings/SettingsScreen.kt",
+            "ui/settings/SettingsOverviewPage.kt",
+            "ui/settings/SettingsAppearancePage.kt",
+            "ui/settings/SettingsPlaybackPage.kt",
+            "ui/settings/SettingsGesturesPage.kt",
+            "ui/settings/SettingsSubtitlesPage.kt",
+            "ui/settings/SettingsScreenPage.kt",
+            "ui/settings/SettingsLibraryPage.kt",
+            "ui/settings/SettingsAdvancedPage.kt",
+            "ui/settings/SettingsUpdatesPage.kt",
+            "ui/settings/SettingsAboutPage.kt",
+            "ui/settings/SettingsHelpPage.kt",
+        )
+        val screen = pageFiles.joinToString("\n") { rawSource(it) }
         assertFalse(
             "设置页选项组标题到 ChoiceChip 不得再混用 8dp 间距",
             screen.contains("Spacer(Modifier.height(Spacing.s8))"),

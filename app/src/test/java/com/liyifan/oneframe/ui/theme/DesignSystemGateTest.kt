@@ -171,7 +171,11 @@ class DesignSystemGateTest {
             violations.isEmpty(),
         )
         val settingsScreen = kotlinSources().first { relativePath(it) == "ui/settings/SettingsScreen.kt" }
-        val settingsSource = KotlinSourceScanner.stripComments(settingsScreen.readText(Charsets.UTF_8))
+        val settingsOverviewPage = kotlinSources()
+            .first { relativePath(it) == "ui/settings/SettingsOverviewPage.kt" }
+        val settingsSource = KotlinSourceScanner.stripComments(
+            settingsScreen.readText(Charsets.UTF_8) + "\n" + settingsOverviewPage.readText(Charsets.UTF_8),
+        )
         assertTrue(
             "设置页一级菜单必须引用 AppSettingsLayout 与 AppLayout token",
             settingsSource.contains("AppSettingsLayout.menuRowMinHeight") &&

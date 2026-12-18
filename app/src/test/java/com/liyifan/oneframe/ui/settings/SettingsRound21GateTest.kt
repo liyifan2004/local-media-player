@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing（KotlinSourceScanner、FakeImportedFolderDao、FakeMediaItemDao）、data（ImportedFolderDao、ImportedFolderEntity、MediaRepository）、kotlinx.coroutines（runBlocking、Dispatchers、flow.first/onStart）与 strings_settings 中英资源；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsLibraryStatsSection.kt、SubtitlePreviewSection.kt、SettingsThemeSection.kt、data/MediaRepository.kt 与 docs/design-system.md
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing（KotlinSourceScanner、FakeImportedFolderDao、FakeMediaItemDao）、data（ImportedFolderDao、ImportedFolderEntity、MediaRepository）、kotlinx.coroutines（runBlocking、Dispatchers、flow.first/onStart）与 strings_settings 中英资源；读取 ui/settings 下 SettingsScreen.kt、SettingsOverviewPage.kt、SettingsAboutPage.kt、SettingsComponents.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsLibraryStatsSection.kt、SubtitlePreviewSection.kt、SettingsThemeSection.kt、data/MediaRepository.kt 与 docs/design-system.md
 [OUTPUT]: 导出 SettingsRound21GateTest（备份导出/导入进行中按钮文案/加载/stateDescription/liveRegion 与中英资源、概览首块顶留白收敛 8dp、字幕预览标题 titleMedium 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats 经 flowOn(Dispatchers.Default) 后台聚合源码与运行线程断言、设计规范与实现同构门禁，共 6 个用例）
 [POS]: test/ui/settings 的第二十一轮验收回归门禁。锁定设置备份进行中反馈、顶部留白一致性、标题层级、统计文案资源化、媒体库统计后台调度与设计规范同构，防止本轮验收问题复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -94,12 +94,13 @@ class SettingsRound21GateTest {
                 backupBlock.contains("exportBusy || importBusy"),
         )
         val screen = rawSource("ui/settings/SettingsScreen.kt")
+        val aboutPage = rawSource("ui/settings/SettingsAboutPage.kt")
         assertTrue(
             "设置页必须把设置与媒体库备份进行中操作类型透传至 BackupSection",
-            screen.contains("exportBusy = settingsBackupOperation == SettingsBackupOperation.EXPORT") &&
-                screen.contains("importBusy = settingsBackupOperation == SettingsBackupOperation.IMPORT") &&
-                screen.contains("exportBusy = libraryBackupOperation == SettingsBackupOperation.EXPORT") &&
-                screen.contains("importBusy = libraryBackupOperation == SettingsBackupOperation.IMPORT") &&
+            aboutPage.contains("exportBusy = state.settingsBackupOperation == SettingsBackupOperation.EXPORT") &&
+                aboutPage.contains("importBusy = state.settingsBackupOperation == SettingsBackupOperation.IMPORT") &&
+                aboutPage.contains("exportBusy = state.libraryBackupOperation == SettingsBackupOperation.EXPORT") &&
+                aboutPage.contains("importBusy = state.libraryBackupOperation == SettingsBackupOperation.IMPORT") &&
                 screen.contains("settingsBackupOperation = backupControls.settingsOperation") &&
                 screen.contains("libraryBackupOperation = backupControls.libraryOperation"),
         )
@@ -118,10 +119,11 @@ class SettingsRound21GateTest {
     @Test
     fun overview_first_block_uses_single_top_bar_divider_gap_without_extra_search_padding() {
         val screen = rawSource("ui/settings/SettingsScreen.kt")
-        val searchStart = screen.indexOf("SettingsOverviewSearchField(")
-        val searchEnd = screen.indexOf("val categories = overviewCategoryItems", searchStart)
+        val overviewPage = rawSource("ui/settings/SettingsOverviewPage.kt")
+        val searchStart = overviewPage.indexOf("SettingsOverviewSearchField(")
+        val searchEnd = overviewPage.indexOf("val categories = overview.categories", searchStart)
         assertTrue("找不到概览搜索框调用块", searchStart >= 0 && searchEnd > searchStart)
-        val searchBlock = screen.substring(searchStart, searchEnd)
+        val searchBlock = overviewPage.substring(searchStart, searchEnd)
         assertTrue(
             "概览搜索框不再叠加 sectionGap 上间距，首块留白统一取 LazyColumn contentPadding 顶部",
             searchBlock.contains("modifier = Modifier.fillMaxWidth(),") &&
@@ -134,8 +136,8 @@ class SettingsRound21GateTest {
             "设置 LazyColumn 顶部留白统一取 AppLayout.topBarDividerGap（8dp）与二级页一致",
             screen.substring(listStart, listEnd).contains("top = AppLayout.topBarDividerGap"),
         )
-        val groupStart = screen.indexOf("key = \"overview-group-")
-        val groupBlock = screen.substring(groupStart, screen.indexOf("SettingsPage.APPEARANCE -> {", groupStart))
+        val groupStart = overviewPage.indexOf("key = \"overview-group-")
+        val groupBlock = overviewPage.substring(groupStart)
         assertTrue(
             "概览三组仍以 AppSpacing.sectionGap 上间距分层",
             groupBlock.contains("padding(top = AppSpacing.sectionGap)"),

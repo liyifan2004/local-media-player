@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.settings（AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId、appearanceModeForPreviewCard）与 domain.AppThemeId
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.settings（AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId、appearanceModeForPreviewCard）与 domain.AppThemeId；读取 SettingsThemeSection.kt 与 SettingsAppearancePage.kt
 [OUTPUT]: 导出 AppearanceModePolicyTest（跟随系统与固定浅深模式映射、浅色/深色目标主题为 Zinc Light/Dark、Zinc 预览卡到浅深模式的映射、外观页三段等宽选择为唯一选中来源且主题卡位于统一 SettingsCard/SettingLabel 层级与资源源码门禁，4 个用例）
 [POS]: test/ui/settings 的外观明暗模式纯 JVM 测试与源码门禁。锁定跟随系统/浅色/深色三段选择与 followSystemTheme/themeId 的映射及旧存储主题兼容，并锁定 Zinc 双卡仅作预览快捷入口不重复承载选中态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -90,11 +90,12 @@ class AppearanceModePolicyTest {
                 themeSection.contains("R.string.appearance_mode_light") &&
                 themeSection.contains("R.string.appearance_mode_dark"),
         )
-        val screen = source("ui/settings/SettingsScreen.kt")
-        val appearanceStart = screen.indexOf("SettingsPage.APPEARANCE -> {")
-        val appearanceEnd = screen.indexOf("SettingsPage.PLAYBACK -> {", appearanceStart)
-        assertTrue("找不到外观页区块", appearanceStart >= 0 && appearanceEnd > appearanceStart)
-        val appearanceBlock = screen.substring(appearanceStart, appearanceEnd)
+        val screen = source("ui/settings/SettingsAppearancePage.kt")
+        val appearanceBlock = screen
+        assertTrue(
+            "找不到外观页区块",
+            appearanceBlock.contains("internal fun LazyListScope.settingsAppearanceItems("),
+        )
         assertTrue(
             "外观页顶部先渲染主题模式卡再渲染主题网格",
             appearanceBlock.contains("item(key = \"appearance-mode-card\"") &&

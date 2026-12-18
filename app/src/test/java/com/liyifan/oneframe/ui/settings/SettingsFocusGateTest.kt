@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsScreen.kt、SettingsComponents.kt、ui/about/AboutScreen.kt 及页面源码
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsScreen.kt、SettingsScreenModels.kt、SettingsAppearancePage.kt、SettingsComponents.kt、ui/about/AboutScreen.kt 及页面源码
 [OUTPUT]: 导出 SettingsFocusGateTest（设置二级页经共享 requestFocusVerified 实际焦点状态判定、更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点/无焦点补焦并保持可聚焦状态行、应用图标 IO 切换与加载态、页面禁止 requestFocus isSuccess 判断、七个页面禁止裸 runCatching requestFocus()/moveFocus() 并统一走共享 requestFocusVerified、关于页 Canvas 几何品牌标记与隐私分组层级（组标题 heading 语义）源码门禁、设置页根焦点非快照持有器不触发整页重组，6 个用例）
 [POS]: test/ui/settings 的焦点与平台线程门禁。锁定焦点成功判定改用 onFocusChanged/FocusState，设置页更新禁用态有聚焦入口，关于页初始焦点与 LifecycleResume 补焦恒指向首屏可见的更新卡，应用图标切换不在主线程做 PackageManager IPC。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -28,10 +28,12 @@ class SettingsFocusGateTest {
     @Test
     fun settings_subpages_use_real_focus_state_and_retry_update_card_recovery() {
         val screen = codeOf("ui/settings/SettingsScreen.kt")
+        val focusTargets = codeOf("ui/settings/SettingsScreenModels.kt")
         assertTrue(
             "二级页焦点目标必须经 onFocusChanged 记录实际焦点状态",
             screen.contains("mutableStateMapOf<SettingsPage, Boolean>()") &&
-                screen.contains("onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }"),
+                focusTargets.contains("onFocusChanged { focus.subPageFocusStates[page] = it.hasFocus }") &&
+                focusTargets.contains("initialFocusGroup(focus.subPageFocusRequester)"),
         )
         assertTrue(
             "子页焦点经共享 requestFocusVerified 以实际焦点状态判断并保留 lastFocusedSubPage",
@@ -206,7 +208,7 @@ class SettingsFocusGateTest {
         )
         assertTrue(
             "设置页必须把加载态传给应用图标样式区",
-            screen.contains("applying = appIconApplying"),
+            codeOf("ui/settings/SettingsAppearancePage.kt").contains("applying = state.appIconApplying"),
         )
         val components = codeOf("ui/settings/SettingsComponents.kt")
         assertTrue(

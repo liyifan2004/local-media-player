@@ -113,6 +113,17 @@ class SettingsRound12GateTest {
     fun option_content_descriptions_use_localized_template_without_hardcoded_colon() {
         listOf(
             "ui/settings/SettingsScreen.kt",
+            "ui/settings/SettingsOverviewPage.kt",
+            "ui/settings/SettingsAppearancePage.kt",
+            "ui/settings/SettingsPlaybackPage.kt",
+            "ui/settings/SettingsGesturesPage.kt",
+            "ui/settings/SettingsSubtitlesPage.kt",
+            "ui/settings/SettingsScreenPage.kt",
+            "ui/settings/SettingsLibraryPage.kt",
+            "ui/settings/SettingsAdvancedPage.kt",
+            "ui/settings/SettingsUpdatesPage.kt",
+            "ui/settings/SettingsAboutPage.kt",
+            "ui/settings/SettingsHelpPage.kt",
             "ui/settings/SettingsComponents.kt",
             "ui/settings/SettingsThemeSection.kt",
             "ui/settings/SubtitleColorSection.kt",
@@ -121,11 +132,15 @@ class SettingsRound12GateTest {
             val stripped = KotlinSourceScanner.stripComments(rawSource(path))
             assertFalse("$path 不得在读屏描述中硬拼中文全角冒号", stripped.contains("："))
         }
-        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        val optionsSource = listOf(
+            "ui/settings/SettingsScreen.kt",
+            "ui/settings/SettingsPlaybackPage.kt",
+            "ui/settings/SettingsSubtitlesPage.kt",
+        ).joinToString("\n") { rawSource(it) }
         assertTrue(
             "语速/字幕大小/字幕背景选项描述均经资源模板拼装",
             Regex("""R\.string\.settings_option_content_description_format""")
-                .findAll(screen).count() >= 3,
+                .findAll(optionsSource).count() >= 3,
         )
         val components = rawSource("ui/settings/SettingsComponents.kt")
         assertTrue(

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt 与各 Settings*Page.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
 [OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染并复用 SettingsEntryRow、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行/三字段恒两行、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true)、按 page 经 SaveableStateProvider 保留 LazyListState，9 个用例）
 [POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览三组分组标题与单行摘要、窄屏/大字号排版。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -83,7 +83,23 @@ class SettingsRound14GateTest {
 
     @Test
     fun settings_lazy_column_items_all_declare_content_type() {
-        val code = KotlinSourceScanner.stripComments(rawSource("ui/settings/SettingsScreen.kt"))
+        val screenFiles = listOf(
+            "ui/settings/SettingsScreen.kt",
+            "ui/settings/SettingsOverviewPage.kt",
+            "ui/settings/SettingsAppearancePage.kt",
+            "ui/settings/SettingsPlaybackPage.kt",
+            "ui/settings/SettingsGesturesPage.kt",
+            "ui/settings/SettingsSubtitlesPage.kt",
+            "ui/settings/SettingsScreenPage.kt",
+            "ui/settings/SettingsLibraryPage.kt",
+            "ui/settings/SettingsAdvancedPage.kt",
+            "ui/settings/SettingsUpdatesPage.kt",
+            "ui/settings/SettingsAboutPage.kt",
+            "ui/settings/SettingsHelpPage.kt",
+        )
+        val code = screenFiles.joinToString("\n") {
+            KotlinSourceScanner.stripComments(rawSource(it))
+        }
         val itemCalls = Regex("""\bitem\s*\(\s*key\s*=""").findAll(code).count()
         val typedCalls = Regex("\\bitem\\s*\\([^)]*contentType\\s*=\\s*\"[^\"]+\"").findAll(code).count()
         assertTrue("设置页应包含 Lazy 列表 item 声明", itemCalls >= 23)
@@ -92,14 +108,16 @@ class SettingsRound14GateTest {
 
     @Test
     fun settings_overview_groups_render_single_cards_with_group_titles_and_dividers() {
-        val raw = rawSource("ui/settings/SettingsScreen.kt")
-        val start = raw.indexOf("SettingsPage.OVERVIEW -> {")
-        val end = raw.indexOf("SettingsPage.APPEARANCE -> {", start)
-        assertTrue("找不到概览页区块", start >= 0 && end > start)
-        val block = raw.substring(start, end)
+        val block = rawSource("ui/settings/SettingsOverviewPage.kt")
+        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "找不到概览页区块",
+            block.contains("internal fun LazyListScope.settingsOverviewItems("),
+        )
         assertTrue(
             "概览必须经 settingsOverviewGroups 按任务频率分组渲染",
-            block.contains("settingsOverviewGroups(includeUpdates = updateManager != null)"),
+            block.contains("settingsOverviewGroups(includeUpdates = overview.includeUpdates)") &&
+                screen.contains("includeUpdates = updateManager != null"),
         )
         assertTrue(
             "每组概览必须声明带 contentType 的 overview-group-{group} Lazy item",
@@ -137,17 +155,14 @@ class SettingsRound14GateTest {
         assertEquals(2, settingsSummaryMaxLines(2f))
         assertEquals(2, settingsSummaryMaxLines(1f, fieldCount = 3))
         assertEquals(2, settingsSummaryMaxLines(1.29f, fieldCount = 3))
-        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        val overview = rawSource("ui/settings/SettingsOverviewPage.kt")
         assertTrue(
             "概览页必须复用 SettingsEntryRow 作为唯一入口行实现",
-            screen.contains("SettingsEntryRow(") && !screen.contains("SettingsCategoryRow("),
+            overview.contains("SettingsEntryRow(") && !overview.contains("SettingsCategoryRow("),
         )
-        val overviewStart = screen.indexOf("SettingsPage.OVERVIEW -> {")
-        val overviewEnd = screen.indexOf("SettingsPage.APPEARANCE -> {", overviewStart)
-        assertTrue("找不到概览页区块", overviewStart >= 0 && overviewEnd > overviewStart)
         assertTrue(
             "概览分区入口通过 SettingsEntryRow 渲染并透传 56dp 最小高度与横向内边距 token",
-            screen.substring(overviewStart, overviewEnd).contains("SettingsEntryRow("),
+            overview.contains("SettingsEntryRow("),
         )
         val components = rawSource("ui/settings/SettingsComponents.kt")
         val entryStart = components.indexOf("internal fun SettingsEntryRow(")
@@ -164,7 +179,7 @@ class SettingsRound14GateTest {
 
     @Test
     fun advanced_settings_flatten_long_press_and_separate_sections_with_hairline() {
-        val raw = rawSource("ui/settings/SettingsScreen.kt")
+        val raw = rawSource("ui/settings/SettingsAdvancedPage.kt")
         val languageStart = raw.indexOf("item(key = \"language-card\"")
         val advancedStart = raw.indexOf("item(key = \"advanced-playback-card\"", languageStart)
         val advancedEnd = raw.indexOf("item(key = \"advanced-privacy-card\"", advancedStart)
@@ -188,9 +203,9 @@ class SettingsRound14GateTest {
 
     @Test
     fun notification_permission_row_wraps_with_flow_row_instead_of_squeezing_status() {
-        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        val screen = rawSource("ui/settings/SettingsScreenPage.kt")
         val start = screen.indexOf("item(key = \"notification-permission-card\"")
-        val end = screen.indexOf("SettingsPage.LIBRARY ->", start)
+        val end = screen.length
         assertTrue("找不到通知权限卡片", start >= 0 && end > start)
         val block = screen.substring(start, end)
         assertTrue("通知权限卡片必须使用 FlowRow 让状态与按钮自动换行", block.contains("FlowRow("))
