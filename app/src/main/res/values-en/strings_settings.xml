@@ -100,10 +100,12 @@
     <string name="settings_long_press_speed_subtitle_format">Hold the video to play at %1$s; release to resume normal speed</string>
 
     <string name="settings_app_language_title">App language</string>
-    <string name="settings_app_language_subtitle">App interface only; Follow system uses Android per-app language; a manual choice overrides the system setting</string>
+    <string name="settings_app_language_subtitle">Changes this app\'s UI language only. Follow system uses Android\'s per-app language; other languages show English.</string>
     <string name="settings_app_language_system">Follow system</string>
     <string name="settings_app_language_chinese">简体中文</string>
     <string name="settings_app_language_english">English</string>
+    <string name="settings_language_group_interface">Interface language</string>
+    <string name="settings_language_group_media">Media track language</string>
     <string name="settings_preferred_audio_title">Preferred audio language</string>
     <string name="settings_preferred_audio_subtitle">Prefer audio in this language; Follow Default uses the media\'s own tags</string>
     <string name="settings_preferred_subtitle_title">Preferred subtitle language</string>
@@ -196,8 +198,8 @@
     <string name="settings_stats_video_audio_label">Video / audio</string>
     <string name="settings_stats_video_audio_value_format">%1$d / %2$d</string>
     <plurals name="settings_stats_folders_count_format">
-        <item quantity="one">%1$d folder</item>
-        <item quantity="other">%1$d folders</item>
+        <item quantity="one">%1$d</item>
+        <item quantity="other">%1$d</item>
     </plurals>
     <string name="settings_stats_imported_folders_label">Imported folders</string>
     <string name="settings_stats_empty_no_folders">Your library is empty; no folders have been imported</string>
@@ -373,7 +375,7 @@
         <item quantity="other">%1$d tags, %2$d hidden</item>
     </plurals>
     <string name="settings_library_summary_unavailable">Tags, hidden media, stats &amp; cache</string>
-    <string name="settings_summary_advanced_format">Incognito %1$s, Offline %2$s</string>
+    <string name="settings_summary_advanced_format">UI language %1$s, Incognito %2$s, Offline %3$s</string>
     <string name="settings_summary_updates_online">Auto and manual updates</string>
     <string name="settings_summary_updates_offline">Offline mode is on</string>
     <string name="settings_summary_about_format">Version v%1$s, Backup &amp; data</string>

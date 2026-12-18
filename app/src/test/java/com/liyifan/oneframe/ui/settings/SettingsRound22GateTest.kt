@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsLibraryStatsSection.kt、SettingsComponents.kt、SettingsResetSection.kt、SettingsCacheSection.kt、SettingsResetViewModel.kt、SettingsCacheViewModel.kt、SettingsLabelMappings.kt、SubtitlePreviewSection.kt、ui/player/PlayerScreenLayout.kt、values/values-en 的 strings_settings.xml 与 docs/design-system.md
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsLibraryStatsSection.kt、SettingsComponents.kt、SettingsResetSection.kt、SettingsCacheSection.kt、SettingsResetViewModel.kt、SettingsCacheViewModel.kt、SettingsLabelMappings.kt、SubtitlePreviewSection.kt、ui/player/PlayerScreenLayout.kt、ui/theme/Color.kt、values/values-en 的 strings_settings.xml 与 docs/design-system.md
 [OUTPUT]: 导出 SettingsRound22GateTest（统计已导入文件夹专用复数、应用图标选中卡勾选徽标、设计规范 v2.30 与实现同构、设置备份确认列出应用语言、字幕无背景/描边透明与琥珀色资源源码、恢复默认与缓存清理 ViewModel 作用域门禁，共 6 个用例）
 [POS]: test/ui/settings 的第二十二轮验收回归门禁。锁定图表/文案/字幕样式与异步操作作用域的验收修复，防止统计单位、选中态单一颜色线索、设计文档失同步、备份确认遗漏语言、字幕假透明/禁用青色与组合作用域任务丢失复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -76,10 +76,10 @@ class SettingsRound22GateTest {
         )
         val zh = pluralItems(resource("values/strings_settings.xml"), "settings_stats_folders_count_format")
         val en = pluralItems(resource("values-en/strings_settings.xml"), "settings_stats_folders_count_format")
-        assertEquals("中文单数单位必须为文件夹", "%1\$d 个文件夹", zh["one"])
-        assertEquals("中文复数单位必须为文件夹", "%1\$d 个文件夹", zh["other"])
-        assertEquals("%1\$d folder", en["one"])
-        assertEquals("%1\$d folders", en["other"])
+        assertEquals("中文单数值单位与媒体总数一致，不重复标签文件夹", "%1\$d 个", zh["one"])
+        assertEquals("中文复数值单位与媒体总数一致，不重复标签文件夹", "%1\$d 个", zh["other"])
+        assertEquals("英文单数值只保留数字避免 Imported folders / 1 folder 重复", "%1\$d", en["one"])
+        assertEquals("英文复数值只保留数字避免 Imported folders / 4 folders 重复", "%1\$d", en["other"])
     }
 
     @Test
@@ -187,6 +187,17 @@ class SettingsRound22GateTest {
             preview.contains("val captionStyle = resolved.captionStyle") &&
                 preview.contains("Color(captionStyle.backgroundColor)") &&
                 preview.contains("captionStyle.edgeType == SubtitleEdgeType.OUTLINE"),
+        )
+        val colors = rawSource("ui/theme/Color.kt")
+        assertTrue(
+            "字幕预览样张必须使用亮暖色渐变的亮画面底色以衬托黑色描边",
+            preview.contains("PreviewBackdropBrush") &&
+                preview.contains("Brush.linearGradient") &&
+                preview.contains("MediaOverlayTokens.SubtitlePreviewBackground") &&
+                preview.contains("MediaOverlayTokens.SubtitlePreviewBackdropDim") &&
+                !preview.contains("background(Color.Black)") &&
+                colors.contains("val SubtitlePreviewBackground = Color(0xFFE8DFCF)") &&
+                colors.contains("val SubtitlePreviewBackdropDim = Color(0xFF9E9788)"),
         )
         val player = rawSource("ui/player/PlayerScreenLayout.kt")
         assertTrue(

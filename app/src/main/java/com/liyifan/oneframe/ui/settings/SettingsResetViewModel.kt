@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、data.AppSettingsRepository、R.string 的 settings_reset_* 资源、同包 SettingsOperationEvent 与 util.AppLog
+[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、data.AppSettingsRepository、R.string 的 settings_reset_* 资源、同包 SettingsOperationEvent 与 util（AppLog、withAppLocale）
 [OUTPUT]: 导出 SettingsResetState（confirming、resetting、events）与 SettingsResetViewModel（requestReset、confirmReset、dismissDialog、consumeEvent、clearEvents）
-[POS]: ui/settings 的恢复默认设置状态持有者。确认弹窗与重置任务在 viewModelScope + IO 调度器执行，旋转或重置应用语言触发的 Activity 重建不取消在途任务且保留 confirming/resetting 与一次性结果事件；结果事件由页面展示 Snackbar 后按 id 消费，离开页面非配置变更时清空。
+[POS]: ui/settings 的恢复默认设置状态持有者。确认弹窗与重置任务在 viewModelScope + IO 调度器执行，旋转或重置应用语言触发的 Activity 重建不取消在途任务且保留 confirming/resetting 与一次性结果事件；结果文案经 applicationContext.withAppLocale() 按当前应用语言读取，事件由页面展示 Snackbar 后按 id 消费，离开页面非配置变更时清空。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.withAppLocale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -41,8 +42,12 @@ internal class SettingsResetViewModel(
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
     ) : this(
         resetSettings = { repository.resetToDefaults() },
-        successMessage = { context.applicationContext.getString(R.string.settings_reset_success) },
-        failureMessage = { context.applicationContext.getString(R.string.settings_reset_failure) },
+        successMessage = {
+            context.applicationContext.withAppLocale().getString(R.string.settings_reset_success)
+        },
+        failureMessage = {
+            context.applicationContext.withAppLocale().getString(R.string.settings_reset_failure)
+        },
         ioDispatcher = dispatcher,
     )
 

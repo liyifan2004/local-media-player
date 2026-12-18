@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt、data/AppLanguageStore.kt 与 values/values-en strings_settings.xml
-[OUTPUT]: 导出 AppLanguageSettingsTest（设置页应用语言选择 UI、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板、语言变更保存后刷新更新通知/播放与录屏通知渠道/桌面挂件再 Activity recreate、仓库 app_language 持久化与 AppLanguageStore 同步及 attach 轻量读取入口、中英资源文案与键集一致性源码门禁，4 个用例）
-[POS]: test/ui/settings 的应用内语言切换回归门禁。锁定高级设置中的跟随系统/简体中文/English 入口与首选音轨/字幕语言分离，切换后主动刷新非 Activity 表面并经 Activity recreate 生效且中英文案同步。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt、data/AppLanguageStore.kt 与 values/values-en strings_settings.xml（含界面语言/媒体轨道语言分组、概览高级设置摘要语言标签与英文副标题长度预算断言）
+[OUTPUT]: 导出 AppLanguageSettingsTest（设置页应用语言选择 UI 与界面/媒体轨道语言分组、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板、语言变更保存后刷新更新通知/播放与录屏通知渠道/桌面挂件/首页本地化再 Activity recreate、仓库 app_language 持久化与 AppLanguageStore 同步及 attach 轻量读取入口、中英资源文案与键集一致性及概览高级设置摘要带出应用语言源码门禁，5 个用例）
+[POS]: test/ui/settings 的应用内语言切换回归门禁。锁定高级设置中的跟随系统/简体中文/English 入口与首选音轨/字幕语言分组分离、概览摘要带出当前应用语言，切换后主动刷新非 Activity 表面与首页本地化名称并经 Activity recreate 生效且中英文案同步。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,6 +59,16 @@ class AppLanguageSettingsTest {
                 languageBlock.indexOf("AppLanguageSection(") < languageBlock.indexOf("LanguagePreferenceSection("),
         )
         assertTrue(
+            "语言卡内明确区分界面语言与媒体轨道语言分组",
+            languageBlock.indexOf("R.string.settings_language_group_interface") <
+                languageBlock.indexOf("AppLanguageSection(") &&
+                languageBlock.indexOf("R.string.settings_language_group_media") >
+                languageBlock.indexOf("AppLanguageSection(") &&
+                languageBlock.indexOf("R.string.settings_language_group_media") <
+                languageBlock.indexOf("LanguagePreferenceSection(") &&
+                languageBlock.contains("SettingsGroupHeading("),
+        )
+        assertTrue(
             "保留首选音轨/字幕语言两组且与 AppLanguageSection 以 divider 分层",
             Regex("""AppLanguageSection\([\s\S]*?HorizontalDivider\(color = appColors\.borderSubtle\)[\s\S]*?LanguagePreferenceSection\(""")
                 .containsMatchIn(languageBlock),
@@ -77,12 +87,15 @@ class AppLanguageSettingsTest {
             screenCode.indexOf("val configuration = LocalConfiguration.current", languageEffectStart),
         )
         assertTrue(
-            "重建前必须刷新更新通知本地化、播放/录屏通知渠道与桌面挂件",
+            "重建前必须刷新更新通知本地化、播放/录屏通知渠道、桌面挂件与首页本地化缓存",
             languageEffect.contains("updateManager?.refreshLocalization()") &&
                 languageEffect.contains("ensurePlaybackNotificationChannel(appContext)") &&
                 languageEffect.contains("ensureRecordingNotificationChannel(appContext)") &&
                 languageEffect.contains("ContinueWatchingWidgetProvider.updateAll(appContext)") &&
-                languageEffect.indexOf("refreshLocalization()") < languageEffect.indexOf("activity?.recreate()"),
+                languageEffect.contains("HomeViewModel.notifyAppLanguageChanged()") &&
+                languageEffect.indexOf("refreshLocalization()") < languageEffect.indexOf("activity?.recreate()") &&
+                languageEffect.indexOf("HomeViewModel.notifyAppLanguageChanged()") <
+                languageEffect.indexOf("activity?.recreate()"),
         )
         assertTrue(
             "重建后设置页当前二级页由 rememberSaveable 保留",
@@ -193,12 +206,58 @@ class AppLanguageSettingsTest {
         assertEquals("English", stringValue(enXml, "settings_app_language_english"))
         val zhSubtitle = stringValue(zhXml, "settings_app_language_subtitle")
         val enSubtitle = stringValue(enXml, "settings_app_language_subtitle")
-        assertTrue("中文副标题说明系统每应用语言与覆盖优先级", zhSubtitle.contains("每应用语言") && zhSubtitle.contains("覆盖系统设置"))
-        assertTrue("英文副标题说明 per-app language 与覆盖优先级", enSubtitle.contains("per-app language") && enSubtitle.contains("overrides the system setting"))
+        assertEquals(
+            "只改变本应用的界面语言；跟随系统时，非中文或英文系统语言显示为英文",
+            zhSubtitle,
+        )
+        assertEquals(
+            "Changes this app\\'s UI language only. Follow system uses Android\\'s per-app language; other languages show English.",
+            enSubtitle,
+        )
+        assertTrue("中文副标题说明只改变界面语言与跟随系统英文回退", zhSubtitle.contains("只改变本应用的界面语言") && zhSubtitle.contains("非中文或英文系统语言显示为英文"))
+        assertTrue("英文副标题说明 UI only、per-app language 与英文回退", enSubtitle.contains("UI language only") && enSubtitle.contains("per-app language") && enSubtitle.contains("other languages show English"))
+        assertTrue("英文副标题控制在 120 字符预算内", enSubtitle.replace("\\'", "'").length <= 120)
         assertFalse("应用语言副标题与音轨首选语言文案分离", zhSubtitle.contains("音轨"))
+        listOf(
+            "settings_language_group_interface",
+            "settings_language_group_media",
+        ).forEach { key ->
+            assertTrue("中文缺少 $key", stringValue(zhXml, key).isNotEmpty())
+            assertTrue("英文缺少 $key", stringValue(enXml, key).isNotEmpty())
+        }
+        assertEquals("界面语言", stringValue(zhXml, "settings_language_group_interface"))
+        assertEquals("Interface language", stringValue(enXml, "settings_language_group_interface"))
+        assertEquals("媒体轨道语言", stringValue(zhXml, "settings_language_group_media"))
+        assertEquals("Media track language", stringValue(enXml, "settings_language_group_media"))
         val zhKeywords = stringValue(zhXml, "settings_search_keywords_advanced")
         val enKeywords = stringValue(enXml, "settings_search_keywords_advanced")
         assertTrue("中文高级设置搜索关键词覆盖应用语言", "应用语言" in zhKeywords)
         assertTrue("英文高级设置搜索关键词覆盖 app language", "app language" in enKeywords)
+    }
+
+    @Test
+    fun overview_advanced_summary_shows_current_app_language_in_both_locales() {
+        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        val summaryStart = screen.indexOf("val advancedSummary = stringResource(")
+        val summaryEnd = screen.indexOf("val updatesSummary =", summaryStart)
+        assertTrue("找不到高级设置概览摘要", summaryStart >= 0 && summaryEnd > summaryStart)
+        val summaryBlock = screen.substring(summaryStart, summaryEnd)
+        assertTrue(
+            "概览高级设置摘要必须带出当前应用语言标签与无痕/离线状态",
+            summaryBlock.contains("R.string.settings_summary_advanced_format") &&
+                summaryBlock.contains("stringResource(appLanguageLabelRes(settings.appLanguage))") &&
+                summaryBlock.contains("settings.incognitoPlayback") &&
+                summaryBlock.contains("settings.offlineMode"),
+        )
+        val zhXml = resource("values/strings_settings.xml")
+        val enXml = resource("values-en/strings_settings.xml")
+        assertEquals(
+            "界面语言 %1\$s，无痕 %2\$s，仅离线 %3\$s",
+            stringValue(zhXml, "settings_summary_advanced_format"),
+        )
+        assertEquals(
+            "UI language %1\$s, Incognito %2\$s, Offline %3\$s",
+            stringValue(enXml, "settings_summary_advanced_format"),
+        )
     }
 }

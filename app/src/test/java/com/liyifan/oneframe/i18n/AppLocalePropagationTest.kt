@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 util/AppLocaleContext.kt、宿主/服务/挂件/磁贴/通知/ViewModel/M3U 源码
-[OUTPUT]: 导出 AppLocalePropagationTest（统一 AppLocale 助手实现门禁、Application/MainActivity/PlaybackService/ScreenRecordingService/PlaybackTileService attachBaseContext 接线门禁、Widget/Tile/UpdateNotification/ScreenRecordingNotifications/RecordingLibraryImporter/M3U/Home/Import/SettingsBackup/SettingsMissingMedia/PlayerCapture 使用当前应用语言上下文门禁，3 个用例）
-[POS]: test/i18n 的多上下文语言传播回归门禁。锁定 Activity 外路径与重建后 ViewModel 不直接使用进程启动语言 resources，语言切换主动刷新渠道/通知/挂件。
+[OUTPUT]: 导出 AppLocalePropagationTest（统一 AppLocale 助手实现门禁、Application/MainActivity/PlaybackService/ScreenRecordingService/PlaybackTileService attachBaseContext 接线门禁、Widget/Tile/UpdateNotification/ScreenRecordingNotifications/RecordingLibraryImporter/M3U/Home/Import/SettingsBackup/SettingsMissingMedia/SettingsCache/SettingsReset/PlayerScreenEffects/PlayerCapture 使用当前应用语言上下文门禁，3 个用例）
+[POS]: test/i18n 的多上下文语言传播回归门禁。锁定 Activity 外路径与重建后 ViewModel/播放器轨道选项不直接使用进程启动语言 resources，首页本地化名称按当前语言实时读取并随语言切换刷新，语言切换主动刷新渠道/通知/挂件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -140,10 +140,51 @@ class AppLocalePropagationTest {
     fun viewmodels_and_background_capture_use_localized_application_context() {
         val home = codeOf("ui/home/HomeViewModel.kt")
         assertTrue(
-            "HomeViewModel 工厂应经 withAppLocale 读取根目录与未命名文件夹名",
-            home.contains("val localizedApplication = application?.withAppLocale()") &&
-                home.contains("localizedApplication?.getString(") &&
+            "HomeViewModel 必须按当前应用语言实时读取根目录与未命名文件夹名并随语言切换刷新",
+            home.contains("application?.withAppLocale()?.getString(") &&
+                home.contains("R.string.home_internal_storage") &&
+                home.contains("R.string.settings_stats_unnamed_folder") &&
+                home.contains("private val rootFolderName: String get() = rootFolderNameProvider()") &&
+                home.contains("private val unnamedFolderName: String get() = unnamedFolderNameProvider()") &&
+                home.contains("internal fun notifyAppLanguageChanged()") &&
+                home.contains("registerComponentCallbacks") &&
+                home.contains("unregisterComponentCallbacks") &&
+                !home.contains("private val rootFolderName: String =") &&
+                !home.contains("private val unnamedFolderName: String =") &&
                 !home.contains("application?.getString("),
+        )
+        val settingsScreen = codeOf("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "设置页切换应用语言时在 Activity 重建前通知首页刷新本地化名称",
+            settingsScreen.contains("HomeViewModel.notifyAppLanguageChanged()") &&
+                settingsScreen.indexOf("HomeViewModel.notifyAppLanguageChanged()") <
+                settingsScreen.indexOf("activity?.recreate()"),
+        )
+        val cacheViewModel = codeOf("ui/settings/SettingsCacheViewModel.kt")
+        assertTrue(
+            "SettingsCacheViewModel 清除结果文案必须经 withAppLocale 读取当前应用语言",
+            cacheViewModel.contains("cacheClearMessage(context.applicationContext.withAppLocale(), outcome)") &&
+                !cacheViewModel.contains("cacheClearMessage(context.applicationContext, outcome)"),
+        )
+        val resetViewModel = codeOf("ui/settings/SettingsResetViewModel.kt")
+        assertTrue(
+            "SettingsResetViewModel 结果文案必须经 withAppLocale 读取当前应用语言",
+            resetViewModel.contains(
+                "context.applicationContext.withAppLocale().getString(R.string.settings_reset_success)",
+            ) &&
+                resetViewModel.contains(
+                    "context.applicationContext.withAppLocale().getString(R.string.settings_reset_failure)",
+                ) &&
+                !resetViewModel.contains("applicationContext.getString(R.string.settings_reset_"),
+        )
+        val playerEffects = codeOf("ui/player/PlayerScreenEffects.kt")
+        assertTrue(
+            "rememberPlayerTrackUiState 轨道选项必须基于 LocalContext.current 经 withAppLocale 构建",
+            playerEffects.contains("val context = LocalContext.current") &&
+                playerEffects.contains("val localizedContext = context.withAppLocale()") &&
+                playerEffects.contains("buildLocalizedAudioChoices(localizedContext, audioDescriptors)") &&
+                playerEffects.contains("buildLocalizedSubtitleChoices(") &&
+                !playerEffects.contains("LocalContext.current.applicationContext"),
         )
         val import = codeOf("ui/importflow/ImportViewModel.kt")
         assertTrue(

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context、data（ThumbnailStore、ThumbnailCacheUsage）、ui.player.SeekPreviewDiskCache、java.io.File、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、Job、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、R.string/plurals 的 settings_cache_* 资源、同包 SettingsOperationEvent 与 util.AppLog
+[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context、data（ThumbnailStore、ThumbnailCacheUsage）、ui.player.SeekPreviewDiskCache、java.io.File、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、Job、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、R.string/plurals 的 settings_cache_* 资源、同包 SettingsOperationEvent 与 util（AppLog、withAppLocale）
 [OUTPUT]: 导出 ThumbnailCacheUiState、CacheClearOutcome、cacheClearMessage 纯规则、SettingsCacheState（cache、events）与 SettingsCacheViewModel（refresh、retry、clearCache、consumeEvent、clearEvents）
-[POS]: ui/settings 的缩略图与进度预览缓存状态持有者。占用读取、清除与清除后重读在 viewModelScope + IO 调度器执行，旋转不取消在途任务并保留 loading/clearing/readFailed/usage 与一次性结果事件；清除结果经 Snackbar 事件队列交付页面并在展示后按 id 消费，离开页面非配置变更时清空；合并两处缓存占用的读取与清除逻辑保持与 ThumbnailStore/SeekPreviewDiskCache 协作。
+[POS]: ui/settings 的缩略图与进度预览缓存状态持有者。占用读取、清除与清除后重读在 viewModelScope + IO 调度器执行，旋转不取消在途任务并保留 loading/clearing/readFailed/usage 与一次性结果事件；清除结果经 Snackbar 事件队列交付页面并在展示后按 id 消费，离开页面非配置变更时清空；清除结果文案经 applicationContext.withAppLocale() 按当前应用语言读取，合并两处缓存占用的读取与清除逻辑保持与 ThumbnailStore/SeekPreviewDiskCache 协作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import com.liyifan.oneframe.data.ThumbnailCacheUsage
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.ui.player.SeekPreviewDiskCache
 import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.withAppLocale
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -127,7 +128,7 @@ internal class SettingsCacheViewModel(
             clearCombinedCaches(thumbnailStore, appContext.cacheDir)
         },
         messageForOutcome = { outcome ->
-            cacheClearMessage(context.applicationContext, outcome)
+            cacheClearMessage(context.applicationContext.withAppLocale(), outcome)
         },
         ioDispatcher = dispatcher,
     )

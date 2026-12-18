@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt、ImportComponents.kt、ImportViewModel.kt 源码
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回经 PredictiveBackHandler 优先关闭搜索的 importBackAction 纯规则 1 个用例、权限快照编解码与 rememberSaveable 恢复 2 个用例，以及权限脚手架 safeDrawing、空态唯一救援动作统一 AppPrimaryButton 且多动作并存才用 AppSecondaryButton、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项、扫描进度阶段与已读取数量展示及回调接线、受限横幅 FlowRow 布局、当前文件夹卡动效与形状焦点环、底部栏计数等宽数字、文件夹行选中背景缓动、导入跳过单复数文案、瞬时异常中性状态提示与选择变更静默清除导入失败、文件夹主点击行共享焦点环源码门禁 20 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定权限快照编码可经 rememberSaveable 跨旋转/进程重建还原、PermissionContent 消费 safeDrawing 与可滚动、空态唯一救援动作统一 AppPrimaryButton 且存在主次多动作才用 AppSecondaryButton 并保持全宽等宽或单按钮紧凑、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项、扫描态展示视频/音频阶段与已读取数量且 ViewModel 在 IO 扫描回调中按代际写入进度并在完成/失败/取消清空，以及受限横幅按钮下移换行、当前文件夹卡与文件夹行 Emphasized 动画、焦点环对齐形状、计数等宽数字、导入跳过文案单复数区分、扫描/导入失败与权限永久拒绝中性状态提示（无 error 红色）且选择变化静默清除旧导入失败错误、文件夹行主进入区经共享 MutableInteractionSource 与 appFocusRing 绘制焦点环。
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回经 PredictiveBackHandler 优先关闭搜索的 importBackAction 纯规则 1 个用例、权限快照编解码与 rememberSaveable 恢复 2 个用例，以及权限脚手架 safeDrawing、空态唯一救援动作统一 AppPrimaryButton 且多动作并存才用 AppSecondaryButton、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项、扫描进度阶段与已读取数量展示及回调接线、受限横幅 FlowRow 布局、当前文件夹卡动效与形状焦点环、底部栏计数等宽数字、文件夹行选中背景缓动、导入跳过单复数文案、瞬时异常中性状态提示与选择变更静默清除导入失败、AppTextButton 内联文字按钮继承共享 labelLarge 样式、文件夹主点击行共享焦点环源码门禁 21 个用例）
+[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定权限快照编码可经 rememberSaveable 跨旋转/进程重建还原、PermissionContent 消费 safeDrawing 与可滚动、空态唯一救援动作统一 AppPrimaryButton 且存在主次多动作才用 AppSecondaryButton 并保持全宽等宽或单按钮紧凑、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项、扫描态展示视频/音频阶段与已读取数量且 ViewModel 在 IO 扫描回调中按代际写入进度并在完成/失败/取消清空，以及受限横幅按钮下移换行、当前文件夹卡与文件夹行 Emphasized 动画、焦点环对齐形状、计数等宽数字、导入跳过文案单复数区分、扫描/导入失败与权限永久拒绝中性状态提示（无 error 红色）且选择变化静默清除旧导入失败错误、AppTextButton 内联文字按钮不显式覆盖标签字号字重并继承共享 labelLarge、文件夹行主进入区经共享 MutableInteractionSource 与 appFocusRing 绘制焦点环。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -581,5 +581,26 @@ class ImportScreenSemanticsTest {
                 body.contains("onClickLabel = stringResource(R.string.import_enter_folder_action)") &&
                 body.contains("role = Role.Button"),
         )
+    }
+
+    @Test
+    fun import_text_buttons_inherit_shared_label_large_style() {
+        val source = componentsSource()
+        val blocks = KotlinSourceScanner.callBlocks(source, "AppTextButton")
+        assertTrue("ImportComponents 应包含 AppTextButton 调用", blocks.isNotEmpty())
+        val inlineLabels = listOf(
+            "import_selected_folders_manage",
+            "import_select_more_videos",
+            "import_go_to_settings",
+        )
+        inlineLabels.forEach { label ->
+            assertTrue("应找到内联文字按钮 $label", blocks.any { it.text.contains(label) })
+        }
+        blocks.forEach { block ->
+            assertFalse(
+                "ImportComponents AppTextButton 文案不得显式覆盖 typography.label 或字重，应继承共享 labelLarge",
+                Regex("""MaterialTheme\.typography\.label|\bfontWeight\b""").containsMatchIn(block.text),
+            )
+        }
     }
 }
