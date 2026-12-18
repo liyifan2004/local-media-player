@@ -246,7 +246,7 @@ val NightBerryPalette = AppColors(
 object MediaOverlayTokens {
     /**
      * 字幕实时预览的中灰暖调纯色画面底：白色文字对底色约 6.93:1、黄/琥珀约 5.68/4.91:1、
-     * 绿约 4.22:1，黑色描边约 3.03:1，白字与黑色描边均可辨，透明底与描边预设无需渐变即可区分。
+     * 绿约 5.16:1，黑色描边约 3.03:1，白字与黑色描边均可辨，透明底与描边预设无需渐变即可区分。
      */
     val SubtitlePreviewBackground = Color(0xFF5E5953)
 

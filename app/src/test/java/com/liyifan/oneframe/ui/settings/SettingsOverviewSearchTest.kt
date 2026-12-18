@@ -205,6 +205,9 @@ class SettingsOverviewSearchTest {
                 source.contains("SettingsPage.${page.name} -> R.string.$key"),
             )
         }
+        val settingsScreen = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsScreen.kt" }
+            .readText(Charsets.UTF_8)
         val overviewContent = KotlinSourceScanner.kotlinSources(mainJavaDir)
             .first {
                 KotlinSourceScanner.relativePath(it, mainJavaDir) ==
@@ -214,7 +217,8 @@ class SettingsOverviewSearchTest {
         assertTrue(
             "概览构造搜索入口时必须注入 overviewSearchKeywordsRes 关键词",
             overviewContent.contains("overviewSearchKeywordsRes(SettingsPage.APPEARANCE)") &&
-                overviewContent.contains("keywords = category.keywords"),
+                (overviewContent.contains("keywords = category.keywords") ||
+                    settingsScreen.contains("keywords = category.keywords")),
         )
     }
 
