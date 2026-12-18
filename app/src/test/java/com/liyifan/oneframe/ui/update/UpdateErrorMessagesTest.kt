@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.update.UpdateErrorDetail、resolveUpdateErrorDetail、updateErrorResourceId 与 update.UpdateErrorKind/UpdateUiState/withUpdateError
-[OUTPUT]: 导出 UpdateErrorMessagesTest（结构化详情解析、空白详情回退、中文文案不再被精确匹配、资源映射独立性与中文 Locale 无关断言、安装不兼容错误中性友好文案门禁）
-[POS]: ui/update 错误本地化映射的纯 JVM 单元测试。锁定错误映射只依赖 UpdateErrorKind/detailKind 与空白判定，不依赖中文错误文案，并锁定安装不兼容文案不含技术细节。
+[OUTPUT]: 导出 UpdateErrorMessagesTest（结构化详情解析、空白详情回退、中文文案不再被精确匹配、资源映射独立性与中文 Locale 无关断言、安装不兼容与下载错误中性友好文案门禁）
+[POS]: ui/update 错误本地化映射的纯 JVM 单元测试。锁定错误映射只依赖 UpdateErrorKind/detailKind 与空白判定，不依赖中文错误文案，并锁定安装不兼容与下载错误文案不含技术细节/状态码。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -111,6 +111,65 @@ class UpdateErrorMessagesTest {
             "签名不匹配资源必须保留独立映射",
             updateErrorResourceId(UpdateErrorKind.SIGNATURE_MISMATCH) !=
                 updateErrorResourceId(UpdateErrorKind.DOWNLOAD_APK_UNPARSEABLE),
+        )
+    }
+
+    @Test
+    fun download_failure_copy_is_neutral_and_hides_technical_codes() {
+        val workingDir = java.io.File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val resDir = listOf(
+            java.io.File(workingDir, "src/main/res"),
+            java.io.File(workingDir, "app/src/main/res"),
+        ).first { java.io.File(it, "values/strings_update.xml").isFile }
+        val zh = java.io.File(resDir, "values/strings_update.xml").readText(Charsets.UTF_8)
+        val en = java.io.File(resDir, "values-en/strings_update.xml").readText(Charsets.UTF_8)
+
+        fun valueOf(xml: String, name: String): String =
+            Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
+
+        val downloadKeys = listOf(
+            "update_error_download_failed",
+            "update_error_download_http_status",
+            "update_error_download_url_insecure",
+            "update_error_download_redirect_insecure",
+            "update_error_download_redirect_missing",
+            "update_error_download_too_many_redirects",
+            "update_error_download_redirect_invalid",
+            "update_error_download_apk_empty",
+        )
+        val zhForbidden = listOf("错误", "HTTP", "404", "重定向", "不安全", "HTTPS", "%1\$s")
+        val enForbidden = listOf("error", "HTTP", "404", "redirect", "insecure", "HTTPS", "%1\$s")
+        downloadKeys.forEach { key ->
+            val zhValue = valueOf(zh, key)
+            val enValue = valueOf(en, key)
+            assertTrue("中文 $key 不得为空", zhValue.isNotBlank())
+            assertTrue("英文 $key 不得为空", enValue.isNotBlank())
+            zhForbidden.forEach { word ->
+                assertTrue("中文 $key 不得出现技术词 $word：$zhValue", !zhValue.contains(word, ignoreCase = true))
+            }
+            enForbidden.forEach { word ->
+                assertTrue("英文 $key 不得出现技术词 $word：$enValue", !enValue.contains(word, ignoreCase = true))
+            }
+        }
+        assertTrue("下载失败中文提示应给出中性说明", valueOf(zh, "update_error_download_failed").contains("下载未完成"))
+        assertTrue("下载失败英文提示应给出中性说明", valueOf(en, "update_error_download_failed").contains("didn't finish"))
+
+        val source = java.io.File(
+            listOf(
+                java.io.File(workingDir, "src/main/java/com/liyifan/oneframe/ui/update/UpdateErrorMessages.kt"),
+                java.io.File(workingDir, "app/src/main/java/com/liyifan/oneframe/ui/update/UpdateErrorMessages.kt"),
+            ).first { it.isFile }.path,
+        ).readText(Charsets.UTF_8)
+        val code = com.liyifan.oneframe.testing.KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "HTTP 状态与下载失败映射不得把 detail/状态码传给界面文案",
+            code.contains("UpdateErrorKind.DOWNLOAD_HTTP_STATUS ->\n        stringResource(R.string.update_error_download_http_status)") &&
+                code.contains("UpdateErrorKind.DOWNLOAD_FAILED -> stringResource(R.string.update_error_download_failed)"),
+        )
+        assertEquals(
+            "下载错误资源必须独立映射",
+            UpdateErrorKind.entries.map { updateErrorResourceId(it) }.toSet().size,
+            UpdateErrorKind.entries.size,
         )
     }
 }

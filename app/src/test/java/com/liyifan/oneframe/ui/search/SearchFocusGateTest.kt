@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui/search/SearchScreen.kt 源码
-[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口 + 输入模式翻转不重跑首焦/补焦 + 返回清理会话恢复自动聚焦与 Snackbar Job 非快照门禁，4 个用例）
-[POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求，锁定首焦与 LifecycleResume 不因输入模式翻转重跑，并锁定返回清会话、空查询自动聚焦门与 Snackbar Job 非快照持有。
+[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口 + 输入模式翻转不重跑首焦/补焦 + 返回清理会话恢复自动聚焦、Snackbar Job 非快照与空库导入直达门禁，5 个用例）
+[POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求，锁定首焦与 LifecycleResume 不因输入模式翻转重跑，并锁定返回清会话、空查询自动聚焦门、Snackbar Job 非快照持有与空库导入直达接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -134,6 +134,25 @@ class SearchFocusGateTest {
         assertFalse(
             "不得再把 Snackbar Job 存入 mutableStateOf 触发快照写入与整屏重组",
             code.contains("mutableStateOf<Job?>") || code.contains("var snackbarJob by remember"),
+        )
+    }
+
+    @Test
+    fun search_empty_library_import_keeps_back_session_cleanup() {
+        val code = KotlinSourceScanner.maskNonCode(rawCode())
+        assertTrue(
+            "旧库主按钮改用 onImportClick 直达导入，同时保留返回清会话入口",
+            code.contains("onImportClick: () -> Unit") &&
+                code.contains("onImportClick = onImportClick") &&
+                code.contains("viewModel.clearSessionOnLeave()") &&
+                code.contains("onClick = onImportClick"),
+        )
+        val nav = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/navigation/AppNavHost.kt" }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        assertTrue(
+            "AppNavHost 的搜索路由必须注入导入路由跳转",
+            nav.contains("onImportClick = { navController.navigate(Routes.IMPORT) }"),
         )
     }
 }

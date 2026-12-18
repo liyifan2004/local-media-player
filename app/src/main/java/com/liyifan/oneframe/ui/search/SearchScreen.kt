@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRestorer、focusRequester、onFocusChanged）、ui.input.key（Key/KeyEventType/onPreviewKeyEvent 消费硬件 Enter）、foundation（含 layout BoxWithConstraints/WindowInsets/safeDrawing/consumeWindowInsets、PaddingValues 起止内边距扩展与 verticalScroll/rememberScrollState）、LocalLayoutDirection、图标（含 Close/Search/Refresh/SearchOff/ErrorOutline）、lifecycle-runtime-compose；ui.components 的 AppOutlinedTextField 统一输入框；ui.player.PlaybackQueueHandoff 写入可见结果队列；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、ScreenLayoutPolicy、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
-[OUTPUT]: 导出 SearchRoute 可组合函数（返回时调用 SearchViewModel.clearSessionOnLeave 清会话；内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer、标题复用 SectionHeader、主区域与删除按钮为兄弟节点）、清空历史确认 AppAlertDialog（rememberSaveable 保留可见性、默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
-[POS]: ui/search 的搜索页。SearchRoute 在返回时清除会话使再次进入搜索页从空查询空闲态自动聚焦输入框，在打开结果前记录当前查询，并传递删除搜索历史的撤销回调；Snackbar 展示协程 Job 经非快照私有 holder 保存避免写快照触发整屏重组；BackHandler 统一走返回入口先记录当前查询；点击结果时把当前可见筛选结果经 PlaybackQueueHandoff 作为播放队列；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，内边距保留顶部与横向、底部经 RecentSearches/SearchResultList bottomInset 进入 contentPadding，宽屏内容限宽居中；顶栏 Column 消费横向 safeDrawing 安全区避免输入框被横屏刘海/侧边导航遮挡且不与 AppTopBar 重复留白；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（AppOutlinedTextField 持久可见 label「搜索媒体」、清除按钮、IME 搜索动作与消费硬件 Enter 按键避免退出搜索），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下首次进入以 onFocusChanged 实际输入焦点状态判定聚焦搜索输入框且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点）；所有聚焦请求经统一 requestFocusVerified（实际焦点状态判定、失败重试一次、moveFocus(Next) 兜底）与 lastRequestedKey 记忆，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式避免硬件键盘首键重跑，LifecycleResume（以稳定 key 注册并经 rememberUpdatedState 读取输入模式）页面无焦点时补焦输入框，进入/返回/清空查询（输入框清除按钮与无结果空态共用 clearQueryAndFocusInput）保持一致；一次性消息先复制并消费再展示 Snackbar，新消息先关闭当前 Snackbar 并取消上一条展示协程防止排队与旧撤销错配；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 换行筛选行（标签筛选固定行首），结果数量使用等宽数字、筛选空态说明使用复数资源并以 polite liveRegion 播报，最近搜索行带 Role.Button 与 48dp 触控高度，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派对应目标媒体 id 或查询恢复动作；空查询、空媒体库引导（返回首页）、加载、无结果、筛选无结果与错误（ErrorOutline + EmptyState 默认中性图标样式与统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息与空结果容器接收 bottomInset 并垂直滚动避免键盘遮挡按钮，标题说明由 EmptyState 统一播报 polite liveRegion；收藏成功/失败、隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
+[INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRestorer、focusRequester、onFocusChanged）、ui.input.key（Key/KeyEventType/onPreviewKeyEvent 消费硬件 Enter）、foundation（含 layout BoxWithConstraints/WindowInsets/safeDrawing/consumeWindowInsets、PaddingValues 起止内边距扩展与 verticalScroll/rememberScrollState）、LocalLayoutDirection、图标（含 Close/Search/Refresh/SearchOff/ErrorOutline）、lifecycle-runtime-compose；ui.components 的 AppOutlinedTextField 统一输入框；ui.player.PlaybackQueueHandoff 写入可见结果队列；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、initialFocusGroup）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、ScreenLayoutPolicy、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
+[OUTPUT]: 导出 SearchRoute 可组合函数（接收 onImportClick 并在返回时调用 SearchViewModel.clearSessionOnLeave 清会话；内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer、标题复用 SectionHeader、主区域与删除按钮为兄弟节点）、清空历史确认 AppAlertDialog（rememberSaveable 保留可见性、默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
+[POS]: ui/search 的搜索页。SearchRoute 在返回时清除会话使再次进入搜索页从空查询空闲态自动聚焦输入框，在打开结果前记录当前查询，并传递删除搜索历史的撤销回调；Snackbar 展示协程 Job 经非快照私有 holder 保存避免写快照触发整屏重组；BackHandler 统一走返回入口先记录当前查询；点击结果时把当前可见筛选结果经 PlaybackQueueHandoff 作为播放队列；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，内边距保留顶部与横向、底部经 RecentSearches/SearchResultList bottomInset 进入 contentPadding，宽屏内容限宽居中；顶栏 Column 消费横向 safeDrawing 安全区避免输入框被横屏刘海/侧边导航遮挡且不与 AppTopBar 重复留白；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（AppOutlinedTextField 持久可见 label「搜索媒体」、清除按钮、IME 搜索动作与消费硬件 Enter 按键避免退出搜索），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下首次进入以 onFocusChanged 实际输入焦点状态判定聚焦搜索输入框且不主动弹 IME，输入框获焦时 Back/Escape 由 AppOutlinedTextField 内置 releaseFocusOnBack 先释放焦点）；所有聚焦请求经统一 requestFocusVerified（实际焦点状态判定、失败重试一次、moveFocus(Next) 兜底）与 lastRequestedKey 记忆，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式避免硬件键盘首键重跑，LifecycleResume（以稳定 key 注册并经 rememberUpdatedState 读取输入模式）页面无焦点时补焦输入框，进入/返回/清空查询（输入框清除按钮与无结果空态共用 clearQueryAndFocusInput）保持一致；一次性消息先复制并消费再展示 Snackbar，新消息先关闭当前 Snackbar 并取消上一条展示协程防止排队与旧撤销错配；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 换行筛选行（标签筛选固定行首），结果数量使用等宽数字、筛选空态说明使用复数资源并以 polite liveRegion 播报，最近搜索行带 Role.Button 与 48dp 触控高度，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派对应目标媒体 id 或查询恢复动作；空查询、空媒体库引导（主按钮「导入文件夹」经 onImportClick 直达导入路由）、加载、无结果、筛选无结果与错误（ErrorOutline + EmptyState 默认中性图标样式与统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息与空结果容器接收 bottomInset 并垂直滚动避免键盘遮挡按钮，标题说明由 EmptyState 统一播报 polite liveRegion；收藏成功/失败、隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -116,7 +116,6 @@ import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
-import com.liyifan.oneframe.ui.components.releaseFocusOnBack
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -131,6 +130,7 @@ fun SearchRoute(
     viewModel: SearchViewModel,
     onBack: () -> Unit,
     onPlayItem: (Long) -> Unit,
+    onImportClick: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     SearchScreen(
@@ -139,6 +139,7 @@ fun SearchRoute(
             viewModel.clearSessionOnLeave()
             onBack()
         },
+        onImportClick = onImportClick,
         onQueryChange = viewModel::onQueryChange,
         onSearchAction = viewModel::submitQuery,
         onClearQuery = viewModel::clearQuery,
@@ -174,6 +175,7 @@ fun SearchRoute(
 private fun SearchScreen(
     uiState: SearchUiState,
     onBack: () -> Unit,
+    onImportClick: () -> Unit,
     onQueryChange: (String) -> Unit,
     onSearchAction: () -> Unit,
     onClearQuery: () -> Unit,
@@ -352,7 +354,6 @@ private fun SearchScreen(
                     onSearchAction = onSearchAction,
                     onClearQuery = clearQueryAndFocusInput,
                     televisionOrKeyboardInput = televisionOrKeyboardInput,
-                    onBackReleased = null,
                     onInputFocusChanged = { inputHasFocus = it },
                     onRequestFocus = { requestInputFocus(false) },
                 )
@@ -431,7 +432,7 @@ private fun SearchScreen(
                             action = {
                                 AppPrimaryButton(
                                     text = stringResource(R.string.search_empty_library_action),
-                                    onClick = onBack,
+                                    onClick = onImportClick,
                                 )
                             },
                             bottomInset = padding.calculateBottomPadding(),
@@ -476,6 +477,7 @@ private fun SearchScreen(
                             unfilteredCount = phase.unfilteredCount,
                             libraryEmpty = uiState.libraryEmpty,
                             onBack = onBack,
+                            onImportClick = onImportClick,
                             onClearFilters = clearFiltersWithListFocus,
                             onClearQuery = clearQueryAndFocusInput,
                             bottomInset = padding.calculateBottomPadding(),
@@ -692,7 +694,6 @@ private fun SearchInput(
     onClearQuery: () -> Unit,
     modifier: Modifier = Modifier,
     televisionOrKeyboardInput: Boolean = false,
-    onBackReleased: (() -> Unit)? = null,
     onInputFocusChanged: (Boolean) -> Unit = {},
     onRequestFocus: () -> Unit = {},
 ) {
@@ -720,12 +721,6 @@ private fun SearchInput(
                     false
                 }
             }
-            .releaseFocusOnBack(
-                enabled = televisionOrKeyboardInput,
-                focusManager = focusManager,
-                keyboardController = keyboardController,
-                onFocusReleased = onBackReleased,
-            )
             .onFocusChanged { onInputFocusChanged(it.hasFocus) }
             .focusRequester(focusRequester),
         label = stringResource(R.string.search_input_accessibility),
@@ -774,6 +769,7 @@ private fun EmptySearchResults(
     unfilteredCount: Int,
     libraryEmpty: Boolean,
     onBack: () -> Unit,
+    onImportClick: () -> Unit,
     onClearFilters: () -> Unit,
     onClearQuery: () -> Unit,
     bottomInset: Dp = Spacing.none,
@@ -806,7 +802,7 @@ private fun EmptySearchResults(
             action = {
                 AppPrimaryButton(
                     text = stringResource(R.string.search_empty_library_action),
-                    onClick = onBack,
+                    onClick = onImportClick,
                 )
             },
             bottomInset = bottomInset,

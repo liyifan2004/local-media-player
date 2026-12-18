@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（resolveTextFieldVisualState、AppTextFieldVisualState、shouldShowTextFieldLabel、textFieldEmptyHint）；读取 ui/components/AppOutlinedTextField.kt 源码
-[OUTPUT]: 导出 InputFieldVisualGateTest（resolveTextFieldVisualState 禁用优先于错误/聚焦的纯规则、空值仅显示 placeholder 与非空值才显示浮动 label 的纯规则，填充式输入框 surfaceElevated/1dp 描边/共享 interactionSource 焦点环/48dp 高度/error 语义/空值可访问名称与完整参数兼容源码门禁，3 个用例）
+[OUTPUT]: 导出 InputFieldVisualGateTest（resolveTextFieldVisualState 禁用优先于错误/聚焦的纯规则、空值仅显示 placeholder 与非空值才显示浮动 label 的纯规则，填充式输入框 surfaceElevated/1dp 描边/共享 interactionSource 焦点环/48dp 高度/error 语义/空值可访问名称与完整参数兼容、标签行始终预留高度与内置 releaseFocusOnBack 源码门禁，3 个用例）
 [POS]: test/ui/components 的输入框视觉与语义门禁。锁定 AppOutlinedTextField 保持填充式外观、紧凑触达、空值单行占位不重复显示 label、非空值浮动小标签与原有错误语义契约，防止回退到 M3 默认描边外观。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -101,9 +101,23 @@ class InputFieldVisualGateTest {
             "空值只渲染 placeholder 回退提示，非空值才显示浮动 label，并通过语义保留空值可访问名称",
             code.contains("val showFloatingLabel = shouldShowTextFieldLabel(label, value)") &&
                 code.contains("val emptyHint = textFieldEmptyHint(label, placeholder)") &&
-                code.contains("if (showFloatingLabel && label != null)") &&
+                code.contains("if (accessibleLabel != null)") &&
                 code.contains("if (value.isEmpty() && emptyHint != null)") &&
                 code.contains("errorModifier.semantics { contentDescription = accessibleLabel }"),
+        )
+        assertTrue(
+            "标签槽必须始终占位且未展示时透明并清空语义，避免空值/有值切换时输入框高度跳动",
+            code.contains("color = if (showFloatingLabel) labelColor else Color.Transparent") &&
+                code.contains("Modifier.clearAndSetSemantics { }") &&
+                code.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+        )
+        assertTrue(
+            "输入框必须内置 releaseFocusOnBack，在 TV/键盘下先释放焦点与软键盘，触屏透传",
+            code.contains("val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()") &&
+                code.contains(".releaseFocusOnBack(") &&
+                code.contains("enabled = televisionOrKeyboardInput,") &&
+                code.contains("focusManager = focusManager,") &&
+                code.contains("keyboardController = keyboardController,"),
         )
         listOf(
             "label: String? = null",

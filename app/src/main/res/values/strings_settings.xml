@@ -254,17 +254,6 @@
     <string name="settings_backup_error_open_file">无法打开所选文件</string>
     <string name="settings_backup_error_file_too_large_format">备份文件超过 %1$s 上限</string>
     <string name="settings_backup_error_empty">备份文件为空</string>
-    <string name="settings_backup_error_invalid_json">备份文件不是有效的 JSON</string>
-    <string name="settings_backup_error_invalid_json_root">备份文件不是有效的 JSON：根节点必须是对象</string>
-    <string name="settings_backup_error_field_type_format">备份文件中的字段类型不正确，请使用本应用导出的备份文件重试</string>
-    <string name="settings_backup_error_field_value_format">备份文件中的字段值无效，请使用本应用导出的备份文件重试</string>
-    <string name="settings_backup_error_settings_version_format">不支持的备份版本，请使用 v1–v%1$d 导出的设置文件</string>
-    <string name="settings_backup_error_library_version_format">不支持的备份版本，仅支持 v1 与 v%1$d</string>
-    <string name="settings_backup_error_missing_items">备份文件缺少条目列表</string>
-    <string name="settings_backup_error_entry_not_object_format">备份条目格式错误：第 %1$d 条不是对象</string>
-    <string name="settings_backup_error_entry_missing_uri_format">备份条目缺少 uri：第 %1$d 条</string>
-    <string name="settings_backup_error_entry_empty_uri_format">备份条目 uri 为空：第 %1$d 条</string>
-    <string name="settings_backup_error_entry_structure">备份条目格式错误</string>
     <string name="settings_library_backup_export_too_large">媒体库备份超过 2MB 导入上限，未创建备份文件。请重试；若仍超过上限，可精简少量备份内容后再导出</string>
     <plurals name="settings_library_backup_export_success_format">
         <item quantity="one">已导出 %1$d 条媒体记录（进度、收藏、隐藏状态与标签）</item>
@@ -281,7 +270,7 @@
     <string name="settings_library_backup_import_success_format">已恢复 %1$d 条，跳过 %2$d 条%3$s</string>
     <string name="settings_library_backup_skipped_hint">；未匹配的条目需要先导入对应文件夹，再重新导入备份</string>
     <string name="settings_backup_error_not_settings">所选文件不是一格设置备份，未导入任何设置</string>
-    <string name="settings_backup_error_invalid_content">备份文件内容无效或已损坏</string>
+    <string name="settings_backup_error_invalid_content">备份文件无效或已损坏，请使用本应用导出的备份文件重试</string>
     <string name="settings_library_backup_error_write_library">无法写入媒体库</string>
     <string name="settings_backup_confirm_title">导入设置备份？</string>
     <string name="settings_backup_confirm_message">将用备份覆盖当前全部设置，包括主题、字体大小、手势、首选语言、离线与无痕模式、自动画中画、字幕、均衡器、播放器方向与应用图标样式。此操作不可撤销。</string>

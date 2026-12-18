@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源码
-[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或非空 semantics 描述（空串/空白/字符串内括号/注释不再放行），界面不再引用 Material 图标库，统一使用 Lucide AppIcons，页面禁止裸 Material3 IconButton/TextButton/Surface(onClick) 绕过焦点环，对话框必须使用 AppAlertDialog，ui/components 的 polite/assertive liveRegion 语义块必须合并子节点或自带文本/描述/状态，EmptyState 标题说明合并为单一 polite liveRegion）
+[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或非空 semantics 描述（空串/空白/字符串内括号/注释不再放行），界面不再引用 Material 图标库，统一使用 Lucide AppIcons，页面禁止裸 Material3 IconButton/TextButton/Surface(onClick) 绕过焦点环，对话框必须使用 AppAlertDialog，ui/components 的 polite/assertive liveRegion 语义块必须合并子节点或自带文本/描述/状态，EmptyState 标题说明合并为单一 polite liveRegion，AppOutlinedTextField 隐藏标签槽清空语义并保留空值可访问名称）
 [POS]: test/ui/a11y 的无障碍源码门禁。经 KotlinSourceScanner 词法解析调用块，守护 TalkBack 语义：图标必须显式声明装饰(null)或语义描述，纯图标按钮必须有可访问名称，组件播报节点必须有可朗读内容。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -215,6 +215,19 @@ class AccessibilityGateTest {
         assertTrue(
             "EmptyState 标题与说明语义节点必须声明 polite liveRegion",
             code.contains("liveRegion = LiveRegionMode.Polite"),
+        )
+    }
+
+    @Test
+    fun text_field_hidden_label_slot_is_cleared_from_semantics() {
+        val code = KotlinSourceScanner.kotlinSources().first {
+            relativePath(it) == "ui/components/AppOutlinedTextField.kt"
+        }.readText(Charsets.UTF_8).let { KotlinSourceScanner.maskNonCode(it) }
+        assertTrue(
+            "隐藏标签槽必须清空语义，避免与空值 contentDescription 重复播报",
+            code.contains("Modifier.clearAndSetSemantics { }") &&
+                code.contains("Color.Transparent") &&
+                code.contains("errorModifier.semantics { contentDescription = accessibleLabel }"),
         )
     }
 

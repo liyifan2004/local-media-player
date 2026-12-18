@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime、androidx.annotation.StringRes、ui.res.stringResource、R.string.update_error_* 与 update.UpdateErrorKind/UpdateUiState
 [OUTPUT]: 导出可组合函数 localizedUpdateError(state)、localizedUpdateError(kind, detail, detailKind)、localizedUpdateErrorMessage(message，兼容旧调用原样返回) 与纯函数 updateErrorResourceId(kind)、resolveUpdateErrorDetail(detail, detailKind)
-[POS]: ui/update 的更新错误本地化映射层。UpdatePrompt 只按 UpdateErrorKind 结构化枚举与 detailKind 选择 update_error_* 中英资源，空白与未知原始详情在界面统一回退为「请稍后重试」而不展示技术原文；不再按中文错误文案或固定前缀匹配。安装不兼容类错误资源使用中性友好文案，不含 untrusted 等技术细节。
+[POS]: ui/update 的更新错误本地化映射层。UpdatePrompt 只按 UpdateErrorKind 结构化枚举与 detailKind 选择 update_error_* 中英资源，空白与未知原始详情在界面统一回退为「请稍后重试」而不展示技术原文；不再按中文错误文案或固定前缀匹配。下载失败与 HTTP/重定向/地址校验类错误统一映射中性「下载未完成」类文案，不向界面输出状态码或技术词（原始错误由 UpdateDownloader 写入 AppLog）；安装不兼容类错误资源使用中性友好文案，不含 untrusted 等技术细节。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,10 +48,7 @@ internal fun localizedUpdateError(
     detail: String? = null,
     detailKind: UpdateErrorKind? = null,
 ): String = when (kind) {
-    UpdateErrorKind.DOWNLOAD_FAILED -> stringResource(
-        R.string.update_error_download_failed,
-        localizedUpdateErrorDetail(detail, detailKind),
-    )
+    UpdateErrorKind.DOWNLOAD_FAILED -> stringResource(R.string.update_error_download_failed)
     UpdateErrorKind.DOWNLOAD_TIMEOUT -> stringResource(R.string.update_error_download_timeout)
     UpdateErrorKind.CHECK_FAILED -> stringResource(
         R.string.update_error_check_failed,
@@ -69,10 +66,8 @@ internal fun localizedUpdateError(
         R.string.update_error_launch_installer_failed,
         localizedUpdateErrorDetail(detail, detailKind),
     )
-    UpdateErrorKind.DOWNLOAD_HTTP_STATUS -> stringResource(
-        R.string.update_error_download_http_status,
-        detail.orEmpty(),
-    )
+    UpdateErrorKind.DOWNLOAD_HTTP_STATUS ->
+        stringResource(R.string.update_error_download_http_status)
     else -> stringResource(updateErrorResourceId(kind))
 }
 

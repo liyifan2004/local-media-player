@@ -74,7 +74,16 @@ class AboutPrivacyCopyTest {
         assertEquals("中英隐私说明键集必须一致", zh.keys, en.keys)
 
         assertTrue("中文说明数据只存本机", zh.getValue("about_privacy_local_database").contains("只保存在本机"))
-        assertTrue("中文说明设置只存本机", zh.getValue("about_privacy_local_preferences").contains("只保存在本机"))
+        assertEquals(
+            "中文说明设置与使用记录只存本机且使用普通用户表述",
+            "设置与使用记录只保存在本机。",
+            zh.getValue("about_privacy_local_preferences"),
+        )
+        assertFalse(
+            "中文隐私说明不得出现通知引导标记等内部术语",
+            zh.getValue("about_privacy_local_preferences").contains("通知引导标记") ||
+                zh.getValue("about_privacy_local_preferences").contains("应用设置中"),
+        )
         assertTrue("中文说明系统云备份关闭", zh.getValue("about_privacy_cloud_backup_disabled").contains("系统云备份已关闭"))
         assertTrue("中文说明系统备份不离开本机", zh.getValue("about_privacy_cloud_backup_disabled").contains("不会随系统备份离开本机"))
         assertTrue(
@@ -86,7 +95,16 @@ class AboutPrivacyCopyTest {
         assertTrue("中文说明网络只用于更新与主动播放", zh.getValue("about_privacy_network_usage").contains("不会自动上传本地媒体信息"))
 
         assertTrue("英文说明数据只存本机", en.getValue("about_privacy_local_database").contains("local app data on this device"))
-        assertTrue("英文说明设置只存本机", en.getValue("about_privacy_local_preferences").contains("local app settings on this device"))
+        assertEquals(
+            "英文说明设置与使用记录只存本机且与中文一致",
+            "Settings and usage records are stored only on this device.",
+            en.getValue("about_privacy_local_preferences"),
+        )
+        assertFalse(
+            "英文隐私说明不得出现通知引导或 onboarding 等内部术语",
+            en.getValue("about_privacy_local_preferences").contains("notification") ||
+                en.getValue("about_privacy_local_preferences").contains("onboarding"),
+        )
         assertTrue("英文说明系统云备份关闭", en.getValue("about_privacy_cloud_backup_disabled").contains("System cloud backup is turned off"))
         assertTrue(
             "英文说明媒体库备份不含文件名与路径",

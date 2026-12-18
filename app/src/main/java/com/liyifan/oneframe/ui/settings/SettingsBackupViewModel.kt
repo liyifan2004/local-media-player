@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context/Uri、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、flow.combine、flow.first、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、domain（AppSettingsBackup、LibraryBackup）、data（AppSettingsRepository、MediaRepository）、R.string/plurals settings_* 资源、同包 PendingBackupImport、encode/decodePendingBackupImport、LibraryBackupExportOutcome、LibraryBackupExportPreflight、SettingsOperationEvent、isLibraryBackupWithinLimit、readBackupText、writeBackupText、backupReadFailureMessage、settingsBackupErrorMessage、libraryBackupErrorMessage、SETTINGS_BACKUP_LIMIT_LABEL、LIBRARY_BACKUP_LIMIT_LABEL 与 util.AppLog
 [OUTPUT]: 导出 SettingsBackupUiState（settingsBusy、libraryBusy、importInProgress、pendingImport、resultEvents、libraryExportPickerRequestId）与 SettingsBackupViewModel（选择器前忙态、导入导出 IO、确认导入、结果事件队列与清理）
-[POS]: ui/settings 的设置与媒体库备份状态持有者。全部文件读写与导入确认在 viewModelScope + IO 调度器执行，旋转或页面重建不取消在途任务且 busy 状态经 StateFlow 保留；结果消息写入一次性事件队列由页面展示后消费，离开页面时清空队列；待确认导入保存在 ViewModel 状态中避免重建丢失；导出/导入入口各自防重复提交。
+[POS]: ui/settings 的设置与媒体库备份状态持有者。全部文件读写与导入确认在 viewModelScope + IO 调度器执行，旋转或页面重建不取消在途任务且 busy 状态经 StateFlow 保留；结果消息写入一次性事件队列由页面展示后消费，离开页面时清空队列；待确认导入保存在 ViewModel 状态中避免重建丢失；导出/导入入口各自防重复提交；读取与确认重读失败记录 AppLog 原始异常细节，界面只经 backupReadFailureMessage / settingsBackupErrorMessage / libraryBackupErrorMessage 输出友好文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -146,6 +146,7 @@ internal class SettingsBackupViewModel(
                     }
                 },
                 onFailure = { error ->
+                    AppLog.w("SettingsBackupViewModel", "读取设置备份失败 detail=${error.message}", error)
                     emitResult(
                         appContext.getString(
                             R.string.settings_backup_import_failed_format,
@@ -363,6 +364,7 @@ internal class SettingsBackupViewModel(
                     }
                 },
                 onFailure = { error ->
+                    AppLog.w("SettingsBackupViewModel", "读取媒体库备份失败 detail=${error.message}", error)
                     emitResult(
                         appContext.getString(
                             R.string.settings_backup_import_failed_format,
@@ -404,12 +406,11 @@ internal class SettingsBackupViewModel(
             Result.failure(error)
         }
         val failureMessage = if (decodedResult.isFailure) {
+            val readError = decodedResult.exceptionOrNull() ?: IllegalStateException()
+            AppLog.w("SettingsBackupViewModel", "确认设置备份时读取失败 detail=${readError.message}", readError)
             appContext.getString(
                 R.string.settings_backup_import_failed_format,
-                backupReadFailureMessage(
-                    appContext,
-                    decodedResult.exceptionOrNull() ?: IllegalStateException(),
-                ),
+                backupReadFailureMessage(appContext, readError),
             )
         } else {
             when (val decoded = decodedResult.getOrThrow()) {
@@ -464,14 +465,13 @@ internal class SettingsBackupViewModel(
             Result.failure(error)
         }
         if (decodedResult.isFailure) {
+            val readError = decodedResult.exceptionOrNull() ?: IllegalStateException()
+            AppLog.w("SettingsBackupViewModel", "确认媒体库备份时读取失败 detail=${readError.message}", readError)
             _state.update { it.copy(pendingImport = null, importInProgress = false) }
             emitResult(
                 appContext.getString(
                     R.string.settings_backup_import_failed_format,
-                    backupReadFailureMessage(
-                        appContext,
-                        decodedResult.exceptionOrNull() ?: IllegalStateException(),
-                    ),
+                    backupReadFailureMessage(appContext, readError),
                 ),
             )
             return

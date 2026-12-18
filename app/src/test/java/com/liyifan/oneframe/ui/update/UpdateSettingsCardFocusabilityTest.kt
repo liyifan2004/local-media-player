@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 update.UpdateUiState、ui.update.updateSettingsCardHasFocusableAction
-[OUTPUT]: 导出 UpdateSettingsCardFocusabilityTest（更新卡可聚焦操作纯规则状态矩阵与 UpdateSettingsCard 焦点状态行/恢复重聚焦源码门禁，2 个用例）
-[POS]: test/ui/update 的焦点门禁。锁定更新卡在离线/检查禁用态仍有可聚焦状态行，下载中取消自动下载与就绪忽略取消忽略均为可聚焦操作，恢复可聚焦时重新请求焦点，并供关于页判定回退目标。
+[OUTPUT]: 导出 UpdateSettingsCardFocusabilityTest（更新卡可聚焦操作纯规则状态矩阵、UpdateSettingsCard 焦点状态行/恢复重聚焦与离线模式关闭入口源码门禁，3 个用例）
+[POS]: test/ui/update 的焦点门禁。锁定更新卡检查中禁用态仍有可聚焦状态行，离线模式提供「去关闭离线模式」可聚焦入口，下载中取消自动下载与就绪忽略取消忽略均为可聚焦操作，恢复可聚焦时重新请求焦点，并供关于页判定回退目标。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,9 +22,12 @@ class UpdateSettingsCardFocusabilityTest {
     fun focusable_action_matrix_matches_card_branches() {
         val idle = UpdateUiState(currentVersionName = "1.0.0")
         assertTrue("空闲态检查更新按钮可聚焦", updateSettingsCardHasFocusableAction(idle))
-        assertFalse("离线模式禁用检查更新且无其他操作", updateSettingsCardHasFocusableAction(idle.copy(offlineMode = true)))
-        assertFalse(
-            "离线模式即使有可用版本或错误也无操作入口",
+        assertTrue(
+            "离线模式提供去关闭离线模式的可聚焦入口",
+            updateSettingsCardHasFocusableAction(idle.copy(offlineMode = true)),
+        )
+        assertTrue(
+            "离线模式叠加可用版本或错误仍提供关闭离线模式入口",
             updateSettingsCardHasFocusableAction(
                 idle.copy(offlineMode = true, availableVersionName = "1.1.0", errorMessage = "failed"),
             ),
@@ -36,8 +39,8 @@ class UpdateSettingsCardFocusabilityTest {
                 idle.copy(availableVersionName = "1.1.0", downloading = true),
             ),
         )
-        assertFalse(
-            "离线模式下载中无取消入口",
+        assertTrue(
+            "离线模式下载中仍提供关闭离线模式入口",
             updateSettingsCardHasFocusableAction(
                 idle.copy(availableVersionName = "1.1.0", downloading = true, offlineMode = true),
             ),
@@ -46,8 +49,8 @@ class UpdateSettingsCardFocusabilityTest {
             "等待 Wi-Fi 提供移动数据下载与取消入口",
             updateSettingsCardHasFocusableAction(idle.copy(availableVersionName = "1.1.0", waitingForWifi = true)),
         )
-        assertFalse(
-            "等待 Wi-Fi 叠加离线模式时无操作",
+        assertTrue(
+            "等待 Wi-Fi 叠加离线模式时提供关闭离线模式入口",
             updateSettingsCardHasFocusableAction(
                 idle.copy(availableVersionName = "1.1.0", waitingForWifi = true, offlineMode = true),
             ),
@@ -119,5 +122,37 @@ class UpdateSettingsCardFocusabilityTest {
             code.contains("onFocusChanged { focusState ->") &&
                 code.contains("cardHasFocus = true"),
         )
+    }
+
+    @Test
+    fun offline_card_explains_impact_and_turns_off_offline_mode() {
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/update/UpdatePrompt.kt"
+        }.readText(Charsets.UTF_8)
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "离线分支必须说明离线模式影响并渲染关闭入口",
+            code.contains("} else if (state.offlineMode) {") &&
+                source.contains("R.string.update_offline_mode_effect") &&
+                source.contains("R.string.update_disable_offline_mode"),
+        )
+        assertTrue(
+            "关闭入口必须同步设置仓库与 UpdateManager 关闭离线模式",
+            code.contains("val settingsRepository = LocalAppSettingsRepository.current") &&
+                code.contains("settingsRepository.setOfflineMode(false)") &&
+                code.contains("updateManager.setOfflineMode(false)"),
+        )
+        val zh = listOf(
+            File(workingDir, "src/main/res/values/strings_update.xml"),
+            File(workingDir, "app/src/main/res/values/strings_update.xml"),
+        ).first { it.isFile }.readText(Charsets.UTF_8)
+        val en = listOf(
+            File(workingDir, "src/main/res/values-en/strings_update.xml"),
+            File(workingDir, "app/src/main/res/values-en/strings_update.xml"),
+        ).first { it.isFile }.readText(Charsets.UTF_8)
+        assertTrue("中文缺少关闭离线模式按钮文案", zh.contains("去关闭离线模式"))
+        assertTrue("英文缺少关闭离线模式按钮文案", en.contains("Turn off offline mode"))
+        assertTrue("中文缺少离线影响说明", zh.contains("update_offline_mode_effect"))
+        assertTrue("英文缺少离线影响说明", en.contains("update_offline_mode_effect"))
     }
 }

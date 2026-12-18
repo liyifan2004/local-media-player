@@ -6,7 +6,7 @@ members:
   PlayerOrientationVisibilityTest.kt: 播放器屏幕方向设置显示判定测试（紧凑手机/横屏紧凑显示，平板/宽屏/多窗口/TV 隐藏，最短边 600dp 边界，6 个用例）
   SettingsPendingImportCodecTest.kt: 待确认备份导入 rememberSaveable 轻量编解码测试（空值、设置导入仅 URI 往返、媒体库导入摘要往返且不含完整 JSON、URI 特殊字符转义、损坏文本回退 null）与媒体库导出 UTF-8 2MB 上限判定及常量同源断言（6 个用例）
   SettingsSwitchRowStructureTest.kt: SwitchRow 整行热区位于垂直 padding 之前与 52dp 最小高度门禁（1 个用例）
-  SettingsBackupReadFailureTest.kt: 备份读取超限异常归类 TOO_LARGE 与普通读取失败 READ_FAILED 映射测试，以及读取阶段抛 BackupFileTooLargeException 且经 backupReadFailureMessage 映射的源码门禁（2 个用例）
+  SettingsBackupReadFailureTest.kt: 备份读取超限异常归类 TOO_LARGE 与普通读取失败 READ_FAILED 映射测试、backupDecodeErrorResourceId 将内部细节归并为无效或已损坏提示的纯规则、读取阶段抛 BackupFileTooLargeException 且经 backupReadFailureMessage 映射并记录 AppLog 的源码门禁与资源去内部术语门禁（4 个用例）
   SettingsHelpFocusGateTest.kt: 帮助页条目 focusGroup + 共享 InteractionSource 可见焦点环可聚焦、focusable 前合并子文本语义且 heading 只声明一次、首条接入 subPageFocusRequester 与初始焦点失败 moveFocus 兜底门禁（1 个用例）
   SettingsFocusGateTest.kt: 设置二级页以 onFocusChanged 实际焦点状态判定与更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点与 LifecycleResume 补焦且不传 statusFocusableWhenDisabled = false、页面禁止 requestFocus().isSuccess 与设置页应用图标 IO 切换/加载/失败提示、关于页 Canvas 几何品牌标记与隐私分组层级（PrivacyGroup 标题 heading 语义）源码门禁、设置页根焦点非快照 RootFocusHolder 不触发整页重组（5 个用例）
   SettingsFollowSystemThemeTest.kt: 关闭跟随系统保存当前生效主题纯规则、概览行 ChevronRight 使用 AppIconSize.s24、统计文件夹名两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度与设置对话框标题 heading 源码门禁（2 个用例）
@@ -20,5 +20,5 @@ members:
   SettingsPlaybackSwitchCardTest.kt: 播放页自动下一集与常驻标题两个开关合于同一 SettingsCard item 并以 HorizontalDivider 分隔、保留 SwitchRow 回调的源码门禁（1 个用例）
   SettingsOverviewGroupTest.kt: 设置概览分组纯 JVM 测试（观看/播放五入口、媒体库三入口、其他两入口的顺序与无重复完整覆盖、更新管理器不可用时省略软件更新、中英分组标题资源存在，3 个用例）
   AppearanceModePolicyTest.kt: 外观明暗模式纯 JVM 测试与源码门禁（followSystemTheme 映射 SYSTEM、固定主题按明暗与旧存储主题映射 LIGHT/DARK、浅色/深色目标 Zinc Light/Dark 与跟随系统 null、Zinc 预览卡到浅深模式映射、外观页顶部三段等宽 ChoiceChip 为唯一选中真相源与主题预览卡位于统一 SettingsCard/SettingLabel 层级且无重复选中态、资源接线，4 个用例）
-  AboutPrivacyCopyTest.kt: 隐私说明文案纯 JVM 测试（中英 about_privacy_* 不含 Room/SharedPreferences/allowBackup/URI 等技术术语、本机存储/系统云备份关闭/主动导出不含文件名路径/无账号无追踪等事实保留且中英键集一致，2 个用例）
+  AboutPrivacyCopyTest.kt: 隐私说明文案纯 JVM 测试（中英 about_privacy_* 不含 Room/SharedPreferences/allowBackup/URI 等技术术语、本机存储/设置与使用记录只存本机/系统云备份关闭/主动导出不含文件名路径/无账号无追踪等事实保留且中英键集一致、不含通知引导标记等内部术语，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

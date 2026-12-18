@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BasicTextField、interaction.MutableInteractionSource/collectIsFocusedAsState、background/border/clip、布局、shape.Shape）、Material3（Icon/Text/MaterialTheme/LocalContentColor）、runtime（Composable/CompositionLocalProvider/getValue/remember）、foundation 文本键盘（KeyboardOptions/KeyboardActions）、ui.graphics（SolidColor、ImageVector）、ui.semantics（contentDescription、error、semantics）、ui.text.TextStyle、同包 appFocusRingForShape、ui.theme（appColors、controlBorder、AppComponentTokens、Spacing）
-[OUTPUT]: 导出 AppOutlinedTextField 统一填充式输入框组件与 internal 纯规则 resolveTextFieldVisualState、shouldShowTextFieldLabel、textFieldEmptyHint；surfaceElevated 填充容器、1dp controlBorder/accent/error/borderSubtle 描边、shapes.small/medium 圆角、48dp 最小高度、聚焦时经共享 interactionSource 与 appFocusRingForShape 按实体 shape 叠加 focus 焦点环、可选 label/placeholder/supportingText/errorMessage/leading/trailing 图标、IME/键盘动作、禁用态与 error 语义关联；空值时只显示 placeholder（缺省回退 label）并以 label 作为可访问名称，非空值时 label 以小标签显示于输入区上方
-[POS]: ui/components 的唯一输入框入口。搜索框、重命名与网络地址弹窗、标签输入等统一经 BasicTextField + decorationBox 绘制填充式外观，保持调用方传入 modifier 上的 focusRequester/semantics/liveRegion；聚焦态复用 BasicTextField 的 interactionSource 经 appFocusRingForShape 在输入框容器上绘制 accent/onAccent 焦点环并随输入模式增强，与错误红描边语义分离；空值仅渲染一行 placeholder（无 placeholder 时回退 label），label 仅在非空时作为输入区上方小标签呈现，空值态通过语义 contentDescription 保留 label 可访问名称避免双行重复；error 语义只取非空 errorMessage，缺省时即使 isError 也不把 supportingText/计数当错误描述或设置 error 语义。
+[INPUT]: 依赖 Compose foundation（BasicTextField、interaction.MutableInteractionSource/collectIsFocusedAsState、background/border/clip、布局、shape.Shape）、Material3（Icon/Text/MaterialTheme/LocalContentColor）、runtime（Composable/CompositionLocalProvider/getValue/remember）、foundation 文本键盘（KeyboardOptions/KeyboardActions）、ui.graphics（Color、SolidColor、ImageVector）、ui.platform（LocalFocusManager、LocalSoftwareKeyboardController）、ui.semantics（clearAndSetSemantics、contentDescription、error、semantics）、ui.text.TextStyle、同包 appFocusRingForShape/rememberTelevisionOrKeyboardInput/releaseFocusOnBack、ui.theme（appColors、controlBorder、AppComponentTokens、Spacing）
+[OUTPUT]: 导出 AppOutlinedTextField 统一填充式输入框组件与 internal 纯规则 resolveTextFieldVisualState、shouldShowTextFieldLabel、textFieldEmptyHint；surfaceElevated 填充容器、1dp controlBorder/accent/error/borderSubtle 描边、shapes.small/medium 圆角、48dp 最小高度、聚焦时经共享 interactionSource 与 appFocusRingForShape 按实体 shape 叠加 focus 焦点环、可选 label/placeholder/supportingText/errorMessage/leading/trailing 图标、IME/键盘动作、禁用态与 error 语义关联、内置 TV/键盘 Back/Escape 释放焦点与软键盘；label 行始终预留固定结构高度，空值仅显示 placeholder（缺省回退 label）并以 label 作为可访问名称，非空值时 label 以小标签显示于输入区上方
+[POS]: ui/components 的唯一输入框入口。搜索框、重命名与网络地址弹窗、标签输入等统一经 BasicTextField + decorationBox 绘制填充式外观，保持调用方传入 modifier 上的 focusRequester/semantics/liveRegion；聚焦态复用 BasicTextField 的 interactionSource 经 appFocusRingForShape 在输入框容器上绘制 accent/onAccent 焦点环并随输入模式增强，与错误红描边语义分离；候选 label 存在时始终渲染同一行高的小标签槽（未展示时透明且 clearAndSetSemantics 清空语义），使空值/有值/聚焦切换时输入框高度稳定不跳动；空值仅渲染一行 placeholder（无 placeholder 时回退 label），非空时标签槽显示 label 颜色，空值态通过语义 contentDescription 保留 label 可访问名称避免双行重复；内置 Modifier.releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放焦点与软键盘（触屏透传）；error 语义只取非空 errorMessage，缺省时即使 isError 也不把 supportingText/计数当错误描述或设置 error 语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,9 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
@@ -136,10 +140,18 @@ fun AppOutlinedTextField(
     }
     val textColor = if (enabled) appColors.textPrimary else appColors.textTertiary
     val supportingColor = if (isError && normalizedError != null) appColors.error else appColors.textTertiary
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val builtInFieldModifier = fieldModifier.releaseFocusOnBack(
+        enabled = televisionOrKeyboardInput,
+        focusManager = focusManager,
+        keyboardController = keyboardController,
+    )
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = fieldModifier,
+        modifier = builtInFieldModifier,
         enabled = enabled,
         singleLine = singleLine,
         textStyle = textStyle.copy(color = textColor),
@@ -177,11 +189,16 @@ fun AppOutlinedTextField(
                             .weight(1f)
                             .padding(vertical = Spacing.s8),
                     ) {
-                        if (showFloatingLabel && label != null) {
+                        if (accessibleLabel != null) {
                             Text(
-                                text = label,
+                                text = accessibleLabel,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = labelColor,
+                                color = if (showFloatingLabel) labelColor else Color.Transparent,
+                                modifier = if (showFloatingLabel) {
+                                    Modifier
+                                } else {
+                                    Modifier.clearAndSetSemantics { }
+                                },
                             )
                         }
                         Box(modifier = Modifier.fillMaxWidth()) {

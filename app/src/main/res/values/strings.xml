@@ -37,7 +37,7 @@
     <string name="about_privacy_device_title">本机数据</string>
     <string name="about_privacy_network_title">网络与追踪</string>
     <string name="about_privacy_local_database">媒体库信息与播放进度只保存在本机的应用数据中。</string>
-    <string name="about_privacy_local_preferences">应用设置、更新状态、搜索历史、网络媒体记录、导入浏览进度、字幕与歌词关联、文件夹偏好与通知引导标记只保存在本机的应用设置中。</string>
+    <string name="about_privacy_local_preferences">设置与使用记录只保存在本机。</string>
     <string name="about_privacy_no_account_or_tracking">无账号、无广告、无统计上报、无内嵌追踪。</string>
     <string name="about_privacy_network_usage">网络仅用于检查更新、从 GitHub 下载安装包，以及你主动发起的网络媒体播放；不会自动上传本地媒体信息。</string>
     <string name="about_privacy_cloud_backup_disabled">系统云备份已关闭，数据不会随系统备份离开本机。</string>

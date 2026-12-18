@@ -78,7 +78,7 @@
     <string name="search_result_filename_label">文件名</string>
     <string name="search_empty_library_title">媒体库为空</string>
     <string name="search_empty_library_description">先导入一个系统文件夹，再来搜索其中的视频与音频。</string>
-    <string name="search_empty_library_action">返回首页</string>
+    <string name="search_empty_library_action">导入文件夹</string>
     <string name="search_favorite_add_format">收藏「%1$s」</string>
     <string name="search_favorite_remove_format">取消收藏「%1$s」</string>
     <string name="search_hide_media_format">隐藏「%1$s」</string>

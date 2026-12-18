@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.20
+  version: 2.21
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -282,7 +282,7 @@ omitted: []
 ### 6.4 设置页
 - 顶栏仅标题「设置」；概览页为分类入口列表（每行带当前值摘要），点击进入二级页。
 - 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义；帮助页每个说明条目以共享 `MutableInteractionSource` + `rememberAppFocusIndicationForShape` 绘制可见焦点环并可聚焦（`focusGroup` + `focusable(interactionSource)` + 标题 `heading`），TV 遥控器可逐项移动焦点并滚动，初始焦点失败时 `moveFocus(Next)` 兜底。应用图标切换在 `Dispatchers.IO` 执行 `AppIconManager.apply`，期间禁用卡片选择并显示加载指示，失败回主线程回滚并 Snackbar 提示；网络媒体「清空最近」确认按钮使用 `appColors.error` 危险色。
-- **主题选择**：外观页只展示 Zinc Light / Zinc Dark 两张并排主题卡（与跟随系统开关配合），强调「一浅一深」克制默认；其余 7 套历史调色板仅保留在枚举与资源中兼容旧备份与内部对比度门禁，不再出现在设置界面。卡片保留迷你配色预览、`Role.RadioButton` 语义与选中 `accent` 描边；旧存储非 Zinc 主题显示「当前使用旧主题」提示，点任一 Zinc 卡即可切换。
+- **主题选择**：外观页只展示 Zinc Light / Zinc Dark 两张并排主题卡（与跟随系统开关配合），强调「一浅一深」克制默认；其余 7 套历史调色板仅保留在枚举与资源中兼容旧备份与内部对比度门禁，不再出现在设置界面。卡片保留迷你配色预览，作为 `Role.Button` 快捷入口映射到上方三段模式选择，不携带独立选中态或选中描边；旧存储非 Zinc 主题显示「当前使用旧主题」提示，点任一 Zinc 卡即可切换。
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
 - 开关卡片整行 `heightIn(min = 52dp).toggleable(role = Role.Switch).padding(vertical = 4dp)`，保证 ≥48dp 热区且焦点环包整行；分隔线用 `borderSubtle`。
@@ -316,7 +316,7 @@ omitted: []
 - 底部弹层显式关闭统一以 `rendered`/`sheetState.hide()` 宿主模式先播放收起动画再移出组合（首页网络媒体、标签弹层与播放器弹层一致），不得直接销毁组合绕过动画；标签弹层以单一 `LazyColumn` 承载标题/预设/输入/错误/标签项/关闭按钮，禁止外层滚动嵌套限高列表。
 - 页面顶栏附加行、正文容器与列表 `contentPadding` 必须叠加 `Scaffold` 内边距的起止横向安全区（横屏、刘海与三键导航不遮挡内容）；全部页面 `Scaffold` 显式 `contentWindowInsets = WindowInsets.safeDrawing` 并消费 `padding`，首页展开宽度 `HomeNavigationRail` 内部 `windowInsets` 归零、Rail 与内容只消费单次 `safeStart`/`safeEnd`；搜索页顶栏输入区按目录页模式消费横向 `safeDrawing` 且不与 `AppTopBar` 重复留白；空态/错误态容器（权限页、导入扫描失败/取消/无媒体、首页、目录加载失败/不存在/空目录、隐藏媒体、收藏、历史、导入搜索无结果、标签无标签/搜索无结果）叠加底部/IME 安全区并可滚动居中，2.0× 字体与横屏下按钮不被裁切；`Scaffold` 的 `WindowInsets.safeDrawing` 内边距已包含 IME，全屏空态/错误态不得再叠加 `.imePadding()`（或须先 `consumeWindowInsets(padding)` 再 `imePadding()`），避免双重留白压缩内容。
 
-- 倍速弹层滑杆靠近预设值 ±0.02x 时磁吸；音量弹层滑杆靠近 0% / 100% / 200% ±0.02 时磁吸；±0.05x 微调与预设芯片保留。
+- 倍速弹层滑杆靠近预设值 ±0.02x 时磁吸；音量弹层滑杆靠近 0% / 100% / 300% ±0.02 时磁吸；±0.05x 微调与预设芯片保留。
 - 弹层关闭提交设置；弹层打开时暂停控制层自动隐藏。
 
 ### 6.8 搜索、历史、收藏与标签
@@ -332,7 +332,7 @@ omitted: []
 |---|---|
 | 手势参数 | `touchSlop` 来自系统；双击手势开启时单击在系统 `doubleTapTimeout`（约 300ms 防双击窗口）后触发，第二次按下在窗口内触发双击并取消待定单击（防双击误触）；关闭双击时单击抬起立即触发；长按使用系统 `longPressTimeoutMillis`；一次手势锁定横轴或纵轴；手势取消调用 cancel 回调回滚；TalkBack 触摸探索开启时禁用手势层 |
 | 触觉反馈 | 双击跳转、长按倍速起止：`LongPress`；播放/暂停、进度条起步与端点吸附：`TextHandleMove` 轻反馈；不逐帧震动 |
-| 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/200% ±0.02；规则在 `domain` 纯函数并有单测 |
+| 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/300% ±0.02；规则在 `domain` 纯函数并有单测 |
 | 图标尺寸 | 统一引用 `AppIconSize`（12/14/16/18/20/22/24/28/32/36/44dp 与 inline/compact/standard/large/extraLarge 语义别名）；`DesignSystemGateTest` 禁止界面散落数字 dp 图标尺寸 |
 | 按压覆盖层 | 全局 `AppFocusIndication` 叠加 16% accent + 12% onAccent 圆角覆盖层；浅色锌白与深色主题下按压反馈清晰可辨 |
 | 动效时长 | 统一引用 `ui/theme/Motion.kt` 的 `MotionDuration`：Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320ms；路由前进横向轻推 220ms+淡入、退出 160ms 淡出；播放器路由缩放淡入 0.92→1；设置一级/二级页 `AnimatedContent` 横向推入与返回；顶栏标题淡入淡出；主题卡边框与说明展开动画；横竖屏切换图标 0/90° 旋转并显示 HUD；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 5s |
@@ -403,6 +403,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.21 | verified | 第十七轮验收同步：搜索空库主按钮直达导入、输入框预留标签行高保持高度稳定并内置 TV/键盘 Back/Escape 释放焦点、更新下载与备份导入统一中性错误文案（技术码仅记日志）、离线模式提供关闭入口与说明、忽略确认改 accent 主色、隐私说明收敛为普通用户表述、音量磁吸同步 0%/100%/300% 与主题卡改 Role.Button 无独立选中态 |
 | 2.20 | verified | 浅色观感与可辨性收口：controlBorder 改按调色板回混至约 3.2:1（避免 textTertiary 过重深边）、未选可点主题/图标卡用 controlBorder、底部导航选中态改 accent 指示器 + onAccent 图标提高对比、设置通知未开启状态改中性 textTertiary |
 | 2.19 | verified | 无障碍与 Compose 收口：填充输入框叠加共享焦点环、选中芯片补勾选标记与紧凑内边距、底部导航/侧栏大字号 heightIn 与两行、设置摘要大字号两行、关于页隐私标题 heading、设置根焦点改非快照持有器、弹层媒体信息展开旋转保留、横屏音频安全区与预算 |
 | 2.18 | verified | 设计/验收收口：音量 ≤100% 直通不改写采样、应用级与启动页图标统一黑框白芯、更新通知权限引导与失败重试/取消复位、播放服务随机会话 ID 与活跃校验、外观三段单一选中模型、输入框空值仅占位提示、标签删除图标中性、多选操作栏 FlowRow、隐私说明去术语 |

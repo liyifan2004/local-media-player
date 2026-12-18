@@ -37,7 +37,7 @@
     <string name="about_privacy_device_title">On this device</string>
     <string name="about_privacy_network_title">Network &amp; tracking</string>
     <string name="about_privacy_local_database">Media library details and playback progress are stored only in local app data on this device.</string>
-    <string name="about_privacy_local_preferences">App settings, update state, search history, network media records, import browsing progress, subtitle and lyrics associations, folder preferences, and notification onboarding flags are stored only in local app settings on this device.</string>
+    <string name="about_privacy_local_preferences">Settings and usage records are stored only on this device.</string>
     <string name="about_privacy_no_account_or_tracking">No accounts, no ads, no analytics, no embedded tracking.</string>
     <string name="about_privacy_network_usage">Network access is used only to check for updates, download installers from GitHub, and play network media you start yourself. Local media details are never uploaded automatically.</string>
     <string name="about_privacy_cloud_backup_disabled">System cloud backup is turned off, so your data never leaves this device through system backup.</string>

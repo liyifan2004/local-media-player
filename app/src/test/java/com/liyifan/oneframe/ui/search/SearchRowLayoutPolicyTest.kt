@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui.search 源码
-[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与返回首页接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式源码检查 5 个用例）
+[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式源码检查 5 个用例）
 [POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与 Snackbar 反馈以及错误态中性 EmptyState 样式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -68,15 +68,27 @@ class SearchRowLayoutPolicyTest {
     }
 
     @Test
-    fun search_empty_library_action_copy_matches_back_home_navigation() {
+    fun search_empty_library_action_copy_matches_import_navigation() {
         val screenRaw = KotlinSourceScanner.kotlinSources(mainJavaDir)
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/search/SearchScreen.kt" }
             .readText(Charsets.UTF_8)
-        val actionBlock = KotlinSourceScanner.callBlocks(screenRaw, "AppPrimaryButton")
-            .firstOrNull { block -> block.text.contains("R.string.search_empty_library_action") }
+        val actionBlocks = KotlinSourceScanner.callBlocks(screenRaw, "AppPrimaryButton")
+            .filter { block -> block.text.contains("R.string.search_empty_library_action") }
         assertTrue(
-            "空库按钮仍经 onBack 返回首页且使用资源化文案",
-            actionBlock != null && actionBlock.text.contains("onClick = onBack"),
+            "空库主按钮两处分支均经 onImportClick 直达导入路由且使用资源化文案",
+            actionBlocks.size >= 2 && actionBlocks.all { block -> block.text.contains("onClick = onImportClick") },
+        )
+        assertTrue(
+            "SearchRoute 与 SearchScreen 均接收并透传 onImportClick 回调",
+            screenRaw.contains("onImportClick: () -> Unit") &&
+                screenRaw.contains("onImportClick = onImportClick"),
+        )
+        val navRaw = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/navigation/AppNavHost.kt" }
+            .readText(Charsets.UTF_8)
+        assertTrue(
+            "AppNavHost 为搜索页传入导入路由跳转",
+            navRaw.contains("onImportClick = { navController.navigate(Routes.IMPORT) }"),
         )
         val resDir = listOf(
             File(workingDir, "src/main/res"),
@@ -85,12 +97,12 @@ class SearchRowLayoutPolicyTest {
         val zh = File(resDir, "values/strings_search.xml").readText(Charsets.UTF_8)
         val en = File(resDir, "values-en/strings_search.xml").readText(Charsets.UTF_8)
         assertTrue(
-            "中文空库按钮文案必须与返回首页行为一致",
-            zh.contains("""<string name="search_empty_library_action">返回首页</string>"""),
+            "中文空库按钮文案必须与导入行为一致",
+            zh.contains("""<string name="search_empty_library_action">导入文件夹</string>"""),
         )
         assertTrue(
-            "英文空库按钮文案必须与返回首页行为一致",
-            en.contains("""<string name="search_empty_library_action">Back to home</string>"""),
+            "英文空库按钮文案必须与导入行为一致",
+            en.contains("""<string name="search_empty_library_action">Import folder</string>"""),
         )
     }
 

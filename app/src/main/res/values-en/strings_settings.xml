@@ -254,17 +254,6 @@
     <string name="settings_backup_error_open_file">Cannot open the selected file</string>
     <string name="settings_backup_error_file_too_large_format">Backup file exceeds the %1$s limit</string>
     <string name="settings_backup_error_empty">Backup file is empty</string>
-    <string name="settings_backup_error_invalid_json">Backup file is not valid JSON</string>
-    <string name="settings_backup_error_invalid_json_root">Backup file is not valid JSON: the root must be an object</string>
-    <string name="settings_backup_error_field_type_format">A field in the backup file has the wrong type. Use a backup exported by this app.</string>
-    <string name="settings_backup_error_field_value_format">A field in the backup file has an invalid value. Use a backup exported by this app.</string>
-    <string name="settings_backup_error_settings_version_format">Unsupported backup version; use a settings file exported by v1–v%1$d</string>
-    <string name="settings_backup_error_library_version_format">Unsupported backup version; only v1 and v%1$d are supported</string>
-    <string name="settings_backup_error_missing_items">Backup file is missing the items list</string>
-    <string name="settings_backup_error_entry_not_object_format">Invalid backup entry: item %1$d is not an object</string>
-    <string name="settings_backup_error_entry_missing_uri_format">Backup entry is missing uri: item %1$d</string>
-    <string name="settings_backup_error_entry_empty_uri_format">Backup entry has an empty uri: item %1$d</string>
-    <string name="settings_backup_error_entry_structure">Invalid backup entry format</string>
     <string name="settings_library_backup_export_too_large">The library backup exceeds the 2 MB import limit, and no backup file was created. Try again; if it still exceeds the limit, trim a small amount of backup content and export again.</string>
     <plurals name="settings_library_backup_export_success_format">
         <item quantity="one">Exported %1$d media record (progress, favorites, hidden state, and tags)</item>
@@ -281,7 +270,7 @@
     <string name="settings_library_backup_import_success_format">Restored %1$d, skipped %2$d%3$s</string>
     <string name="settings_library_backup_skipped_hint">; unmatched items need their folders imported first, then import the backup again</string>
     <string name="settings_backup_error_not_settings">The selected file is not a OneFrame settings backup. No settings were imported.</string>
-    <string name="settings_backup_error_invalid_content">The backup file is invalid or damaged</string>
+    <string name="settings_backup_error_invalid_content">The backup file is invalid or damaged. Use a backup exported by this app.</string>
     <string name="settings_library_backup_error_write_library">Cannot write to the media library</string>
     <string name="settings_backup_confirm_title">Import settings backup?</string>
     <string name="settings_backup_confirm_message">Replaces all current settings with the backup, including theme, font size, gestures, preferred languages, offline and incognito modes, auto picture-in-picture, subtitles, equalizer, player orientation, and app icon style. This action cannot be undone.</string>

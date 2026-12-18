@@ -1,12 +1,14 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/settings/SettingsBackupSection.kt 与 SettingsBackupViewModel.kt
-[OUTPUT]: 导出 SettingsBackupReadFailureTest（读取超限异常归类为 TOO_LARGE 并映射专门文案、普通读取异常归类为 READ_FAILED，源码门禁确认读取/导入/确认重读均使用超限专用异常与文案）
-[POS]: ui/settings 的备份读取失败映射单元测试，锁定超限不再被映射为通用读取失败。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、domain.BackupDecodeError 与主源码 ui/settings/SettingsBackupSection.kt、SettingsBackupViewModel.kt，读取 strings_settings 中英资源
+[OUTPUT]: 导出 SettingsBackupReadFailureTest（读取超限异常归类为 TOO_LARGE 并映射专门文案、普通读取异常归类为 READ_FAILED、backupDecodeErrorResourceId 纯规则归并内部细节、源码门禁确认读取/导入/确认重读均使用超限专用异常与文案且解码细节只写 AppLog、资源不含 JSON/uri/版本等内部术语，4 个用例）
+[POS]: ui/settings 的备份失败映射单元测试，锁定超限不再被映射为通用读取失败，且解码错误统一归并为用户可懂的无效/损坏提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.BackupDecodeError
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import java.io.IOException
@@ -61,5 +63,83 @@ class SettingsBackupReadFailureTest {
             "备份导入 onFailure 不得再无条件使用通用读取失败文案",
             Regex("""onFailure\s*=\s*\{\s*report(?:Library)?BackupResult\(\s*context\.getString\(\s*R\.string\.settings_backup_import_failed_format,\s*context\.getString\(\s*R\.string\.settings_backup_error_read_file""").find(code) == null,
         )
+    }
+
+    @Test
+    fun decode_errors_collapse_internal_details_to_invalid_or_damaged_copy() {
+        BackupDecodeError.entries.forEach { kind ->
+            val settingsId = backupDecodeErrorResourceId(kind, settingsBackup = true)
+            val libraryId = backupDecodeErrorResourceId(kind, settingsBackup = false)
+            when (kind) {
+                BackupDecodeError.EMPTY -> {
+                    assertEquals(R.string.settings_backup_error_empty, settingsId)
+                    assertEquals(R.string.settings_backup_error_empty, libraryId)
+                }
+                BackupDecodeError.FILE_TOO_LARGE -> {
+                    assertEquals(R.string.settings_backup_error_file_too_large_format, settingsId)
+                    assertEquals(R.string.settings_backup_error_file_too_large_format, libraryId)
+                }
+                BackupDecodeError.NOT_SETTINGS_BACKUP -> {
+                    assertEquals(R.string.settings_backup_error_not_settings, settingsId)
+                    assertEquals(R.string.settings_backup_error_invalid_content, libraryId)
+                }
+                else -> {
+                    assertEquals(R.string.settings_backup_error_invalid_content, settingsId)
+                    assertEquals(R.string.settings_backup_error_invalid_content, libraryId)
+                }
+            }
+        }
+        assertTrue(
+            "解码失败映射必须记录内部细节到 AppLog 且不再向界面转发 fieldName/message",
+            KotlinSourceScanner.maskNonCode(
+                KotlinSourceScanner.kotlinSources(mainJavaDir)
+                    .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsBackupSection.kt" }
+                    .readText(Charsets.UTF_8),
+            ).let { code ->
+                code.contains("backupDecodeErrorResourceId(") &&
+                    Regex("""AppLog\.w\(\s*"SettingsBackupSection"""").findAll(code).count() >= 2 &&
+                    !code.contains("settings_backup_error_field_type_format") &&
+                    !code.contains("settings_backup_error_settings_version_format") &&
+                    !code.contains("settings_backup_error_entry_missing_uri_format")
+            },
+        )
+    }
+
+    @Test
+    fun backup_error_copy_is_user_friendly_without_internal_terms() {
+        val resources = listOf(
+            "values/strings_settings.xml",
+            "values-en/strings_settings.xml",
+        ).associateWith { relativePath ->
+            listOf(
+                File(workingDir, "src/main/res/$relativePath"),
+                File(workingDir, "app/src/main/res/$relativePath"),
+            ).first { it.isFile }.readText(Charsets.UTF_8)
+        }
+        resources.forEach { (path, xml) ->
+            listOf(
+                "settings_backup_error_invalid_json",
+                "settings_backup_error_invalid_json_root",
+                "settings_backup_error_field_type_format",
+                "settings_backup_error_field_value_format",
+                "settings_backup_error_settings_version_format",
+                "settings_backup_error_library_version_format",
+                "settings_backup_error_missing_items",
+                "settings_backup_error_entry_not_object_format",
+                "settings_backup_error_entry_missing_uri_format",
+                "settings_backup_error_entry_empty_uri_format",
+                "settings_backup_error_entry_structure",
+            ).forEach { key ->
+                assertTrue("$path 不得保留内部细节错误资源 $key", !xml.contains("""name="$key""""))
+            }
+            val invalid = Regex("""<string name="settings_backup_error_invalid_content">([^<]*)</string>""")
+                .find(xml)?.groupValues?.get(1).orEmpty()
+            assertTrue("$path 必须提供无效或已损坏提示", invalid.isNotBlank())
+            listOf("JSON", "uri", "URI", "字段", "v1", "版本", "field", "version").forEach { term ->
+                assertTrue("$path invalid_content 不得出现内部术语 $term：$invalid", !invalid.contains(term))
+            }
+        }
+        assertTrue(resources.getValue("values/strings_settings.xml").contains("无效或已损坏"))
+        assertTrue(resources.getValue("values-en/strings_settings.xml").contains("invalid or damaged"))
     }
 }
