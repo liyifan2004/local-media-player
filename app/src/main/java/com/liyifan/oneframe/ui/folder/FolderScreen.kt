@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -91,6 +90,8 @@ import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberFocusReturnOnDismiss
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.requestFocusBestEffort
+import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -519,13 +520,18 @@ internal fun FolderScreen(
     val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
     val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
     val currentInitialFocusKey by rememberUpdatedState(initialFocusKey)
+    val focusManager = LocalFocusManager.current
     val resumeFocusScope = rememberCoroutineScope()
     LifecycleResumeEffect(initialFocusKey) {
         if (currentTelevisionOrKeyboardInput && currentInitialFocusKey != null && !currentRootHasFocus) {
             resumeFocusScope.launch {
                 withFrameNanos { }
                 if (!currentRootHasFocus) {
-                    runCatching { currentInitialFocusRequester.requestFocus() }
+                    currentInitialFocusRequester.requestFocusVerified(
+                        focusManager = focusManager,
+                        hasFocus = { rootHasFocus },
+                        tag = "FolderScreen",
+                    )
                 }
             }
         }
@@ -534,7 +540,9 @@ internal fun FolderScreen(
     var wasSearchExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(searchExpanded) {
         if (televisionOrKeyboardInput && wasSearchExpanded && !searchExpanded && folder != null) {
-            runCatching { effectiveSearchButtonFocusRequester.requestFocus() }
+            if (!effectiveSearchButtonFocusRequester.requestFocusBestEffort()) {
+                focusManager.moveFocusOrClear()
+            }
         }
         wasSearchExpanded = searchExpanded
     }
@@ -550,7 +558,11 @@ internal fun FolderScreen(
             searchFocused -> effectiveSearchButtonFocusRequester
             else -> initialFocusRequester
         }
-        runCatching { requester.requestFocus() }
+        requester.requestFocusVerified(
+            focusManager = focusManager,
+            hasFocus = { rootHasFocus },
+            tag = "FolderScreen",
+        )
     }
     val paneTitleText = directoryTitle
     val listHeader: (@Composable () -> Unit)? = if (uiState.selectionMode || folder == null) {
@@ -1156,19 +1168,11 @@ private fun rememberFirstEntryFocusRequester(
         if (!shouldStartInitialScreenFocus(isReady, currentEnabled, lastRequestedKey, targetKey)) {
             return@LaunchedEffect
         }
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = hasFocus()
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = hasFocus()
-        }
-        if (!focused) {
-            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
-        }
+        val focused = requester.requestFocusVerified(
+            focusManager = focusManager,
+            hasFocus = hasFocus,
+            tag = "FolderScreen",
+        )
         if (focused) lastRequestedKey = targetKey
     }
     return requester

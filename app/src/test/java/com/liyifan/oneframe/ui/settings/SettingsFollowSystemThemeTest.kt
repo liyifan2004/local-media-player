@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、test/testing.KotlinSourceScanner；依赖主源码 ui.settings.themeToPersistOnFollowSystemChange、domain.AppThemeId 与页面源码
-[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行 ChevronRight 统一 AppIconSize.s24 token、统计文件夹名允许两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度与三处设置对话框标题 heading 源码门禁）
-[POS]: test/ui/settings 的交互与外观回归门禁。锁定关闭跟随系统不跳回旧主题、图标尺寸使用既有 token、大字号文件夹名不截断、禁用外观统一 token 且设置对话框标题具备 heading 语义。
+[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行 ChevronRight 统一 AppIconSize.s24 token、统计文件夹名允许两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度、三处设置对话框标题 heading 与主题网格大字体单列源码门禁）
+[POS]: test/ui/settings 的交互与外观回归门禁。锁定关闭跟随系统不跳回旧主题、图标尺寸使用既有 token、大字号文件夹名不截断、禁用外观统一 token、设置对话框标题具备 heading 语义且主题网格大字体降单列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -105,5 +105,26 @@ class SettingsFollowSystemThemeTest {
                     code.contains("import androidx.compose.ui.semantics.heading"),
             )
         }
+    }
+
+    @Test
+    fun theme_grid_switches_to_single_column_for_large_font_scale() {
+        val themeSection = source("ui/settings/SettingsThemeSection.kt")
+        assertTrue(
+            "外观主题网格必须经 ScreenLayoutPolicy.themeGridColumns 按可用宽度与字体倍率排布",
+            themeSection.contains("ScreenLayoutPolicy.themeGridColumns(maxWidth.value, fontScale)") &&
+                themeSection.contains("BoxWithConstraints("),
+        )
+        assertTrue(
+            "大字体单列分支必须纵向堆叠主题卡并预留行数保持等高",
+            themeSection.contains("if (columns > 1)") &&
+                themeSection.contains("reserveTextLines = true") &&
+                themeSection.contains("minLines = if (reserveTextLines) titleMaxLines else 1") &&
+                themeSection.contains("minLines = if (reserveTextLines) descriptionMaxLines else 1"),
+        )
+        assertTrue(
+            "大字体单列阈值复用共享常量 1.5×",
+            themeSection.contains("ScreenLayoutPolicy.THEME_GRID_LARGE_FONT_SCALE"),
+        )
     }
 }

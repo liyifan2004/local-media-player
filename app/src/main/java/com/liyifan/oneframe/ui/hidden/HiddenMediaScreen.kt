@@ -52,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRestorer
@@ -97,6 +96,7 @@ import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.releaseFocusOnBack
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
+import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -290,7 +290,11 @@ internal fun HiddenMediaScreen(
             resumeFocusScope.launch {
                 withFrameNanos { }
                 if (!currentRootHasFocus) {
-                    runCatching { currentInitialFocusRequester.requestFocus() }
+                    currentInitialFocusRequester.requestFocusVerified(
+                        focusManager = focusManager,
+                        hasFocus = { rootHasFocus },
+                        tag = "HiddenMediaScreen",
+                    )
                 }
             }
         }
@@ -540,19 +544,11 @@ private fun rememberFirstEntryFocusRequester(
         if (!shouldStartInitialScreenFocus(isReady, currentEnabled, lastRequestedKey, targetKey)) {
             return@LaunchedEffect
         }
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = hasFocus()
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = hasFocus()
-        }
-        if (!focused) {
-            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
-        }
+        val focused = requester.requestFocusVerified(
+            focusManager = focusManager,
+            hasFocus = hasFocus,
+            tag = "HiddenMediaScreen",
+        )
         if (focused) lastRequestedKey = targetKey
     }
     return requester

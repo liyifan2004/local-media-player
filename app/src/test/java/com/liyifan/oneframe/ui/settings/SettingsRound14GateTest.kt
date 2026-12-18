@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
-[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染、入口行与概览行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle，8 个用例）
+[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染、入口行与概览行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle、按 page 经 SaveableStateProvider 保留 LazyListState，9 个用例）
 [POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览三组分组标题与单行摘要、窄屏/大字号排版。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -205,6 +205,22 @@ class SettingsRound14GateTest {
         assertFalse(
             "禁用描边不得使用装饰 token outline",
             Regex("""appColors\.outline\b""").containsMatchIn(reset),
+        )
+    }
+
+    @Test
+    fun settings_page_keeps_lazy_list_state_per_page_across_navigation() {
+        val code = codeOf("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "设置页必须以 rememberSaveableStateHolder 为每个 page 保存并恢复滚动位置",
+            code.contains("val listStateHolder = rememberSaveableStateHolder()") &&
+                code.contains("listStateHolder.SaveableStateProvider(currentPage.name)") &&
+                code.contains("val listState = rememberLazyListState()") &&
+                code.contains("state = listState,"),
+        )
+        assertFalse(
+            "AnimatedContent 内容内不得再创建二级页独立 rememberLazyListState 导致离开即销毁",
+            code.contains("subPageListState") || code.contains("overviewListState"),
         )
     }
 }

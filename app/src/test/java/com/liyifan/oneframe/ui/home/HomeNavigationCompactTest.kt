@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/home/HomeScreen.kt、ui/home/HomeNavigationRail.kt 与 strings_home 中英资源
-[OUTPUT]: 导出 HomeNavigationCompactTest（短导航标签资源长度与双语文案、navigationLabelMaxLines/SoftWrap 字体倍率 ≥1.3× 两行阈值纯规则、底部导航栏 heightIn(min = Spacing.s64) 最小高度与大字号标签换行及图标尺寸/焦点环源码门禁、NavigationRail 与底部导航标签统一源码门禁，4 个用例）
+[OUTPUT]: 导出 HomeNavigationCompactTest（短导航标签资源长度与双语文案、navigationLabelMaxLines/SoftWrap 字体倍率 ≥1.3× 两行阈值纯规则、底部导航栏 heightIn(min = Spacing.s64) 最小高度与大字号标签换行及图标尺寸/焦点环源码门禁、NavigationRail 与底部导航标签统一源码门禁、NavigationRail 选中配色与底部导航一致源码门禁，5 个用例）
 [POS]: test/ui/home 的底部导航与侧边导航现代化门禁。锁定底部导航使用短标签避免换行臃肿、导航栏总高紧凑且底部安全区由外层承接，并锁定 NavigationRail 复用同一组短标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -157,5 +157,35 @@ class HomeNavigationCompactTest {
         assertFalse(navigationLabelSoftWrap(1.29f))
         assertTrue(navigationLabelSoftWrap(1.3f))
         assertTrue(navigationLabelSoftWrap(2f))
+    }
+
+    @Test
+    fun navigation_rail_selected_colors_match_bottom_navigation() {
+        val rail = codeOf("ui/home/HomeNavigationRail.kt")
+        assertTrue(
+            "NavigationRail 选中项必须与底部导航一致：accent 指示器、onAccent 图标、textPrimary 文字",
+            rail.contains("indicatorColor = appColors.accent") &&
+                rail.contains("selectedIconColor = appColors.onAccent") &&
+                rail.contains("selectedTextColor = appColors.textPrimary") &&
+                rail.contains("unselectedIconColor = appColors.textSecondary") &&
+                rail.contains("unselectedTextColor = appColors.textSecondary"),
+        )
+        val home = codeOf("ui/home/HomeScreen.kt")
+        val colorsStart = home.indexOf("NavigationBarItemDefaults.colors(")
+        val colorsEnd = home.indexOf("NavigationBar(", colorsStart)
+        assertTrue("应找到底部导航配色块", colorsStart >= 0 && colorsEnd > colorsStart)
+        val navColors = home.substring(colorsStart, colorsEnd)
+        assertTrue(
+            "底部导航保持同一套 accent 指示器、onAccent 图标、textPrimary 文字配色作为侧栏对齐基准",
+            navColors.contains("indicatorColor = appColors.accent") &&
+                navColors.contains("selectedIconColor = appColors.onAccent") &&
+                navColors.contains("selectedTextColor = appColors.textPrimary"),
+        )
+        assertFalse(
+            "NavigationRail 不得再使用 accentContainer 指示器配 accent 文本",
+            rail.contains("indicatorColor = appColors.accentContainer") ||
+                rail.contains("selectedTextColor = appColors.accent,") ||
+                rail.contains("selectedIconColor = appColors.accent,"),
+        )
     }
 }

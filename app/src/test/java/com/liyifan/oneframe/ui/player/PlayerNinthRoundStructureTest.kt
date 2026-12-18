@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player 纯规则 portraitCenterControlsBottomPaddingDp、resolvePortraitAudioContentBudget；读取 ui/player 与 MainActivity.kt 源码
-[OUTPUT]: 导出 PlayerNinthRoundStructureTest（竖屏中心控制组按底栏实测高度偏移、加载失败页可滚动与安全区/IME 避让、音频竖屏预算约束与固定底栏且内容垂直居中及宽度自适应封面请求/256dp 上限/占位徽章纯规则、重新输入链接预填与禁用色、PiP 隐藏全局更新 UI、外挂字幕/歌词/录屏/通知入口抑制自动画中画的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerNinthRoundStructureTest（竖屏中心控制组按底栏实测高度偏移、加载失败页可滚动与安全区/IME 避让、音频竖屏预算约束与固定底栏且内容垂直居中及宽度自适应封面请求/256dp 上限/占位徽章纯规则、重新输入链接预填与禁用色及关闭归还触发焦点、PiP 隐藏全局更新 UI、外挂字幕/歌词/录屏/通知入口抑制自动画中画的结构门禁与纯规则断言）
 [POS]: test/ui/player 的第九轮复验结构门禁。锁定布局/导航/平台问题的真实接线与纯规则，防止大字号、水印弹窗与 PiP 误触发回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -296,6 +296,48 @@ class PlayerNinthRoundStructureTest {
                 notification.contains("markAppInitiatedExternalIntent(") &&
                 notification.contains("PipModeState.markAppInitiatedActivityLaunch()") &&
                 notification.contains("PipModeState.clearAppInitiatedActivityLaunch()"),
+        )
+    }
+
+    @Test
+    fun reenterUrlDialogReturnsFocusToActualTriggerThroughAlertDialog() {
+        val route = source("ui/player/PlayerRoute.kt")
+        assertTrue(
+            "PlayerRoute 必须为错误页与错误遮罩各自持有稳定触发 FocusRequester 并记录本次触发来源",
+            route.contains("val errorPageReenterFocusRequester = remember { FocusRequester() }") &&
+                route.contains("val overlayReenterFocusRequester = remember { FocusRequester() }") &&
+                route.contains("var reenterDialogReturnFocusRequester by remember") &&
+                route.contains("reenterDialogReturnFocusRequester = errorPageReenterFocusRequester") &&
+                route.contains("reenterDialogReturnFocusRequester = overlayReenterFocusRequester"),
+        )
+        assertTrue(
+            "ReenterExternalUrlDialog 必须接收 returnFocusRequester 并透传 AppAlertDialog 关闭归还焦点",
+            route.contains("returnFocusRequester: FocusRequester? = null") &&
+                route.contains("returnFocusRequester = reenterDialogReturnFocusRequester") &&
+                route.contains("returnFocusRequester = returnFocusRequester"),
+        )
+        assertTrue(
+            "播放页错误遮罩触发焦点请求器必须经组合局部提供给 PlayerScreenLayout",
+            route.contains("LocalReenterExternalUrlTriggerFocusRequester") &&
+                route.contains("LocalReenterExternalUrlTriggerFocusRequester provides overlayReenterFocusRequester") &&
+                route.contains("reenterUrlFocusRequester = errorPageReenterFocusRequester"),
+        )
+        val stateViews = source("ui/player/PlayerStateViews.kt")
+        assertTrue(
+            "ErrorOverlay 修改链接按钮必须挂载 reenterUrlActionFocusRequester",
+            stateViews.contains("reenterUrlActionFocusRequester: FocusRequester? = null") &&
+                stateViews.contains("Modifier.focusRequester(reenterUrlActionFocusRequester)"),
+        )
+        assertTrue(
+            "PlayerErrorContent 重新输入链接主按钮必须复用 reenterUrlFocusRequester 作为主按钮请求器",
+            stateViews.contains("reenterUrlFocusRequester: FocusRequester? = null") &&
+                stateViews.contains("FocusRequestTarget(reenterUrlFocusRequester ?: FocusRequester())"),
+        )
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        assertTrue(
+            "PlayerScreenLayout 必须读取触发请求器并透传给 ErrorOverlay",
+            layout.contains("LocalReenterExternalUrlTriggerFocusRequester.current") &&
+                layout.contains("reenterUrlActionFocusRequester = reenterExternalUrlFocusRequester"),
         )
     }
 }

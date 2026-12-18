@@ -52,7 +52,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -89,6 +88,7 @@ import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -269,12 +269,17 @@ private fun HistoryScreen(
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
     val currentInitialFocusKey by rememberUpdatedState(initialFocusKey)
+    val focusManager = LocalFocusManager.current
     LifecycleResumeEffect(Unit) {
         if (currentTelevisionOrKeyboardInput && currentInitialFocusKey != null && !currentRootHasFocus) {
             resumeFocusScope.launch {
                 withFrameNanos { }
                 if (!currentRootHasFocus) {
-                    runCatching { currentInitialFocusRequester.requestFocus() }
+                    currentInitialFocusRequester.requestFocusVerified(
+                        focusManager = focusManager,
+                        hasFocus = { rootHasFocus },
+                        tag = "HistoryScreen",
+                    )
                 }
             }
         }
@@ -697,19 +702,11 @@ private fun rememberFirstEntryFocusRequester(
         }
         val targetKey = key?.toString() ?: return@LaunchedEffect
         if (!currentEnabled || targetKey == lastRequestedKey) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = hasFocus()
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = hasFocus()
-        }
-        if (!focused) {
-            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
-        }
+        val focused = requester.requestFocusVerified(
+            focusManager = focusManager,
+            hasFocus = hasFocus,
+            tag = "HistoryScreen",
+        )
         if (focused) lastRequestedKey = targetKey
     }
     return requester

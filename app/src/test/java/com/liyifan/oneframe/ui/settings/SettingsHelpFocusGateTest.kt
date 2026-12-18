@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsHelpSection.kt 与 ui/settings/SettingsScreen.kt
-[OUTPUT]: 导出 SettingsHelpFocusGateTest（帮助页条目带共享焦点环可聚焦并合并子文本语义且 heading 不重复、首条接入初始焦点 requester 与失败 moveFocus 兜底门禁，1 个用例）
-[POS]: test/ui/settings 的 TV 帮助页焦点门禁。锁定帮助内容提供可见焦点环的可聚焦节点供遥控器滚动，且二级页初始焦点失败有 moveFocus 兜底。
+[OUTPUT]: 导出 SettingsHelpFocusGateTest（帮助页条目带共享焦点环可聚焦并合并子文本语义且 heading 不重复、首条接入初始焦点 requester 与共享 requestFocusVerified/moveFocusOrClear 兜底门禁，1 个用例）
+[POS]: test/ui/settings 的 TV 帮助页焦点门禁。锁定帮助内容提供可见焦点环的可聚焦节点供遥控器滚动，且二级页初始焦点经共享 requestFocusVerified 校验并有 moveFocusOrClear 兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -66,9 +66,15 @@ class SettingsHelpFocusGateTest {
                 screen.contains("subPageFocusRequester"),
         )
         assertTrue(
-            "二级页初始焦点失败必须 moveFocus(FocusDirection.Next) 兜底",
-            screen.contains("moveFocus(FocusDirection.Next)") &&
+            "二级页初始焦点必须经共享 requestFocusVerified 校验实际焦点并通过共享 helper 兜底",
+            screen.contains("subPageFocusRequester.requestFocusVerified(") &&
+                screen.contains("hasFocus = { subPageFocusStates[page] == true }") &&
                 screen.contains("if (focused) lastFocusedSubPage = page"),
+        )
+        val focusHelper = codeOf("ui/components/InputDeviceFocus.kt")
+        assertTrue(
+            "共享焦点辅助必须保留 moveFocusOrClear(FocusDirection.Next) 兜底",
+            focusHelper.contains("moveFocusOrClear(FocusDirection.Next)"),
         )
     }
 }

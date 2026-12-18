@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（resolveChipVisualState、ChipVisualState）；读取 ui/components/ChoiceChip.kt 源码
-[OUTPUT]: 导出 ChipVisualStateTest（resolveChipVisualState 禁用优先于选中/未选的纯规则、shouldShowChipSelectedMark 禁用优先于选中的纯规则，ChoiceChip tonal 选中态/未选态/禁用态配色与 1dp 描边及选中 14dp Check 勾选图标非颜色线索源码门禁，3 个用例）
+[OUTPUT]: 导出 ChipVisualStateTest（resolveChipVisualState 禁用优先于选中/未选的纯规则、shouldShowChipSelectedMark 禁用优先于选中的纯规则，ChoiceChip tonal 选中态/未选态/禁用态配色与 1dp 描边及选中 14dp Check 勾选图标非颜色线索源码门禁，FilterToggleChip 复用同一勾选线索、内边距与 Switch 语义源码门禁，4 个用例）
 [POS]: test/ui/components 的芯片视觉状态门禁。锁定 ChoiceChip 与 FilterToggleChip 共享容器的 tonal 选中语义，防止回退为实色 accent 大块选中底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -77,6 +77,37 @@ class ChipVisualStateTest {
                 code.contains("contentDescription = null") &&
                 code.contains("AppIconSize.s14") &&
                 code.contains("if (showSelectedMark)"),
+        )
+    }
+
+    @Test
+    fun filter_toggle_chip_shares_selected_check_mark_with_choice_chip() {
+        val choice = codeOnly("ui/components/ChoiceChip.kt")
+        val filter = codeOnly("ui/components/FilterChips.kt")
+        val filterToggle = filter.substringBefore("fun TagFilterChip(")
+        assertTrue(
+            "ChoiceChip 与 FilterToggleChip 必须共用 shouldShowChipSelectedMark 规则",
+            choice.contains("shouldShowChipSelectedMark(selected = selected, enabled = enabled)") &&
+                filterToggle.contains("shouldShowChipSelectedMark(selected = checked, enabled = enabled)"),
+        )
+        assertTrue(
+            "FilterToggleChip 选中时必须在文字左侧显示 14dp Check 勾选图标作为非颜色线索且不参与语义",
+            filterToggle.contains("AppIcons.Check") &&
+                filterToggle.contains("contentDescription = null") &&
+                filterToggle.contains("AppIconSize.s14") &&
+                filterToggle.contains("if (showSelectedMark)"),
+        )
+        assertTrue(
+            "FilterToggleChip 选中态水平内边距收窄为 Spacing.s8 抵消图标占位，未选态保持 Spacing.s16",
+            filterToggle.contains("val horizontalPadding = if (showSelectedMark) Spacing.s8 else Spacing.s16") &&
+                filterToggle.contains("padding(horizontal = horizontalPadding, vertical = Spacing.s8)"),
+        )
+        assertTrue(
+            "FilterToggleChip 保持 toggleable Role.Switch 与 Row 垂直居中布局",
+            filterToggle.contains(".toggleable(") &&
+                filterToggle.contains("role = role") &&
+                filterToggle.contains("Row(") &&
+                filterToggle.contains("verticalAlignment = Alignment.CenterVertically"),
         )
     }
 }

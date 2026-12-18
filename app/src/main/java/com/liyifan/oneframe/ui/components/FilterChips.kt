@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose foundation（layout、LocalIndication、toggleable）、Material3（Icon/MaterialTheme/Text、LocalContentColor）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppComponentTokens、AppIcons、AppIconSize、Spacing、appColors、rememberAppFocusIndicationForShape、tabular）、同包 AppDropdownMenu 与 ChoiceChip（appChipColors/appChipContainer）
-[OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，enabled 参数与禁用态、toggleable Role.Switch、经 appChipColors/appChipContainer 与 ChoiceChip 共用 tonal 选中态与 48dp 触达）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数且计数使用 tabular() 等宽数字、FocusRequester 归还、48dp 触达）
-[POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页/队列弹层复用；开关芯片视觉完全委托 ChoiceChip 的 appChipColors 与 appChipContainer（accentContainer 选中底、onAccentContainer 文字、accent 描边），保留 toggleable 语义与焦点环；只持有菜单展开与焦点请求等局部 UI 状态，不持有业务状态；文案取自 strings_components 的 components_filter_* 资源。
+[INPUT]: 依赖 Compose foundation（Arrangement、Row、layout、LocalIndication、toggleable）、Material3（Icon/MaterialTheme/Text、LocalContentColor）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppComponentTokens、AppIcons、AppIconSize、Spacing、appColors、rememberAppFocusIndicationForShape、tabular）、同包 AppDropdownMenu 与 ChoiceChip（appChipColors/appChipContainer/shouldShowChipSelectedMark）
+[OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，enabled 参数与禁用态、toggleable Role.Switch、经 appChipColors/appChipContainer 与 ChoiceChip 共用 tonal 选中态与 48dp 触达，启用且选中时显示左侧 AppIconSize.s14 AppIcons.Check 勾选图标并收窄水平内边距）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数且计数使用 tabular() 等宽数字、FocusRequester 归还、48dp 触达）
+[POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页/队列弹层复用；开关芯片视觉完全委托 ChoiceChip 的 appChipColors 与 appChipContainer（accentContainer 选中底、onAccentContainer 文字、accent 描边、左侧 Check 勾选非颜色线索，禁用态不显示勾选），保留 toggleable 语义与焦点环；只持有菜单展开与焦点请求等局部 UI 状态，不持有业务状态；文案取自 strings_components 的 components_filter_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -67,6 +68,8 @@ fun FilterToggleChip(
         drawPressOverlay = true,
     )
     val contentColor = appChipColors(selected = checked, enabled = enabled).content
+    val showSelectedMark = shouldShowChipSelectedMark(selected = checked, enabled = enabled)
+    val horizontalPadding = if (showSelectedMark) Spacing.s8 else Spacing.s16
     CompositionLocalProvider(
         LocalIndication provides focusIndication,
         LocalContentColor provides contentColor,
@@ -83,17 +86,31 @@ fun FilterToggleChip(
                 .then(if (expand) Modifier.fillMaxWidth() else Modifier)
                 .widthIn(min = AppComponentTokens.ChipMinWidth)
                 .heightIn(min = AppComponentTokens.ChipMinHeight)
-                .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
+                .padding(horizontal = horizontalPadding, vertical = Spacing.s8),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                color = contentColor,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                if (showSelectedMark) {
+                    Icon(
+                        imageVector = AppIcons.Check,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(AppIconSize.s14),
+                    )
+                    Spacer(Modifier.width(Spacing.s4))
+                }
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

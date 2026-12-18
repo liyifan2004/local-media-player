@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes、androidx.compose.ui.platform.LocalContext/LocalView、Compose animation、foundation（layout、rememberScrollState、verticalScroll）、foundation.text（KeyboardOptions、KeyboardActions）、Material3 Text/MaterialTheme、runtime（Composable/LaunchedEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.platform.LocalFocusManager、ui.res.stringResource、ui.text.input（KeyboardType、ImeAction）、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
-[OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，private ReenterExternalUrlDialog 与 playerNetworkUrlErrorMessageRes，internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源，internal resolveReenterUrlSubmit 与 ReenterUrlSubmitDecision 判定 IME 完成提交结果）
-[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 与 EXTERNAL_LOCAL_MEDIA_MISSING 主操作返回媒体库（不提供必然再次失败的重新加载或 HTTPS 重输链接），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘；支持可选 initialUrl，播放页网络错误传入当前 state.item.uri 预填并用 rememberSaveable 跨旋转保留输入；确认按钮文字按 canConfirm 启用 accent、禁用 textTertiary），输入框 IME Done 经 resolveReenterUrlSubmit 判定：合法时 clearFocus 并确认提交，非法或空白时保留焦点、显示错误提示并经 announceForAccessibility 播报错误且不提交；确认后经 NetworkMediaPolicy 校验 HTTPS 直链并调用 viewModel.loadExternalUrl 恢复播放。
+[INPUT]: 依赖 androidx.annotation.StringRes、androidx.compose.ui.platform.LocalContext/LocalView、Compose animation、foundation（layout、rememberScrollState、verticalScroll）、foundation.text（KeyboardOptions、KeyboardActions）、Material3 Text/MaterialTheme、runtime（Composable/CompositionLocalProvider/LaunchedEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/staticCompositionLocalOf/withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.platform.LocalFocusManager、ui.res.stringResource、ui.text.input（KeyboardType、ImeAction）、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
+[OUTPUT]: 导出 PlayerRoute 可组合函数、internal LocalReenterExternalUrlTriggerFocusRequester 组合局部（播放页错误遮罩修改链接触发焦点请求器）、internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源、internal resolveReenterUrlSubmit 与 ReenterUrlSubmitDecision 判定 IME 完成提交结果（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，private ReenterExternalUrlDialog 与 playerNetworkUrlErrorMessageRes）
+[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 与 EXTERNAL_LOCAL_MEDIA_MISSING 主操作返回媒体库（不提供必然再次失败的重新加载或 HTTPS 重输链接），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘；支持可选 initialUrl，播放页网络错误传入当前 state.item.uri 预填并用 rememberSaveable 跨旋转保留输入；确认按钮文字按 canConfirm 启用 accent、禁用 textTertiary；错误页与错误遮罩各自持有稳定 FocusRequester 挂在触发按钮并记录本次触发来源，弹窗经 returnFocusRequester 透传 AppAlertDialog 在关闭时归还焦点，无触发来源时为 null 不干预焦点），输入框 IME Done 经 resolveReenterUrlSubmit 判定：合法时 clearFocus 并确认提交，非法或空白时保留焦点、显示错误提示并经 announceForAccessibility 播报错误且不提交；确认后经 NetworkMediaPolicy 校验 HTTPS 直链并调用 viewModel.loadExternalUrl 恢复播放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,12 +29,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +67,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 
+/** 播放页网络错误遮罩「修改链接」触发按钮的焦点请求器，由 PlayerRoute 提供、PlayerScreenLayout 透传给 ErrorOverlay。 */
+internal val LocalReenterExternalUrlTriggerFocusRequester = staticCompositionLocalOf<FocusRequester?> { null }
+
 @Composable
 fun PlayerRoute(
     viewModel: PlayerViewModel,
@@ -75,6 +80,9 @@ fun PlayerRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val state = uiState
     var showReenterUrlDialog by rememberSaveable { mutableStateOf(false) }
+    val errorPageReenterFocusRequester = remember { FocusRequester() }
+    val overlayReenterFocusRequester = remember { FocusRequester() }
+    var reenterDialogReturnFocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
     val networkFallbackTitle = stringResource(R.string.player_network_media_fallback)
     val fallbackErrorMessage = stringResource(R.string.player_media_load_failed)
     val loadError = state.loadError
@@ -90,6 +98,9 @@ fun PlayerRoute(
         )
         else -> PlayerRouteStage.Player(state)
     }
+    CompositionLocalProvider(
+        LocalReenterExternalUrlTriggerFocusRequester provides overlayReenterFocusRequester,
+    ) {
     AnimatedContent(
         targetState = stage,
         transitionSpec = {
@@ -130,10 +141,14 @@ fun PlayerRoute(
                         null
                     },
                     onReenterExternalUrl = if (primaryAction == PlayerLoadErrorPrimaryAction.REENTER_URL) {
-                        { showReenterUrlDialog = true }
+                        {
+                            reenterDialogReturnFocusRequester = errorPageReenterFocusRequester
+                            showReenterUrlDialog = true
+                        }
                     } else {
                         null
                     },
+                    reenterUrlFocusRequester = errorPageReenterFocusRequester,
                 )
             }
 
@@ -144,7 +159,10 @@ fun PlayerRoute(
                     onBack = onBack,
                     onOpenDirectory = onOpenDirectory,
                     onOpenSettings = onOpenSettings,
-                    onReenterExternalUrl = { showReenterUrlDialog = true },
+                    onReenterExternalUrl = {
+                        reenterDialogReturnFocusRequester = overlayReenterFocusRequester
+                        showReenterUrlDialog = true
+                    },
                 )
             }
         }
@@ -152,6 +170,7 @@ fun PlayerRoute(
     if (showReenterUrlDialog) {
         ReenterExternalUrlDialog(
             initialUrl = state.item?.uri.orEmpty(),
+            returnFocusRequester = reenterDialogReturnFocusRequester,
             onDismiss = { showReenterUrlDialog = false },
             onConfirm = { normalizedUrl ->
                 showReenterUrlDialog = false
@@ -163,6 +182,7 @@ fun PlayerRoute(
             },
         )
     }
+    }
 }
 
 @Composable
@@ -170,6 +190,7 @@ private fun ReenterExternalUrlDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     initialUrl: String = "",
+    returnFocusRequester: FocusRequester? = null,
 ) {
     var url by rememberSaveable { mutableStateOf(initialUrl) }
     var submitAttempted by rememberSaveable { mutableStateOf(false) }
@@ -196,6 +217,7 @@ private fun ReenterExternalUrlDialog(
     AppAlertDialog(
         onDismissRequest = onDismiss,
         initialFocus = AlertDialogInitialFocus.NONE,
+        returnFocusRequester = returnFocusRequester,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,

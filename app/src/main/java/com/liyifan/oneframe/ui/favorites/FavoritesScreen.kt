@@ -47,7 +47,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
@@ -79,6 +78,7 @@ import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -341,12 +341,17 @@ private fun FavoritesScreen(
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
     val currentInitialFocusKey by rememberUpdatedState(initialFocusKey)
+    val focusManager = LocalFocusManager.current
     LifecycleResumeEffect(Unit) {
         if (currentTelevisionOrKeyboardInput && currentInitialFocusKey != null && !currentRootHasFocus) {
             resumeFocusScope.launch {
                 withFrameNanos { }
                 if (!currentRootHasFocus) {
-                    runCatching { currentInitialFocusRequester.requestFocus() }
+                    currentInitialFocusRequester.requestFocusVerified(
+                        focusManager = focusManager,
+                        hasFocus = { rootHasFocus },
+                        tag = "FavoritesScreen",
+                    )
                 }
             }
         }
@@ -614,19 +619,11 @@ private fun rememberFirstEntryFocusRequester(
         }
         val targetKey = key?.toString() ?: return@LaunchedEffect
         if (!currentEnabled || targetKey == lastRequestedKey) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = hasFocus()
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = hasFocus()
-        }
-        if (!focused) {
-            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
-        }
+        val focused = requester.requestFocusVerified(
+            focusManager = focusManager,
+            hasFocus = hasFocus,
+            tag = "FavoritesScreen",
+        )
         if (focused) lastRequestedKey = targetKey
     }
     return requester

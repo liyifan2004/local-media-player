@@ -67,7 +67,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -101,6 +100,7 @@ import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -215,6 +215,7 @@ private fun TagsScreen(
     val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
     val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
     val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
+    val focusManager = LocalFocusManager.current
     val resumeFocusScope = rememberCoroutineScope()
     val currentInitialFocusKey by rememberUpdatedState(initialFocusKey)
     LifecycleResumeEffect(initialFocusKey) {
@@ -222,7 +223,11 @@ private fun TagsScreen(
             resumeFocusScope.launch {
                 withFrameNanos { }
                 if (!currentRootHasFocus && currentInitialFocusKey != null) {
-                    runCatching { currentInitialFocusRequester.requestFocus() }
+                    currentInitialFocusRequester.requestFocusVerified(
+                        focusManager = focusManager,
+                        hasFocus = { rootHasFocus },
+                        tag = "TagsScreen",
+                    )
                 }
             }
         }
@@ -237,13 +242,11 @@ private fun TagsScreen(
         if (!clearSearchFocusPending || !televisionOrKeyboardInput) return@LaunchedEffect
         if (isSearchActive || visibleTags.isEmpty()) return@LaunchedEffect
         clearSearchFocusPending = false
-        withFrameNanos { }
-        runCatching { initialFocusRequester.requestFocus() }
-        withFrameNanos { }
-        if (!currentRootHasFocus) {
-            withFrameNanos { }
-            runCatching { initialFocusRequester.requestFocus() }
-        }
+        initialFocusRequester.requestFocusVerified(
+            focusManager = focusManager,
+            hasFocus = { rootHasFocus },
+            tag = "TagsScreen",
+        )
     }
     val liveValidationError = if (newTagName.isBlank()) {
         null
@@ -256,16 +259,22 @@ private fun TagsScreen(
         else -> tagsErrorMessage(error)
     }
     val newTagFocusRequester = remember { FocusRequester() }
+    var newTagHasFocus by remember { mutableStateOf(false) }
     val submitNewTag: () -> Unit = {
         if (!busy && newTagName.isNotBlank() && liveValidationError == null) {
             onCreateTag(newTagName) { error ->
                 if (error == null) {
                     newTagName = ""
                     createError = null
-                    runCatching { newTagFocusRequester.requestFocus() }
                 } else {
                     createError = error
-                    runCatching { newTagFocusRequester.requestFocus() }
+                }
+                resumeFocusScope.launch {
+                    newTagFocusRequester.requestFocusVerified(
+                        focusManager = focusManager,
+                        hasFocus = { newTagHasFocus },
+                        tag = "TagsScreen",
+                    )
                 }
             }
         }
@@ -335,6 +344,7 @@ private fun TagsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(newTagFocusRequester)
+                        .onFocusChanged { newTagHasFocus = it.hasFocus }
                         .then(
                             if (createErrorText != null) {
                                 Modifier.semantics(mergeDescendants = true) {
@@ -567,19 +577,11 @@ private fun rememberFirstEntryFocusRequester(
         val targetKey = key?.toString() ?: return@LaunchedEffect
         if (!currentEnabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
         lastRequestedKey = targetKey
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = hasFocus()
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = hasFocus()
-        }
-        if (!focused) {
-            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
-        }
+        requester.requestFocusVerified(
+            focusManager = focusManager,
+            hasFocus = hasFocus,
+            tag = "TagsScreen",
+        )
     }
     return requester
 }
@@ -597,25 +599,18 @@ private fun EditTagDialog(
     var editError by rememberSaveable(tag.id) { mutableStateOf<TagsError?>(null) }
     val focusRequester = remember(tag.id) { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val focusScope = rememberCoroutineScope()
     var inputHasFocus by remember(tag.id) { mutableStateOf(false) }
     val errorText = when (val currentError = editError) {
         null -> null
         else -> tagsErrorMessage(currentError)
     }
     LaunchedEffect(tag.id) {
-        withFrameNanos { }
-        runCatching { focusRequester.requestFocus() }
-        withFrameNanos { }
-        var focused = inputHasFocus
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
-            withFrameNanos { }
-            focused = inputHasFocus
-        }
-        if (!focused) {
-            runCatching { focusManager.moveFocus(FocusDirection.Next) }
-        }
+        focusRequester.requestFocusVerified(
+            focusManager = focusManager,
+            hasFocus = { inputHasFocus },
+            tag = "TagsScreen",
+        )
     }
     AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -692,7 +687,13 @@ private fun EditTagDialog(
                             onDismiss()
                         } else {
                             editError = resultError
-                            runCatching { focusRequester.requestFocus() }
+                            focusScope.launch {
+                                focusRequester.requestFocusVerified(
+                                    focusManager = focusManager,
+                                    hasFocus = { inputHasFocus },
+                                    tag = "TagsScreen",
+                                )
+                            }
                         }
                     }
                 },

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、FavoritesFilterControls.kt
-[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 以重试后重新补焦、错误态采用 EmptyState 默认中性样式、筛选行 FlowRow 换行源码门禁，6 个用例）
+[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 并经受共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式、筛选行 FlowRow 换行源码门禁，6 个用例）
 [POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误态中性样式与筛选行换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -75,7 +75,8 @@ class FavoritesUxRegressionTest {
             "未就绪时重置 lastRequestedKey，重试回到同一状态后仍能补焦",
             screen.contains("if (!isReady) {") &&
                 screen.contains("lastRequestedKey = null") &&
-                screen.contains("moveFocus(FocusDirection.Next)"),
+                screen.contains("requestFocusVerified(") &&
+                screen.contains("hasFocus = hasFocus"),
         )
     }
 

@@ -205,6 +205,13 @@ class AppDropdownMenuFocusGateTest {
             inputFocus.contains("internal fun FocusManager.restoreFocusOrFallback(requester: FocusRequester?)") &&
                 inputFocus.contains("return moveFocusOrClear()"),
         )
+        assertTrue(
+            "requestFocusVerified 必须以调用方实际 hasFocus 判定、失败重试一次、记录 AppLog 并经 moveFocusOrClear(FocusDirection.Next) 兜底",
+            inputFocus.contains("internal suspend fun FocusRequester.requestFocusVerified(") &&
+                Regex("""if \(hasFocus\(\)\) return true""").findAll(inputFocus).count() >= 2 &&
+                inputFocus.contains("AppLog.w(tag,") &&
+                inputFocus.contains("focusManager.moveFocusOrClear(FocusDirection.Next)"),
+        )
     }
 
     @Test

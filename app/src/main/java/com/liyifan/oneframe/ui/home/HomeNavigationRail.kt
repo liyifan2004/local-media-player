@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（NavigationRail、NavigationRailItem、Icon、MaterialTheme、Text）、foundation 布局与滚动（Column、Modifier、size、verticalScroll、rememberScrollState）、ui.platform.LocalDensity、ui.res.stringResource、domain.FontScaleOption、R.string（home_nav_library、home_nav_search、home_nav_history、home_nav_favorites、home_nav_settings）、ui.theme（appColors、AppIcons、AppIconSize）与 ui.components.appFocusRing
 [OUTPUT]: 导出 internal HomeNavigationRail 可组合函数与 internal 纯规则 shouldWrapNavigationLabel、navigationLabelMaxLines、navigationLabelSoftWrap（字体倍率 ≥ FontScaleOption.XLARGE.scale 即 1.3× 时标签允许两行，常规字号单行不换行）
-[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下与起始安全区，NavigationRail 内部 windowInsets 归零避免与外部安全区重复叠加，以 home_nav_* 短标签（labelSmall，常规单行不换行、≥1.3× 字体倍率允许两行省略）与 AppIconSize.s22 图标镜像底部导航提供媒体库（当前页选中）/搜索/历史/收藏/设置目的地；标签换行阈值纯规则由 HomeScreen 底部导航共用；手机宽度不显示，点击回调由 HomeScreen 透传；各导航项共享 MutableInteractionSource 经 appFocusRing 绘制焦点环。
+[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下与起始安全区，NavigationRail 内部 windowInsets 归零避免与外部安全区重复叠加，以 home_nav_* 短标签（labelSmall，常规单行不换行、≥1.3× 字体倍率允许两行省略）与 AppIconSize.s22 图标镜像底部导航提供媒体库（当前页选中）/搜索/历史/收藏/设置目的地；选中项与底部导航一致使用 accent 指示器、onAccent 图标、textPrimary 文字，未选图标与文字取 textSecondary；标签换行阈值纯规则由 HomeScreen 底部导航共用；手机宽度不显示，点击回调由 HomeScreen 透传；各导航项共享 MutableInteractionSource 经 appFocusRing 绘制焦点环。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,11 +54,11 @@ internal fun HomeNavigationRail(
     modifier: Modifier = Modifier,
 ) {
     val itemColors = NavigationRailItemDefaults.colors(
-        selectedIconColor = appColors.accent,
-        selectedTextColor = appColors.accent,
+        selectedIconColor = appColors.onAccent,
+        selectedTextColor = appColors.textPrimary,
         unselectedIconColor = appColors.textSecondary,
         unselectedTextColor = appColors.textSecondary,
-        indicatorColor = appColors.accentContainer,
+        indicatorColor = appColors.accent,
     )
     NavigationRail(
         modifier = modifier,

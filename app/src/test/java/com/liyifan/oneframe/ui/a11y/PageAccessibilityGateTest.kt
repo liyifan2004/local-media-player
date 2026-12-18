@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下 ui 页面源码与资源文件
-[OUTPUT]: 导出 PageAccessibilityGateTest（liveRegion 必须位于 Text 节点或带 mergeDescendants/contentDescription 的语义节点，允许组件内部 AppStatusMessage/HomeSkeletonPlaceholder 等实现；appSheetWindowInsets 仅底部安全区且各弹层同步引用；收藏/历史/首页/标签页使用 lastRequestedKey 重新聚焦；页面小字号不使用 SemiBold 覆盖；隐藏媒体空态使用通用「返回上一页」文案）
-[POS]: test/ui/a11y 的页面级无障碍与设计源码门禁。经 KotlinSourceScanner 词法遮蔽后扫描，防止 liveRegion 挂在无文本未合并容器、弹层安全区回退、首焦点一次性消费、字重覆盖回退与隐藏媒体空态返回文案失真。
+[OUTPUT]: 导出 PageAccessibilityGateTest（liveRegion 必须位于 Text 节点或带 mergeDescendants/contentDescription 的语义节点，允许组件内部 AppStatusMessage/HomeSkeletonPlaceholder 等实现；appSheetWindowInsets 仅底部安全区且各弹层同步引用；收藏/历史/首页/标签页使用 lastRequestedKey 并经共享 requestFocusVerified 重新聚焦；页面小字号不使用 SemiBold 覆盖；隐藏媒体空态使用通用「返回上一页」文案）
+[POS]: test/ui/a11y 的页面级无障碍与设计源码门禁。经 KotlinSourceScanner 词法遮蔽后扫描，防止 liveRegion 挂在无文本未合并容器、弹层安全区回退、首焦点一次性消费或裸 runCatching requestFocus、字重覆盖回退与隐藏媒体空态返回文案失真。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -151,10 +151,18 @@ class PageAccessibilityGateTest {
             assertTrue("$path 必须以 lastRequestedKey 记录成功聚焦的 key", code.contains("lastRequestedKey"))
             assertFalse("$path 不得使用一次性 consumed 标志阻止状态切换后重新聚焦", code.contains("var consumed"))
             assertTrue(
-                "$path 聚焦失败时必须 moveFocus(FocusDirection.Next) 兜底",
-                code.contains("moveFocus(FocusDirection.Next)"),
+                "$path 聚焦恢复必须经共享 requestFocusVerified 校验实际焦点并失败兜底",
+                code.contains("requestFocusVerified("),
             )
         }
+        val focusHelper = codeOf("ui/components/InputDeviceFocus.kt")
+        assertTrue(
+            "共享 requestFocusVerified 必须读取实际 hasFocus、失败重试一次并以 moveFocusOrClear 兜底",
+            focusHelper.contains("internal suspend fun FocusRequester.requestFocusVerified(") &&
+                focusHelper.contains("if (hasFocus()) return true") &&
+                focusHelper.contains("moveFocusOrClear(FocusDirection.Next)") &&
+                focusHelper.contains("AppLog.w("),
+        )
     }
 
     @Test

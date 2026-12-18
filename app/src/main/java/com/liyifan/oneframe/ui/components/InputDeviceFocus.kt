@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、Compose foundation 布局无关焦点修饰（focusProperties、focusRequester、focusTarget、onFocusChanged）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui（Dp、focus.FocusDirection/FocusManager/FocusRequester、input.InputMode、input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、platform（LocalConfiguration、LocalContext、LocalFocusManager、LocalInputModeManager、SoftwareKeyboardController））
-[OUTPUT]: 导出 isTelevisionUi(context, configuration)、纯规则 resolveTelevisionUi(uiModeType, hasLeanbackFeature, hasTelevisionHardwareFeature)、rememberTelevisionDevice()、rememberTelevisionOrKeyboardInput()、TelevisionOverscanHorizontal/Vertical、rememberTelevisionOverscanHorizontal()/rememberTelevisionOverscanVertical()、rememberInitialScreenFocusRequester(isReady, key, enabled) 与纯规则 shouldStartInitialScreenFocus(isReady, enabled, lastRequestedKey, currentKey)、Modifier.initialFocusGroup(requester)、Modifier.releaseFocusOnBack(enabled, focusManager, keyboardController, onFocusReleased) 与焦点确认辅助 FocusObservationRegistry、FocusRequester.requestFocusBestEffort()、FocusManager.moveFocusOrClear()、FocusManager.restoreFocusOrFallback(requester)
-[POS]: ui/components 的输入设备判定、TV 过扫描边距与焦点交互辅助。isTelevisionUi 仅按 UI 模式 TELEVISION、FEATURE_LEANBACK 或 FEATURE_TELEVISION 硬件特性判定电视，无触屏桌面与手机均返回 false；rememberTelevisionOrKeyboardInput 在 TV 判定之上叠加 InputMode.Keyboard 供 TV/键盘交互辅助使用；触屏手机返回 false 不主动请求焦点；TV 过扫描引用 Spacing.s32 横向 / Spacing.s24 纵向，手机与桌面返回 Spacing.none；releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放输入焦点与软键盘，避免直接退出页面；rememberInitialScreenFocusRequester 以 isReady/key 为 LaunchedEffect 键并经 rememberUpdatedState 读取 enabled，输入模式翻转不重跑首焦；initialFocusGroup 把不可聚焦容器作为焦点组并经 onFocusChanged 把组内实际 hasFocus 写入 FocusObservationRegistry；requestFocus 在 Compose 1.7 返回 Unit，焦点成败一律以 FocusState.hasFocus 或 moveFocus 返回的 Boolean 判定，失败重试一次并回退。
+[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、Compose foundation 布局无关焦点修饰（focusProperties、focusRequester、focusTarget、onFocusChanged）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui（Dp、focus.FocusDirection/FocusManager/FocusRequester、input.InputMode、input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、platform（LocalConfiguration、LocalContext、LocalFocusManager、LocalInputModeManager、SoftwareKeyboardController））、util.AppLog、ui.theme.Spacing
+[OUTPUT]: 导出 isTelevisionUi(context, configuration)、纯规则 resolveTelevisionUi(uiModeType, hasLeanbackFeature, hasTelevisionHardwareFeature)、rememberTelevisionDevice()、rememberTelevisionOrKeyboardInput()、TelevisionOverscanHorizontal/Vertical、rememberTelevisionOverscanHorizontal()/rememberTelevisionOverscanVertical()、rememberInitialScreenFocusRequester(isReady, key, enabled) 与纯规则 shouldStartInitialScreenFocus(isReady, enabled, lastRequestedKey, currentKey)、Modifier.initialFocusGroup(requester)、Modifier.releaseFocusOnBack(enabled, focusManager, keyboardController, onFocusReleased) 与焦点确认辅助 FocusObservationRegistry、FocusRequester.requestFocusBestEffort()、FocusRequester.requestFocusVerified(focusManager, hasFocus, tag)、FocusManager.moveFocusOrClear()、FocusManager.restoreFocusOrFallback(requester)
+[POS]: ui/components 的输入设备判定、TV 过扫描边距与焦点交互辅助。isTelevisionUi 仅按 UI 模式 TELEVISION、FEATURE_LEANBACK 或 FEATURE_TELEVISION 硬件特性判定电视，无触屏桌面与手机均返回 false；rememberTelevisionOrKeyboardInput 在 TV 判定之上叠加 InputMode.Keyboard 供 TV/键盘交互辅助使用；触屏手机返回 false 不主动请求焦点；TV 过扫描引用 Spacing.s32 横向 / Spacing.s24 纵向，手机与桌面返回 Spacing.none；releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放输入焦点与软键盘，避免直接退出页面；rememberInitialScreenFocusRequester 以 isReady/key 为 LaunchedEffect 键并经 rememberUpdatedState 读取 enabled，输入模式翻转不重跑首焦；initialFocusGroup 把不可聚焦容器作为焦点组并经 onFocusChanged 把组内实际 hasFocus 写入 FocusObservationRegistry；requestFocus 在 Compose 1.7 返回 Unit，焦点成败一律以 FocusState.hasFocus 或 moveFocus 返回的 Boolean 判定，失败重试一次并回退；requestFocusVerified 读取调用方 onFocusChanged 实际焦点状态，失败重试一次仍失败时记录 AppLog 并经 moveFocusOrClear 兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.util.AppLog
 import java.util.WeakHashMap
 
 /**
@@ -186,6 +187,33 @@ internal suspend fun FocusRequester.requestFocusBestEffort(): Boolean {
         requestFocus()
         true
     }.getOrDefault(false)
+}
+
+/**
+ * 以调用方 onFocusChanged 记录的实际焦点状态判定请求成败：等待一帧后请求，失败重试一次；
+ * 仍失败记录 AppLog 并经 moveFocusOrClear 兜底。返回最终是否获得焦点或兜底移动成功。
+ */
+internal suspend fun FocusRequester.requestFocusVerified(
+    focusManager: FocusManager,
+    hasFocus: () -> Boolean,
+    tag: String = "Focus",
+): Boolean {
+    withFrameNanos { }
+    runCatching { requestFocus() }
+    withFrameNanos { }
+    if (hasFocus()) return true
+    withFrameNanos { }
+    runCatching { requestFocus() }
+    withFrameNanos { }
+    if (hasFocus()) return true
+    AppLog.w(tag, "焦点请求失败，尝试 moveFocus 兜底")
+    val moved = focusManager.moveFocusOrClear(FocusDirection.Next)
+    if (moved) {
+        AppLog.w(tag, "焦点请求失败后已 moveFocus 兜底")
+    } else {
+        AppLog.w(tag, "焦点请求与兜底均失败，已清除焦点")
+    }
+    return moved
 }
 
 /** 以 moveFocus 返回的 Boolean 判定回退焦点是否成功；仍失败则清焦点避免悬空。 */
