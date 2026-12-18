@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings.doubleTapStepColumns、DOUBLE_TAP_STEP_COLUMNS_DEFAULT 与 DOUBLE_TAP_STEP_COLUMNS_COMPACT；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsMissingMediaSection.kt、SettingsBackupSection.kt、SettingsLabelMappings.kt、SettingsThemeSection.kt 与 strings_settings 中英资源
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings.doubleTapStepColumns、DOUBLE_TAP_STEP_COLUMNS_DEFAULT 与 DOUBLE_TAP_STEP_COLUMNS_COMPACT；读取 ui/settings 下 SettingsScreen.kt、SettingsOverviewContent.kt、SettingsComponents.kt、SettingsMissingMediaSection.kt、SettingsBackupSection.kt、SettingsLabelMappings.kt、SettingsThemeSection.kt 与 strings_settings 中英资源
 [OUTPUT]: 导出 SettingsRound20GateTest（倍速生效范围与双击步长等宽分段及窄宽/大字号降列纯规则与源码门禁、字幕概览含标签摘要与中英资源门禁、单向系统设置跳转 suppressPause=false 且结果型选择器保持抑制暂停门禁，共 3 个用例）
 [POS]: test/ui/settings 的第二十轮验收回归门禁。锁定设置页分段芯片等宽与自适应列数、字幕摘要信息量与本地化、系统设置单向跳转不抑制后台暂停。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -118,11 +118,11 @@ class SettingsRound20GateTest {
             assertTrue("中文字符串缺少 $name", zh.contains("name=\"$name\""))
             assertTrue("英文字符串缺少 $name", en.contains("name=\"$name\""))
         }
-        val screen = rawSource("ui/settings/SettingsScreen.kt")
-        val summaryStart = screen.indexOf("val subtitleSize = SubtitleStylePolicy.parseSize(")
-        val summaryEnd = screen.indexOf("val screenSummary", summaryStart)
+        val overviewContent = rawSource("ui/settings/SettingsOverviewContent.kt")
+        val summaryStart = overviewContent.indexOf("val subtitleSize = SubtitleStylePolicy.parseSize(")
+        val summaryEnd = overviewContent.indexOf("val screenSummary", summaryStart)
         assertTrue("找不到字幕摘要实现块", summaryStart >= 0 && summaryEnd > summaryStart)
-        val summaryBlock = screen.substring(summaryStart, summaryEnd)
+        val summaryBlock = overviewContent.substring(summaryStart, summaryEnd)
         assertTrue(
             "字幕摘要按 SubtitleStylePolicy 解析字号/位置/背景并拼装带标签的中英资源模板",
             summaryBlock.contains("SubtitleStylePolicy.parseSize(settings.subtitleSize.storageKey)") &&

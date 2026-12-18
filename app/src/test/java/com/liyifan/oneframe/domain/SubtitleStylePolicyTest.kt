@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、SubtitleEdgeType、SubtitleStylePolicy
-[OUTPUT]: 导出 SubtitleStylePolicyTest（字号档位倍率、字幕位置三档底部安全比例、NONE/OUTLINE 真透明底与黑描边、SEMI/SOLID 深色底与边线参数、字幕文字颜色 WHITE/YELLOW/AMBER/GREEN ARGB 与前景映射、旧 cyan 存储键映射琥珀、resolve 组合、解析与未知值回退默认、默认值、中文标签与档位顺序测试，以及 4 色 × SEMI/SOLID × 白/中灰/黑帧合成对比度 ≥4.5:1 门禁与预设不透明度递进断言）
-[POS]: domain 层字幕样式纯规则的单元测试。锁定四档字号倍率、三档字幕位置底部安全比例（0.02/0.08/0.18 且标准与 Media3 默认 0.08 一致）、NONE/OUTLINE 透明底（OUTLINE 配黑色描边）、SEMI 85% 半透明底与 SOLID 实底、四种暖调/中性字幕文字颜色 ARGB 前景映射及旧 cyan 到 AMBER 的兼容映射、resolve 组合、未知存储键回落 STANDARD/SEMI/WHITE、显示标签及不透明背景全组合合成对比度门禁。
+[OUTPUT]: 导出 SubtitleStylePolicyTest（字号档位倍率、字幕位置三档底部安全比例、NONE/OUTLINE 真透明底与黑描边、SEMI/SOLID 深色底与边线参数、字幕文字颜色 WHITE/YELLOW/AMBER/GREEN（GREEN 提亮为 #FFC8E6C9）ARGB 与前景映射、旧 cyan 存储键映射琥珀、resolve 组合、解析与未知值回退默认、默认值、中文标签与档位顺序测试，以及 4 色 × SEMI/SOLID × 白/中灰/黑帧合成对比度 ≥4.5:1 门禁与预设不透明度递进断言）
+[POS]: domain 层字幕样式纯规则的单元测试。锁定四档字号倍率、三档字幕位置底部安全比例（0.02/0.08/0.18 且标准与 Media3 默认 0.08 一致）、NONE/OUTLINE 透明底（OUTLINE 配黑色描边）、SEMI 85% 半透明底与 SOLID 实底、四种暖调/中性字幕文字颜色 ARGB 前景映射（GREEN #FFC8E6C9 满足中灰暖调预览底 ≥4.5:1）及旧 cyan 到 AMBER 的兼容映射、resolve 组合、未知存储键回落 STANDARD/SEMI/WHITE、显示标签及不透明背景全组合合成对比度门禁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -102,7 +102,7 @@ class SubtitleStylePolicyTest {
         assertEquals(0xFFFFFFFF.toInt(), SubtitleTextColor.WHITE.argb)
         assertEquals(0xFFFFEB3B.toInt(), SubtitleTextColor.YELLOW.argb)
         assertEquals(0xFFFFD54F.toInt(), SubtitleTextColor.AMBER.argb)
-        assertEquals(0xFFA5D6A7.toInt(), SubtitleTextColor.GREEN.argb)
+        assertEquals(0xFFC8E6C9.toInt(), SubtitleTextColor.GREEN.argb)
         SubtitleTextColor.entries.forEach { color ->
             assertEquals(0xFF, (color.argb ushr 24) and 0xFF)
         }

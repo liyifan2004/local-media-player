@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsLibraryStatsSection.kt、SettingsComponents.kt、SettingsResetSection.kt、SettingsCacheSection.kt、SettingsResetViewModel.kt、SettingsCacheViewModel.kt、SettingsLabelMappings.kt、SubtitlePreviewSection.kt、ui/player/PlayerScreenLayout.kt、ui/theme/Color.kt、values/values-en 的 strings_settings.xml 与 docs/design-system.md
-[OUTPUT]: 导出 SettingsRound22GateTest（统计已导入文件夹专用复数、应用图标选中卡勾选徽标、设计规范 v2.30 与实现同构、设置备份确认列出应用语言、字幕无背景/描边透明与琥珀色资源源码、字幕预览中灰暖调纯色底对比度与设计规范 v2.32 §2.1 token 登记门禁、恢复默认与缓存清理 ViewModel 作用域门禁，共 7 个用例）
-[POS]: test/ui/settings 的第二十二轮验收回归门禁。锁定图表/文案/字幕样式与异步操作作用域的验收修复，防止统计单位、选中态单一颜色线索、设计文档失同步、备份确认遗漏语言、字幕假透明/禁用青色、字幕预览渐变亮底不可读与组合作用域任务丢失复发。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 domain/SubtitleStylePolicy.kt、ui/settings 下 SettingsLibraryStatsSection.kt、SettingsComponents.kt、SettingsResetSection.kt、SettingsCacheSection.kt、SettingsResetViewModel.kt、SettingsCacheViewModel.kt、SettingsLabelMappings.kt、SubtitlePreviewSection.kt、ui/player/PlayerScreenLayout.kt、ui/theme/Color.kt、ui/components/AppOutlinedTextField.kt、drawable/ic_notification_oneframe.xml、values/values-en 的 strings_settings.xml 与 docs/design-system.md
+[OUTPUT]: 导出 SettingsRound22GateTest（统计已导入文件夹专用复数、应用图标选中卡勾选徽标、设计规范 v2.30 与实现同构、设置备份确认列出应用语言、字幕无背景/描边透明与琥珀色资源源码、字幕预览中灰暖调纯色底四色文字 ≥4.5:1 对比度与设计规范 v2.34 §2.1 token 登记门禁、设计规范 v2.34 隐藏标签槽 token 与通知图标资源引用同步、恢复默认与缓存清理 ViewModel 作用域门禁，共 8 个用例）
+[POS]: test/ui/settings 的第二十二轮验收回归门禁。锁定图表/文案/字幕样式与异步操作作用域的验收修复，防止统计单位、选中态单一颜色线索、设计文档失同步、备份确认遗漏语言、字幕假透明/禁用青色、字幕预览渐变亮底或绿色低对比不可读与组合作用域任务丢失复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -239,16 +239,20 @@ class SettingsRound22GateTest {
         assertTrue("Color.kt 必须定义中灰暖调 SubtitlePreviewBackground 纯色 token", match != null)
         val backdrop = match!!.groupValues[1].uppercase()
         assertEquals("字幕预览底色为中灰暖调 #5E5953", "5E5953", backdrop)
-        listOf("FFFFFF", "FFEB3B", "FFD54F").forEach { textColor ->
+        val policy = rawSource("domain/SubtitleStylePolicy.kt")
+        val expectedTextColors = listOf(
+            "WHITE(\"white\", 0xFFFFFFFF.toInt())" to "FFFFFF",
+            "YELLOW(\"yellow\", 0xFFFFEB3B.toInt())" to "FFEB3B",
+            "AMBER(\"amber\", 0xFFFFD54F.toInt())" to "FFD54F",
+            "GREEN(\"green\", 0xFFC8E6C9.toInt())" to "C8E6C9",
+        )
+        expectedTextColors.forEach { (declaration, textColor) ->
+            assertTrue("SubtitleStylePolicy 必须声明 $declaration", policy.contains(declaration))
             assertTrue(
                 "字幕前景色 #$textColor 对预览底色对比度必须 ≥4.5:1",
                 contrastRatio(textColor, backdrop) >= 4.5,
             )
         }
-        assertTrue(
-            "绿色字幕文字对预览底色保持可读（≥4.2:1，明显高于原亮底 1.24:1）",
-            contrastRatio("A5D6A7", backdrop) >= 4.2,
-        )
         assertTrue(
             "黑色描边阴影在暖灰底上保持可辨（非文本图形 ≥3:1）",
             contrastRatio("000000", backdrop) >= 3.0,
@@ -259,11 +263,39 @@ class SettingsRound22GateTest {
             doc.indexOf("### 2.2"),
         )
         assertTrue(
-            "设计规范升至 2.32 并在 §2.1 登记字幕预览 token",
-            designSystemVersionAtLeast(doc, 2, 32) &&
+            "设计规范升至 2.34 并在 §2.1 登记字幕预览 token 与四色 ≥4.5:1 对比度",
+            designSystemVersionAtLeast(doc, 2, 34) &&
+                doc.contains("| 2.34 | verified |") &&
                 doc.contains("| 2.32 | verified |") &&
-                tokenSection.contains("MediaOverlayTokens.SubtitlePreviewBackground"),
+                tokenSection.contains("MediaOverlayTokens.SubtitlePreviewBackground") &&
+                tokenSection.contains("绿约 5.16:1"),
         )
+    }
+
+    @Test
+    fun design_system_doc_v234_syncs_hidden_label_slot_token_and_notification_icon_resource() {
+        val doc = designSystemDoc()
+        assertTrue(
+            "设计规范版本升至 2.34 且变更记录含字幕绿色提亮与预览保真",
+            designSystemVersionAtLeast(doc, 2, 34) &&
+                doc.contains("| 2.34 | verified |") &&
+                doc.contains("字幕绿色提亮") &&
+                doc.contains("预览保真"),
+        )
+        assertTrue(
+            "隐藏标签槽按真实实现写为 appColors.hiddenLabelSlotColor token 而非 Color.Transparent",
+            doc.contains("隐藏标签槽改用 `appColors.hiddenLabelSlotColor`") &&
+                !doc.contains("隐藏标签槽改用 `Color.Transparent`"),
+        )
+        val textField = rawSource("ui/components/AppOutlinedTextField.kt")
+        assertTrue(textField.contains("appColors.hiddenLabelSlotColor"))
+        assertTrue(
+            "通知图标着色按资源写为 @android:color/white 而非 #FFFFFFFF",
+            doc.contains("通知小图标描边取 `@android:color/white`") &&
+                !doc.contains("通知小图标为纯白 `#FFFFFFFF`"),
+        )
+        val notification = resource("drawable/ic_notification_oneframe.xml")
+        assertTrue(notification.contains("@android:color/white"))
     }
 
     @Test

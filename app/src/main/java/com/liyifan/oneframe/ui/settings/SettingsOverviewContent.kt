@@ -1,0 +1,333 @@
+/*
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text、HorizontalDivider）、foundation 布局与垂直滚动、runtime（Composable、remember）、ui.focus.FocusRequester、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppSettings、AppThemeId、FontScalePolicy、ScreenLayoutPolicy、StartupThemePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsLabelMappings 标签资源映射、isPlayerOrientationApplicable）；依赖 ui.components.AppTopBar 与 ui.theme（AppIcons、AppLayout、AppSettingsLayout、AppSpacing、Spacing、appColors）
+[OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与十个入口的忠实预览）
+[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成十个入口摘要，经 settingsOverviewGroups 分组渲染组标题、无内边距 SettingsCard 与 SettingsEntryRow，并复用 SettingsScreen 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.BuildConfig
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppSettings
+import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.FontScalePolicy
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.StartupThemePolicy
+import com.liyifan.oneframe.domain.SubtitleStylePolicy
+import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppSettingsLayout
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+internal data class SettingsOverviewCategory(
+    val icon: ImageVector,
+    val title: String,
+    val subtitle: String,
+    val keywords: String,
+    val page: SettingsPage,
+)
+
+/** 按当前设置与资源生成设置概览的全部入口与当前值摘要，供真实设置页与多形态预览共用。 */
+@Composable
+internal fun buildSettingsOverviewCategories(
+    settings: AppSettings,
+    systemDark: Boolean,
+    orientationApplicable: Boolean,
+    includeUpdates: Boolean,
+    tagCount: Int?,
+    hiddenCount: Int?,
+): List<SettingsOverviewCategory> {
+    val onText = stringResource(R.string.settings_summary_on)
+    val offText = stringResource(R.string.settings_summary_off)
+    val effectiveTheme = StartupThemePolicy.resolve(
+        storedThemeKey = settings.themeId.storageKey,
+        followSystemTheme = settings.followSystemTheme,
+        systemDark = systemDark,
+    )
+    val fontScaleLabel = stringResource(fontScaleLabelRes(FontScalePolicy.resolve(settings.fontScale)))
+    val appearanceSummary = if (settings.followSystemTheme) {
+        stringResource(R.string.settings_summary_follow_system_format, fontScaleLabel)
+    } else {
+        stringResource(
+            R.string.settings_category_summary_format,
+            stringResource(themeTitleRes(effectiveTheme)),
+            fontScaleLabel,
+        )
+    }
+    val playbackSummary = if (orientationApplicable) {
+        stringResource(
+            R.string.settings_category_summary_format,
+            stringResource(playerOrientationLabelRes(settings.playerOrientation)),
+            if (settings.autoPlayNext) onText else offText,
+        )
+    } else {
+        stringResource(
+            R.string.settings_summary_playback_auto_play_only_format,
+            if (settings.autoPlayNext) onText else offText,
+        )
+    }
+    val enabledGestureCount = listOf(
+        settings.gestureHorizontalSeekEnabled,
+        settings.gestureDoubleTapSeekEnabled,
+        settings.gestureLongPressSpeedEnabled,
+    ).count { it }
+    val gesturesSummary = stringResource(
+        R.string.settings_summary_gestures_format,
+        enabledGestureCount,
+        if (settings.hapticsEnabled) onText else offText,
+    )
+    val subtitleSize = SubtitleStylePolicy.parseSize(settings.subtitleSize.storageKey)
+    val subtitlePosition = SubtitleStylePolicy.parsePosition(settings.subtitlePosition.storageKey)
+    val subtitleBackground = SubtitleStylePolicy.parseBackground(settings.subtitleBackground.storageKey)
+    val subtitlesSummary = stringResource(
+        R.string.settings_summary_subtitles_format,
+        stringResource(subtitleSizeLabelRes(subtitleSize)),
+        stringResource(subtitlePositionLabelRes(subtitlePosition)),
+        stringResource(subtitleBackgroundSummaryRes(subtitleBackground)),
+    )
+    val screenSummary = stringResource(
+        R.string.settings_summary_screen_format,
+        if (settings.backgroundPlayback) onText else offText,
+        if (settings.autoPipEnabled) onText else offText,
+    )
+    val librarySummary = if (tagCount != null && hiddenCount != null) {
+        pluralStringResource(
+            R.plurals.settings_library_summary_format,
+            tagCount,
+            tagCount,
+            hiddenCount,
+        )
+    } else {
+        stringResource(R.string.settings_library_summary_unavailable)
+    }
+    val advancedSummary = stringResource(
+        R.string.settings_summary_advanced_format,
+        stringResource(appLanguageLabelRes(settings.appLanguage)),
+        if (settings.incognitoPlayback) onText else offText,
+        if (settings.offlineMode) onText else offText,
+    )
+    val updatesSummary = stringResource(
+        if (settings.offlineMode) {
+            R.string.settings_summary_updates_offline
+        } else {
+            R.string.settings_summary_updates_online
+        },
+    )
+    val aboutSummary = stringResource(
+        R.string.settings_summary_about_format,
+        BuildConfig.VERSION_NAME,
+    )
+    val categories = mutableListOf<SettingsOverviewCategory>()
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Settings,
+        title = stringResource(R.string.settings_section_appearance),
+        subtitle = appearanceSummary,
+        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.APPEARANCE)),
+        page = SettingsPage.APPEARANCE,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.PlayArrow,
+        title = stringResource(R.string.settings_section_playback),
+        subtitle = playbackSummary,
+        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.PLAYBACK)),
+        page = SettingsPage.PLAYBACK,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.FastForward,
+        title = stringResource(R.string.settings_section_gestures),
+        subtitle = gesturesSummary,
+        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.GESTURES)),
+        page = SettingsPage.GESTURES,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Subtitles,
+        title = stringResource(R.string.settings_section_subtitles),
+        subtitle = subtitlesSummary,
+        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.SUBTITLES)),
+        page = SettingsPage.SUBTITLES,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.PictureInPictureAlt,
+        title = stringResource(R.string.settings_section_screen_background),
+        subtitle = screenSummary,
+        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.SCREEN)),
+        page = SettingsPage.SCREEN,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.FolderOpen,
+        title = stringResource(R.string.settings_section_library),
+        subtitle = librarySummary,
+        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.LIBRARY)),
+        page = SettingsPage.LIBRARY,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Lock,
+        title = stringResource(R.string.settings_section_advanced),
+        subtitle = advancedSummary,
+        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.ADVANCED)),
+        page = SettingsPage.ADVANCED,
+    )
+    if (includeUpdates) {
+        categories += SettingsOverviewCategory(
+            icon = AppIcons.Refresh,
+            title = stringResource(R.string.settings_section_updates),
+            subtitle = updatesSummary,
+            keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.UPDATES)),
+            page = SettingsPage.UPDATES,
+        )
+    }
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Info,
+        title = stringResource(R.string.settings_section_about_data),
+        subtitle = aboutSummary,
+        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.ABOUT)),
+        page = SettingsPage.ABOUT,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Search,
+        title = stringResource(R.string.settings_section_help),
+        subtitle = stringResource(R.string.settings_help_entry_subtitle),
+        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.HELP)),
+        page = SettingsPage.HELP,
+    )
+    return categories
+}
+
+/** 设置概览页的多形态预览：复用真实摘要生成、三组分组、搜索框与行项布局。 */
+@Composable
+internal fun SettingsOverviewPreviewContent(
+    themeId: AppThemeId,
+    tagCount: Int = 4,
+    hiddenCount: Int = 2,
+) {
+    val settings = remember(themeId) { AppSettings(themeId = themeId) }
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(appColors.background),
+    ) {
+        val widthDp = maxWidth.value
+        val heightDp = maxHeight.value
+        val orientationApplicable = isPlayerOrientationApplicable(
+            televisionDevice = false,
+            windowWidthDp = widthDp,
+            windowHeightDp = heightDp,
+        )
+        val contentMaxWidthDp = ScreenLayoutPolicy.contentMaxWidthDp(widthDp)
+        val widthModifier = if (contentMaxWidthDp != null) {
+            Modifier.widthIn(max = contentMaxWidthDp.dp).fillMaxWidth()
+        } else {
+            Modifier.fillMaxWidth()
+        }
+        val categories = buildSettingsOverviewCategories(
+            settings = settings,
+            systemDark = !appColors.isLight,
+            orientationApplicable = orientationApplicable,
+            includeUpdates = true,
+            tagCount = tagCount,
+            hiddenCount = hiddenCount,
+        )
+        val categoriesByPage = categories.associateBy { it.page }
+        val groupSpecs = settingsOverviewGroups(includeUpdates = true)
+        val searchFocusRequester = remember { FocusRequester() }
+        Column(modifier = Modifier.fillMaxSize()) {
+            AppTopBar(
+                title = stringResource(R.string.settings_title),
+                onBack = {},
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    modifier = widthModifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = AppLayout.screenHorizontal,
+                            end = AppLayout.screenHorizontal,
+                            top = AppLayout.topBarDividerGap,
+                            bottom = AppLayout.screenBottom,
+                        ),
+                ) {
+                    SettingsOverviewSearchField(
+                        query = "",
+                        onQueryChange = {},
+                        focusRequester = searchFocusRequester,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    groupSpecs.forEach { groupSpec ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = AppSpacing.sectionGap),
+                        ) {
+                            Text(
+                                text = stringResource(overviewGroupTitleRes(groupSpec.group)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = appColors.textTertiary,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                            SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
+                                groupSpec.pages.forEachIndexed { index, page ->
+                                    if (index > 0) {
+                                        HorizontalDivider(color = appColors.borderSubtle)
+                                    }
+                                    val category = categoriesByPage.getValue(page)
+                                    SettingsEntryRow(
+                                        icon = category.icon,
+                                        title = category.title,
+                                        subtitle = category.subtitle,
+                                        trailingCount = null,
+                                        onClick = {},
+                                        horizontalPadding = AppSettingsLayout.menuRowPaddingHorizontal,
+                                        summaryFieldCount = if (category.page == SettingsPage.ADVANCED) {
+                                            SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS
+                                        } else {
+                                            1
+                                        },
+                                        modifier = Modifier.heightIn(min = AppSettingsLayout.menuRowMinHeight),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

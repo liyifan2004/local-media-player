@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）；读取测试资源 theme/contrast-pairs.txt（与 scripts/design-token-audit.py 共用的语义配对唯一事实源）
-[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/ScrubBufferedTrack/ScrubFill 最坏白帧+底栏遮罩 ≥3:1、HudTrack/HudFill 最坏 HUD 合成底 ≥3:1、锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、inactiveTrack/inactiveTrackSeparator 双色轨道表面与 accent ≥3:1、thumbnailPlaceholderIcon 对 surfaceElevated ≥3:1 且不透明、themePreviewPrimaryLine/themePreviewSecondaryLine 固定透明度派生 token 与 MediaOverlayTokens 固定透明度派生函数取值断言、errorContainerColor 与 ColorScheme.errorContainer 同源且对全部表面层 ≥3:1、音频页 audioProgressTrack/Buffered/Fill 九套主题 ≥3:1、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充/底轨对表面对比 ≥3:1、焦点环颜色与 TV 描边/焦点底色参数、芯片 tonal 选中/未选/禁用文字与描边对比、浅深色标记断言）
-[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环/进度轨道/音频进度/占位图标/错误容器/挂件进度对实际容器与最坏合成底跌破 3:1 即失败；派生色 token 的透明度与 RGB 必须与界面既有视觉完全一致。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain（AppThemeId、SubtitleBackground、SubtitleStylePolicy、SubtitleTextColor）、ui.theme（AppColors、MediaOverlayTokens、toPalette）；读取测试资源 theme/contrast-pairs.txt（与 scripts/design-token-audit.py 共用的语义配对唯一事实源）
+[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、字幕四种文字色对 SubtitlePreviewBackground ≥4.5:1 与黑色描边 ≥3:1、ScrubTrack/ScrubBufferedTrack/ScrubFill 最坏白帧+底栏遮罩 ≥3:1、HudTrack/HudFill 最坏 HUD 合成底 ≥3:1、锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、inactiveTrack/inactiveTrackSeparator 双色轨道表面与 accent ≥3:1、thumbnailPlaceholderIcon 对 surfaceElevated ≥3:1 且不透明、themePreviewPrimaryLine/themePreviewSecondaryLine 固定透明度派生 token 与 MediaOverlayTokens 固定透明度派生函数取值断言、errorContainerColor 与 ColorScheme.errorContainer 同源且对全部表面层 ≥3:1、音频页 audioProgressTrack/Buffered/Fill 九套主题 ≥3:1、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充/底轨对表面对比 ≥3:1、焦点环颜色与 TV 描边/焦点底色参数、芯片 tonal 选中/未选/禁用文字与描边对比、浅深色标记断言）
+[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环/进度轨道/音频进度/占位图标/错误容器/挂件进度对实际容器与最坏合成底跌破 3:1 即失败；字幕四种文字色对预览底与黑色描边同样纳入门禁；派生色 token 的透明度与 RGB 必须与界面既有视觉完全一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,9 @@ package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.SubtitleBackground
+import com.liyifan.oneframe.domain.SubtitleStylePolicy
+import com.liyifan.oneframe.domain.SubtitleTextColor
 import com.liyifan.oneframe.widget.widgetThemeStyle
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -526,6 +529,24 @@ class PaletteContrastTest {
             "Hero 遮罩 alpha 必须在 0..1 且自顶向下单调不降：$stops",
             stops.all { it.second in 0f..1f } &&
                 stops.zipWithNext().all { (upper, lower) -> upper.second <= lower.second },
+        )
+    }
+
+    @Test
+    fun subtitle_text_colors_meet_contrast_on_preview_background() {
+        val backdrop = MediaOverlayTokens.SubtitlePreviewBackground
+        SubtitleTextColor.entries.forEach { color ->
+            val ratio = contrast(Color(color.argb), backdrop)
+            assertTrue(
+                "${color.name} 字幕文字对 SubtitlePreviewBackground 对比度 $ratio < 4.5",
+                ratio >= 4.5,
+            )
+        }
+        val outline = SubtitleStylePolicy.captionStyle(SubtitleBackground.OUTLINE)
+        val outlineRatio = contrast(Color(outline.edgeColor), backdrop)
+        assertTrue(
+            "黑色描边对 SubtitlePreviewBackground 对比度 $outlineRatio < 3",
+            outlineRatio >= 3.0,
         )
     }
 

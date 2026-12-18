@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量、禁止在 Color.kt 与 AppFocusIndication 动画白名单之外调用 copy(alpha = …) 派生色、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览必须覆盖底部弹层样张/播放器控制层焦点态/高对比度与 Phone/Foldable/Tablet/Desktop 多形态预览并保持 @Preview 声明格式的源码扫描门禁）
-[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸、局部 copy(alpha) 派生色或继续散落 tween 数字与 CubicBezierEasing 曲线，并锁定预览画廊覆盖弹层、播放器焦点、高对比模式与多形态因子。
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量、禁止在 Color.kt 与 AppFocusIndication 动画白名单之外调用 copy(alpha = …) 派生色、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览必须覆盖底部弹层样张/播放器控制层焦点态/高对比度与 Phone/Foldable/Tablet/Desktop 多形态预览并保持 @Preview 声明格式且首页复用真实列数/HomeNavigationRail、设置概览复用真实分组/摘要/搜索框的源码扫描门禁）
+[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸、局部 copy(alpha) 派生色或继续散落 tween 数字与 CubicBezierEasing 曲线，并锁定预览画廊覆盖弹层、播放器焦点、高对比模式与多形态因子，同时保证多形态预览与真实列数策略、导航侧栏及设置概览分组摘要同构。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -245,13 +245,40 @@ class DesignSystemGateTest {
                 previewArgs.any { it.contains("group = \"form-factor\"") && it.contains(factor) },
             )
         }
+        val settingsOverviewSource = kotlinSources()
+            .first { relativePath(it) == "ui/settings/SettingsOverviewContent.kt" }
+            .readText(Charsets.UTF_8)
+        val settingsScreenSource = kotlinSources()
+            .first { relativePath(it) == "ui/settings/SettingsScreen.kt" }
+            .readText(Charsets.UTF_8)
         assertTrue(
-            "多形态预览必须覆盖首页文件夹卡、目录列表行、设置概览与播放控制层",
+            "多形态预览必须覆盖首页文件夹网格组件、目录列表行、设置概览与播放控制层",
             formFactorSource.contains("FolderTile(") &&
                 formFactorSource.contains("MediaListRow(") &&
-                formFactorSource.contains("SettingsEntryRow(") &&
+                formFactorSource.contains("SettingsOverviewPreviewContent(") &&
                 formFactorSource.contains("PlayerCenterControls(") &&
-                formFactorSource.contains("PlayerBottomControls("),
+                formFactorSource.contains("PlayerBottomControls(") &&
+                settingsOverviewSource.contains("SettingsCard(") &&
+                settingsOverviewSource.contains("SettingsEntryRow("),
+        )
+        assertTrue(
+            "首页多形态预览复用 ScreenLayoutPolicy.gridColumns 真实列数并在 ≥600dp 接入 HomeNavigationRail，禁止 coerceAtMost 截断列数",
+            formFactorSource.contains("ScreenLayoutPolicy.gridColumns(") &&
+                formFactorSource.contains("HomeNavigationRail(") &&
+                formFactorSource.contains("ScreenLayoutPolicy.widthClass(") &&
+                !formFactorSource.contains("coerceAtMost"),
+        )
+        assertTrue(
+            "设置概览预览复用真实 settingsOverviewGroups 分组、摘要生成与搜索框，不再写死过时摘要或四行单卡",
+            settingsOverviewSource.contains("settingsOverviewGroups(includeUpdates = true)") &&
+                settingsOverviewSource.contains("buildSettingsOverviewCategories(") &&
+                settingsOverviewSource.contains("SettingsOverviewSearchField(") &&
+                settingsOverviewSource.contains("R.string.settings_summary_subtitles_format") &&
+                settingsOverviewSource.contains("R.string.settings_summary_advanced_format") &&
+                settingsScreenSource.contains("buildSettingsOverviewCategories(") &&
+                !settingsScreenSource.contains("private fun overviewCategories(") &&
+                !formFactorSource.contains("主题 · 字体大小 · 图标样式") &&
+                !formFactorSource.contains("自动下一集 · 倍速范围"),
         )
     }
 

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局（background、Arrangement、Box、BoxWithConstraints、Column、Row、Spacer、fillMaxSize、fillMaxWidth、padding、widthIn）、Material3（HorizontalDivider）、runtime（Composable、CompositionLocalProvider、remember）、ui（Alignment、Modifier、Color、LocalContext、LocalDensity、Preview、dp）；依赖 domain（AppThemeId、MediaType、ScreenLayoutPolicy）、data（ImportedFolderEntity、ThumbnailStore）、ui.components（LocalThumbnailStore、MediaListRow、MediaRowStackPolicy、SectionHeader）、ui.home（FolderSummary、FolderTile）、ui.settings（SettingsCard、SettingsEntryRow）、ui.player（PlayerBottomControls、PlayerCenterControls）与 ui.theme（OneFrameTheme、appColors、AppLayout、AppComponentTokens、AppIcons、AppSpacing、Spacing、MediaOverlayTokens）
-[OUTPUT]: 导出 Phone/Foldable/Tablet/Desktop 四档形态的 @Preview 组合（首页文件夹卡、目录媒体列表行、设置概览、播放控制层，共 16 个 @Preview），复用现有组件与设计 token，覆盖紧凑/中等/展开宽度
-[POS]: ui/theme 的多形态因子预览样本，与 DesignSystemPreviews.kt 同属设计系统预览层。只组合已有组件与 token，不含业务状态，不改动真实页面；仅用于 Android Studio 与 android preview render 无设备出图，不引入截图测试依赖。
+[INPUT]: 依赖 Compose foundation 布局（background、Arrangement、Box、BoxWithConstraints、Column、Row、Spacer、fillMaxHeight、fillMaxSize、fillMaxWidth、padding、widthIn、rememberScrollState、verticalScroll）、runtime（Composable、CompositionLocalProvider、remember）、ui（Alignment、Modifier、Color、LocalContext、LocalDensity、Preview、dp）；依赖 domain（AppThemeId、MediaType、ScreenLayoutPolicy、ScreenWidthClass）、data（ImportedFolderEntity、ThumbnailStore）、ui.components（LocalThumbnailStore、MediaListRow、MediaRowStackPolicy、SectionHeader）、ui.home（FolderSummary、FolderTile、HomeNavigationRail）、ui.settings（SettingsOverviewPreviewContent）、ui.player（PlayerBottomControls、PlayerCenterControls）与 ui.theme（OneFrameTheme、appColors、AppLayout、AppSpacing、Spacing、MediaOverlayTokens）
+[OUTPUT]: 导出 Phone/Foldable/Tablet/Desktop 四档形态的 @Preview 组合（首页文件夹网格组件含 ≥600dp HomeNavigationRail、目录媒体列表行、设置概览页、播放控制层，共 16 个 @Preview）
+[POS]: ui/theme 的多形态因子预览样本，与 DesignSystemPreviews.kt 同属设计系统预览层。首页预览明确为组件级（文件夹网格复用 ScreenLayoutPolicy.gridColumns 真实列数与 ≥600dp HomeNavigationRail，不含 HomeScreen 顶栏/Hero/底部导航）；设置概览经 SettingsOverviewPreviewContent 复用真实 settingsOverviewGroups、摘要生成与搜索框；目录与播放器保持组件级样张。只组合已有组件与 token，不含业务状态，不改动真实页面；仅用于 Android Studio 与 android preview render 无设备出图，不引入截图测试依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -34,16 +36,19 @@ import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.components.MediaListRow
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.home.FolderSummary
 import com.liyifan.oneframe.ui.home.FolderTile
+import com.liyifan.oneframe.ui.home.HomeNavigationRail
 import com.liyifan.oneframe.ui.player.PlayerBottomControls
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
-import com.liyifan.oneframe.ui.settings.SettingsCard
-import com.liyifan.oneframe.ui.settings.SettingsEntryRow
+import com.liyifan.oneframe.ui.settings.SettingsOverviewPreviewContent
+
+private const val HOME_GRID_MIN_TILE_WIDTH_DP = 180f
 
 @Composable
 private fun FormFactorHomeFolderContent(themeId: AppThemeId) {
@@ -53,76 +58,101 @@ private fun FormFactorHomeFolderContent(themeId: AppThemeId) {
                 .fillMaxSize()
                 .background(appColors.background),
         ) {
-            val columns = ScreenLayoutPolicy.gridColumns(
-                widthDp = maxWidth.value,
-                minTileWidthDp = Spacing.s176.value + Spacing.s4.value,
-            ).coerceAtMost(3)
-            val summaries = remember {
-                listOf(
-                    FolderSummary(
-                        folder = ImportedFolderEntity(
-                            id = 1L,
-                            name = "电影收藏",
-                            sourcePath = "Movies",
-                            importedAt = 1_700_000_000_000L,
-                        ),
-                        videoCount = 24,
-                        audioCount = 0,
-                        subfolderCount = 3,
-                        totalSizeBytes = 12_000_000_000L,
-                        coverItems = emptyList(),
-                    ),
-                    FolderSummary(
-                        folder = ImportedFolderEntity(
-                            id = 2L,
-                            name = "音乐现场",
-                            sourcePath = "Music",
-                            importedAt = 1_700_000_100_000L,
-                        ),
-                        videoCount = 0,
-                        audioCount = 18,
-                        subfolderCount = 2,
-                        totalSizeBytes = 2_400_000_000L,
-                        coverItems = emptyList(),
-                    ),
-                    FolderSummary(
-                        folder = ImportedFolderEntity(
-                            id = 3L,
-                            name = "纪录片",
-                            sourcePath = "Documentaries",
-                            importedAt = 1_700_000_200_000L,
-                        ),
-                        videoCount = 9,
-                        audioCount = 0,
-                        subfolderCount = 1,
-                        totalSizeBytes = 8_600_000_000L,
-                        coverItems = emptyList(),
-                    ),
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AppLayout.screenHorizontal, vertical = AppSpacing.blockGap),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-            ) {
-                summaries.chunked(columns).forEach { rowItems ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
-                        rowItems.forEach { summary ->
-                            FolderTile(
-                                summary = summary,
-                                wide = false,
-                                isScanning = false,
-                                rescanEnabled = false,
-                                onClick = {},
-                                onRescanRequest = {},
-                                onRenameRequest = {},
-                                onDeleteRequest = {},
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(columns - rowItems.size) {
-                            Spacer(Modifier.weight(1f))
+            val expandedLayout = ScreenLayoutPolicy.widthClass(maxWidth.value) != ScreenWidthClass.COMPACT
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (expandedLayout) {
+                    HomeNavigationRail(
+                        onSearchClick = {},
+                        onHistoryClick = {},
+                        onFavoritesClick = {},
+                        onSettingsClick = {},
+                        modifier = Modifier.fillMaxHeight(),
+                    )
+                }
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                ) {
+                    val columns = ScreenLayoutPolicy.gridColumns(
+                        widthDp = maxWidth.value,
+                        minTileWidthDp = HOME_GRID_MIN_TILE_WIDTH_DP,
+                        fontScale = LocalDensity.current.fontScale,
+                    )
+                    val summaries = remember {
+                        listOf(
+                            FolderSummary(
+                                folder = ImportedFolderEntity(
+                                    id = 1L,
+                                    name = "电影收藏",
+                                    sourcePath = "Movies",
+                                    importedAt = 1_700_000_000_000L,
+                                ),
+                                videoCount = 24,
+                                audioCount = 0,
+                                subfolderCount = 3,
+                                totalSizeBytes = 12_000_000_000L,
+                                coverItems = emptyList(),
+                            ),
+                            FolderSummary(
+                                folder = ImportedFolderEntity(
+                                    id = 2L,
+                                    name = "音乐现场",
+                                    sourcePath = "Music",
+                                    importedAt = 1_700_000_100_000L,
+                                ),
+                                videoCount = 0,
+                                audioCount = 18,
+                                subfolderCount = 2,
+                                totalSizeBytes = 2_400_000_000L,
+                                coverItems = emptyList(),
+                            ),
+                            FolderSummary(
+                                folder = ImportedFolderEntity(
+                                    id = 3L,
+                                    name = "纪录片",
+                                    sourcePath = "Documentaries",
+                                    importedAt = 1_700_000_200_000L,
+                                ),
+                                videoCount = 9,
+                                audioCount = 0,
+                                subfolderCount = 1,
+                                totalSizeBytes = 8_600_000_000L,
+                                coverItems = emptyList(),
+                            ),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(
+                                start = AppSpacing.screenHorizontal,
+                                end = AppSpacing.screenHorizontal,
+                                top = AppSpacing.screenTop,
+                                bottom = AppSpacing.screenBottom,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                    ) {
+                        summaries.chunked(columns).forEach { rowItems ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
+                                rowItems.forEach { summary ->
+                                    FolderTile(
+                                        summary = summary,
+                                        wide = false,
+                                        isScanning = false,
+                                        rescanEnabled = false,
+                                        onClick = {},
+                                        onRescanRequest = {},
+                                        onRenameRequest = {},
+                                        onDeleteRequest = {},
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                repeat(columns - rowItems.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
@@ -197,70 +227,7 @@ private fun FormFactorDirectoryListContent(themeId: AppThemeId) {
 @Composable
 private fun FormFactorSettingsOverviewContent(themeId: AppThemeId) {
     OneFrameTheme(themeId = themeId, followSystemTheme = false, fontScale = 1f) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(appColors.background),
-        ) {
-            val contentMaxWidthDp = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
-            val widthModifier = if (contentMaxWidthDp != null) {
-                Modifier.widthIn(max = contentMaxWidthDp.dp).fillMaxWidth()
-            } else {
-                Modifier.fillMaxWidth()
-            }
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .then(widthModifier)
-                    .padding(horizontal = AppLayout.screenHorizontal, vertical = AppSpacing.blockGap),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.sectionGap),
-            ) {
-                SettingsCard {
-                    Column {
-                        SettingsEntryRow(
-                            icon = AppIcons.WbSunny,
-                            title = "外观",
-                            subtitle = "主题 · 字体大小 · 图标样式",
-                            trailingCount = null,
-                            onClick = {},
-                        )
-                        HorizontalDivider(
-                            color = appColors.borderSubtle,
-                            thickness = AppComponentTokens.CardBorderWidth,
-                        )
-                        SettingsEntryRow(
-                            icon = AppIcons.PlayArrow,
-                            title = "播放",
-                            subtitle = "自动下一集 · 倍速范围",
-                            trailingCount = null,
-                            onClick = {},
-                        )
-                        HorizontalDivider(
-                            color = appColors.borderSubtle,
-                            thickness = AppComponentTokens.CardBorderWidth,
-                        )
-                        SettingsEntryRow(
-                            icon = AppIcons.Movie,
-                            title = "字幕",
-                            subtitle = "大小标准 · 位置标准 · 半透明背景",
-                            trailingCount = null,
-                            onClick = {},
-                        )
-                        HorizontalDivider(
-                            color = appColors.borderSubtle,
-                            thickness = AppComponentTokens.CardBorderWidth,
-                        )
-                        SettingsEntryRow(
-                            icon = AppIcons.Settings,
-                            title = "高级设置",
-                            subtitle = "语言 · 长按倍速 · 恢复默认",
-                            trailingCount = null,
-                            onClick = {},
-                        )
-                    }
-                }
-            }
-        }
+        SettingsOverviewPreviewContent(themeId = themeId)
     }
 }
 
@@ -321,25 +288,25 @@ private fun FormFactorPlayerControlsContent(themeId: AppThemeId) {
     }
 }
 
-@Preview(name = "Phone Home Folder Card", group = "form-factor", widthDp = 320, heightDp = 720, showBackground = true)
+@Preview(name = "Phone Home Folder Grid Component", group = "form-factor", widthDp = 320, heightDp = 720, showBackground = true)
 @Composable
 fun FormFactorPhoneHome() {
     FormFactorHomeFolderContent(AppThemeId.ZINC_LIGHT)
 }
 
-@Preview(name = "Foldable Home Folder Card", group = "form-factor", widthDp = 600, heightDp = 840, showBackground = true)
+@Preview(name = "Foldable Home Folder Grid Component", group = "form-factor", widthDp = 600, heightDp = 840, showBackground = true)
 @Composable
 fun FormFactorFoldableHome() {
     FormFactorHomeFolderContent(AppThemeId.ZINC_DARK)
 }
 
-@Preview(name = "Tablet Home Folder Card", group = "form-factor", widthDp = 840, heightDp = 1000, showBackground = true)
+@Preview(name = "Tablet Home Folder Grid Component", group = "form-factor", widthDp = 840, heightDp = 1000, showBackground = true)
 @Composable
 fun FormFactorTabletHome() {
     FormFactorHomeFolderContent(AppThemeId.ZINC_LIGHT)
 }
 
-@Preview(name = "Desktop Home Folder Card", group = "form-factor", widthDp = 1280, heightDp = 800, showBackground = true)
+@Preview(name = "Desktop Home Folder Grid Component", group = "form-factor", widthDp = 1280, heightDp = 800, showBackground = true)
 @Composable
 fun FormFactorDesktopHome() {
     FormFactorHomeFolderContent(AppThemeId.ZINC_DARK)

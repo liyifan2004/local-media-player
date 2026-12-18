@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/BoxWithConstraints/布局/selectableGroup/文本键盘、remember、rememberUpdatedState、rememberSaveableStateHolder、mutableIntStateOf、mutableStateMapOf、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、activity-compose PredictiveBackHandler、ui.focus（focusRequester、focusRestorer、onFocusChanged）、semantics（contentDescription、heading、paneTitle、liveRegion、semantics）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 settings_*、appearance_mode_* 与 settings_overview_group_* 字符串资源、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig、kotlinx.coroutines（Dispatchers、withContext、flow.collect）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent、shouldStackSpeedScopeChips）；依赖 ui.home.HomeViewModel 在应用语言切换时通知首页刷新本地化名称；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsBackupOperation、SettingsCard、SettingsEntryRow、SettingLabel、SettingsGroupHeading、SwitchRow、doubleTapStepColumns、ThemeGrid、AppearanceModeSection、AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId、appearanceModeForPreviewCard、FontScaleSection、settingsOverviewGroups、overviewGroupTitleRes、overviewSearchKeywordsRes、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、AppLanguageSection、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数（subtitleBackgroundSummaryRes、appLanguageLabelRes）；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusVerified）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard、rememberUpdateUiState、updateSettingsCardHasFocusableAction）、ui.components（AppOutlinedTextField、AppFocusIconButton、AppPrimaryButton、EmptyState、requestFocusBestEffort、moveFocusOrClear）、ui.theme 与 system.AppIconManager；依赖同包 AppIconStyleApply；依赖 domain.TagSummary、AppLanguage、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor、SubtitleStylePolicy
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/BoxWithConstraints/布局/selectableGroup/文本键盘、remember、rememberUpdatedState、rememberSaveableStateHolder、mutableIntStateOf、mutableStateMapOf、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、activity-compose PredictiveBackHandler、ui.focus（focusRequester、focusRestorer、onFocusChanged）、semantics（contentDescription、heading、paneTitle、liveRegion、semantics）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 settings_*、appearance_mode_* 与 settings_overview_group_* 字符串资源、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、kotlinx.coroutines（Dispatchers、withContext、flow.collect）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent、shouldStackSpeedScopeChips）；依赖 ui.home.HomeViewModel 在应用语言切换时通知首页刷新本地化名称；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、buildSettingsOverviewCategories（SettingsOverviewContent.kt）、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsBackupOperation、SettingsCard、SettingsEntryRow、SettingLabel、SettingsGroupHeading、SwitchRow、doubleTapStepColumns、ThemeGrid、AppearanceModeSection、AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId、appearanceModeForPreviewCard、FontScaleSection、settingsOverviewGroups、overviewGroupTitleRes、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、AppLanguageSection、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusVerified）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard、rememberUpdateUiState、updateSettingsCardHasFocusableAction）、ui.components（AppOutlinedTextField、AppFocusIconButton、AppPrimaryButton、EmptyState、requestFocusBestEffort、moveFocusOrClear）、ui.theme 与 system.AppIconManager；依赖同包 AppIconStyleApply；依赖 domain.TagSummary、AppLanguage、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor、SubtitleStylePolicy
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数、applyAppIconStyleOnIo、SettingsPage 枚举与 themeToPersistOnFollowSystemChange、shouldRestoreSettingsOverviewFocus 纯规则
-[POS]: ui/settings 的设置页面入口与分组编排。通知权限状态卡文案明确播放与更新通知共用系统通知权限、未开启时播放与更新通知均不显示，「去开启通知权限」经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity(suppressPause = false) 守卫打开系统通知设置并以应用详情设置回退（单向启动仅抑制自动画中画、不抑制后台暂停），双回退失败清除自动画中画抑制标记。帮助页直接渲染 SettingsHelpSection（不再包外层卡片）并把 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动；各二级页焦点目标经 onFocusChanged 记录实际焦点状态，页面恢复与二级页初始焦点经共享 requestFocusVerified 判定实际焦点、失败重试一次并记录 AppLog 与 moveFocusOrClear 兜底。输入模式经 rememberUpdatedState 读取且不作为首焦与 Resume 补焦 effect 的键，触屏首按硬件键盘不重跑首焦；从二级页返回概览时经 shouldRestoreSettingsOverviewFocus 与 overviewFocusEpoch 轮换首焦 key 重新聚焦原分区入口，首次进入概览与输入模式翻转不重复请求。选项读屏描述经 settings_option_content_description_format 中英资源模板拼装（不使用硬编码全角冒号）。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；软件更新页在更新卡由禁用态恢复可聚焦时重新请求焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标切换经进程级 AppIconStyleApplyCoordinator 在应用作用域串行执行（AppIconManager.apply 在 Dispatchers.IO 执行，离开页面或旋转不取消，持久化实际已应用样式并在入口核对补做/重试），协调器状态驱动加载态与 Snackbar，失败回滚到实际已应用样式，应用期间禁用图标样式选择并显示加载指示；主界面顶部为概览搜索框（AppOutlinedTextField 持久 label/placeholder「搜索设置」、清除按钮、IME Search、TV/键盘 Back 沿用共享输入框释放与回焦兜底、按钮清除后按输入模式回焦搜索框或收起键盘），输入词经 rememberSaveable 保留并经 filterSettingsOverviewGroups 按空白拆词、要求全部词命中同一入口的当前语言标题、摘要与 overviewSearchKeywordsRes 关键词（无空格中文复合词按入口词条分段覆盖）过滤 settingsOverviewGroups 各入口（空白显示全部分组，空分组隐藏，查询非空时显示复数结果数文本并声明 polite liveRegion，无结果展示中性 EmptyState「没有匹配的设置」与清除搜索按钮）；显示图标、bodyLarge 标题与 bodySmall textTertiary 当前值摘要（字幕入口按 SubtitleStylePolicy 解析字号/位置/背景并以 settings_summary_subtitles_format 与 subtitleBackgroundSummaryRes 拼装带标签摘要；高级设置入口以 settings_summary_advanced_format 带出去前缀的当前语言值、无痕与离线状态（紧凑分隔符，三字段摘要经 summaryFieldCount 恒允许两行））；主界面为按任务频率分组的分类入口概览，十个入口经 settingsOverviewGroups 分为观看/播放（外观、播放、手势与触控、字幕、屏幕与后台）、媒体库（媒体库、高级设置、软件更新）与其他（关于与数据、帮助与功能说明）三组，每组以 labelMedium textTertiary 组标题（上间距 AppSpacing.sectionGap 24dp）加分隔 12dp 的单张无描边 SettingsCard 圆角容器渲染（key = overview-group-{group}、contentType = settings-category-group），组内行间以 1dp borderSubtle HorizontalDivider 分隔；每行复用 SettingsEntryRow（s24 图标、inlineGap、s20 RTL 镜像箭头、56dp 最小高度与摘要 maxLines 规则，透传 menuRowPaddingHorizontal 与 menuRowMinHeight token）；概览与各二级页的返回由 PredictiveBackHandler(enabled = page != OVERVIEW) 在返回手势完成后调用 returnToOverview()，保留原有返回优先级；根焦点状态写入非快照 RootFocusHolder 仅由 LifecycleResumeEffect 读取，避免焦点变化触发整页重组，显示图标、bodyLarge 标题与 bodySmall textTertiary 当前值摘要（常规单行省略、字体倍率 ≥1.3× 或字段数 ≥3 经 settingsSummaryMaxLines 允许两行，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；关闭跟随系统前经 themeToPersistOnFollowSystemChange 把当前生效主题保存为显式主题，避免系统换深浅后跳回旧主题；播放页倍速范围、手势页双击步长、字幕页字幕大小/背景、高级设置续播回退的选项组标题到 ChoiceChip 间距统一为 AppSpacing.sectionHeaderGap；倍速生效范围与双击步长以 BoxWithConstraints + Row/Column + weight(1f)/fillMaxWidth ChoiceChip 等宽分段（倍速经 shouldStackSpeedScopeChips、双击经 doubleTapStepColumns 在窄宽 <300dp 或字体倍率 ≥1.3× 时降列防止截断）；外观页顶部为主题模式三段选择（AppearanceModeSection：跟随系统/浅色/深色等宽 ChoiceChip，浅色固定 Zinc Light、深色固定 Zinc Dark 并关闭跟随，跟随系统开启 followSystemTheme 并保留基础主题），下方主题卡位于独立 SettingsCard 内并以 SettingLabel 标题与说明按可用宽度与字体倍率自适应（大字号单列）展示 Zinc 浅色/深色预览卡（仅作快捷切换入口、不绘制独立选中态，点击映射到对应浅/深三段模式；旧存储主题显示旧主题提示），其余主题留在枚举与调色板中；各二级页选项卡片统一使用无描边 SettingsCard 与 16dp 横向卡片内边距，开关组卡片使用 16dp 横向 / 4dp 纵向内边距；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；概览与二级页处于 rememberSaveableStateHolder 的 SaveableStateProvider(currentPage.name) 内，按 page 保存各自 rememberLazyListState 使离开后重新进入保留滚动位置；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；LazyColumn 二级页卡片间使用 AppSpacing.blockGap 留白而概览分组由组标题上间距 AppSpacing.sectionGap 24dp 分层，每个 item 声明稳定 contentType；播放页的自动下一集与常驻标题两个开关合于同一 SettingsCard 并以 HorizontalDivider 分隔；高级设置页语言卡以 titleMedium textPrimary 的 SettingsGroupHeading 明确分为「界面语言 / Interface language」与「媒体轨道语言 / Media track language」两个一级分组（界面语言组由 AppLanguageSection 仅渲染一条说明与选项芯片，不重复渲染「应用语言」标题，应用语言名称仅作读屏组名；首选音轨/字幕语言位于媒体轨道语言组），切换应用语言时刷新更新通知本地化、播放与录屏通知渠道、桌面挂件并调用 HomeViewModel.notifyAppLanguageChanged() 后在 Activity 重建前生效；续播回退与长按倍速卡以 borderSubtle HorizontalDivider 分层，长按倍速直接铺陈于 SettingsCard 表面不再嵌套子卡；通知权限状态行经 FlowRow 在窄屏与大字号下自动换行避免按钮挤压状态文案；备份导出/导入结果不在页内常驻，由 ViewModel 一次性事件经 Snackbar 展示；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
+[POS]: ui/settings 的设置页面入口与分组编排。概览摘要与分类入口经 SettingsOverviewContent.kt 的 buildSettingsOverviewCategories 生成，本文件负责搜索过滤、焦序与分组卡片渲染；通知权限状态卡文案明确播放与更新通知共用系统通知权限、未开启时播放与更新通知均不显示，「去开启通知权限」经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity(suppressPause = false) 守卫打开系统通知设置并以应用详情设置回退（单向启动仅抑制自动画中画、不抑制后台暂停），双回退失败清除自动画中画抑制标记。帮助页直接渲染 SettingsHelpSection（不再包外层卡片）并把 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动；各二级页焦点目标经 onFocusChanged 记录实际焦点状态，页面恢复与二级页初始焦点经共享 requestFocusVerified 判定实际焦点、失败重试一次并记录 AppLog 与 moveFocusOrClear 兜底。输入模式经 rememberUpdatedState 读取且不作为首焦与 Resume 补焦 effect 的键，触屏首按硬件键盘不重跑首焦；从二级页返回概览时经 shouldRestoreSettingsOverviewFocus 与 overviewFocusEpoch 轮换首焦 key 重新聚焦原分区入口，首次进入概览与输入模式翻转不重复请求。选项读屏描述经 settings_option_content_description_format 中英资源模板拼装（不使用硬编码全角冒号）。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；软件更新页在更新卡由禁用态恢复可聚焦时重新请求焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标切换经进程级 AppIconStyleApplyCoordinator 在应用作用域串行执行（AppIconManager.apply 在 Dispatchers.IO 执行，离开页面或旋转不取消，持久化实际已应用样式并在入口核对补做/重试），协调器状态驱动加载态与 Snackbar，失败回滚到实际已应用样式，应用期间禁用图标样式选择并显示加载指示；主界面顶部为概览搜索框（AppOutlinedTextField 持久 label/placeholder「搜索设置」、清除按钮、IME Search、TV/键盘 Back 沿用共享输入框释放与回焦兜底、按钮清除后按输入模式回焦搜索框或收起键盘），输入词经 rememberSaveable 保留并经 filterSettingsOverviewGroups 按空白拆词、要求全部词命中同一入口的当前语言标题、摘要与 overviewSearchKeywordsRes 关键词（无空格中文复合词按入口词条分段覆盖）过滤 settingsOverviewGroups 各入口（空白显示全部分组，空分组隐藏，查询非空时显示复数结果数文本并声明 polite liveRegion，无结果展示中性 EmptyState「没有匹配的设置」与清除搜索按钮）；显示图标、bodyLarge 标题与 bodySmall textTertiary 当前值摘要（字幕入口按 SubtitleStylePolicy 解析字号/位置/背景并以 settings_summary_subtitles_format 与 subtitleBackgroundSummaryRes 拼装带标签摘要；高级设置入口以 settings_summary_advanced_format 带出去前缀的当前语言值、无痕与离线状态（紧凑分隔符，三字段摘要经 summaryFieldCount 恒允许两行））；主界面为按任务频率分组的分类入口概览，十个入口经 settingsOverviewGroups 分为观看/播放（外观、播放、手势与触控、字幕、屏幕与后台）、媒体库（媒体库、高级设置、软件更新）与其他（关于与数据、帮助与功能说明）三组，每组以 labelMedium textTertiary 组标题（上间距 AppSpacing.sectionGap 24dp）加分隔 12dp 的单张无描边 SettingsCard 圆角容器渲染（key = overview-group-{group}、contentType = settings-category-group），组内行间以 1dp borderSubtle HorizontalDivider 分隔；每行复用 SettingsEntryRow（s24 图标、inlineGap、s20 RTL 镜像箭头、56dp 最小高度与摘要 maxLines 规则，透传 menuRowPaddingHorizontal 与 menuRowMinHeight token）；概览与各二级页的返回由 PredictiveBackHandler(enabled = page != OVERVIEW) 在返回手势完成后调用 returnToOverview()，保留原有返回优先级；根焦点状态写入非快照 RootFocusHolder 仅由 LifecycleResumeEffect 读取，避免焦点变化触发整页重组，显示图标、bodyLarge 标题与 bodySmall textTertiary 当前值摘要（常规单行省略、字体倍率 ≥1.3× 或字段数 ≥3 经 settingsSummaryMaxLines 允许两行，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；关闭跟随系统前经 themeToPersistOnFollowSystemChange 把当前生效主题保存为显式主题，避免系统换深浅后跳回旧主题；播放页倍速范围、手势页双击步长、字幕页字幕大小/背景、高级设置续播回退的选项组标题到 ChoiceChip 间距统一为 AppSpacing.sectionHeaderGap；倍速生效范围与双击步长以 BoxWithConstraints + Row/Column + weight(1f)/fillMaxWidth ChoiceChip 等宽分段（倍速经 shouldStackSpeedScopeChips、双击经 doubleTapStepColumns 在窄宽 <300dp 或字体倍率 ≥1.3× 时降列防止截断）；外观页顶部为主题模式三段选择（AppearanceModeSection：跟随系统/浅色/深色等宽 ChoiceChip，浅色固定 Zinc Light、深色固定 Zinc Dark 并关闭跟随，跟随系统开启 followSystemTheme 并保留基础主题），下方主题卡位于独立 SettingsCard 内并以 SettingLabel 标题与说明按可用宽度与字体倍率自适应（大字号单列）展示 Zinc 浅色/深色预览卡（仅作快捷切换入口、不绘制独立选中态，点击映射到对应浅/深三段模式；旧存储主题显示旧主题提示），其余主题留在枚举与调色板中；各二级页选项卡片统一使用无描边 SettingsCard 与 16dp 横向卡片内边距，开关组卡片使用 16dp 横向 / 4dp 纵向内边距；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；概览与二级页处于 rememberSaveableStateHolder 的 SaveableStateProvider(currentPage.name) 内，按 page 保存各自 rememberLazyListState 使离开后重新进入保留滚动位置；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；LazyColumn 二级页卡片间使用 AppSpacing.blockGap 留白而概览分组由组标题上间距 AppSpacing.sectionGap 24dp 分层，每个 item 声明稳定 contentType；播放页的自动下一集与常驻标题两个开关合于同一 SettingsCard 并以 HorizontalDivider 分隔；高级设置页语言卡以 titleMedium textPrimary 的 SettingsGroupHeading 明确分为「界面语言 / Interface language」与「媒体轨道语言 / Media track language」两个一级分组（界面语言组由 AppLanguageSection 仅渲染一条说明与选项芯片，不重复渲染「应用语言」标题，应用语言名称仅作读屏组名；首选音轨/字幕语言位于媒体轨道语言组），切换应用语言时刷新更新通知本地化、播放与录屏通知渠道、桌面挂件并调用 HomeViewModel.notifyAppLanguageChanged() 后在 Activity 重建前生效；续播回退与长按倍速卡以 borderSubtle HorizontalDivider 分层，长按倍速直接铺陈于 SettingsCard 表面不再嵌套子卡；通知权限状态行经 FlowRow 在窄屏与大字号下自动换行避免按钮挤压状态文案；备份导出/导入结果不在页内常驻，由 ViewModel 一次性事件经 Snackbar 展示；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -104,14 +104,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
@@ -563,97 +561,13 @@ private fun SettingsScreen(
             SettingsPage.HELP -> R.string.settings_section_help
         },
     )
-    val onText = stringResource(R.string.settings_summary_on)
-    val offText = stringResource(R.string.settings_summary_off)
-    val effectiveTheme = StartupThemePolicy.resolve(
-        storedThemeKey = settings.themeId.storageKey,
-        followSystemTheme = settings.followSystemTheme,
+    val overviewCategoryItems = buildSettingsOverviewCategories(
+        settings = settings,
         systemDark = systemDark,
-    )
-    val fontScaleLabel = stringResource(fontScaleLabelRes(FontScalePolicy.resolve(settings.fontScale)))
-    val appearanceSummary = if (settings.followSystemTheme) {
-        stringResource(R.string.settings_summary_follow_system_format, fontScaleLabel)
-    } else {
-        stringResource(
-            R.string.settings_category_summary_format,
-            stringResource(themeTitleRes(effectiveTheme)),
-            fontScaleLabel,
-        )
-    }
-    val playbackSummary = if (orientationApplicable) {
-        stringResource(
-            R.string.settings_category_summary_format,
-            stringResource(playerOrientationLabelRes(settings.playerOrientation)),
-            if (settings.autoPlayNext) onText else offText,
-        )
-    } else {
-        stringResource(
-            R.string.settings_summary_playback_auto_play_only_format,
-            if (settings.autoPlayNext) onText else offText,
-        )
-    }
-    val enabledGestureCount = listOf(
-        settings.gestureHorizontalSeekEnabled,
-        settings.gestureDoubleTapSeekEnabled,
-        settings.gestureLongPressSpeedEnabled,
-    ).count { it }
-    val gesturesSummary = stringResource(
-        R.string.settings_summary_gestures_format,
-        enabledGestureCount,
-        if (settings.hapticsEnabled) onText else offText,
-    )
-    val subtitleSize = SubtitleStylePolicy.parseSize(settings.subtitleSize.storageKey)
-    val subtitlePosition = SubtitleStylePolicy.parsePosition(settings.subtitlePosition.storageKey)
-    val subtitleBackground = SubtitleStylePolicy.parseBackground(settings.subtitleBackground.storageKey)
-    val subtitlesSummary = stringResource(
-        R.string.settings_summary_subtitles_format,
-        stringResource(subtitleSizeLabelRes(subtitleSize)),
-        stringResource(subtitlePositionLabelRes(subtitlePosition)),
-        stringResource(subtitleBackgroundSummaryRes(subtitleBackground)),
-    )
-    val screenSummary = stringResource(
-        R.string.settings_summary_screen_format,
-        if (settings.backgroundPlayback) onText else offText,
-        if (settings.autoPipEnabled) onText else offText,
-    )
-    val librarySummary = if (tagCount != null && hiddenCount != null) {
-        pluralStringResource(
-            R.plurals.settings_library_summary_format,
-            tagCount,
-            tagCount,
-            hiddenCount,
-        )
-    } else {
-        stringResource(R.string.settings_library_summary_unavailable)
-    }
-    val advancedSummary = stringResource(
-        R.string.settings_summary_advanced_format,
-        stringResource(appLanguageLabelRes(settings.appLanguage)),
-        if (settings.incognitoPlayback) onText else offText,
-        if (settings.offlineMode) onText else offText,
-    )
-    val updatesSummary = stringResource(
-        if (settings.offlineMode) {
-            R.string.settings_summary_updates_offline
-        } else {
-            R.string.settings_summary_updates_online
-        },
-    )
-    val aboutSummary = stringResource(
-        R.string.settings_summary_about_format,
-        BuildConfig.VERSION_NAME,
-    )
-    val overviewCategoryItems = overviewCategories(
+        orientationApplicable = orientationApplicable,
         includeUpdates = updateManager != null,
-        appearanceSummary = appearanceSummary,
-        playbackSummary = playbackSummary,
-        gesturesSummary = gesturesSummary,
-        subtitlesSummary = subtitlesSummary,
-        screenSummary = screenSummary,
-        librarySummary = librarySummary,
-        advancedSummary = advancedSummary,
-        updatesSummary = updatesSummary,
-        aboutSummary = aboutSummary,
+        tagCount = tagCount,
+        hiddenCount = hiddenCount,
     )
     val overviewSearchEntries = remember(overviewCategoryItems) {
         overviewCategoryItems.map { category ->
@@ -1625,109 +1539,12 @@ internal enum class SettingsPage {
     HELP,
 }
 
-@Composable
-private fun overviewCategories(
-    includeUpdates: Boolean,
-    appearanceSummary: String,
-    playbackSummary: String,
-    gesturesSummary: String,
-    subtitlesSummary: String,
-    screenSummary: String,
-    librarySummary: String,
-    advancedSummary: String,
-    updatesSummary: String,
-    aboutSummary: String,
-): List<SettingsOverviewCategory> {
-    val categories = mutableListOf<SettingsOverviewCategory>()
-    categories += SettingsOverviewCategory(
-        icon = AppIcons.Settings,
-        title = stringResource(R.string.settings_section_appearance),
-        subtitle = appearanceSummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.APPEARANCE)),
-        page = SettingsPage.APPEARANCE,
-    )
-    categories += SettingsOverviewCategory(
-        icon = AppIcons.PlayArrow,
-        title = stringResource(R.string.settings_section_playback),
-        subtitle = playbackSummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.PLAYBACK)),
-        page = SettingsPage.PLAYBACK,
-    )
-    categories += SettingsOverviewCategory(
-        icon = AppIcons.FastForward,
-        title = stringResource(R.string.settings_section_gestures),
-        subtitle = gesturesSummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.GESTURES)),
-        page = SettingsPage.GESTURES,
-    )
-    categories += SettingsOverviewCategory(
-        icon = AppIcons.Subtitles,
-        title = stringResource(R.string.settings_section_subtitles),
-        subtitle = subtitlesSummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.SUBTITLES)),
-        page = SettingsPage.SUBTITLES,
-    )
-    categories += SettingsOverviewCategory(
-        icon = AppIcons.PictureInPictureAlt,
-        title = stringResource(R.string.settings_section_screen_background),
-        subtitle = screenSummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.SCREEN)),
-        page = SettingsPage.SCREEN,
-    )
-    categories += SettingsOverviewCategory(
-        icon = AppIcons.FolderOpen,
-        title = stringResource(R.string.settings_section_library),
-        subtitle = librarySummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.LIBRARY)),
-        page = SettingsPage.LIBRARY,
-    )
-    categories += SettingsOverviewCategory(
-        icon = AppIcons.Lock,
-        title = stringResource(R.string.settings_section_advanced),
-        subtitle = advancedSummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.ADVANCED)),
-        page = SettingsPage.ADVANCED,
-    )
-    if (includeUpdates) {
-        categories += SettingsOverviewCategory(
-            icon = AppIcons.Refresh,
-            title = stringResource(R.string.settings_section_updates),
-            subtitle = updatesSummary,
-            keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.UPDATES)),
-            page = SettingsPage.UPDATES,
-        )
-    }
-    categories += SettingsOverviewCategory(
-        icon = AppIcons.Info,
-        title = stringResource(R.string.settings_section_about_data),
-        subtitle = aboutSummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.ABOUT)),
-        page = SettingsPage.ABOUT,
-    )
-    categories += SettingsOverviewCategory(
-        icon = AppIcons.Search,
-        title = stringResource(R.string.settings_section_help),
-        subtitle = stringResource(R.string.settings_help_entry_subtitle),
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.HELP)),
-        page = SettingsPage.HELP,
-    )
-    return categories
-}
-
-private data class SettingsOverviewCategory(
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val title: String,
-    val subtitle: String,
-    val keywords: String,
-    val page: SettingsPage,
-)
-
 private class RootFocusHolder {
     var hasFocus: Boolean = false
 }
 
 @Composable
-private fun SettingsOverviewSearchField(
+internal fun SettingsOverviewSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     focusRequester: FocusRequester,

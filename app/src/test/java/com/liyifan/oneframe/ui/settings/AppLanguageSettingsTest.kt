@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt、data/AppLanguageStore.kt 与 values/values-en strings_settings.xml（含界面语言/媒体轨道语言分组、概览高级设置摘要语言标签与英文副标题长度预算断言）
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsOverviewContent.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt、data/AppLanguageStore.kt 与 values/values-en strings_settings.xml（含界面语言/媒体轨道语言分组、概览高级设置摘要语言标签与英文副标题长度预算断言）
 [OUTPUT]: 导出 AppLanguageSettingsTest（设置页应用语言选择 UI 与界面/媒体轨道语言一级分组及去重标题、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板且不重复渲染标题、语言变更保存后刷新更新通知/播放与录屏通知渠道/桌面挂件/首页本地化再 Activity recreate、仓库 app_language 持久化与 AppLanguageStore 同步及 attach 轻量读取入口、中英资源文案与键集一致性及概览高级设置摘要去前缀紧凑模板、三字段恒两行规则源码门禁，5 个用例）
 [POS]: test/ui/settings 的应用内语言切换回归门禁。锁定高级设置中的跟随系统/简体中文/English 入口与首选音轨/字幕语言分组分离、概览摘要带出当前应用语言，切换后主动刷新非 Activity 表面与首页本地化名称并经 Activity recreate 生效且中英文案同步。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -259,10 +259,11 @@ class AppLanguageSettingsTest {
     @Test
     fun overview_advanced_summary_shows_current_app_language_in_both_locales() {
         val screen = rawSource("ui/settings/SettingsScreen.kt")
-        val summaryStart = screen.indexOf("val advancedSummary = stringResource(")
-        val summaryEnd = screen.indexOf("val updatesSummary =", summaryStart)
+        val overviewContent = rawSource("ui/settings/SettingsOverviewContent.kt")
+        val summaryStart = overviewContent.indexOf("val advancedSummary = stringResource(")
+        val summaryEnd = overviewContent.indexOf("val updatesSummary =", summaryStart)
         assertTrue("找不到高级设置概览摘要", summaryStart >= 0 && summaryEnd > summaryStart)
-        val summaryBlock = screen.substring(summaryStart, summaryEnd)
+        val summaryBlock = overviewContent.substring(summaryStart, summaryEnd)
         assertTrue(
             "概览高级设置摘要必须带出当前应用语言标签与无痕/离线状态",
             summaryBlock.contains("R.string.settings_summary_advanced_format") &&

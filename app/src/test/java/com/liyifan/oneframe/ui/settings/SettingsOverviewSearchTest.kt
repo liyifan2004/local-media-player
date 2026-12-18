@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（settingsOverviewGroups、SettingsOverviewSearchEntry、filterSettingsOverviewGroups、SettingsOverviewGroup、SettingsPage）；读取 SettingsOverview.kt 与中英 strings_settings.xml
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（settingsOverviewGroups、SettingsOverviewSearchEntry、filterSettingsOverviewGroups、SettingsOverviewGroup、SettingsPage）；读取 SettingsOverview.kt、SettingsOverviewContent.kt、SettingsScreen.kt 与中英 strings_settings.xml
 [OUTPUT]: 导出 SettingsOverviewSearchTest（空白查询保留三组与全部入口、按空白拆词且同入口全覆盖过滤并隐藏空分组、无匹配返回空列表、常见中英文关键词与复合查询（字幕颜色/清除缓存/主题 浅色/subtitle color/clear cache/theme light）命中对应设置页且中英关键词键一致（含高级设置「重置/reset」）、关于摘要为「备份与数据」且不再宣称重置、搜索框/清除/IME/结果数 liveRegion/空态/中英资源源码门禁，共 5 个用例）
 [POS]: test/ui/settings 的设置概览搜索纯 JVM 测试。锁定过滤规则按空白分词并只裁剪入口与空分组，所有词须命中同一入口，无空格中文复合词按入口词条分段覆盖；关键词索引覆盖字体/主题/浅色/图标/音轨/倍速/清除缓存等常见查询，并检查设置页搜索框、结果数播报接线与资源键齐备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -205,13 +205,16 @@ class SettingsOverviewSearchTest {
                 source.contains("SettingsPage.${page.name} -> R.string.$key"),
             )
         }
-        val screen = KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsScreen.kt" }
+        val overviewContent = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first {
+                KotlinSourceScanner.relativePath(it, mainJavaDir) ==
+                    "ui/settings/SettingsOverviewContent.kt"
+            }
             .readText(Charsets.UTF_8)
         assertTrue(
             "概览构造搜索入口时必须注入 overviewSearchKeywordsRes 关键词",
-            screen.contains("overviewSearchKeywordsRes(SettingsPage.APPEARANCE)") &&
-                screen.contains("keywords = category.keywords"),
+            overviewContent.contains("overviewSearchKeywordsRes(SettingsPage.APPEARANCE)") &&
+                overviewContent.contains("keywords = category.keywords"),
         )
     }
 

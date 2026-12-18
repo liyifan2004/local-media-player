@@ -1,6 +1,6 @@
 /*
 [INPUT]: 仅依赖 Kotlin 标准库（不依赖 Android）；依赖同包 UserFacingText/DomainStringKey（及 DomainPluralKey）读取本地化用户文案资源
-[OUTPUT]: 导出 SubtitleSize（SMALL/STANDARD/LARGE/XLARGE 存储键、经 UserFacingText 读取资源的 displayLabel 与 fractionalTextSize）、SubtitlePosition（LOW/STANDARD/HIGH 存储键、本地化 displayLabel 与 bottomPaddingFraction 0.02/0.08/0.18）、SubtitleBackground（NONE/OUTLINE/SEMI/SOLID 存储键、本地化 displayLabel 与背景色/边线种类；NONE 与 OUTLINE 底色真透明，OUTLINE 使用黑色描边，SEMI 使用 85% 黑底、SOLID 使用不透明黑底，SEMI/SOLID 与暖调文字在白色/中灰/黑色画面上合成对比度均 ≥4.5:1）、SubtitleTextColor（WHITE/YELLOW/AMBER/GREEN 存储键、本地化 displayLabel 与前景 ARGB，旧 cyan 存储值映射为 AMBER）、SubtitleEdgeType、SubtitleCaptionStyle、ResolvedSubtitleStyle（含 position 默认 STANDARD）与 SubtitleStylePolicy（默认值、文字颜色列表 TEXT_COLORS、位置列表 POSITIONS、fractionalTextSize、captionStyle、resolve、parseSize、parseBackground、parseTextColor、parsePosition、displayLabel）
+[OUTPUT]: 导出 SubtitleSize（SMALL/STANDARD/LARGE/XLARGE 存储键、经 UserFacingText 读取资源的 displayLabel 与 fractionalTextSize）、SubtitlePosition（LOW/STANDARD/HIGH 存储键、本地化 displayLabel 与 bottomPaddingFraction 0.02/0.08/0.18）、SubtitleBackground（NONE/OUTLINE/SEMI/SOLID 存储键、本地化 displayLabel 与背景色/边线种类；NONE 与 OUTLINE 底色真透明，OUTLINE 使用黑色描边，SEMI 使用 85% 黑底、SOLID 使用不透明黑底，SEMI/SOLID 与暖调文字在白色/中灰/黑色画面上合成对比度均 ≥4.5:1）、SubtitleTextColor（WHITE #FFFFFFFF / YELLOW #FFFFEB3B / AMBER #FFFFD54F / GREEN #FFC8E6C9 存储键、本地化 displayLabel 与前景 ARGB，四种文字色对中灰暖调预览底 #5E5953 均 ≥4.5:1，旧 cyan 存储值映射为 AMBER）、SubtitleEdgeType、SubtitleCaptionStyle、ResolvedSubtitleStyle（含 position 默认 STANDARD）与 SubtitleStylePolicy（默认值、文字颜色列表 TEXT_COLORS、位置列表 POSITIONS、fractionalTextSize、captionStyle、resolve、parseSize、parseBackground、parseTextColor、parsePosition、displayLabel）
 [POS]: domain 层的字幕样式纯规则。AppSettings 持久化 SubtitleSize/SubtitlePosition/SubtitleBackground/SubtitleTextColor 并在播放器经 resolve 得到字号倍率、底部安全距离、前景/背景/边线参数，映射为 Media3 CaptionStyleCompat 与 SubtitleView.setBottomPaddingFraction；STANDARD 的 0.08 与 Media3 默认一致；颜色以 ARGB Int 表达，窗口色透明，前景色由 SubtitleTextColor.argb 提供（只用白/黄/琥珀/绿暖调或中性色，不含青蓝），NONE 与 OUTLINE 的 backgroundColor 均为透明，OUTLINE 仅经 edgeType=OUTLINE 与黑色 edgeColor 绘制描边；SEMI/SOLID 携带足够深色底以保证亮画面可读性。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -59,7 +59,7 @@ enum class SubtitleTextColor(
     WHITE("white", 0xFFFFFFFF.toInt()),
     YELLOW("yellow", 0xFFFFEB3B.toInt()),
     AMBER("amber", 0xFFFFD54F.toInt()),
-    GREEN("green", 0xFFA5D6A7.toInt());
+    GREEN("green", 0xFFC8E6C9.toInt());
 
     val displayLabel: String
         get() = UserFacingText.string(
