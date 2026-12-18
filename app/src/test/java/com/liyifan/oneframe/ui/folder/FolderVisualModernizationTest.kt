@@ -1,10 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt、ui/folder/FolderMediaGridTile.kt 与 ui/folder/FolderScreen.kt
-[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组、多按钮空态等宽全宽按钮、空态唯一救援按钮统一 AppPrimaryButton 与顶栏复数计数副标题，5 个用例）
+[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组、多按钮空态等宽全宽按钮与顶栏复数计数副标题，4 个用例）
 [POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定共享排序菜单与视图切换收进顶栏下方胶囊分组工具栏。
-||||||| parent of 10f05d8 (fix(folder,search,tags,favorites,history): 第二十轮验收修复)
-[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组、多按钮空态等宽全宽按钮、空态唯一救援按钮统一 AppPrimaryButton 与顶栏复数计数副标题，5 个用例）
-[POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定排序与视图切换收进顶栏下方胶囊分组工具栏。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

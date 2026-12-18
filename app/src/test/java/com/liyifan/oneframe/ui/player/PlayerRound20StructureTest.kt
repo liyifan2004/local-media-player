@@ -66,7 +66,7 @@ class PlayerRound20StructureTest {
                 hasNextBlock.contains("R.string.player_back_to_library") &&
                 hasNextBlock.contains("onClick = onReplay") &&
                 hasNextBlock.contains("onClick = onBack") &&
-                hasNextBlock.contains("Modifier.weight(1f)") &&
+                hasNextBlock.contains(".weight(1f)") &&
                 hasNextBlock.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
                 hasNextBlock.contains("Arrangement.spacedBy(AppSpacing.controlGap)"),
         )

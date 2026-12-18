@@ -465,7 +465,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：菜单项高度、选中 Check 语义、禁用态与 stateDescription 各写一套，三页排序菜单外观/焦点行为需同步维护；包边界不是复制组件的理由，共享组件已位于 `ui/components`。
 - 优化建议：把排序菜单抽为 `AppSortMenu(fields, direction, onField, onDirection)`，把「播放全部/随机/导出」抽为 `AppPlayQueueMenu`，各页只传回调与字段集；删除私有副本。
 - 技能依据：design-system-adoption Phase 3/4/5；material-3 references/component-catalog.md Menu。
-- 状态：部分修复（v0.9.33 复核：三页排序/队列菜单仍各写一套）
+- 状态：已修复（v0.9.38 抽共享 AppSortMenu/AppPlayQueueMenu 并删除页面私有副本）
 
 ## [DS-31] 四个筛选芯片行在 `selectableGroup` 与 48dp 高度上不一致
 - 合并记录（R2）：已合并 A11Y-10, UX-78（R2E：筛选芯片行缺 selectableGroup/一致高度同源）
@@ -507,7 +507,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 优化建议：统一按压反馈策略：要么全量使用 M3 ripple + 焦点环叠加，要么统一使用 flat overlay 并覆盖 M3 组件（自定义 indication/`LocalRippleConfiguration`）；写入设计规范并截图对比按压态。
 - 技能依据：material-3 SKILL「Motion」「Anti-Patterns」组件状态一致性；design-system-adoption 组件一致性。
 - 合并记录：原 SLOP-12 的按压反馈部分已并入。
-- 状态：部分修复（v0.9.33 复核：foundation 自绘按压与 M3 ripple 并存）
+- 状态：已修复（v0.9.38 统一 AppFocusIndication 16%+12% 按压覆盖层并禁用 ripple）
 
 ## [DS-35] `ChoiceChip` 最小高度 44dp，与全局 48dp 触控规则及其他页面 48dp 覆盖矛盾
 - 合并记录：已合并去重重复条目 A11Y-01, CP-46, DS-35
@@ -627,7 +627,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：注释称「仅为源码兼容」，但项目内无外部调用方；死参数扩大重构面、误导新组件调用者，也让 `QueueSheetContent` 签名与真实交互（仅循环/随机/列表）不一致。
 - 优化建议：直接删除 QueueSheet 旧参数与 TopBarOverlay 旧回调，更新 `PlayerSheetsBinding`/调用处；把 `PlayerSheetsHost` 拆分为 `PlayerSheetsState` 数据类 + 分组回调接口；删除对应 L2/L3 描述。
 - 技能依据：design-system-adoption「inventory components / eliminate drift」；KISS/YAGNI（CLAUDE 全局规范）。
-- 状态：部分修复（v0.9.33 复核：播放器顶栏/底栏兼容死参数仍在）
+- 状态：已修复（v0.9.38 删除 TopBarOverlay/PlayerBottomControls 死参数并同步调用与测试）
 
 ## [DS-51] 菜单阴影 3dp 为魔法数且与「无投影策略」例外边界不清
 - 优先级：P3
@@ -663,7 +663,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`Motion.kt` 自称唯一动效真相源，但 HUD 停留、自动收起、长按重复、面包屑滚动等待等交互时长分散在组件/domain；调统一节奏时漏改，设计文档 §7 数值也可能过期。
 - 优化建议：将交互延迟/停留/自动隐藏时长归入 `MotionDuration` 或 `InteractionTiming` token（含 HUD、自动隐藏、长按重复、延迟加载），组件与 domain 共用；补测试锁定时长。
 - 技能依据：design-system-extract Phase 2 Motion（durations/easing 单一来源）；shackles_constitution。
-- 状态：部分修复（v0.9.33 复核：交互时长仍有散落私有常量）
+- 状态：已修复（v0.9.38 播放器延迟/动效时长统一归入 InteractionTiming 并门禁）
 
 ## [DS-56] 缩略图淡入使用默认缓动，与全局 `MotionEasing.Emphasized` 不一致
 - 优先级：P3
@@ -735,7 +735,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：视觉回归依赖模拟器截图测试（4 屏 × 9 主题），但输入框、主题卡、对话框、底部弹层这些改动最频繁的组件没有可快速预览的 @Preview；设计系统评审成本高。
 - 优化建议：补充组件级 @Preview（Dialog、Sheet、TextField 正常/错误/聚焦、ChoiceChip 组、高对比模式、RTL、2.0× 字号）；按组件分组；UI 截图测试增加这些关键态。
 - 技能依据：material-3 SKILL Compose preview；design-system-extract Phase 5 报告与评审。
-- 状态：部分修复（v0.9.33 复核：预览缺底部弹层/播放器焦点/高对比态）
+- 状态：已修复（v0.9.38 设计系统预览新增弹层/播放器焦点态/高对比预览）
 
 ## [DS-67] 网格列数公式忽略页面内边距与间距，宽屏实际瓦片低于 180dp 下限
 - 合并记录：已合并去重重复条目 AND-04
@@ -962,7 +962,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`hasActiveTimer`、`onTimerClick`、`onCycleResize`、`onTracksClick`、`showQueue`、`onQueueClick` 在函数体内无引用；`PlayerTopBarOverlay` 还专门透传 `hasActiveTimer`，读起来误导调用方以为顶栏有定时/画面比例/队列入口。
 - 优化建议：删除死参数与 `PlayerTopBarOverlay` 的对应传参，同步 L3/L2 描述。
 - 技能依据：compose-component-design（API 形状）、simplify-changes
-- 状态：部分修复（v0.9.33 复核：TopBarOverlay 6 个死参数仍在）
+- 状态：已修复（v0.9.38 移除 TopBarOverlay 6 个死参数）
 
 ## [CP-19] PlayerBottomControls 保留未使用的亮度参数
 - 优先级：P3
@@ -971,7 +971,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`brightnessValue` 与 `onBrightnessClick` 在 `PlayerBottomControls` 体内从未渲染或调用，但 `PlayerScreenLayout` 仍传入 `ui.brightnessValue`（导致不必要的状态读取与重组）。
 - 优化建议：删除这两个参数及调用处传参；同时把 `modifier` 放回规则位置（可选参数首位）。
 - 技能依据：compose-component-design（modifier 约定与死参数）、simplify-changes
-- 状态：部分修复（v0.9.33 复核：PlayerBottomControls 亮度参数仍在）
+- 状态：已修复（v0.9.38 移除 PlayerBottomControls 未用亮度参数）
 
 ## [CP-20] QueueSheetContent 用 13 个 @Suppress UNUSED_PARAMETER 维持兼容
 - 优先级：P2
@@ -1483,7 +1483,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：三个页面各自实现“消息收集 → 关闭当前 Snackbar → 显示 Info/Undoable + actionLabel → 回调撤销”的流程，重复处理 SnackbarDuration 与撤销槽语义，容易出现行为不一致。
 - 优化建议：抽取共享 `AppUndoSnackbarHost`/`SnackbarMessageQueue`（单 Channel + 取消旧消息 + 撤销动作），三页复用并统一消息模型。
 - 技能依据：kotlin-concurrency-and-flow（单一交付语义）、simplify-changes
-- 状态：部分修复（v0.9.33 复核：三页 Snackbar 撤销模式未抽取）
+- 状态：已修复（v0.9.38 抽共享 AppUndoSnackbar 模型/宿主供目录历史收藏复用）
 
 ### 检查通过项
 - 播放器状态容器已普遍使用 `@Stable` 标注，`PlayerSheetStates/PlayerSleepTimerState` 明确集中管理；睡眠定时以 `rememberSaveable` 保存选项/截止时间/自定义分钟。

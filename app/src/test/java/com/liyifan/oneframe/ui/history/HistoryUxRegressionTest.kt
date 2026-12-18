@@ -1,8 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryMediaItemRow.kt、HistoryRowMenu.kt 与 strings_history 中英资源
-[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、历史复用共享撤销 Snackbar 组件且无私有展示循环、错误态采用 EmptyState 默认中性样式、空态唯一救援按钮统一 AppPrimaryButton 与筛选 Column 分组独立 FlowRow 换行源码门禁，5 个用例）
-||||||| parent of 10f05d8 (fix(folder,search,tags,favorites,history): 第二十轮验收修复)
-[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、错误态采用 EmptyState 默认中性样式、空态唯一救援按钮统一 AppPrimaryButton 与筛选 Column 分组独立 FlowRow 换行源码门禁，4 个用例）
+[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、历史复用共享撤销 Snackbar 组件且无私有展示循环、错误态采用 EmptyState 默认中性样式与筛选 Column 分组独立 FlowRow 换行源码门禁，5 个用例）
 [POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见；历史行提取至 HistoryMediaItemRow.kt 后仍保留行内星标与重置确认焦点归还；错误态采用 EmptyState 默认中性样式，筛选标签与状态经 Column 分组且 FlowRow 互不嵌套。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

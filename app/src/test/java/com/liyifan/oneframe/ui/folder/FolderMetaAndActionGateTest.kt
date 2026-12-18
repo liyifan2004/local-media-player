@@ -88,8 +88,8 @@ class FolderMetaAndActionGateTest {
         }.readText(Charsets.UTF_8)
         assertTrue(
             "中英均提供「类型 · 排序依据」合并格式资源",
-            resZh.contains("""<string name="folder_list_meta_combined_format">%1$s · %2$s</string>""") &&
-                resEn.contains("""<string name="folder_list_meta_combined_format">%1$s · %2$s</string>"""),
+            resZh.contains("<string name=\"folder_list_meta_combined_format\">%1${'$'}s · %2${'$'}s</string>") &&
+                resEn.contains("<string name=\"folder_list_meta_combined_format\">%1${'$'}s · %2${'$'}s</string>"),
         )
     }
 

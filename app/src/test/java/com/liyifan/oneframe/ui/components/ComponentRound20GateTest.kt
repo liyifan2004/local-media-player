@@ -46,7 +46,7 @@ class ComponentRound20GateTest {
         assertTrue(
             "SectionHeader meta 不参与权重分配、允许两行换行并具备大字号下移布局",
             header.contains("SectionHeaderMeta(meta = meta)") &&
-                header.contains("SectionHeaderMeta(\n                meta = meta,") &&
+                Regex("""SectionHeaderMeta\(\s*meta = meta,""").containsMatchIn(header) &&
                 header.contains("maxLines = SECTION_HEADER_MAX_META_LINES") &&
                 header.contains("if (stackMeta)") &&
                 !Regex("""SectionHeaderMeta\([^)]*weight\(""").containsMatchIn(header),

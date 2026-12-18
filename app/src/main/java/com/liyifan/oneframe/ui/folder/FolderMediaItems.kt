@@ -95,7 +95,7 @@ internal fun SubfolderGridTile(
     val metaLineHeight = with(LocalDensity.current) {
         MaterialTheme.typography.bodySmall.lineHeight.toDp()
     }
-    val metaMinHeight = if (wrapMetaText) metaLineHeight + metaLineHeight else 0.dp
+    val metaMinHeight = if (wrapMetaText) metaLineHeight + metaLineHeight else Spacing.none
     AppClickableSurface(
         onClick = onClick,
         enabled = enabled,

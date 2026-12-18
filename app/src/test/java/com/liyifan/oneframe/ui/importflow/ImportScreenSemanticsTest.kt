@@ -457,9 +457,11 @@ class ImportScreenSemanticsTest {
                 !cancelledBranch.contains("fillMaxWidth()"),
         )
         val noMediaBranch = screen.substring(noMediaStart, contentStart)
-        val limitedEnd = noMediaBranch.indexOf("} else {")
-        assertTrue("无媒体空态应区分受限访问与非受限分支", limitedEnd >= 0)
-        val limitedBranch = noMediaBranch.substring(0, limitedEnd)
+        val actionStart = noMediaBranch.indexOf("action = {")
+        val limitedStart = noMediaBranch.indexOf("if (limitedAccess) {", actionStart)
+        val limitedEnd = noMediaBranch.indexOf("} else {", limitedStart)
+        assertTrue("无媒体空态应区分受限访问与非受限分支", actionStart >= 0 && limitedStart >= actionStart && limitedEnd > limitedStart)
+        val limitedBranch = noMediaBranch.substring(limitedStart, limitedEnd)
         val singleBranch = noMediaBranch.substring(limitedEnd)
         assertTrue(
             "受限访问空态存在主次多动作用 AppPrimaryButton 主救援 + 全宽等宽 AppSecondaryButton 次动作",

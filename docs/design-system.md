@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.27
+  version: 2.28
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -338,7 +338,7 @@ omitted: []
 | 触觉反馈 | 双击跳转、长按倍速起止：`LongPress`；播放/暂停、进度条起步与端点吸附：`TextHandleMove` 轻反馈；不逐帧震动 |
 | 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/300% ±0.02；规则在 `domain` 纯函数并有单测 |
 | 图标尺寸 | 统一引用 `AppIconSize`（12/14/16/18/20/22/24/28/32/36/44dp 与 inline/compact/standard/large/extraLarge 语义别名）；`DesignSystemGateTest` 禁止界面散落数字 dp 图标尺寸 |
-| 按压覆盖层 | 全局 `AppFocusIndication` 叠加 16% accent + 12% onAccent 圆角覆盖层；浅色锌白与深色主题下按压反馈清晰可辨 |
+| 按压覆盖层 | 全局唯一按压反馈为 `AppFocusIndication` 16% accent + 12% onAccent 圆角覆盖层（与焦点环同一 indication 节点），禁用 Material3 ripple；按钮、文本按钮、可点击表面、图标按钮、芯片、媒体行、菜单项等经 `LocalIndication` 或 `clickable/selectable/toggleable(indication = focusIndication)` 接入，禁止再写 `drawPressOverlay = false` 或叠加 ripple，新控件使用非点击 Surface/Box + clickable(indication = focusIndication, role = …) |
 | 动效时长 | 统一引用 `ui/theme/Motion.kt` 的 `MotionDuration`：Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320ms；路由前进横向轻推 220ms+淡入、退出 160ms 淡出；播放器路由缩放淡入 0.92→1；设置一级/二级页 `AnimatedContent` 横向推入与返回；顶栏标题淡入淡出；主题卡边框与说明展开动画；横竖屏切换图标 0/90° 旋转并显示 HUD；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 5s |
 | 缓动 | 统一引用 `MotionEasing.Emphasized` 强减速曲线与 `MotionSpring.Snappy/Smooth` 弹簧 (0.23, 1, 0.32, 1)；不使用 ease-in 做界面进入；HUD 缩放入场从 0.9 起；`DesignSystemGateTest` 门禁禁止界面散落数字 tween 与自定义曲线 |
 | 可中断与连续性 | 全部使用 Compose 动画 API（`AnimatedVisibility`/`tween`/`animate*AsState`）与系统 `ModalBottomSheet` 手势；弹簧/过渡可中断，不手写关键帧 |
@@ -407,6 +407,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.28 | verified | 第二十轮验收：统一 AppFocusIndication 按压覆盖层并禁用 ripple、空态唯一救援动作统一 AppPrimaryButton、SectionHeader 标题权重与 meta 大字号下移、步进按钮语义与 RTL 进度/气泡、播放器 modalVisible 单宿主、PlayerView 释放解绑、PlaybackService 全路径非粘性、设置等宽分段与搜索分词 |
 | 2.27 | verified | 第二十轮验收：设置搜索按空白分词与中文复合词覆盖、倍速范围/双击步长等宽分段与窄宽大字号降列、字幕概览带标签摘要、单向系统设置跳转 suppressPause=false 保留后台暂停、设计规范芯片 tonal 与 48dp 基线对齐实现 |
 | 2.26 | verified | 第十九轮验收：Snackbar 按钮独立语义、标签/弹层焦点归还与窗口焦点管理、步长/倍速芯片/底栏定时自适应大字号窄屏、音频控制组紧凑布局、列表与卡片共享焦点环、输入框占位居中、导入失败中性化、设置摘要与关于操作主次、播放页隐藏更新横幅 |
 | 2.25 | verified | 第十九轮验收：应用图标已应用样式偏好改为 lazy(SYNCHRONIZED) 首次 IO 读写时获取、关于摘要改「备份与数据」并将「重置 / reset」归入高级设置关键词、恢复默认按钮复用 AppSecondaryButton(destructive = true)、关于页 GitHub 打开改主操作且与复制按钮等宽、warning/error 语义与首页文件夹卡/子文件夹卡无描边 shapes.large 同步实现 |
