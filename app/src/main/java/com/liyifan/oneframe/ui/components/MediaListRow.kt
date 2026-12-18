@@ -79,7 +79,7 @@ fun MediaListRow(
     val selectionModifier = if (selected != null) {
         Modifier
             .fillMaxWidth()
-            .clip(rowShape)
+            // 选中底色与描边已按 rowShape 绘制，不再 clip 外层：否则 TV/键盘焦点缩放后的行与焦点环会被裁掉。
             .then(
                 if (selected) {
                     Modifier
