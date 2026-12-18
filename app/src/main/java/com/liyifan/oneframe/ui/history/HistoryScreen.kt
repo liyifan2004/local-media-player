@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState、Text、MaterialTheme）、foundation（verticalScroll、BoxWithConstraints、LazyColumn、itemsIndexed、item、布局）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、ui.focus.focusRestorer、lifecycle-runtime-compose（LocalLifecycleOwner、repeatOnLifecycle、LifecycleResumeEffect、collectAsStateWithLifecycle）、androidx.lifecycle.Lifecycle、kotlinx.coroutines.flow.collect 与 delay、runtime（rememberUpdatedState/rememberSaveable/withFrameNanos）、ui.platform（LocalContext/LocalDensity/LocalFocusManager）、ui.res.stringResource/pluralStringResource 与 R.string.history_* 资源、ui.semantics（paneTitle/heading）、图标 AppIcons.History 与 ErrorOutline；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRow（HistoryMediaItemRow.kt）、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AlertDialogInitialFocus、AppAlertDialog、AppCardContainer、AppPrimaryButton、AppSnackbarHost、AppTextButton、AppTopBar、DelayedLoadingIndicator、EmptyState、MediaRowStackPolicy、rememberTelevisionOrKeyboardInput）、ui.formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryStats、ScreenLayoutPolicy）
 [OUTPUT]: 导出 HistoryRoute 与 HistoryScreen（内部含 HistorySummaryCard、HistoryList 与经 AppAlertDialog 包装的清空确认弹窗（标题 heading 语义、按是否筛选复数说明清空范围与总数、默认聚焦取消并归还清空按钮焦点、列表挂 focusRestorer）；统计摘要与筛选芯片作为 LazyColumn 头部随列表滚动；历史行在 HistoryMediaItemRow.kt，筛选控件在 HistoryFilterControls.kt，导出入口与消息协调在 HistoryExportAction.kt，M3U 导出在 HistoryPlaylistExporter.kt）
-[POS]: ui/history 的播放历史页。错误态/空历史/筛选无结果空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding），标题说明由 EmptyState 统一播报；统计摘要卡片与筛选芯片移入 LazyColumn 头部避免 200% 横屏头部挤占列表高度；清空弹窗按筛选状态说明可见条数与全部总数，并澄清未播完进度保留而已播完标记可能丢失。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoLastAction，按快照分派隐藏或移除撤销），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容按 ScreenLayoutPolicy 宽屏限宽居中；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions）、统计摘要卡片（AppCardContainer elevated，三块指标：记录总数、已播完数、累计播放时长，大号等宽数字配小标签，启用筛选时补充「统计基于全部历史」说明）、底部系统栏内边距经 HistoryList bottomInset 进入 contentPadding、HistoryFilterChips 筛选分段与标签下拉、按本地日期分组与 HistoryDateHeader（时间基准经 repeatOnLifecycle(STARTED) 生命周期感知整分钟刷新以跨午夜更新今天/昨天，恢复前台立即校准且 entries 变化不重置）、挂 focusRestorer 的 LazyColumn 历史行、点击播放、筛选无结果空态、加载态、空态与清空确认弹窗（rememberSaveable 保留可见性）；HistoryList 经共享 MediaRowStackPolicy 计算行紧凑标志传入 HistoryRow；TV/键盘输入下按状态 key 变化（error↔content、filtered-empty↔list）聚焦空态主按钮或首条历史行，输入模式经 rememberUpdatedState 读取且不在 LaunchedEffect/LifecycleResumeEffect 键中（触屏首按硬件键盘不重跑首焦或抢焦点），经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus(Next) 回退（返回页面保留焦点记忆且页面无焦点时回落请求初始焦点，触屏手机不主动请求；空态与筛选空态由 EmptyState 统一播报 polite liveRegion 且容器可滚动，空态按钮消失重新就绪时重置 lastRequestedKey 补焦目标）。
+[POS]: ui/history 的播放历史页。错误态/空历史空态容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距（不叠加 imePadding），标题说明由 EmptyState 统一播报；统计摘要卡片与筛选芯片移入 LazyColumn 头部避免 200% 横屏头部挤占列表高度；清空弹窗按筛选状态说明可见条数与全部总数，并澄清未播完进度保留而已播完标记可能丢失。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoLastAction，按快照分派隐藏或移除撤销），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容按 ScreenLayoutPolicy 宽屏限宽居中；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions）、统计摘要卡片（AppCardContainer elevated，三块指标：记录总数、已播完数、累计播放时长，大号等宽数字配小标签，启用筛选时补充「统计基于全部历史」说明）、顶部、起止横向与底部/IME 安全区经 HistoryList startInset/endInset/topInset/bottomInset 进入 contentPadding 使列表可滚到系统栏后、筛选无结果 LazyColumn 同样以 contentPadding 消费顶部/起止横向/底部安全区、HistoryFilterChips 筛选分段与标签下拉、按本地日期分组与 HistoryDateHeader（时间基准经 repeatOnLifecycle(STARTED) 生命周期感知整分钟刷新以跨午夜更新今天/昨天，恢复前台立即校准且 entries 变化不重置）、挂 focusRestorer 的 LazyColumn 历史行、点击播放、筛选无结果空态、加载态、空态与清空确认弹窗（rememberSaveable 保留可见性）；HistoryList 经共享 MediaRowStackPolicy 计算行紧凑标志传入 HistoryRow；TV/键盘输入下按状态 key 变化（error↔content、filtered-empty↔list）聚焦空态主按钮或首条历史行，输入模式经 rememberUpdatedState 读取且不在 LaunchedEffect/LifecycleResumeEffect 键中（触屏首按硬件键盘不重跑首焦或抢焦点），经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus(Next) 回退（返回页面保留焦点记忆且页面无焦点时回落请求初始焦点，触屏手机不主动请求；空态与筛选空态由 EmptyState 统一播报 polite liveRegion 且容器可滚动，空态按钮消失重新就绪时重置 lastRequestedKey 补焦目标）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
@@ -311,6 +312,8 @@ private fun HistoryScreen(
         },
     ) { padding ->
         val layoutDirection = LocalLayoutDirection.current
+        val safeStart = padding.calculateStartPadding(layoutDirection)
+        val safeEnd = padding.calculateEndPadding(layoutDirection)
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter,
@@ -340,10 +343,14 @@ private fun HistoryScreen(
             HistoryUiState.Error -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
+                    .consumeWindowInsets(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = AppSpacing.screenHorizontal)
-                    .padding(bottom = AppSpacing.screenBottom),
+                    .padding(
+                        start = safeStart + AppSpacing.screenHorizontal,
+                        end = safeEnd + AppSpacing.screenHorizontal,
+                        top = padding.calculateTopPadding(),
+                        bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 EmptyState(
@@ -364,9 +371,14 @@ private fun HistoryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
+                        .consumeWindowInsets(padding)
                         .verticalScroll(rememberScrollState())
-                        .padding(bottom = AppSpacing.screenBottom),
+                        .padding(
+                            start = safeStart,
+                            end = safeEnd,
+                            top = padding.calculateTopPadding(),
+                            bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     EmptyState(
@@ -408,11 +420,7 @@ private fun HistoryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(
-                            start = padding.calculateStartPadding(layoutDirection),
-                            end = padding.calculateEndPadding(layoutDirection),
-                            top = padding.calculateTopPadding(),
-                        ),
+                        .consumeWindowInsets(padding),
                 ) {
                     if (state.entries.isEmpty()) {
                         val filterLabel = historyFilterLabel(state.filter)
@@ -441,8 +449,9 @@ private fun HistoryScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                start = AppSpacing.screenHorizontal,
-                                end = AppSpacing.screenHorizontal,
+                                start = safeStart + AppSpacing.screenHorizontal,
+                                end = safeEnd + AppSpacing.screenHorizontal,
+                                top = padding.calculateTopPadding(),
                                 bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
                             ),
                             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -482,6 +491,9 @@ private fun HistoryScreen(
                             onRemoveEntry = onRemoveEntry,
                             onHideEntry = onHideEntry,
                             firstEntryFocusModifier = Modifier.focusRequester(initialFocusRequester),
+                            startInset = safeStart,
+                            endInset = safeEnd,
+                            topInset = padding.calculateTopPadding(),
                             bottomInset = padding.calculateBottomPadding(),
                             header = headerContent,
                         )
@@ -582,6 +594,9 @@ private fun HistoryList(
     onRemoveEntry: (Long) -> Unit,
     onHideEntry: (HistoryEntry) -> Unit,
     firstEntryFocusModifier: Modifier = Modifier,
+    startInset: Dp = Spacing.none,
+    endInset: Dp = Spacing.none,
+    topInset: Dp = Spacing.none,
     bottomInset: Dp = Spacing.none,
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {},
@@ -628,9 +643,9 @@ private fun HistoryList(
                 .fillMaxSize()
                 .focusRestorer(),
             contentPadding = PaddingValues(
-                start = AppSpacing.screenHorizontal,
-                end = AppSpacing.screenHorizontal,
-                top = Spacing.s8,
+                start = AppSpacing.screenHorizontal + startInset,
+                end = AppSpacing.screenHorizontal + endInset,
+                top = Spacing.s8 + topInset,
                 bottom = AppSpacing.screenBottom + bottomInset,
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),
