@@ -4,6 +4,12 @@
     <string name="favorites_empty_title">No favorites yet</string>
     <string name="favorites_empty_description">Videos and audio you star in folders or playback history appear here.</string>
     <string name="favorites_back_to_library">Back to media library</string>
+    <string name="favorites_hidden_empty_title">Favorites are hidden</string>
+    <plurals name="favorites_hidden_empty_description">
+        <item quantity="one">%1$d favorited item is hidden. Restore it in Settings &gt; Library &gt; Hidden media.</item>
+        <item quantity="other">%1$d favorited items are hidden. Restore them in Settings &gt; Library &gt; Hidden media.</item>
+    </plurals>
+    <string name="favorites_hidden_empty_open_hidden">Open hidden media</string>
     <string name="favorites_filtered_empty_title">No favorites match this filter</string>
     <string name="favorites_filtered_empty_by_filter">No favorites match “%1$s”.</string>
     <string name="favorites_filtered_empty_by_tag">No favorites have the tag “%1$s”.</string>

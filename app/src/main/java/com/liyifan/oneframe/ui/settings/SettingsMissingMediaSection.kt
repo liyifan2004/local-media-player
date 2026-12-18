@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content.Intent、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、androidx.lifecycle.compose.LifecycleResumeEffect；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaAccessPermissionPolicy、MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、missingMediaRequiresSettingsAction；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection、MissingMediaConfirmDialog 可组合函数与 shouldRescanMissingMediaAfterSettingsReturn 纯规则
-[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 的待确认扫描结果经 rememberSaveable 保存缺失 id 与计数随旋转恢复、进行中状态不持久化，在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效或全部可访问只写入卡片 liveRegion 状态文案（不重复弹 Snackbar），发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出，复数标题带 heading 语义/说明），确认后在 IO 协程调用 removeMediaByIds 并仅经 Snackbar 提示清理结果（不重复写卡片状态行）；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired、显示「打开系统设置」入口并由卡片 liveRegion 文案单一播报；打开系统设置前经 rememberSaveable 记录授权前权限状态与请求标记，LifecycleResume 检测到权限变化时清除旧错误态并在权限由未授权变为已授权时自动重检（shouldRescanMissingMediaAfterSettingsReturn），重组后仍读取已恢复的请求状态；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片；清理中禁用确认/取消按钮文字按 enabled 取 textTertiary。
+[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、DisposableEffect、LaunchedEffect、mutableStateOf、remember、rememberSaveable、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content.Intent、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、androidx.lifecycle.compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、androidx.lifecycle.viewmodel.compose.viewModel/viewModelFactory/initializer；依赖 data（MediaAccessPermissionPolicy、MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖同包 SettingsMissingMediaViewModel、MissingMediaOperationEvent、SettingLabel、missingMediaRequiresSettingsAction、localizedMissingMediaScanMessage 与 localizedMissingMediaRemovalMessage；依赖 ui.components.AppSecondaryButton、ui.findActivity、ui.theme（AppSpacing、appColors）；焦点控件复用 ui.components 的 AppTextButton
+[OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection、MissingMediaConfirmDialog 可组合函数与 shouldRescanMissingMediaAfterSettingsReturn 纯规则（以及 localizedMissingMediaScanMessage、localizedMissingMediaRemovalMessage）
+[POS]: ui/settings 的失效媒体清理交互层。扫描与批量移除委托 SettingsMissingMediaViewModel（viewModelScope + IO，旋转不取消在途任务并保留 scanning/removing），rememberMissingMediaControls 收集 ViewModel 状态并经一次性事件队列应用扫描结果、清理 pendingMissing 与展示结果 Snackbar（事件提示完成后消费，离开页面非配置变更时清空）；待确认扫描结果经 rememberSaveable 保存缺失 id 与计数随旋转恢复；扫描无失效或全部可访问只写入卡片 liveRegion 状态文案（不重复弹 Snackbar），发现失效时持有 pendingMissing 弹出确认弹窗（防重复弹出，复数标题带 heading 语义/说明），确认后调用 removeMediaByIds 并仅经 Snackbar 提示清理结果（不重复写卡片状态行）；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired、显示「打开系统设置」入口并由卡片 liveRegion 文案单一播报；打开系统设置前经 rememberSaveable 记录授权前权限状态与请求标记，LifecycleResume 检测到权限变化时清除旧错误态并在权限由未授权变为已授权时自动重检（shouldRescanMissingMediaAfterSettingsReturn），重组后仍读取已恢复的请求状态；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片；清理中禁用确认/取消按钮文字按 enabled 取 textTertiary。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
@@ -26,11 +30,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -48,12 +53,9 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MissingMediaAbortReason
 import com.liyifan.oneframe.data.MissingMediaScanResult
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal data class MissingMediaUiState(
     val scanning: Boolean = false,
@@ -77,9 +79,31 @@ internal fun rememberMissingMediaControls(
     snackbarHostState: SnackbarHostState,
 ): MissingMediaControls? {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var scanning by remember(mediaRepository) { mutableStateOf(false) }
-    var removing by remember(mediaRepository) { mutableStateOf(false) }
+    val appContext = context.applicationContext
+    val missingViewModel: SettingsMissingMediaViewModel = viewModel(
+        key = "settings-missing-media",
+        factory = remember(mediaRepository, appContext) {
+            viewModelFactory {
+                initializer {
+                    SettingsMissingMediaViewModel(
+                        context = appContext,
+                        mediaRepository = mediaRepository,
+                    )
+                }
+            }
+        },
+    )
+    val operationState by missingViewModel.state.collectAsStateWithLifecycle()
+    val scanning = operationState.scanning
+    val removing = operationState.removing
+    val activity = context.findActivity()
+    DisposableEffect(missingViewModel, activity) {
+        onDispose {
+            if (shouldClearSettingsEventsOnDispose(activity?.isChangingConfigurations)) {
+                missingViewModel.clearEvents()
+            }
+        }
+    }
     var pendingMissingIdsText by rememberSaveable(mediaRepository) { mutableStateOf<String?>(null) }
     var pendingTotalCount by rememberSaveable(mediaRepository) { mutableStateOf(0) }
     var pendingCheckedCount by rememberSaveable(mediaRepository) { mutableStateOf(0) }
@@ -121,39 +145,46 @@ internal fun rememberMissingMediaControls(
         permissionRequired = permissionRequired,
     )
 
-    val onScan: () -> Unit = {
-        val target = mediaRepository
-        if (target != null && !scanning && !removing) {
-            scanning = true
-            permissionRequired = false
-            scope.launch {
-                val result = try {
-                    withContext(Dispatchers.IO) { target.findMissingMediaIds() }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    null
-                }
-                if (result == null) {
-                    val failureMessage = context.getString(R.string.settings_missing_media_scan_failed)
-                    scanning = false
-                    statusMessage = null
-                    permissionRequired = false
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(failureMessage)
-                } else if (!result.aborted && result.missingIds.isNotEmpty()) {
-                    scanning = false
+    val nextEvent = operationState.events.firstOrNull()
+    LaunchedEffect(nextEvent?.id) {
+        val event = missingViewModel.state.value.events.firstOrNull() ?: return@LaunchedEffect
+        when (event) {
+            is MissingMediaOperationEvent.ScanCompleted -> {
+                val result = event.result
+                if (!result.aborted && result.missingIds.isNotEmpty()) {
                     setPendingMissing(result)
                     statusMessage = null
                     permissionRequired = false
                 } else {
-                    val message = localizedMissingMediaScanMessage(context, result)
-                    scanning = false
-                    statusMessage = message
-                    permissionRequired = result.aborted &&
-                        missingMediaRequiresSettingsAction(result.abortReason)
+                    statusMessage = event.statusMessage
+                    permissionRequired = event.permissionRequired
                 }
+                missingViewModel.consumeEvent(event.id)
             }
+
+            is MissingMediaOperationEvent.ScanFailed -> {
+                statusMessage = null
+                permissionRequired = false
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(event.message)
+                missingViewModel.consumeEvent(event.id)
+            }
+
+            is MissingMediaOperationEvent.RemoveCompleted -> {
+                setPendingMissing(null)
+                statusMessage = null
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(event.message)
+                missingViewModel.consumeEvent(event.id)
+            }
+        }
+    }
+
+    val onScan: () -> Unit = {
+        val target = mediaRepository
+        if (target != null && !operationState.scanning && !operationState.removing) {
+            permissionRequired = false
+            missingViewModel.startScan()
         }
     }
 
@@ -188,42 +219,13 @@ internal fun rememberMissingMediaControls(
     val onConfirmRemove: () -> Unit = {
         val target = mediaRepository
         val pending = pendingMissing
-        if (target != null && pending != null && !removing) {
-            removing = true
-            scope.launch {
-                val outcome = try {
-                    withContext(Dispatchers.IO) { target.removeMediaByIds(pending.missingIds) }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    null
-                }
-                if (outcome == null) {
-                    val failureMessage = context.getString(R.string.settings_missing_media_remove_failed)
-                    removing = false
-                    setPendingMissing(null)
-                    statusMessage = null
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(failureMessage)
-                } else {
-                    val message = localizedMissingMediaRemovalMessage(
-                        context = context,
-                        removedCount = outcome.removedCount,
-                        missingCount = outcome.missingCount,
-                        unknownCount = pending.unknownCount,
-                    )
-                    removing = false
-                    setPendingMissing(null)
-                    statusMessage = null
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(message)
-                }
-            }
+        if (target != null && pending != null && !operationState.removing) {
+            missingViewModel.confirmRemove(pending)
         }
     }
 
     val onDismissDialog: () -> Unit = {
-        if (!removing) {
+        if (!operationState.removing) {
             setPendingMissing(null)
         }
     }
@@ -369,7 +371,7 @@ internal fun MissingMediaConfirmDialog(
     )
 }
 
-private fun localizedMissingMediaScanMessage(context: Context, result: MissingMediaScanResult): String =
+internal fun localizedMissingMediaScanMessage(context: Context, result: MissingMediaScanResult): String =
     when (result.abortReason) {
         MissingMediaAbortReason.UNSUPPORTED ->
             context.getString(R.string.settings_missing_media_unsupported)
@@ -394,7 +396,7 @@ private fun localizedMissingMediaScanMessage(context: Context, result: MissingMe
         }
     }
 
-private fun localizedMissingMediaRemovalMessage(
+internal fun localizedMissingMediaRemovalMessage(
     context: Context,
     removedCount: Int,
     missingCount: Int,

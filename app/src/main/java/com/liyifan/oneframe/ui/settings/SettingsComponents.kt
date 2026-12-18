@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、focusable、interaction.MutableInteractionSource、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、LocalFocusManager、runtime（LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppIconStyle、AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、AppSpinner、AppSpinnerDefaults、ChoiceChip、appFocusRingForShape、rememberTelevisionOrKeyboardInput）与 ui.theme（AppColors、AppSpacing、AppIconSize、AppComponentTokens、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 SettingsEntryRow（入口行唯一实现）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow（1dp borderSubtle 描边）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件
-[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经 AppClickableSurface 提供焦点环并统一图标（AppIconSize.s20）/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron（AppIconSize.s20 镜像）渲染；SettingsCard 经 AppCardContainer 渲染；selectableCardBorder 为主题卡与图标样式卡共用选中描边动画，图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；应用图标样式卡行以 height(IntrinsicSize.Max) 与卡片 fillMaxHeight 保证同行等高，名称允许两行并省略号收尾，切换应用期间禁用点击但卡片保留可聚焦入口（禁用描边改 borderSubtle 1dp、标签文字改 textTertiary，不手写透明度）、迁移原焦点并在完成后回焦当前选中卡，区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述），下方合并语义 liveRegion polite 状态行播报 applying/成功文案；选项读屏描述（含语言偏好）经 settings_option_content_description_format 中英模板拼装，不硬编码冒号；SettingLabel 区段标题使用 titleMedium 并带 heading 语义（行标题保持 titleSmall），SwitchRow 的说明常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经 Snackbar 播报（内联文本不重复 liveRegion）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
+[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经 AppClickableSurface 提供焦点环并统一图标（AppIconSize.s20）/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron（AppIconSize.s20 镜像）渲染；SettingsCard 经 AppCardContainer 渲染；selectableCardBorder 为主题卡与图标样式卡共用选中描边动画，图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；应用图标样式卡行以 height(IntrinsicSize.Max) 与卡片 fillMaxHeight 保证同行等高，名称允许两行并省略号收尾，切换应用期间禁用点击但卡片保留可聚焦入口（禁用描边改 borderSubtle 1dp、标签文字改 textTertiary，不手写透明度）、迁移原焦点并在完成后回焦当前选中卡，区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述），下方合并语义 liveRegion polite 状态行播报 applying/成功文案；选项读屏描述（含语言偏好）经 settings_option_content_description_format 中英模板拼装，不硬编码冒号；SettingLabel 区段标题使用 titleMedium 并带 heading 语义（行标题保持 titleSmall），SwitchRow 的说明常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经一次性 Snackbar 播报（无内联结果文本）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -246,7 +246,6 @@ internal fun BackupSection(
     subtitle: String,
     exportLabel: String,
     importLabel: String,
-    message: String?,
     enabled: Boolean,
     stackButtons: Boolean,
     onExport: () -> Unit,
@@ -286,14 +285,6 @@ internal fun BackupSection(
                     modifier = Modifier.weight(1f).then(importModifier),
                 )
             }
-        }
-        if (message != null) {
-            Spacer(Modifier.height(Spacing.s8))
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textSecondary,
-            )
         }
     }
 }

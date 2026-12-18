@@ -60,6 +60,9 @@
     <string name="history_state_in_progress">In progress</string>
     <string name="history_state_played">Played</string>
     <string name="history_mark_watched">Mark as finished</string>
+    <string name="history_mark_watched_dialog_title">Mark as finished?</string>
+    <string name="history_mark_watched_dialog_message">“%1$s” will be marked as finished and its current playback progress will be overwritten. This cannot be undone.</string>
+    <string name="history_mark_watched_confirm">Mark finished</string>
     <string name="history_reset_progress">Reset progress and remove from history</string>
     <string name="history_reset_progress_dialog_title">Reset progress and remove from history?</string>
     <string name="history_reset_progress_dialog_message">Progress for “%1$s” will be reset to zero and the item removed from playback history. This cannot be undone.</string>

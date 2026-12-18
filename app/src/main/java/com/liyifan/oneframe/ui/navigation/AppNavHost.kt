@@ -430,6 +430,7 @@ fun AppNavHost(
                         }
                     }
                 },
+                onHiddenClick = { navController.navigate(Routes.HIDDEN) },
             )
         }
 

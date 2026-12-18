@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsBackupSection.kt 与 strings_settings 中英资源
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsBackupSection.kt、SettingsBackupViewModel.kt 与 strings_settings 中英资源
 [OUTPUT]: 导出 SettingsBackupExportPreflightTest（媒体库备份导出先校验载荷再打开文件选择器、结果回调再次校验并删除超限空文件、超限文案给出可行减项步骤，2 个用例）
 [POS]: test/ui/settings 的媒体库备份导出回归门禁。锁定额度超限时不留 0 字节文件且提示可行操作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -21,6 +21,11 @@ class SettingsBackupExportPreflightTest {
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
             .readText(Charsets.UTF_8)
 
+    private fun backupSources(): String = listOf(
+        "ui/settings/SettingsBackupSection.kt",
+        "ui/settings/SettingsBackupViewModel.kt",
+    ).joinToString("\n") { source(it) }
+
     private fun resource(relativePath: String): String {
         val candidates = listOf(
             File(workingDir, "src/main/res/$relativePath"),
@@ -31,7 +36,7 @@ class SettingsBackupExportPreflightTest {
 
     @Test
     fun library_export_validates_payload_before_launching_create_document() {
-        val section = source("ui/settings/SettingsBackupSection.kt")
+        val section = backupSources()
         val exportStart = section.indexOf("onExportLibrary = {")
         assertTrue("找不到 onExportLibrary 导出入口", exportStart >= 0)
         val launchIndex = section.indexOf("libraryExportLauncher.launch", exportStart)
@@ -45,7 +50,7 @@ class SettingsBackupExportPreflightTest {
         )
         assertTrue(
             "结果回调再次校验超限并尽力删除已创建的空文件",
-            section.contains("context.contentResolver.delete(uri, null, null)"),
+            section.contains("appContext.contentResolver.delete(uri, null, null)"),
         )
     }
 

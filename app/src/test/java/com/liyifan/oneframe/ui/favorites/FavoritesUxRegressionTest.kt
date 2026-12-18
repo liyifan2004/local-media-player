@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、FavoritesFilterControls.kt
-[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、未就绪重置 lastRequestedKey 以重试后重新补焦源码门禁，3 个用例）
-[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还与重试后首焦点补焦不丢失。
+[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 以重试后重新补焦源码门禁，4 个用例）
+[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导与重试后首焦点补焦不丢失。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -76,5 +76,36 @@ class FavoritesUxRegressionTest {
                 screen.contains("lastRequestedKey = null") &&
                 screen.contains("moveFocus(FocusDirection.Next)"),
         )
+    }
+
+    @Test
+    fun hidden_only_empty_state_explains_hidden_favorites_and_opens_hidden_media() {
+        val screen = source("ui/favorites/FavoritesScreen.kt")
+        assertTrue(
+            "全部收藏被隐藏时读取 hiddenFavoritesCount 并展示隐藏空态与隐藏媒体入口",
+            screen.contains("hiddenFavoritesCount") &&
+                screen.contains("favorites_hidden_empty_title") &&
+                screen.contains("favorites_hidden_empty_description") &&
+                screen.contains("favorites_hidden_empty_open_hidden") &&
+                screen.contains("onHiddenClick"),
+        )
+        val nav = source("ui/navigation/AppNavHost.kt")
+        assertTrue(
+            "AppNavHost 将收藏页隐藏空态入口接到隐藏媒体路由",
+            nav.contains("FavoritesRoute(") &&
+                nav.contains("onHiddenClick = { navController.navigate(Routes.HIDDEN) }"),
+        )
+        val zh = resource("values/strings_favorites.xml")
+        val en = resource("values-en/strings_favorites.xml")
+        listOf(
+            "favorites_hidden_empty_title",
+            "favorites_hidden_empty_description",
+            "favorites_hidden_empty_open_hidden",
+        ).forEach { key ->
+            assertTrue("中文缺少 $key", zh.contains("\"$key\""))
+            assertTrue("英文缺少 $key", en.contains("\"$key\""))
+        }
+        assertTrue("中文说明隐藏媒体恢复路径", zh.contains("隐藏的媒体"))
+        assertTrue("英文说明隐藏媒体恢复路径", en.contains("Hidden media"))
     }
 }

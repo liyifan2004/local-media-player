@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/settings/SettingsBackupSection.kt
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/settings/SettingsBackupSection.kt 与 SettingsBackupViewModel.kt
 [OUTPUT]: 导出 SettingsBackupReadFailureTest（读取超限异常归类为 TOO_LARGE 并映射专门文案、普通读取异常归类为 READ_FAILED，源码门禁确认读取/导入/确认重读均使用超限专用异常与文案）
 [POS]: ui/settings 的备份读取失败映射单元测试，锁定超限不再被映射为通用读取失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -40,9 +40,14 @@ class SettingsBackupReadFailureTest {
 
     @Test
     fun backup_section_throws_dedicated_limit_exception_and_maps_read_failures_through_helper() {
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsBackupSection.kt"
-        }.readText(Charsets.UTF_8)
+        val sources = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        val source = listOf(
+            "ui/settings/SettingsBackupSection.kt",
+            "ui/settings/SettingsBackupViewModel.kt",
+        ).joinToString("\n") { path ->
+            sources.first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+                .readText(Charsets.UTF_8)
+        }
         val code = KotlinSourceScanner.maskNonCode(source)
         assertTrue(
             "读取超限必须抛出 BackupFileTooLargeException",

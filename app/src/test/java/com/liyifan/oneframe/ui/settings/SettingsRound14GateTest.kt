@@ -1,0 +1,118 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
+[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle，5 个用例）
+[POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType 与窄屏/大字号排版。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.settings
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsRound14GateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun rawSource(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+
+    private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
+
+    @Test
+    fun only_non_configuration_dispose_clears_one_shot_settings_events() {
+        assertTrue(shouldClearSettingsEventsOnDispose(activityChangingConfigurations = null))
+        assertTrue(shouldClearSettingsEventsOnDispose(activityChangingConfigurations = false))
+        assertFalse(
+            "旋转（配置变更）期间不得清空未消费结果事件",
+            shouldClearSettingsEventsOnDispose(activityChangingConfigurations = true),
+        )
+    }
+
+    @Test
+    fun backup_and_missing_media_operations_continue_in_viewmodel_scope_across_rotation() {
+        listOf(
+            "ui/settings/SettingsBackupSection.kt",
+            "ui/settings/SettingsMissingMediaSection.kt",
+        ).forEach { path ->
+            val code = codeOf(path)
+            assertFalse("$path 不得再用 rememberCoroutineScope 运行导入导出/扫描清理", code.contains("rememberCoroutineScope"))
+            assertTrue("$path 必须从 ViewModel 收集状态", code.contains("collectAsStateWithLifecycle()"))
+            assertTrue("$path 必须委托 ViewModel 清空/消费一次性事件", code.contains("shouldClearSettingsEventsOnDispose"))
+        }
+        val backupViewModel = codeOf("ui/settings/SettingsBackupViewModel.kt")
+        assertTrue(
+            "备份任务必须在 viewModelScope 与 IO 调度器执行并在完成后更新 busy 状态",
+            backupViewModel.contains("viewModelScope.launch") &&
+                backupViewModel.contains("withContext(ioDispatcher)") &&
+                backupViewModel.contains("settingsBusy") &&
+                backupViewModel.contains("libraryBusy") &&
+                backupViewModel.contains("importInProgress") &&
+                backupViewModel.contains("MutableStateFlow") &&
+                backupViewModel.contains("throw cancelled"),
+        )
+        val missingViewModel = codeOf("ui/settings/SettingsMissingMediaViewModel.kt")
+        assertTrue(
+            "失效媒体扫描与清理必须在 viewModelScope 与 IO 调度器执行并保存 scanning/removing",
+            missingViewModel.contains("viewModelScope.launch") &&
+                missingViewModel.contains("withContext(ioDispatcher)") &&
+                missingViewModel.contains("val scanning") &&
+                missingViewModel.contains("val removing") &&
+                missingViewModel.contains("MutableStateFlow") &&
+                missingViewModel.contains("throw cancelled"),
+        )
+        val backupSection = codeOf("ui/settings/SettingsBackupSection.kt")
+        assertTrue(
+            "备份结果不再写入 rememberSaveable 常驻文本且展示完成后按事件 id 消费",
+            !backupSection.contains("rememberSaveable") &&
+                !backupSection.contains("backupMessage") &&
+                backupSection.contains("consumeResultEvent") &&
+                backupSection.contains("clearResultEvents"),
+        )
+        val components = codeOf("ui/settings/SettingsComponents.kt")
+        assertFalse(
+            "BackupSection 不再接收内联结果文本参数",
+            Regex("""internal fun BackupSection\([^)]*message\s*:""").containsMatchIn(components),
+        )
+    }
+
+    @Test
+    fun settings_lazy_column_items_all_declare_content_type() {
+        val code = KotlinSourceScanner.stripComments(rawSource("ui/settings/SettingsScreen.kt"))
+        val itemCalls = Regex("""\bitem\s*\(\s*key\s*=""").findAll(code).count()
+        val typedCalls = Regex("\\bitem\\s*\\([^)]*contentType\\s*=\\s*\"[^\"]+\"").findAll(code).count()
+        assertTrue("设置页应包含 Lazy 列表 item 声明", itemCalls >= 20)
+        assertEquals("每个设置 Lazy 列表 item 都必须声明稳定 contentType", itemCalls, typedCalls)
+    }
+
+    @Test
+    fun notification_permission_row_wraps_with_flow_row_instead_of_squeezing_status() {
+        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        val start = screen.indexOf("item(key = \"notification-permission-card\"")
+        val end = screen.indexOf("SettingsPage.LIBRARY ->", start)
+        assertTrue("找不到通知权限卡片", start >= 0 && end > start)
+        val block = screen.substring(start, end)
+        assertTrue("通知权限卡片必须使用 FlowRow 让状态与按钮自动换行", block.contains("FlowRow("))
+        assertTrue("通知权限卡片保留状态文案 liveRegion 与打开设置按钮", block.contains("LiveRegionMode.Polite") && block.contains("settings_notification_open"))
+        assertFalse("通知状态文案不得再用 weight(1f) 挤压或固定单排", block.contains(".weight(1f)"))
+    }
+
+    @Test
+    fun reset_button_disabled_border_uses_border_subtle_token() {
+        val reset = codeOf("ui/settings/SettingsResetSection.kt")
+        assertTrue(
+            "恢复默认设置禁用按钮描边与其余禁用控件一致使用 borderSubtle",
+            reset.contains("appColors.borderSubtle"),
+        )
+        assertFalse(
+            "禁用描边不得使用装饰 token outline",
+            Regex("""appColors\.outline\b""").containsMatchIn(reset),
+        )
+    }
+}

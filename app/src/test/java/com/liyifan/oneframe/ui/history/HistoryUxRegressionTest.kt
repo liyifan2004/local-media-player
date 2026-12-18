@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryMediaItemRow.kt、HistoryRowMenu.kt 与 strings_history 中英资源
-[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、重置进度确认弹窗与焦点归还、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、中英资源键完整性源码门禁，2 个用例）
+[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、中英资源键完整性源码门禁，2 个用例）
 [POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见；历史行提取至 HistoryMediaItemRow.kt 后仍保留行内星标与重置确认焦点归还。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -53,6 +53,14 @@ class HistoryUxRegressionTest {
                 row.contains("history_reset_progress_dialog_message"),
         )
         assertTrue(
+            "标记为已播完必须经确认弹窗且归还行菜单触发按钮焦点",
+            row.contains("showMarkWatchedConfirm = true") &&
+                row.contains("history_mark_watched_dialog_title") &&
+                row.contains("history_mark_watched_dialog_message") &&
+                row.contains("history_mark_watched_confirm") &&
+                row.contains("returnFocusRequester = rowMenuTriggerRequester"),
+        )
+        assertTrue(
             "行标题在收藏时显示星标",
             row.contains("imageVector = AppIcons.Star") &&
                 row.contains("R.string.history_favorite_indicator"),
@@ -82,6 +90,9 @@ class HistoryUxRegressionTest {
                     "history_reset_progress_dialog_title",
                     "history_reset_progress_dialog_message",
                     "history_reset_progress_confirm",
+                    "history_mark_watched_dialog_title",
+                    "history_mark_watched_dialog_message",
+                    "history_mark_watched_confirm",
                     "history_favorite_indicator",
                     "history_message_favorited_format",
                     "history_message_unfavorited_format",

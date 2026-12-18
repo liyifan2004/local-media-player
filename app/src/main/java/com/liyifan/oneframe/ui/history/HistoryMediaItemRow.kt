@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、Text、Icon）、foundation 布局（Spacer/width/size）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton、MediaListRow）、图标 AppIcons.Star、ui.res.stringResource 与 R.string.history_* 资源、runtime（Composable/remember/mutableStateOf）、focus.FocusRequester、ui.semantics.heading、domain（HistoryPolicy、MediaSearchPolicy）、ui.formatDuration；依赖同包 HistoryEntry、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind
-[OUTPUT]: 导出 internal HistoryRow（经共享 MediaListRow 渲染历史媒体行，尾部挂 HistoryRowMenu，重置进度先经 AppAlertDialog 确认并归还行菜单触发按钮焦点）
-[POS]: ui/history 的历史媒体行层。HistoryScreen 的 HistoryList 逐条调用它；标题、位置、进度文案与收藏星标经共享 MediaListRow 统一渲染，长按菜单收纳收藏/标记/重置（经确认弹窗）/隐藏/移除，紧凑堆叠由 HistoryList 计算的 stackActions 传入，首项焦点经 mainRowModifier 挂在可点击主体行上；HistoryScreen.kt 保留页面装配、首焦与清空弹窗逻辑。
+[OUTPUT]: 导出 internal HistoryRow（经共享 MediaListRow 渲染历史媒体行，尾部挂 HistoryRowMenu，标记为已播完与重置进度均先经 AppAlertDialog 确认并归还行菜单触发按钮焦点）
+[POS]: ui/history 的历史媒体行层。HistoryScreen 的 HistoryList 逐条调用它；标题、位置、进度文案与收藏星标经共享 MediaListRow 统一渲染，长按菜单收纳收藏/标记（经确认弹窗）/重置（经确认弹窗）/隐藏/移除，紧凑堆叠由 HistoryList 计算的 stackActions 传入，首项焦点经 mainRowModifier 挂在可点击主体行上；HistoryScreen.kt 保留页面装配、首焦与清空弹窗逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,6 +53,7 @@ internal fun HistoryRow(
 ) {
     val item = entry.item
     var menuExpanded by remember { mutableStateOf(false) }
+    var showMarkWatchedConfirm by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     val rowMenuTriggerRequester = remember { FocusRequester() }
     val durationMs = item.durationMs
@@ -127,7 +128,7 @@ internal fun HistoryRow(
                 onExpandedChange = { menuExpanded = it },
                 isFavorite = item.isFavorite,
                 onToggleFavorite = onToggleFavorite,
-                onMarkWatched = onMarkWatched,
+                onMarkWatched = { showMarkWatchedConfirm = true },
                 onResetProgress = { showResetConfirm = true },
                 onHide = onHide,
                 onRemove = onRemove,
@@ -136,6 +137,54 @@ internal fun HistoryRow(
         },
         mainRowModifier = firstEntryFocusModifier,
     )
+    if (showMarkWatchedConfirm) {
+        AppAlertDialog(
+            onDismissRequest = { showMarkWatchedConfirm = false },
+            initialFocus = AlertDialogInitialFocus.DISMISS,
+            returnFocusRequester = rowMenuTriggerRequester,
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = appColors.surfaceElevated,
+            titleContentColor = appColors.textPrimary,
+            textContentColor = appColors.textSecondary,
+            title = {
+                Text(
+                    text = stringResource(R.string.history_mark_watched_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.history_mark_watched_dialog_message,
+                        item.title,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                AppTextButton(
+                    onClick = {
+                        showMarkWatchedConfirm = false
+                        onMarkWatched()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_mark_watched_confirm),
+                        color = appColors.error,
+                    )
+                }
+            },
+            dismissButton = {
+                AppTextButton(onClick = { showMarkWatchedConfirm = false }) {
+                    Text(
+                        text = stringResource(R.string.history_cancel),
+                        color = appColors.textSecondary,
+                    )
+                }
+            },
+        )
+    }
     if (showResetConfirm) {
         AppAlertDialog(
             onDismissRequest = { showResetConfirm = false },

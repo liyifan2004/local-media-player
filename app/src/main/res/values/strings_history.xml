@@ -60,6 +60,9 @@
     <string name="history_state_in_progress">未播完</string>
     <string name="history_state_played">已播放</string>
     <string name="history_mark_watched">标记为已播完</string>
+    <string name="history_mark_watched_dialog_title">标记为已播完？</string>
+    <string name="history_mark_watched_dialog_message">将把「%1$s」标记为已播完并覆盖当前观看进度。此操作不可撤销。</string>
+    <string name="history_mark_watched_confirm">标记为已播完</string>
     <string name="history_reset_progress">重置进度并移出历史</string>
     <string name="history_reset_progress_dialog_title">重置进度并移出历史？</string>
     <string name="history_reset_progress_dialog_message">将把「%1$s」的观看进度归零，并从播放历史中移除。此操作不可撤销。</string>

@@ -4,6 +4,12 @@
     <string name="favorites_empty_title">还没有收藏</string>
     <string name="favorites_empty_description">在文件夹或播放历史里点亮星标的视频和音频会集中显示在这里。</string>
     <string name="favorites_back_to_library">返回媒体库</string>
+    <string name="favorites_hidden_empty_title">收藏已被隐藏</string>
+    <plurals name="favorites_hidden_empty_description">
+        <item quantity="one">当前有 %1$d 个收藏的媒体处于隐藏状态，可在「设置 &gt; 媒体库 &gt; 隐藏的媒体」中恢复显示。</item>
+        <item quantity="other">当前有 %1$d 个收藏的媒体处于隐藏状态，可在「设置 &gt; 媒体库 &gt; 隐藏的媒体」中恢复显示。</item>
+    </plurals>
+    <string name="favorites_hidden_empty_open_hidden">前往隐藏的媒体</string>
     <string name="favorites_filtered_empty_title">当前筛选下没有收藏</string>
     <string name="favorites_filtered_empty_by_filter">没有符合「%1$s」的收藏。</string>
     <string name="favorites_filtered_empty_by_tag">没有带有「%1$s」标签的收藏。</string>

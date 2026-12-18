@@ -1,0 +1,565 @@
+/*
+[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context/Uri、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、flow.combine、flow.first、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、domain（AppSettingsBackup、LibraryBackup）、data（AppSettingsRepository、MediaRepository）、R.string/plurals settings_* 资源、同包 PendingBackupImport、encode/decodePendingBackupImport、LibraryBackupExportOutcome、LibraryBackupExportPreflight、SettingsOperationEvent、isLibraryBackupWithinLimit、readBackupText、writeBackupText、backupReadFailureMessage、settingsBackupErrorMessage、libraryBackupErrorMessage、SETTINGS_BACKUP_LIMIT_LABEL、LIBRARY_BACKUP_LIMIT_LABEL 与 util.AppLog
+[OUTPUT]: 导出 SettingsBackupUiState（settingsBusy、libraryBusy、importInProgress、pendingImport、resultEvents、libraryExportPickerRequestId）与 SettingsBackupViewModel（选择器前忙态、导入导出 IO、确认导入、结果事件队列与清理）
+[POS]: ui/settings 的设置与媒体库备份状态持有者。全部文件读写与导入确认在 viewModelScope + IO 调度器执行，旋转或页面重建不取消在途任务且 busy 状态经 StateFlow 保留；结果消息写入一次性事件队列由页面展示后消费，离开页面时清空队列；待确认导入保存在 ViewModel 状态中避免重建丢失；导出/导入入口各自防重复提交。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.settings
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.domain.AppSettingsBackup
+import com.liyifan.oneframe.domain.LibraryBackup
+import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal data class SettingsBackupUiState(
+    val settingsBusy: Boolean = false,
+    val libraryBusy: Boolean = false,
+    val importInProgress: Boolean = false,
+    val pendingImport: PendingBackupImport? = null,
+    val resultEvents: List<SettingsOperationEvent> = emptyList(),
+    val libraryExportPickerRequestId: Long? = null,
+)
+
+internal class SettingsBackupViewModel(
+    context: Context,
+    private val repository: AppSettingsRepository,
+    private val mediaRepository: MediaRepository?,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : ViewModel() {
+    private val appContext: Context = context.applicationContext
+    private val _state = MutableStateFlow(SettingsBackupUiState())
+    val state: StateFlow<SettingsBackupUiState> = _state.asStateFlow()
+    private var nextEventId = 0L
+    private var nextRequestId = 0L
+
+    fun beginSettingsExport(): Boolean {
+        val current = _state.value
+        if (current.settingsBusy || current.importInProgress || current.pendingImport != null) {
+            return false
+        }
+        _state.update { it.copy(settingsBusy = true) }
+        return true
+    }
+
+    fun beginSettingsImport(): Boolean {
+        val current = _state.value
+        if (current.settingsBusy || current.importInProgress || current.pendingImport != null) {
+            return false
+        }
+        _state.update { it.copy(settingsBusy = true) }
+        return true
+    }
+
+    fun onSettingsPickerLaunchFailed() {
+        _state.update { it.copy(settingsBusy = false) }
+    }
+
+    fun onSettingsExportUri(uri: Uri?) {
+        if (uri == null) {
+            _state.update { it.copy(settingsBusy = false) }
+            return
+        }
+        viewModelScope.launch {
+            val success = try {
+                withContext(ioDispatcher) {
+                    val payload = AppSettingsBackup.encode(repository.snapshot())
+                    writeBackupText(appContext, uri, payload)
+                }
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            _state.update { it.copy(settingsBusy = false) }
+            emitResult(
+                if (success) {
+                    appContext.getString(R.string.settings_backup_export_success)
+                } else {
+                    appContext.getString(
+                        R.string.settings_backup_export_failed_format,
+                        appContext.getString(R.string.settings_backup_error_write_file),
+                    )
+                },
+            )
+        }
+    }
+
+    fun onSettingsImportUri(uri: Uri?) {
+        if (uri == null) {
+            _state.update { it.copy(settingsBusy = false) }
+            return
+        }
+        viewModelScope.launch {
+            val result = try {
+                withContext(ioDispatcher) {
+                    val raw = readBackupText(
+                        appContext,
+                        uri,
+                        AppSettingsBackup.MAX_BYTES,
+                        SETTINGS_BACKUP_LIMIT_LABEL,
+                    )
+                    Result.success(AppSettingsBackup.decode(raw))
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+            result.fold(
+                onSuccess = { decoded ->
+                    when (decoded) {
+                        is AppSettingsBackup.DecodeResult.Success -> {
+                            val current = _state.value
+                            if (current.pendingImport == null && !current.importInProgress) {
+                                _state.update {
+                                    it.copy(
+                                        pendingImport = PendingBackupImport.SettingsImport(
+                                            sourceUri = uri.toString(),
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+
+                        is AppSettingsBackup.DecodeResult.Failure ->
+                            emitResult(settingsBackupErrorMessage(appContext, decoded))
+                    }
+                },
+                onFailure = { error ->
+                    emitResult(
+                        appContext.getString(
+                            R.string.settings_backup_import_failed_format,
+                            backupReadFailureMessage(appContext, error),
+                        ),
+                    )
+                },
+            )
+            _state.update { it.copy(settingsBusy = false) }
+        }
+    }
+
+    fun beginLibraryExport(): Boolean {
+        val current = _state.value
+        if (current.libraryBusy || current.importInProgress || current.pendingImport != null) {
+            return false
+        }
+        _state.update { it.copy(libraryBusy = true) }
+        return true
+    }
+
+    fun prepareLibraryExport(preflight: () -> LibraryBackupExportPreflight) {
+        viewModelScope.launch {
+            val result = withContext(ioDispatcher) {
+                try {
+                    preflight()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    AppLog.w("SettingsBackupViewModel", "预检媒体库备份载荷失败", error)
+                    LibraryBackupExportPreflight.Failed
+                }
+            }
+            when (result) {
+                LibraryBackupExportPreflight.Ready -> {
+                    val requestId = ++nextRequestId
+                    _state.update { it.copy(libraryExportPickerRequestId = requestId) }
+                }
+
+                LibraryBackupExportPreflight.TooLarge -> {
+                    _state.update { it.copy(libraryBusy = false) }
+                    emitResult(appContext.getString(R.string.settings_library_backup_export_too_large))
+                }
+
+                LibraryBackupExportPreflight.Failed -> {
+                    _state.update { it.copy(libraryBusy = false) }
+                    emitResult(
+                        appContext.getString(
+                            R.string.settings_backup_export_failed_format,
+                            appContext.getString(R.string.settings_backup_error_build_export),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun consumeLibraryExportPickerRequest(requestId: Long) {
+        _state.update { current ->
+            if (current.libraryExportPickerRequestId == requestId) {
+                current.copy(libraryExportPickerRequestId = null)
+            } else {
+                current
+            }
+        }
+    }
+
+    fun onLibraryExportLaunchFailed(requestId: Long?) {
+        if (requestId != null) {
+            consumeLibraryExportPickerRequest(requestId)
+        }
+        _state.update { it.copy(libraryBusy = false) }
+        emitResult(
+            appContext.getString(
+                R.string.settings_backup_export_failed_format,
+                appContext.getString(R.string.settings_backup_error_build_export),
+            ),
+        )
+    }
+
+    fun onLibraryExportUri(uri: Uri?) {
+        val target = mediaRepository
+        if (uri == null || target == null) {
+            _state.update { it.copy(libraryBusy = false) }
+            return
+        }
+        viewModelScope.launch {
+            val outcome = withContext(ioDispatcher) {
+                try {
+                    val entries = target.backup.exportLibraryBackupEntries()
+                    val payload = LibraryBackup.encode(entries)
+                    if (!isLibraryBackupWithinLimit(payload)) {
+                        runCatching { appContext.contentResolver.delete(uri, null, null) }
+                        LibraryBackupExportOutcome.TooLarge
+                    } else {
+                        writeBackupText(appContext, uri, payload)
+                        LibraryBackupExportOutcome.Exported(entries.size)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    LibraryBackupExportOutcome.Failed
+                }
+            }
+            _state.update { it.copy(libraryBusy = false) }
+            emitResult(
+                when (outcome) {
+                    is LibraryBackupExportOutcome.Exported -> appContext.resources.getQuantityString(
+                        R.plurals.settings_library_backup_export_success_format,
+                        outcome.count,
+                        outcome.count,
+                    )
+
+                    LibraryBackupExportOutcome.TooLarge -> appContext.getString(
+                        R.string.settings_library_backup_export_too_large,
+                    )
+
+                    LibraryBackupExportOutcome.Failed -> appContext.getString(
+                        R.string.settings_backup_export_failed_format,
+                        appContext.getString(R.string.settings_backup_error_write_file),
+                    )
+                },
+            )
+        }
+    }
+
+    fun beginLibraryImport(): Boolean {
+        val current = _state.value
+        if (current.libraryBusy || current.importInProgress || current.pendingImport != null) {
+            return false
+        }
+        if (mediaRepository == null) return false
+        _state.update { it.copy(libraryBusy = true) }
+        return true
+    }
+
+    fun onLibraryImportPickerLaunchFailed() {
+        _state.update { it.copy(libraryBusy = false) }
+    }
+
+    fun onLibraryImportUri(uri: Uri?) {
+        val target = mediaRepository
+        if (uri == null || target == null) {
+            _state.update { it.copy(libraryBusy = false) }
+            return
+        }
+        viewModelScope.launch {
+            val decoded = try {
+                withContext(ioDispatcher) {
+                    val raw = readBackupText(
+                        appContext,
+                        uri,
+                        LibraryBackup.MAX_BYTES,
+                        LIBRARY_BACKUP_LIMIT_LABEL,
+                    )
+                    Result.success(LibraryBackup.decode(raw))
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+            decoded.fold(
+                onSuccess = { result ->
+                    when (result) {
+                        is LibraryBackup.DecodeResult.Success -> {
+                            val current = _state.value
+                            if (current.pendingImport == null && !current.importInProgress) {
+                                val preview = try {
+                                    withContext(ioDispatcher) {
+                                        val existingUris = combine(
+                                            target.observeAllItems(),
+                                            target.observeHiddenItems(),
+                                        ) { visible, hidden ->
+                                            HashSet<String>(visible.size + hidden.size).apply {
+                                                visible.forEach { item -> add(item.uri) }
+                                                hidden.forEach { item -> add(item.uri) }
+                                            }
+                                        }.first()
+                                        val plan = LibraryBackup.mergeIntoExisting(
+                                            result.entries,
+                                            existingUris,
+                                        )
+                                        PendingBackupImport.LibraryImport(
+                                            sourceUri = uri.toString(),
+                                            totalCount = result.entries.size,
+                                            matchedCount = plan.stats.updated,
+                                            skippedCount = plan.stats.skipped,
+                                            taggedCount = result.entries.count { entry ->
+                                                entry.tags.isNotEmpty()
+                                            },
+                                        )
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    emitResult(
+                                        appContext.getString(
+                                            R.string.settings_backup_import_failed_format,
+                                            appContext.getString(R.string.settings_backup_error_read_file),
+                                        ),
+                                    )
+                                    null
+                                }
+                                if (preview != null) {
+                                    _state.update { it.copy(pendingImport = preview) }
+                                }
+                            }
+                        }
+
+                        is LibraryBackup.DecodeResult.Failure ->
+                            emitResult(libraryBackupErrorMessage(appContext, result))
+                    }
+                },
+                onFailure = { error ->
+                    emitResult(
+                        appContext.getString(
+                            R.string.settings_backup_import_failed_format,
+                            backupReadFailureMessage(appContext, error),
+                        ),
+                    )
+                },
+            )
+            _state.update { it.copy(libraryBusy = false) }
+        }
+    }
+
+    fun confirmPendingImport() {
+        val pending = _state.value.pendingImport ?: return
+        if (_state.value.importInProgress) return
+        _state.update { it.copy(importInProgress = true) }
+        viewModelScope.launch {
+            when (pending) {
+                is PendingBackupImport.SettingsImport -> confirmSettingsImport(pending)
+                is PendingBackupImport.LibraryImport -> confirmLibraryImport(pending)
+            }
+        }
+    }
+
+    private suspend fun confirmSettingsImport(pending: PendingBackupImport.SettingsImport) {
+        val decodedResult = try {
+            withContext(ioDispatcher) {
+                val raw = readBackupText(
+                    appContext,
+                    Uri.parse(pending.sourceUri),
+                    AppSettingsBackup.MAX_BYTES,
+                    SETTINGS_BACKUP_LIMIT_LABEL,
+                )
+                Result.success(AppSettingsBackup.decode(raw))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+        val failureMessage = if (decodedResult.isFailure) {
+            appContext.getString(
+                R.string.settings_backup_import_failed_format,
+                backupReadFailureMessage(
+                    appContext,
+                    decodedResult.exceptionOrNull() ?: IllegalStateException(),
+                ),
+            )
+        } else {
+            when (val decoded = decodedResult.getOrThrow()) {
+                is AppSettingsBackup.DecodeResult.Success -> try {
+                    repository.applyBackup(decoded.settings)
+                    null
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    appContext.getString(
+                        R.string.settings_backup_import_failed_format,
+                        appContext.getString(R.string.settings_backup_error_write_file),
+                    )
+                }
+
+                is AppSettingsBackup.DecodeResult.Failure ->
+                    settingsBackupErrorMessage(appContext, decoded)
+            }
+        }
+        _state.update { it.copy(pendingImport = null, importInProgress = false) }
+        emitResult(
+            failureMessage ?: appContext.getString(R.string.settings_backup_import_success),
+        )
+    }
+
+    private suspend fun confirmLibraryImport(pending: PendingBackupImport.LibraryImport) {
+        val target = mediaRepository
+        if (target == null) {
+            _state.update { it.copy(pendingImport = null, importInProgress = false) }
+            emitResult(
+                appContext.getString(
+                    R.string.settings_backup_import_failed_format,
+                    appContext.getString(R.string.settings_library_backup_error_write_library),
+                ),
+            )
+            return
+        }
+        val decodedResult = try {
+            withContext(ioDispatcher) {
+                val raw = readBackupText(
+                    appContext,
+                    Uri.parse(pending.sourceUri),
+                    LibraryBackup.MAX_BYTES,
+                    LIBRARY_BACKUP_LIMIT_LABEL,
+                )
+                Result.success(LibraryBackup.decode(raw))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+        if (decodedResult.isFailure) {
+            _state.update { it.copy(pendingImport = null, importInProgress = false) }
+            emitResult(
+                appContext.getString(
+                    R.string.settings_backup_import_failed_format,
+                    backupReadFailureMessage(
+                        appContext,
+                        decodedResult.exceptionOrNull() ?: IllegalStateException(),
+                    ),
+                ),
+            )
+            return
+        }
+        when (val decoded = decodedResult.getOrThrow()) {
+            is LibraryBackup.DecodeResult.Failure -> {
+                _state.update { it.copy(pendingImport = null, importInProgress = false) }
+                emitResult(libraryBackupErrorMessage(appContext, decoded))
+            }
+
+            is LibraryBackup.DecodeResult.Success -> {
+                val imported = try {
+                    withContext(ioDispatcher) {
+                        Result.success(target.backup.importLibraryBackup(decoded.entries))
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+                _state.update { it.copy(pendingImport = null, importInProgress = false) }
+                imported.fold(
+                    onSuccess = { stats ->
+                        val tagSummary = buildString {
+                            if (stats.tagsAdded > 0) {
+                                append(
+                                    appContext.resources.getQuantityString(
+                                        R.plurals.settings_library_backup_tags_added_format,
+                                        stats.tagsAdded,
+                                        stats.tagsAdded,
+                                    ),
+                                )
+                            }
+                            if (stats.tagFailures > 0) {
+                                append(
+                                    appContext.resources.getQuantityString(
+                                        R.plurals.settings_library_backup_tags_failed_format,
+                                        stats.tagFailures,
+                                        stats.tagFailures,
+                                    ),
+                                )
+                            }
+                            if (stats.skipped > 0) {
+                                append(
+                                    appContext.getString(
+                                        R.string.settings_library_backup_skipped_hint,
+                                    ),
+                                )
+                            }
+                        }
+                        emitResult(
+                            appContext.getString(
+                                R.string.settings_library_backup_import_success_format,
+                                stats.updated,
+                                stats.skipped,
+                                tagSummary,
+                            ),
+                        )
+                    },
+                    onFailure = {
+                        emitResult(
+                            appContext.getString(
+                                R.string.settings_backup_import_failed_format,
+                                appContext.getString(
+                                    R.string.settings_library_backup_error_write_library,
+                                ),
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    fun dismissPendingImport() {
+        if (!_state.value.importInProgress) {
+            _state.update { it.copy(pendingImport = null) }
+        }
+    }
+
+    fun consumeResultEvent(id: Long) {
+        _state.update { current ->
+            current.copy(resultEvents = current.resultEvents.filterNot { it.id == id })
+        }
+    }
+
+    fun clearResultEvents() {
+        _state.update { it.copy(resultEvents = emptyList()) }
+    }
+
+    private fun emitResult(message: String) {
+        val event = SettingsOperationEvent(id = nextEventId++, message = message)
+        _state.update { it.copy(resultEvents = it.resultEvents + event) }
+    }
+}

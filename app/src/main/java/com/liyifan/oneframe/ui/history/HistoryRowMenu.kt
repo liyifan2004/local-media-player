@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Icon、MaterialTheme、Text）、foundation（Box、size、heightIn）、图标 AppIcons.MoreVert/Star/StarBorder/Check/Replay/DeleteOutline/VisibilityOff、semantics（contentDescription、stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.theme（appColors、tabular）；依赖同包 canMarkWatched、canResetProgress、rowProgressKind、HistoryRowProgressKind；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 internal 可组合函数 HistoryRowMenu（48dp 更多操作按钮 + 展开的 48dp AppDropdownMenuItem 菜单）
-[POS]: ui/history 的行尾操作菜单层。HistoryRow 挂载它承载收藏/取消收藏、 「标记为已播完」（已播完禁用）、「重置进度并移出历史」（无进度且未播完禁用，由 HistoryRow 弹确认框确认后再执行）、「隐藏此媒体」（VisibilityOff）与错误色「从历史中移除」；按钮可访问名称带媒体标题与行进度 stateDescription（全部取自字符串资源 history_*），菜单关闭后经 returnFocusRequester 归还触发按钮并回调对应动作，触发按钮 FocusRequester 可外部传入供确认弹窗归还焦点，不持有业务状态。
+[POS]: ui/history 的行尾操作菜单层。HistoryRow 挂载它承载收藏/取消收藏、 「标记为已播完」（已播完禁用，由 HistoryRow 弹确认框确认后再执行）、「重置进度并移出历史」（无进度且未播完禁用，由 HistoryRow 弹确认框确认后再执行）、「隐藏此媒体」（VisibilityOff）与错误色「从历史中移除」；按钮可访问名称带媒体标题与行进度 stateDescription（全部取自字符串资源 history_*），菜单关闭后经 returnFocusRequester 归还触发按钮并回调对应动作，触发按钮 FocusRequester 可外部传入供确认弹窗归还焦点，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
