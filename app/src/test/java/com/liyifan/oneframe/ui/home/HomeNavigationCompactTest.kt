@@ -228,7 +228,7 @@ class HomeNavigationCompactTest {
         val rail = codeOf("ui/home/HomeNavigationRail.kt")
         assertTrue(
             "侧栏与底部导航共用同一导航项配色：accent 指示器、onAccent 图标、textPrimary 选中文字、textSecondary 未选项",
-            rail.contains("background(if (selected) appColors.accent else Color.Transparent)") &&
+            rail.contains(".then(if (selected) Modifier.background(appColors.accent) else Modifier)") &&
                 rail.contains("tint = if (selected) appColors.onAccent else appColors.textSecondary") &&
                 rail.contains("color = if (selected) appColors.textPrimary else appColors.textSecondary"),
         )
