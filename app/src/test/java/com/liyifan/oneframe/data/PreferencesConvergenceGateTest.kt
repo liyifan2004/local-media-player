@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；读取主源码 data/AppPreferences.kt、data/AppSettingsRepository.kt、data/LyricsAssociationStore.kt、data/SubtitleAssociationStore.kt 与 data/AppLanguageStore.kt
-[OUTPUT]: 导出 PreferencesConvergenceGateTest（data 层 SharedPreferences 收敛门禁：统一经 AppPreferences 惰性获取与安全编辑、禁止急切 getSharedPreferences、AppLanguageStore 保留 attach 上下文直接读取例外、store 经 AppPreferences 共享异常与提交语义）
-[POS]: test/data 的 ENG-11 data 层偏好存储源码门禁。锁定延迟获取、异常记录、apply/commit 语义唯一来源与测试可替换入口。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；读取主源码 data/AppPreferences.kt、data/AppSettingsRepository.kt、data/LyricsAssociationStore.kt、data/SubtitleAssociationStore.kt、data/AppLanguageStore.kt 与 ui 层六处偏好存储（FolderPreferences、NetworkMediaHistoryStore、ImportBrowseStateStore、PlayerNotificationPermission、SearchViewModel、PlayerPreferenceStores）
+[OUTPUT]: 导出 PreferencesConvergenceGateTest（data 层与 UI 层 SharedPreferences 收敛门禁：统一经 AppPreferences 惰性获取与安全编辑、禁止急切 getSharedPreferences、AppLanguageStore 保留 attach 上下文直接读取例外、store 经 AppPreferences 共享异常与提交语义并保留测试注入入口）
+[POS]: test/data 的 ENG-11 偏好存储源码门禁。锁定延迟获取、异常记录、apply/commit 语义唯一来源与测试可替换入口，覆盖数据层与 UI 层存储。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -97,6 +97,50 @@ class PreferencesConvergenceGateTest {
                     storeCode.contains("preferences: AppPreferences"),
             )
         }
+    }
+
+    @Test
+    fun ui_stores_route_shared_preferences_through_app_preferences() {
+        val stores = listOf(
+            "ui/folder/FolderPreferences.kt",
+            "ui/home/NetworkMediaHistoryStore.kt",
+            "ui/importflow/ImportBrowseStateStore.kt",
+            "ui/player/PlayerNotificationPermission.kt",
+            "ui/search/SearchViewModel.kt",
+        )
+        stores.forEach { path ->
+            val storeCode = code(path)
+            assertFalse(
+                "$path 不得直接 getSharedPreferences",
+                storeCode.contains("getSharedPreferences("),
+            )
+        }
+        listOf(
+            "ui/folder/FolderPreferences.kt",
+            "ui/home/NetworkMediaHistoryStore.kt",
+            "ui/importflow/ImportBrowseStateStore.kt",
+            "ui/player/PlayerNotificationPermission.kt",
+            "ui/search/SearchViewModel.kt",
+        ).forEach { path ->
+            val storeCode = code(path)
+            assertTrue(
+                "$path 必须经 AppPreferences 构造偏好后端",
+                storeCode.contains("AppPreferences(") &&
+                    storeCode.contains("preferences: AppPreferences"),
+            )
+        }
+        val playerStores = code("ui/player/PlayerPreferenceStores.kt")
+        assertFalse(
+            "ui/player/PlayerPreferenceStores.kt 不得直接 getSharedPreferences",
+            playerStores.contains("getSharedPreferences("),
+        )
+        assertTrue(
+            "ui/player/PlayerPreferenceStores.kt 经 AppPreferences 薄适配与直接注入读写三套播放器偏好",
+            playerStores.contains("private val preferences = AppPreferences(context, fileName, PLAYER_PREFERENCES_TAG)") &&
+                Regex("""AppPreferences\(context, PREFERENCES_NAME, PLAYER_PREFERENCES_TAG\)""")
+                    .findAll(playerStores).count() == 3 &&
+                playerStores.contains("fun edit(): AppPreferencesEditor"),
+        )
     }
 
     @Test

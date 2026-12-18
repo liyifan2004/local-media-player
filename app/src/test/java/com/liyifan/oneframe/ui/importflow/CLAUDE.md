@@ -10,5 +10,5 @@ members:
   ImportViewModelTest.kt: 导入状态模型单测：当前节点解析、搜索激活、嵌套选中归一化计数、选中媒体数与预计占用大小、空树/失效路径回退、错误模型、强制重扫启动决策与导入完成终态归约、权限申请前后快照判定（受限访问一律重扫，仅非受限且快照不变才 NO_CHANGE，拒绝/永久拒绝）、永久拒绝安全读取失败回退、权限状态经 ViewModel IO 加载而非组合期读盘及 RESCAN 强制重扫接线源码门禁（10 个用例；ImportViewModel 依赖 Application/MediaStoreScanner 无法在纯 JVM 实例化；扫描进度纯规则由 domain.MediaScanProgressPolicyTest 覆盖）
   ImportTaskSelectionTest.kt: 后台导入结果相关纯逻辑测试（导入成功后仅移除已导入来源路径并保留新选择、路径归一化、ImportNotice 结果模型）
   ImportFolderStatusTest.kt: 预归一化已导入路径的精确/祖先/相似前缀/根导入判定测试（2 个用例）
-  ImportRound18GateTest.kt: 第十八轮导入页验收门禁：搜索自动聚焦纯规则与一次性 rememberSaveable 标记源码门禁、媒体权限请求（结果型默认 suppressPause）与系统设置单向跳转（suppressPause=false）经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity 守卫门禁、PredictiveBackHandler 返回优先级门禁、浏览状态存储 lazy 获取 SharedPreferences 并在 IO 首次读取门禁（5 个用例）
+  ImportRound18GateTest.kt: 第十八轮导入页验收门禁：搜索自动聚焦纯规则与一次性 rememberSaveable 标记源码门禁、媒体权限请求（结果型默认 suppressPause）与系统设置单向跳转（suppressPause=false）经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity 守卫门禁、PredictiveBackHandler 返回优先级门禁、浏览状态存储经 AppPreferences 惰性读写并在 IO 首次读取门禁（5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

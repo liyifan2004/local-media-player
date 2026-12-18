@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context/Intent/Uri/Settings、ContextCompat、Compose foundation.layout（ExperimentalLayoutApi、FlowRow、heightIn、Arrangement）、Material3（ButtonDefaults、MaterialTheme、Text）与 runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.focus.FocusRequester、semantics（LiveRegionMode、heading、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* / player_recording_* 资源、ui.theme（AppSpacing、appColors、MotionDuration、AppComponentTokens）、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTextButton）、recording（ScreenRecordingState、ScreenRecordingService、areRecordingNotificationsVisible）、util.AppLog、kotlinx.coroutines（CoroutineScope、SupervisorJob、sync.Mutex、withLock、launch）、java.util.concurrent.atomic.AtomicBoolean、同包 DeferredSharedPreferences、PipModeState、AppInitiatedRequestPermissionContract、markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity
-[OUTPUT]: 导出 POST_NOTIFICATIONS_MIN_SDK、shouldShowRationale、shouldAutoRequest、shouldRequestPermissionOnAllow、shouldMarkBackgroundPlaybackNotificationPrompt、BackgroundPlaybackNotificationPrompt（进程内原子标记 + 经 DeferredSharedPreferences 持久化待引导标记）、BackgroundPlaybackPromptStore、NotificationPermissionStore、SharedPreferencesNotificationPermissionStore、PlayerNotificationPermissionEffect（含 playbackStarted 触发门槛）、BackgroundPlaybackNotificationPromptEffect（MainActivity 前台恢复消费进程内与持久化标记的后台引导宿主）与内部对话框
-[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；挂件/磁贴后台播放前置位的 BackgroundPlaybackNotificationPrompt 在 Android 13+ 未授权时置位进程内原子标记并在 IO 协程经 DeferredSharedPreferences 把待引导键 background_playback_prompt_pending 异步持久化到 SharedPreferences（player_permission_prefs），MainActivity 的 BackgroundPlaybackNotificationPromptEffect 在非 PiP 前台恢复经 IO 协程 consumePersisted 读取并清除进程内与持久化标记，按通知权限仍缺失且未提示复用同一弹窗/权限请求守卫，用户响应或系统回调后 clear 清除持久化标记；NotificationPermissionRationaleClaim 进程级互斥保证主界面与播放页不同时展示；SharedPreferences（player_permission_prefs）持久化已提示标记；PlayerNotificationPermissionEffect 在首帧后经 IO 协程异步读取提示标记、权限与录屏通知可见性（读取完成前不展示权限说明），仅在非 PiP 且用户已产生播放意图（playbackStarted）后展示说明弹窗，点「允许」才经 AppInitiatedRequestPermissionContract（叠加 FLAG_ACTIVITY_NO_USER_ACTION）与 launchAppInitiatedExternalActivity 启动系统权限请求并标记抑制自动画中画，暂不/关闭/系统回调均写入 prompted 标记；录屏进行中且系统不会展示录屏通知时优先弹出停止录制/打开通知设置/继续录制弹窗（按钮行改用 FlowRow 防 200% 字号溢出，横纵间距取 AppSpacing.controlGap 满足相邻可点控件 ≥8dp 并支持 returnFocusRequester），通知设置与详情设置 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity(suppressPause = false) 启动，仅标记抑制自动画中画不抑制后台暂停，双回退均失败时清除。两个弹窗标题带 heading 语义且不叠加 liveRegion，仅正文做 polite 播报；弹窗按钮经 AppTextButton 与 ButtonDefaults.textButtonColors 规范配色（终止录屏 error、次要操作 textSecondary，禁用统一 textTertiary），文案继承主题字重。
+[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context/Intent/Uri/Settings、ContextCompat、Compose foundation.layout（ExperimentalLayoutApi、FlowRow、heightIn、Arrangement）、Material3（ButtonDefaults、MaterialTheme、Text）与 runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.focus.FocusRequester、semantics（LiveRegionMode、heading、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* / player_recording_* 资源、ui.theme（AppSpacing、appColors、MotionDuration、AppComponentTokens）、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTextButton）、recording（ScreenRecordingState、ScreenRecordingService、areRecordingNotificationsVisible）、data.AppPreferences（惰性偏好后端、安全编辑与异常记录）、util.AppLog、kotlinx.coroutines（CoroutineScope、SupervisorJob、sync.Mutex、withLock、launch）、java.util.concurrent.atomic.AtomicBoolean、同包 PipModeState、AppInitiatedRequestPermissionContract、markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity
+[OUTPUT]: 导出 POST_NOTIFICATIONS_MIN_SDK、shouldShowRationale、shouldAutoRequest、shouldRequestPermissionOnAllow、shouldMarkBackgroundPlaybackNotificationPrompt、BackgroundPlaybackNotificationPrompt（进程内原子标记 + 经 AppPreferences 持久化待引导标记）、BackgroundPlaybackPromptStore（可注入 AppPreferences）、NotificationPermissionStore、SharedPreferencesNotificationPermissionStore（可注入 AppPreferences）、PlayerNotificationPermissionEffect（含 playbackStarted 触发门槛）、BackgroundPlaybackNotificationPromptEffect（MainActivity 前台恢复消费进程内与持久化标记的后台引导宿主）与内部对话框
+[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；挂件/磁贴后台播放前置位的 BackgroundPlaybackNotificationPrompt 在 Android 13+ 未授权时置位进程内原子标记并在 IO 协程经 AppPreferences 把待引导键 background_playback_prompt_pending 以 commit 异步持久化到 player_permission_prefs，MainActivity 的 BackgroundPlaybackNotificationPromptEffect 在非 PiP 前台恢复经 IO 协程 consumePersisted 读取并清除进程内与持久化标记，按通知权限仍缺失且未提示复用同一弹窗/权限请求守卫，用户响应或系统回调后 clear 清除持久化标记；NotificationPermissionRationaleClaim 进程级互斥保证主界面与播放页不同时展示；SharedPreferencesNotificationPermissionStore 经 AppPreferences 读写 player_permission_prefs 的已提示标记；PlayerNotificationPermissionEffect 在首帧后经 IO 协程异步读取提示标记、权限与录屏通知可见性（读取完成前不展示权限说明），仅在非 PiP 且用户已产生播放意图（playbackStarted）后展示说明弹窗，点「允许」才经 AppInitiatedRequestPermissionContract（叠加 FLAG_ACTIVITY_NO_USER_ACTION）与 launchAppInitiatedExternalActivity 启动系统权限请求并标记抑制自动画中画，暂不/关闭/系统回调均写入 prompted 标记；录屏进行中且系统不会展示录屏通知时优先弹出停止录制/打开通知设置/继续录制弹窗（按钮行改用 FlowRow 防 200% 字号溢出，横纵间距取 AppSpacing.controlGap 满足相邻可点控件 ≥8dp 并支持 returnFocusRequester），通知设置与详情设置 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity(suppressPause = false) 启动，仅标记抑制自动画中画不抑制后台暂停，双回退均失败时清除。两个弹窗标题带 heading 语义且不叠加 liveRegion，仅正文做 polite 播报；弹窗按钮经 AppTextButton 与 ButtonDefaults.textButtonColors 规范配色（终止录屏 error、次要操作 textSecondary，禁用统一 textTertiary），文案继承主题字重。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.liyifan.oneframe.data.AppPreferences
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
@@ -62,6 +63,7 @@ import com.liyifan.oneframe.util.AppLog
 import java.util.concurrent.atomic.AtomicBoolean
 
 const val POST_NOTIFICATIONS_MIN_SDK: Int = 33
+private const val PLAYER_NOTIFICATION_PERMISSION_TAG = "PlayerNotificationPermission"
 
 fun shouldShowRationale(
     hasPermission: Boolean,
@@ -92,7 +94,7 @@ fun shouldMarkBackgroundPlaybackNotificationPrompt(
 
 /**
  * 后台播放通知权限待引导标记：挂件或快速设置磁贴后台拉起播放前置位，
- * 除进程内原子标记外异步持久化到 SharedPreferences（经 DeferredSharedPreferences 与 IO 写盘），
+ * 除进程内原子标记外异步持久化到偏好文件（经 AppPreferences 安全编辑器与 IO 写盘），
  * 进程回收后 MainActivity 前台恢复仍可读取；消费或用户响应后清除。
  */
 object BackgroundPlaybackNotificationPrompt {
@@ -157,30 +159,30 @@ object BackgroundPlaybackNotificationPrompt {
     }
 }
 
-/** 后台播放通知权限待引导标记的持久化存储；读写须由调用方置于 Dispatchers.IO。 */
-internal class BackgroundPlaybackPromptStore(context: Context) {
-    private val preferences = DeferredSharedPreferences(
-        context,
-        SharedPreferencesNotificationPermissionStore.PREFERENCES_NAME,
+/** 后台播放通知权限待引导标记的持久化存储；经 AppPreferences 读写，须由调用方置于 Dispatchers.IO。 */
+internal class BackgroundPlaybackPromptStore internal constructor(
+    private val preferences: AppPreferences,
+) {
+    constructor(context: Context) : this(
+        AppPreferences(
+            context,
+            SharedPreferencesNotificationPermissionStore.PREFERENCES_NAME,
+            PLAYER_NOTIFICATION_PERMISSION_TAG,
+        ),
     )
 
-    fun isPending(): Boolean = runCatching {
+    fun isPending(): Boolean =
         preferences.getBoolean(KEY_PENDING_BACKGROUND_PROMPT, false)
-    }.getOrDefault(false)
 
     fun setPending(pending: Boolean) {
-        runCatching {
-            val editor = preferences.edit()
-            if (pending) {
-                editor.putBoolean(KEY_PENDING_BACKGROUND_PROMPT, true)
-            } else {
-                editor.remove(KEY_PENDING_BACKGROUND_PROMPT)
-            }
-            if (!editor.commit()) {
-                AppLog.w("PlayerNotificationPermission", "写入后台播放通知引导标记失败 commit=false")
-            }
-        }.onFailure { error ->
-            AppLog.w("PlayerNotificationPermission", "写入后台播放通知引导标记失败", error)
+        val editor = preferences.edit("写入后台播放通知引导标记失败")
+        if (pending) {
+            editor.putBoolean(KEY_PENDING_BACKGROUND_PROMPT, true)
+        } else {
+            editor.remove(KEY_PENDING_BACKGROUND_PROMPT)
+        }
+        if (!editor.commit()) {
+            AppLog.w(PLAYER_NOTIFICATION_PERMISSION_TAG, "写入后台播放通知引导标记失败 commit=false")
         }
     }
 
@@ -205,22 +207,22 @@ interface NotificationPermissionStore {
     fun markPrompted()
 }
 
-class SharedPreferencesNotificationPermissionStore(context: Context) : NotificationPermissionStore {
-    private val appContext = context.applicationContext
-    private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-    }
+class SharedPreferencesNotificationPermissionStore internal constructor(
+    private val preferences: AppPreferences,
+) : NotificationPermissionStore {
+    constructor(context: Context) : this(
+        AppPreferences(context, PREFERENCES_NAME, PLAYER_NOTIFICATION_PERMISSION_TAG),
+    )
 
-    override fun isPrompted(): Boolean = runCatching {
+    override fun isPrompted(): Boolean =
         preferences.getBoolean(KEY_NOTIFICATION_PERMISSION_PROMPTED, false)
-    }.getOrDefault(false)
 
     override fun markPrompted() {
-        runCatching {
-            preferences.edit()
-                .putBoolean(KEY_NOTIFICATION_PERMISSION_PROMPTED, true)
-                .apply()
-        }
+        preferences.putBoolean(
+            KEY_NOTIFICATION_PERMISSION_PROMPTED,
+            true,
+            "保存通知权限提示标记失败",
+        )
     }
 
     companion object {

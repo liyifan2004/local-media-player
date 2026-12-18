@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 android.content.Context 与 SharedPreferences；依赖 domain.MediaSortField、domain.SortDirection；仅使用 Kotlin 标准库与 java.util.Locale
-[OUTPUT]: 导出 FolderPreferences 数据模型、FolderPreferencesStore 接口、SharedPreferencesFolderPreferencesStore（prefs 名 folder_preferences，键 sort_field/sort_direction/grid_mode）与纯编解码对象 FolderPreferencesCodec
-[POS]: ui/folder 的浏览偏好持久化边界。保存排序字段、排序方向与网格/列表视图；FolderPreferencesStore 供 FolderViewModel 注入与单元测试替换；SharedPreferencesFolderPreferencesStore 的 SharedPreferences 句柄经 by lazy 在首次读写时才获取，构造期不触发磁盘 XML 解析，load/save 由调用方在 IO 或挂起路径调用，解析未知或非法值回退默认，load/save 异常静默回退不影响目录页主流程。
+[INPUT]: 依赖 android.content.Context、data.AppPreferences（惰性获取偏好文件、安全编辑与异常记录）与 domain.MediaSortField、domain.SortDirection；仅使用 Kotlin 标准库与 java.util.Locale
+[OUTPUT]: 导出 FolderPreferences 数据模型、FolderPreferencesStore 接口、SharedPreferencesFolderPreferencesStore（prefs 名 folder_preferences，键 sort_field/sort_direction/grid_mode，可经内部构造注入 AppPreferences）与纯编解码对象 FolderPreferencesCodec
+[POS]: ui/folder 的浏览偏好持久化边界。保存排序字段、排序方向与网格/列表视图；FolderPreferencesStore 供 FolderViewModel 注入与单元测试替换；SharedPreferencesFolderPreferencesStore 经 AppPreferences 在首次读写时才获取偏好文件，构造期不触发磁盘 XML 解析，load/save 由调用方在 IO 或挂起路径调用，解析未知或非法值回退默认，读写异常记录 AppLog 并回退不影响目录页主流程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
 import android.content.Context
+import com.liyifan.oneframe.data.AppPreferences
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.SortDirection
 import java.util.Locale
@@ -58,23 +59,22 @@ object FolderPreferencesCodec {
     }
 }
 
-class SharedPreferencesFolderPreferencesStore(context: Context) : FolderPreferencesStore {
-    private val appContext = context.applicationContext
-    private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-    }
+class SharedPreferencesFolderPreferencesStore internal constructor(
+    private val preferences: AppPreferences,
+) : FolderPreferencesStore {
+    constructor(context: Context) : this(AppPreferences(context, PREFERENCES_NAME, TAG))
 
     override fun load(): FolderPreferences = runCatching {
         FolderPreferencesCodec.decode(
-            sortFieldRaw = preferences.getString(FolderPreferencesCodec.KEY_SORT_FIELD, null),
-            sortDirectionRaw = preferences.getString(FolderPreferencesCodec.KEY_SORT_DIRECTION, null),
+            sortFieldRaw = preferences.readString(FolderPreferencesCodec.KEY_SORT_FIELD, null),
+            sortDirectionRaw = preferences.readString(FolderPreferencesCodec.KEY_SORT_DIRECTION, null),
             gridModeRaw = preferences.getBoolean(FolderPreferencesCodec.KEY_GRID_MODE, FolderPreferences().gridMode),
         )
     }.getOrElse { FolderPreferences() }
 
     override fun save(preferencesModel: FolderPreferences) {
         runCatching {
-            preferences.edit()
+            preferences.edit("保存目录偏好失败")
                 .putString(
                     FolderPreferencesCodec.KEY_SORT_FIELD,
                     FolderPreferencesCodec.encodeSortField(preferencesModel.sortField),
@@ -90,5 +90,6 @@ class SharedPreferencesFolderPreferencesStore(context: Context) : FolderPreferen
 
     companion object {
         const val PREFERENCES_NAME = "folder_preferences"
+        private const val TAG = "FolderPreferences"
     }
 }

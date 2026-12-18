@@ -5995,7 +5995,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：异常处理策略（静默回退、损坏清理）、键前缀、线程调用、测试替身各自为政；新增一个偏好项就要复制一套样板，且没有统一的位置约束主线程读写。
 - 优化建议：建立统一 `AppPreferences` 封装（或迁移到 DataStore），集中处理异步写入、失败记录与键命名空间；各领域 store 只保留编解码规则；附带一个可注入内存实现供单测。
 - 技能依据：`kotlin-api-design`（平台细节下沉到叶子）；`kotlin-concurrency-and-flow`（明确异步拥有者）；`testing-setup`（为平台实体提供 fake）。
-- 状态：部分修复（v0.9.45 数据层存储已统一接入 AppPreferences；UI 层目录/网络媒体/导入浏览/通知权限/搜索偏好存储待收口）
+- 状态：已修复（数据层与 UI 层存储均统一接入 AppPreferences）
 
 ## [ENG-12] 清理 9 个未被引用的字符串资源
 - 优先级：P2

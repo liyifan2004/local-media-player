@@ -7,7 +7,7 @@ members:
   FolderRenameFocusReturnTest.kt: 单条重命名弹窗关闭归还实际挂载行菜单触发 requester 与旋转后按选择模式回退搜索按钮持久锚点的源码门禁（FocusRequester 透传、单条/多选触发区分与搜索按钮锚点注入，2 个用例）
   FolderTagFocusReturnTest.kt: 单条标签菜单触发 requester 透传、FolderScreen 弹层关闭经 rememberFocusReturnOnDismiss 归还焦点且无无条件移焦 effect、FolderTagDialog 可选 returnFocusRequester 与弹窗窗口 LocalFocusManager 下沉的源码门禁（2 个用例）
   FolderClickTargetFocusRingTest.kt: 子文件夹列表行、目录媒体列表行（复用共享 MediaListRow 并传递长按/点击标签，共享行接入共享焦点环）、网格媒体卡与标签行点击目标经 MutableInteractionSource + rememberAppFocusIndicationForShape 接入共享焦点环并保留 Role/onClickLabel 语义的源码门禁（1 个用例）
-  FolderPreferencesTest.kt: 目录偏好编解码/默认回退测试（默认值、所有枚举往返、大小写空白、空/未知/异常值、网格解析与单键损坏保留其余键、SharedPreferences 句柄 by lazy 懒获取源码门禁，11 个用例）
+  FolderPreferencesTest.kt: 目录偏好编解码/默认回退测试（默认值、所有枚举往返、大小写空白、空/未知/异常值、网格解析与单键损坏保留其余键、经 AppPreferences 惰性读写与构造期不读盘源码门禁，11 个用例）
   FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试与 RenameMediaDialog 错误态 polite liveRegion、弹窗窗口 LocalFocusManager 下沉源码门禁（5 个用例）
   FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退、条目过多/文件过大拒绝文案映射与不引导重试、控制器 onRejected 与目录适配层接线源码门禁，4 个用例）
   FolderPlaylistImportTest.kt: M3U 导入纯函数与流程测试（MIME/文案/解析集成/顺序映射/确认条件/摘要与 #EXTM3U 头校验、无匹配提示去 URI 术语中英文案、AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity 启动守卫，11 个用例）

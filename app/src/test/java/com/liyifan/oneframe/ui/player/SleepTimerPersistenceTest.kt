@@ -89,8 +89,10 @@ class SleepTimerPersistenceTest {
                 .readText(Charsets.UTF_8),
         )
         assertTrue(
-            "DeferredSharedPreferences 必须经 lazy(SYNCHRONIZED) 在首次读写时获取实例",
-            deferred.contains("private val delegate: SharedPreferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED)"),
+            "DeferredSharedPreferences 薄适配必须转发到 AppPreferences 惰性封装",
+            deferred.contains("private val preferences = AppPreferences(context, fileName, PLAYER_PREFERENCES_TAG)") &&
+                deferred.contains("private val fileName: String") &&
+                !deferred.contains("getSharedPreferences("),
         )
         assertTrue(
             "DeferredSharedPreferences 必须向睡眠定时存储暴露 contains 与 getInt 能力",

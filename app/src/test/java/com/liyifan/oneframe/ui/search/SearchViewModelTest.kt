@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 SearchViewModelTest（离开搜索清理查询/筛选/会话并忽略晚到旧会话、200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚与成功反馈、隐藏撤销成功/失败、多隐藏按媒体 id 定向撤销、订阅感知库观察同步播放进度并保留筛选排序、查询变化后撤销隐藏不注入旧结果、搜索历史位置重插撤销与新增/清空/再删除失效、会话恢复与清空、可见结果播放队列顺序、持久化读盘经 ioDispatcher 且 Store SharedPreferences 懒加载源码门禁）
+[OUTPUT]: 导出 SearchViewModelTest（离开搜索清理查询/筛选/会话并忽略晚到旧会话、200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚与成功反馈、隐藏撤销成功/失败、多隐藏按媒体 id 定向撤销、订阅感知库观察同步播放进度并保留筛选排序、查询变化后撤销隐藏不注入旧结果、搜索历史位置重插撤销与新增/清空/再删除失效、会话恢复与清空、可见结果播放队列顺序、持久化读盘经 ioDispatcher 且 Store 经 AppPreferences 惰性加载源码门禁）
 [POS]: ui/search ViewModel 的 JVM 单元测试，注入 Unconfined IO 调度器驱动异步会话加载，锁定离开搜索清理会话与再次进入空闲态、防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚与成功反馈、隐藏撤销与会话恢复关键路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -171,11 +171,10 @@ class SearchViewModelTest {
                 code.contains("historyStore.load() to sessionStore.load()"),
         )
         assertTrue(
-            "History/Session Store 的 SharedPreferences 句柄必须经 by lazy 延迟获取，构造期不得读盘",
-            Regex(
-                """private val preferences by lazy \{\s*appContext\.getSharedPreferences\(""",
-            ).findAll(code).count() >= 2 &&
-                !code.contains("private val preferences = context.applicationContext"),
+            "History/Session Store 必须经 AppPreferences 惰性封装读写并保留测试注入构造",
+            Regex("""AppPreferences\(context, [A-Za-z.]*PREFERENCES_NAME, TAG\)""").findAll(code).count() >= 2 &&
+                Regex("""internal constructor\(\s*private val preferences: AppPreferences""").findAll(code).count() >= 2 &&
+                !code.contains("getSharedPreferences("),
         )
         assertTrue(
             "SearchViewModel.factory 只构造 Store 而不直接访问 SharedPreferences",

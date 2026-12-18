@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、编辑链接错误延迟到失焦或提交尝试并随输入清除、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、常规字号清空按钮焦点归还 requester 透传、首页首焦记录时机、历史行操作间距、SharedPreferences 懒获取、首页可撤销快照隔离与系统设置外部启动单向守卫（suppressPause = false）、移除/合并确认含隐藏媒体计数、首页卡片与历史行共享焦点环、弹窗窗口 LocalFocusManager 下沉、网络播放 submitting 防重与关闭取消提交源码门禁，22 个用例）
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、编辑链接错误延迟到失焦或提交尝试并随输入清除、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、常规字号清空按钮焦点归还 requester 透传、首页首焦记录时机、历史行操作间距、AppPreferences 惰性读写、首页可撤销快照隔离与系统设置外部启动单向守卫（suppressPause = false）、移除/合并确认含隐藏媒体计数、首页卡片与历史行共享焦点环、弹窗窗口 LocalFocusManager 下沉、网络播放 submitting 防重与关闭取消提交源码门禁，22 个用例）
 [POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、历史写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、编辑链接错误延迟展示且输入过程清除、清空按钮常规字号分支焦点归还 requester 透传、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色与系统设置单向启动不抑制后台暂停；同时锁定移除/合并确认媒体数包含隐藏条目、首页卡片与网络历史行共享焦点环、LocalFocusManager 在弹层/对话框内容内读取、网络播放提交防重与弹层关闭取消提交。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -266,13 +266,14 @@ class NetworkMediaDialogUxGateTest {
     fun network_history_store_defers_shared_preferences_parse_until_first_access() {
         val store = codeOf("ui/home/NetworkMediaHistoryStore.kt")
         assertTrue(
-            "SharedPreferences 句柄必须经 by lazy 首次读写时获取，组合期 remember 构造不读盘",
-            store.contains("private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED)") &&
-                store.contains("appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)"),
+            "SharedPreferencesNetworkMediaHistoryStore 必须经 AppPreferences 惰性封装并保留测试注入构造",
+            store.contains("AppPreferences(context, PREFERENCES_NAME, TAG)") &&
+                store.contains("internal constructor(") &&
+                store.contains("preferences: AppPreferences"),
         )
         assertFalse(
-            "不得在构造期同步调用 getSharedPreferences",
-            store.contains("private val preferences = context.applicationContext"),
+            "不得直接调用 getSharedPreferences",
+            store.contains("getSharedPreferences("),
         )
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
         assertTrue(

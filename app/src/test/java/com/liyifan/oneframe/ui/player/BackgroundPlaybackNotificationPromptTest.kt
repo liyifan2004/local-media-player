@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（shouldMarkBackgroundPlaybackNotificationPrompt、BackgroundPlaybackNotificationPrompt）并读取 widget/ContinueWatchingWidgetProvider.kt、system/PlaybackTileService.kt、MainActivity.kt 与 ui/player/PlayerNotificationPermission.kt
-[OUTPUT]: 导出 BackgroundPlaybackNotificationPromptTest（后台播放通知权限置位纯规则、进程级标记消费、持久化待引导键经 DeferredSharedPreferences/IO 写入与消费/响应后清除、挂件/磁贴/MainActivity 接线与复用既有弹窗文案源码门禁，5 个用例）
-[POS]: test/ui/player 的后台播放通知权限引导纯规则与接线门禁。锁定 Android 13+ 未授权才置位、待引导标记持久化到 SharedPreferences 并在 MainActivity 前台恢复消费或用户响应后清除、挂件与磁贴启动播放前置位且不新建第二套文案。
+[OUTPUT]: 导出 BackgroundPlaybackNotificationPromptTest（后台播放通知权限置位纯规则、进程级标记消费、持久化待引导键经 AppPreferences/IO 写入与消费/响应后清除、挂件/磁贴/MainActivity 接线与复用既有弹窗文案源码门禁，5 个用例）
+[POS]: test/ui/player 的后台播放通知权限引导纯规则与接线门禁。锁定 Android 13+ 未授权才置位、待引导标记经 AppPreferences 持久化并在 MainActivity 前台恢复消费或用户响应后清除、挂件与磁贴启动播放前置位且不新建第二套文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -127,9 +127,9 @@ class BackgroundPlaybackNotificationPromptTest {
             source("ui/player/PlayerNotificationPermission.kt"),
         )
         assertTrue(
-            "待引导标记持久化到 SharedPreferences 并复用延迟偏好封装与 IO 写盘",
-            notification.contains("internal class BackgroundPlaybackPromptStore(") &&
-                notification.contains("DeferredSharedPreferences(") &&
+            "待引导标记经 AppPreferences 惰性封装持久化并在 IO 写盘",
+            notification.contains("internal class BackgroundPlaybackPromptStore") &&
+                notification.contains("AppPreferences(") &&
                 notification.contains("SharedPreferencesNotificationPermissionStore.PREFERENCES_NAME") &&
                 notification.contains("persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)") &&
                 notification.contains("persistMutex = Mutex()") &&

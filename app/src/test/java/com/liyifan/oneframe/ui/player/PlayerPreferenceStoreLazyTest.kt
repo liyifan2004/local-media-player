@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；读取主源码 ui/player/PlayerPreferenceStores.kt
-[OUTPUT]: 导出 PlayerPreferenceStoreLazyTest（播放器三套 SharedPreferences 存储惰性获取、构造期不读盘与 IO 预热门禁）
-[POS]: test/ui/player 的播放器偏好存储结构门禁，锁定构造期不触发 getSharedPreferences 磁盘加载。
+[OUTPUT]: 导出 PlayerPreferenceStoreLazyTest（播放器传输存储经 AppPreferences 惰性获取、构造期不读盘、薄适配转发与 IO 预热门禁）
+[POS]: test/ui/player 的播放器偏好存储结构门禁，锁定构造期不触发偏好文件磁盘加载且统一经 AppPreferences 读写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,19 +26,20 @@ class PlayerPreferenceStoreLazyTest {
     @Test
     fun shared_preferences_are_obtained_lazily() {
         assertTrue(
-            "SharedPreferences 必须经 lazy 同步初始化代理获取",
-            source.contains("private val delegate: SharedPreferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED)"),
+            "三套存储适配器经 AppPreferences 惰性封装并保留测试注入构造",
+            Regex("private val preferences = AppPreferences\\(context, PREFERENCES_NAME, PLAYER_PREFERENCES_TAG\\)")
+                .findAll(source).count() == 3 &&
+                Regex("internal constructor\\(\\s*private val preferences: AppPreferences")
+                    .findAll(source).count() == 3,
         )
         assertTrue(
-            "三套存储适配器构造期只创建惰性代理",
-            Regex("private val preferences = DeferredSharedPreferences\\(context, PREFERENCES_NAME\\)")
-                .findAll(source).count() == 3,
+            "DeferredSharedPreferences 薄适配必须转发到 AppPreferences",
+            source.contains("private val preferences = AppPreferences(context, fileName, PLAYER_PREFERENCES_TAG)") &&
+                source.contains("fun edit(): AppPreferencesEditor = preferences.edit("),
         )
-        val eagerAccess = Regex("private val preferences = context\\.applicationContext\\s*\\n?\\s*\\.getSharedPreferences")
-        assertFalse("不得保留构造期急切 getSharedPreferences", eagerAccess.containsMatchIn(source))
         assertFalse(
-            "不得在类成员初始化中直接调用 getSharedPreferences",
-            Regex("private val \\w+ = [^\\n]*getSharedPreferences\\(").containsMatchIn(source),
+            "ui/player 偏好适配不得直接调用 getSharedPreferences",
+            source.contains("getSharedPreferences("),
         )
     }
 
@@ -56,8 +57,8 @@ class PlayerPreferenceStoreLazyTest {
                 source.contains("SharedPreferencesExternalSubtitleTransformStore.PREFERENCES_NAME"),
         )
         assertTrue(
-            "预热异常经 AppLog 记录不抛出",
-            source.contains("AppLog.w(PLAYER_PREFERENCES_TAG, "),
+            "预热经 DeferredSharedPreferences 转发到 AppPreferences（异常由 AppPreferences 记录 AppLog 不抛出）",
+            source.contains("DeferredSharedPreferences(appContext, fileName).warmUp()"),
         )
     }
 }
