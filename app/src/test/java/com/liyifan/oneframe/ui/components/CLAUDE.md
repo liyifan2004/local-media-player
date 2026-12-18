@@ -3,6 +3,7 @@ level: L2
 parent: ../CLAUDE.md
 members:
   SharedControlsConvergenceGateTest.kt: 共享菜单与撤销 Snackbar 收敛门禁（DS-30：AppSortMenu/AppPlayQueueMenu 结构、搜索/收藏/目录复用共享组件且禁止页面私有 SortMenu/PlayQueueMenu 或残留私有文件、共享排序资源中英键；CP-100：AppUndoSnackbarMessage/showAppUndoSnackbar/AppUndoSnackbarHost 结构与目录/历史/收藏三页复用、消息模型纯行为、页面禁止直接操作 SnackbarHostState，3 个用例）
+  ComponentRound22GateTest.kt: 第二十二轮验收修复源码门禁（AppTextButton 内容外层经 ProvideTextStyle 默认提供 MaterialTheme.typography.labelLarge 并保留禁用内容色/显式 colors 覆盖/48dp 触达/焦点环/Role.Button/无 ripple，appSheetWindowInsets 底部 safeDrawing 排除 WindowInsets.ime 后叠加 TV 过扫描且不混入顶部/横向 safeDrawing，2 个用例）
   ComponentRound20GateTest.kt: 第二十轮验收修复源码门禁（SectionHeader 标题 weight(1f) 两行省略与 meta 保留内容宽/大字号下移纯规则及收藏分组计数完整展示、AppClickableSurface/AppButtons/AppTextButton/AppFocusIconButton 统一 AppFocusIndication 16% accent + 12% onAccent 按压覆盖层且不叠加 ripple、移除 Material3 可点击 Surface/TextButton/IconButton 并保持语义/48dp/禁用态、Theme 全局 LocalIndication 与按压覆盖层 token，4 个用例）
   ComponentRound19GateTest.kt: 第十九轮组件源码门禁（MediaListRow 共享形状焦点环与 Role.Button/onClickLabel/48dp、AppSnackbarHost 仅消息 Text polite liveRegion 且不合并操作与关闭按钮、AppOutlinedTextField 空值标签测量垂直居中与固定高度、ChoiceChip 三行不截断，4 个用例）
   M3uPlaylistExportControllerTest.kt: 公共 M3U 导出控制器纯函数与进程内缓存测试及源码门禁（条目过滤、空载荷、数量顺序、建议文件名与时区规则、条目数上限边界 M3U_EXPORT_MAX_ENTRY_COUNT 与超限拒绝、字节上限边界 M3U_EXPORT_MAX_PAYLOAD_BYTES 与超限拒绝、轻量保存状态 encode/decode 往返与损坏回退、快照字节统计、进程内 token 恢复与消费/缺失、最多 4 份逐出最旧与 discard、rememberSaveable 仅存 token 元数据及 Rejected/缺失 token 回调 Failure、进程级 M3uPlaylistExportExecutor 后台写入与成功/失败结果恢复、组合收集必须使用 collectAsStateWithLifecycle 源码门禁，12 个用例）

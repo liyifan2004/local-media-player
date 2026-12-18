@@ -199,8 +199,9 @@ class ComponentRound11GateTest {
         assertTrue("应找到 appSheetWindowInsets", sheetStart >= 0)
         val sheetBody = insets.substring(sheetStart)
         assertTrue(
-            "appSheetWindowInsets 必须保持底部 safeDrawing 语义并叠加 TV 过扫描",
+            "appSheetWindowInsets 必须保持底部 safeDrawing 语义、排除 IME 并叠加 TV 过扫描",
             sheetBody.contains("WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)") &&
+                sheetBody.contains(".exclude(WindowInsets.ime)") &&
                 sheetBody.contains(".union(televisionOverscanWindowInsets())"),
         )
         assertFalse(

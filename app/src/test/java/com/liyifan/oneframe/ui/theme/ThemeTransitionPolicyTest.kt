@@ -1,0 +1,75 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、domain.AppThemeId 与主源码 ui.theme.shouldAnimateThemeColors、AppThemeId.toPalette；读取 ui/theme/Theme.kt
+[OUTPUT]: 导出 ThemeTransitionPolicyTest（浅深同侧主题切换才启用颜色动画、跨明暗切换立即 snap 的纯规则测试；Theme 使用非快照持有器并在 SideEffect 更新、不写快照状态回写触发二次重组的源码门禁，2 个用例）
+[POS]: test/ui/theme 的主题切换过渡门禁。锁定跨明暗切换立即 snap，并防止上一目标色以快照状态在组合期读取、SideEffect 写回导致整棵主题子树二次重组。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.theme
+
+import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ThemeTransitionPolicyTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+    private val themeSource: String by lazy {
+        val file = File(mainJavaDir, "com/liyifan/oneframe/ui/theme/Theme.kt")
+        assertTrue("找不到 Theme.kt", file.isFile)
+        KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun same_side_themes_animate_but_light_dark_switch_snaps() {
+        val zincLight = AppThemeId.ZINC_LIGHT.toPalette()
+        val paperLight = AppThemeId.PAPER_CINNABAR.toPalette()
+        val zincDark = AppThemeId.ZINC_DARK.toPalette()
+        val inkDark = AppThemeId.INK_GILT.toPalette()
+
+        assertTrue(shouldAnimateThemeColors(zincLight, paperLight))
+        assertTrue(shouldAnimateThemeColors(paperLight, zincLight))
+        assertTrue(shouldAnimateThemeColors(zincDark, inkDark))
+        assertTrue(shouldAnimateThemeColors(inkDark, zincDark))
+        assertTrue(shouldAnimateThemeColors(zincLight, zincLight))
+
+        assertFalse(shouldAnimateThemeColors(zincLight, zincDark))
+        assertFalse(shouldAnimateThemeColors(inkDark, paperLight))
+        assertFalse(
+            "高对比调色板跨明暗仍须立即 snap",
+            shouldAnimateThemeColors(zincLight.withHighContrast(true), zincDark.withHighContrast(true)),
+        )
+        assertTrue(
+            "高对比调色板同明暗侧仍启用动画",
+            shouldAnimateThemeColors(zincLight.withHighContrast(true), paperLight.withHighContrast(false)),
+        )
+    }
+
+    @Test
+    fun previous_target_colors_use_non_snapshot_holder_updated_in_side_effect() {
+        assertTrue(
+            "上一目标色必须保存在普通持有器而非快照状态中",
+            themeSource.contains("private class PreviousTargetColorsHolder(initial: AppColors)") &&
+                themeSource.contains("val previousTargetColors = remember { PreviousTargetColorsHolder(targetColors) }"),
+        )
+        assertTrue(
+            "动画判定必须经纯规则计算并在 SideEffect 更新持有器",
+            themeSource.contains("val animateColors = shouldAnimateThemeColors(previousTargetColors.value, targetColors)") &&
+                themeSource.contains("SideEffect { previousTargetColors.value = targetColors }"),
+        )
+        assertFalse(
+            "组合期不得以 mutableStateOf 持有上一目标色或读取其快照值",
+            themeSource.contains("mutableStateOf(targetColors)") ||
+                themeSource.contains("previousTargetColors.value.isLight"),
+        )
+        assertTrue(
+            "颜色动画必须继续使用 updateTransition 与 MotionDuration.Comfortable 过渡规格",
+            themeSource.contains("updateTransition(targetState = target, label =") &&
+                themeSource.contains("MotionDuration.Comfortable") &&
+                themeSource.contains("MotionEasing.Standard"),
+        )
+    }
+}
