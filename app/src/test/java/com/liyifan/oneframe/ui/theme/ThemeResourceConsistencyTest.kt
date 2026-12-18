@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 AppThemeId、ui.theme 配色表与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml
-[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言（含 widget_progress_track 对齐 inactiveTrack）、API 26–30 挂件中性进度 drawable 对九套主题表面与填充≥3:1、九套挂件背景 drawable 与调色板 surface 一致且 API 31+ 挂件进度底轨/填充对实际背景与彼此 ≥3:1 及布局不使用系统明暗自适应 tint 断言）
-[POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定每个 AppThemeId 在 API 27/31 限定目录都有对应样式，纯黑 OLED 冷启动背景与导航栏不会回落到浅色父主题。
+[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 AppThemeId、ui.theme 配色表、AndroidManifest.xml 与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml、mipmap-anydpi-v26/v33 图标资源
+[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、应用级图标与九套 Splash 启动图标必须为黑框白芯资源断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言（含 widget_progress_track 对齐 inactiveTrack）、API 26–30 挂件中性进度 drawable 对九套主题表面与填充≥3:1、九套挂件背景 drawable 与调色板 surface 一致且 API 31+ 挂件进度底轨/填充对实际背景与彼此 ≥3:1 及布局不使用系统明暗自适应 tint 断言）
+[POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定每个 AppThemeId 在 API 27/31 限定目录都有对应样式，纯黑 OLED 冷启动背景与导航栏不会回落到浅色父主题，默认应用图标与全部主题启动画面使用黑框白芯图标资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -158,6 +158,71 @@ class ThemeResourceConsistencyTest {
                 bodyV31.contains("android:colorEdgeEffect\">@color/theme_accent_$key<"),
             )
         }
+    }
+
+
+    @Test
+    fun default_launcher_icon_and_splash_styles_use_black_frame_asset() {
+        val resDir = resolveResDir()
+        val manifestFile = File(resDir.parentFile, "AndroidManifest.xml")
+        assertTrue("找不到 AndroidManifest.xml：${manifestFile.absolutePath}", manifestFile.isFile)
+        val manifest = manifestFile.readText(Charsets.UTF_8)
+        val applicationTag = Regex("""<application\b[^>]*>""", RegexOption.DOT_MATCHES_ALL)
+            .find(manifest)?.value ?: throw AssertionError("AndroidManifest 缺少 <application>")
+        assertTrue(
+            "application android:icon 必须指向黑框白芯图标",
+            applicationTag.contains("android:icon=\"@mipmap/ic_launcher_black_frame\""),
+        )
+        assertTrue(
+            "application android:roundIcon 必须指向黑框白芯图标",
+            applicationTag.contains("android:roundIcon=\"@mipmap/ic_launcher_black_frame_round\""),
+        )
+        val themesXml = readResFile("values/themes.xml")
+        AppThemeId.entries.forEach { themeId ->
+            val suffix = styleSuffix(themeId)
+            val splashStyle = styleBody(themesXml, "Theme.OneFrame.Splash.$suffix")
+            assertNotNull("values/themes.xml 缺少 Theme.OneFrame.Splash.$suffix", splashStyle)
+            assertTrue(
+                "Theme.OneFrame.Splash.$suffix 的 windowSplashScreenAnimatedIcon 必须使用黑框白芯前景",
+                splashStyle!!.contains("windowSplashScreenAnimatedIcon\">@drawable/ic_launcher_foreground_black_frame<"),
+            )
+            assertTrue(
+                "Theme.OneFrame.Splash.$suffix 不得引用旧浅色前景",
+                !splashStyle.contains("@drawable/ic_launcher_foreground<"),
+            )
+        }
+        val baseV31 = styleBody(readResFile("values-v31/themes.xml"), "Theme.OneFrame")
+        assertNotNull("values-v31/themes.xml 缺少 Theme.OneFrame", baseV31)
+        assertTrue(
+            "values-v31 Theme.OneFrame 的 android:windowSplashScreenAnimatedIcon 必须使用黑框白芯前景",
+            baseV31!!.contains("android:windowSplashScreenAnimatedIcon\">@drawable/ic_launcher_foreground_black_frame<"),
+        )
+        val colors = parseColors(readResFile("values/colors.xml"))
+        assertColorEquals(
+            "ic_launcher_background_black_frame",
+            Color.Black,
+            colors.getValue("ic_launcher_background_black_frame"),
+        )
+        listOf(
+            "mipmap-anydpi-v26/ic_launcher_black_frame.xml",
+            "mipmap-anydpi-v26/ic_launcher_black_frame_round.xml",
+            "mipmap-anydpi-v33/ic_launcher_black_frame.xml",
+            "mipmap-anydpi-v33/ic_launcher_black_frame_round.xml",
+        ).forEach { path ->
+            val icon = readResFile(path)
+            assertTrue(
+                "$path 前景必须使用 ic_launcher_foreground_black_frame",
+                icon.contains("@drawable/ic_launcher_foreground_black_frame"),
+            )
+            assertTrue(
+                "$path 背景必须使用 ic_launcher_background_black_frame",
+                icon.contains("@color/ic_launcher_background_black_frame"),
+            )
+        }
+        assertTrue(
+            "ic_launcher_foreground_black_frame 资源必须存在",
+            File(resDir, "drawable-nodpi/ic_launcher_foreground_black_frame.png").isFile,
+        )
     }
 
     @Test

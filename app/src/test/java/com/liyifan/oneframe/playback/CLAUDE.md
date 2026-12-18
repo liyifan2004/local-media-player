@@ -2,7 +2,7 @@ module: test/playback/
 level: L2
 parent: ../../../../../../../../CLAUDE.md
 members:
-  GainAudioProcessorTest.kt: 软件增益处理器缓冲测试（PCM16/Float 增益放大、1x 原样透传，纯 JVM 不依赖 ExoPlayer）
+  GainAudioProcessorTest.kt: 软件增益处理器缓冲测试（PCM16/Float 增益放大、1x 大振幅采样原样透传、1.5x/2x 仍软限幅，纯 JVM 不依赖 ExoPlayer）
   PlaybackQueueCommandsTest.kt: MediaSession 队列命令桥测试（未注册安全返回 false、上一首/下一首转发到处理器、只解除匹配处理器、多处理器后进先出与注销回退上一处理器、buildQueueAwarePlayerCommands 按可切性暴露/移除 NEXT/PREVIOUS 及 window 命令、PlaybackSessionLifecycle 广播并隔离监听异常）
   PlaybackBackgroundPolicyTest.kt: 后台暂停纯规则测试（关闭后台播放的后台 STOP 暂停、配置重建与画中画不暂停、后台播放开启不暂停、应用内主动启动外部 Activity 抑制期间不暂停、AppInitiatedActivityLaunchState mark/clear 共享状态，5 个用例）
   ExternalSubtitleAttachPolicyTest.kt: 外挂字幕附加目标校验与选中决策纯规则测试（mediaId/URI/代际匹配放行、引擎侧省略代际放行、切集 id 变化拒绝、同 id 换网络链接拒绝、代际推进拒绝、当前媒体为空拒绝；外挂轨一次性强制选中/等待轨道出现/已选中/尊重用户关闭字幕或内嵌轨道选择，轨道 id 识别，9 个用例）

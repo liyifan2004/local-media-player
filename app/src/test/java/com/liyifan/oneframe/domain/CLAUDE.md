@@ -46,7 +46,7 @@ members:
   PlayerControlMathTest.kt: 双击区域、长按连续跳转阈值/边界/步数、手势进度、进度边缘磁吸、亮度与音量计算规则测试（9 个用例）
   InteractionTimingTest.kt: 交互时序常量与 PlayerControlMath 长按常量引用一致性测试（2 个用例）
   PlaybackSpeedPolicyTest.kt: 倍速范围、步进、预设、预设磁吸、长按 2x 与格式化测试（6 个用例）
-  VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽、关键档位磁吸、PCM16/PCM Float 线性区与软限幅、softLimit 单调不硬削波与非有限值保护测试（8 个用例）
+  VolumeGainPolicyTest.kt: 应用内音量 0–300% 映射、拖拽、关键档位磁吸、1x 采样原样直通、0 增益静音、PCM16/PCM Float 线性区与软限幅、softLimit 单调不硬削波与非有限值保护测试（11 个用例）
   AudioEqualizerPolicyTest.kt: 音频均衡器纯规则测试：六种预设固定 5 段增益表与范围、5 个中心频率升序、增益格式化、默认与自定义边界夹取及上下界颠倒、归一化越界夹取与错长度/null 回退、5 段范围校验、预设解析大小写与非法回退 FLAT、中文标签、可选项不含 CUSTOM、默认常量、5→3/1/10 段与非法段数映射、resetCustom/normalizeBandValues/updateBand 编辑夹取与非法长度回退、assignedPresetAfterManualEdit 归属识别为预设或 CUSTOM、frequencyLabel/customLabel 频段标签（20 个用例）
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式、播完停止、自定义分钟夹取上下界/0/负数/超大值、startCustom 截止时间与 customMinutes、CUSTOM 不触发播完停止与渐弱因子线性/越界夹取/单调性/暂停判定/常量一致性测试（12 个用例）
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）

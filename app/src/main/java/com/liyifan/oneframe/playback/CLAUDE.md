@@ -8,6 +8,6 @@ members:
   PlaybackQueueCommands.kt: 队列命令桥单例（PlaybackQueueCommandHandler 接口与 register/unregister/addListener/removeListener/notifyChanged/goNext/goPrevious/canGoNext/canGoPrevious，处理器按注册顺序后进先出、注销后回退上一处理器，注册变化与显式通知驱动 MediaSession 刷新命令，未注册安全返回 false），供 PlayerViewModel 随生命周期注册并让 MediaSession 回调转发到播放队列
   PlaybackBackgroundPolicy.kt: 后台暂停纯规则 shouldPauseOnActivityStop(backgroundPlayback, isInPictureInPicture, isChangingConfigurations, isAppInitiatedActivityLaunch = false)：关闭后台播放、非画中画、非配置重建且非应用内主动启动外部 Activity 时才暂停；同时导出 AppInitiatedActivityLaunchState（AtomicBoolean mark/clear/isMarked）作为 PiP 抑制与后台暂停共用的单一状态，供 PlaybackEngine、PipModeState 与 JVM 单测使用
   PlaybackSessionLifecycle.kt: 播放会话结束广播单例（addListener/removeListener/notifySessionStopped/clearForTest；监听异常 runCatching 隔离），PlaybackService.onDestroy 通知 ui/player 共享睡眠定时持有器清理持久化与任务
-  GainAudioProcessor.kt: 可在线调整软件增益的 PCM16 与 PCM Float 音频处理器，接入 DefaultAudioSink 处理器链并经 VolumeGainPolicy 软限幅，音量超过 100% 时放大并压缩到 [-1, 1]，其它编码格式旁路
+  GainAudioProcessor.kt: 可在线调整软件增益的 PCM16 与 PCM Float 音频处理器，接入 DefaultAudioSink 处理器链并经 VolumeGainPolicy 软限幅，增益为 1x 时原样透传缓冲不改写采样，音量超过 100% 时放大并压缩到 [-1, 1]，其它编码格式旁路
   QueueAwarePlaybackPlayer.kt: ForwardingPlayer 适配器（availableCommands/isCommandAvailable 按队列可切性增删上一首/下一首及 window 命令，hasNext/hasNextMediaItem/hasNextWindow/hasPreviousMediaItem 与 seekToNext/seekToPrevious/seekToNextMediaItem/seekToPreviousMediaItem/seekToNextWindow/seekToPreviousWindow/next 全部转发 PlaybackQueueCommands，不触发 ExoPlayer 默认 seekTo(0)）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

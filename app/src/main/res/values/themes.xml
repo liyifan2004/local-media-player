@@ -57,42 +57,42 @@
 
     <style name="Theme.OneFrame.Splash.ZincLight" parent="Theme.OneFrame.ZincLight">
         <item name="windowSplashScreenBackground">@color/startup_zinc_light</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_black_frame</item>
         <item name="postSplashScreenTheme">@style/Theme.OneFrame.ZincLight</item>
     </style>
     <style name="Theme.OneFrame.Splash.ZincDark" parent="Theme.OneFrame.ZincDark">
         <item name="windowSplashScreenBackground">@color/startup_zinc_dark</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_black_frame</item>
         <item name="postSplashScreenTheme">@style/Theme.OneFrame.ZincDark</item>
     </style>
     <style name="Theme.OneFrame.Splash.PaperCinnabar" parent="Theme.OneFrame.PaperCinnabar">
         <item name="windowSplashScreenBackground">@color/startup_paper_cinnabar</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_black_frame</item>
         <item name="postSplashScreenTheme">@style/Theme.OneFrame.PaperCinnabar</item>
     </style>
     <style name="Theme.OneFrame.Splash.InkGilt" parent="Theme.OneFrame.InkGilt">
         <item name="windowSplashScreenBackground">@color/startup_ink_gilt</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_black_frame</item>
         <item name="postSplashScreenTheme">@style/Theme.OneFrame.InkGilt</item>
     </style>
     <style name="Theme.OneFrame.Splash.PinePersimmon" parent="Theme.OneFrame.PinePersimmon">
         <item name="windowSplashScreenBackground">@color/startup_pine_persimmon</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_black_frame</item>
         <item name="postSplashScreenTheme">@style/Theme.OneFrame.PinePersimmon</item>
     </style>
     <style name="Theme.OneFrame.Splash.MoonBamboo" parent="Theme.OneFrame.MoonBamboo">
         <item name="windowSplashScreenBackground">@color/startup_moon_bamboo</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_black_frame</item>
         <item name="postSplashScreenTheme">@style/Theme.OneFrame.MoonBamboo</item>
     </style>
     <style name="Theme.OneFrame.Splash.RosePlum" parent="Theme.OneFrame.RosePlum">
         <item name="windowSplashScreenBackground">@color/startup_rose_plum</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_black_frame</item>
         <item name="postSplashScreenTheme">@style/Theme.OneFrame.RosePlum</item>
     </style>
     <style name="Theme.OneFrame.Splash.NightBerry" parent="Theme.OneFrame.NightBerry">
         <item name="windowSplashScreenBackground">@color/startup_night_berry</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_black_frame</item>
         <item name="postSplashScreenTheme">@style/Theme.OneFrame.NightBerry</item>
     </style>
 
@@ -104,7 +104,7 @@
 
     <style name="Theme.OneFrame.Splash.AmoledBlack" parent="Theme.OneFrame.AmoledBlack">
         <item name="windowSplashScreenBackground">@color/startup_amoled_black</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_black_frame</item>
         <item name="postSplashScreenTheme">@style/Theme.OneFrame.AmoledBlack</item>
     </style>
 </resources>
