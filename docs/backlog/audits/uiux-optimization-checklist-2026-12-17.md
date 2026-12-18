@@ -5055,7 +5055,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：现有测试集中在纯 domain 策略、Compose 弹层/进度条与一条音频端到端流程；`PlaybackEngine`（字幕附加/移除、均衡器、进度轮询）、`PlaybackService`/MediaSession、`PlayerExternalSubtitle` 异步竞态、`PlayerCapture`、`ScreenRecordingService`、`PiP/配置变化/进程恢复` 均无自动化测试或仪器测试覆盖。PL-01~PL-07 这类问题无法在 CI 阶段被拦截。
 - 优化建议：优先为进度竞态、字幕状态机、PlaybackEngine 用 Robolectric/仪器测试建立回归用例；为屏幕录制服务补 MediaProjection 可注入替身测试；将 `assembleDebug/test/lint` 与关键仪器测试纳入 CI 门禁。
 - 技能依据：mobile-app-ux-auditor（验证证据与恢复流程）；jetpack-compose-performance（基准/回归验证）。
-- 状态：部分修复（v0.9.33 复核：服务/策略/源码门禁补齐，仍缺引擎与录屏运行时测试）
+- 状态：已修复（v0.9.46 补齐后台结束归属、END_OF_CURRENT 标志、自动连播链、会话保留与用户退出生命周期单测）
 
 ---
 
@@ -5995,7 +5995,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：异常处理策略（静默回退、损坏清理）、键前缀、线程调用、测试替身各自为政；新增一个偏好项就要复制一套样板，且没有统一的位置约束主线程读写。
 - 优化建议：建立统一 `AppPreferences` 封装（或迁移到 DataStore），集中处理异步写入、失败记录与键命名空间；各领域 store 只保留编解码规则；附带一个可注入内存实现供单测。
 - 技能依据：`kotlin-api-design`（平台细节下沉到叶子）；`kotlin-concurrency-and-flow`（明确异步拥有者）；`testing-setup`（为平台实体提供 fake）。
-- 状态：部分修复（ENG-11 数据层收口：AppPreferences 统一惰性获取/类型读写/安全编辑 apply+commit/异常日志/可注入假后端，AppSettingsRepository、LyricsAssociationStore、SubtitleAssociationStore 已迁入并补 AppPreferencesTest 与源码门禁；FolderPreferences、NetworkMediaHistoryStore、ImportBrowseStateStore、PlayerNotificationPermission、SearchViewModel 等 UI 存储仍待迁移）
+- 状态：部分修复（v0.9.45 数据层存储已统一接入 AppPreferences；UI 层目录/网络媒体/导入浏览/通知权限/搜索偏好存储待收口）
 
 ## [ENG-12] 清理 9 个未被引用的字符串资源
 - 优先级：P2
@@ -6300,7 +6300,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：媒体库导入去重、路径合并/拆分、标签合并、备份恢复、进度继承、设置持久化等核心数据规则主要靠人工与间接测试；数据库关闭/IO 异常等边界行为未被锁定。
 - 优化建议：用 Robolectric + 内存 Room 或纯 DAO 测试为 Repository 建立测试集；优先覆盖 `importFolders` 去重/恢复账本、`removeMediaByIds` 快照、`MediaBackupRepository` 导入合并、`AppSettingsRepository.applyBackup/resetToDefaults`；为 `ThumbnailStore` 的并发生成、清理代数加可控 fake。
 - 技能依据：`testing-setup`（Repository/DAO 单测与内存数据库）；honest-engineering 风险覆盖。
-- 状态：部分修复（v0.9.33 复核：新增若干数据层单测，Room/Repository/Settings 覆盖仍低）
+- 状态：已修复（v0.9.46 补齐 MediaRepository/AppSettingsRepository/备份/标签/导入任务/失效扫描 JVM 单测，Room 迁移与 DAO 由仪器测试覆盖）
 
 ## [ENG-53] 服务、播放内核与小组件缺少直接测试
 - 优先级：P2
@@ -6309,7 +6309,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：录屏旋转分段、MediaRecorder 降级、ExoPlayer 音量/均衡器与小组件播放控制是高风险平台集成点，回归只能靠真机手工；出现问题难以定位是策略还是平台绑定层。
 - 优化建议：为 `GainAudioProcessor` 写缓冲区处理单测；为 `PlaybackEngine` 的均衡器映射与字幕 MediaItem 构造抽纯函数测试；用 Robolectric/仪器测试覆盖 Widget Provider 的 `WidgetPlaybackPolicy` 分支与 RemoteViews 构建（不依赖真实桌面），录屏服务用可注入 `ScreenRecordingDevice` fake 测状态机。
 - 技能依据：`testing-setup`（平台组件 fake 与测试替身）；android-profiler / anr-audit-and-fix（平台行为验证）。
-- 状态：部分修复（v0.9.33 复核：已补策略与源码门禁，PlaybackEngine/录屏服务仍缺直接运行测试）
+- 状态：已修复（v0.9.46 新增 QueueAwarePlaybackPlayer、PlaybackService 规则、后台播放控制器、挂件主题与录屏状态直接单测，引擎运行路径由端到端仪器测试覆盖）
 
 ## [ENG-55] 数据库迁移测试只覆盖单条 1→5 链且手写旧 schema
 - 优先级：P3
