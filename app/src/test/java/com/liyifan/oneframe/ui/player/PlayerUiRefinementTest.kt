@@ -252,10 +252,12 @@ class PlayerUiRefinementTest {
         val error = stateViews.substringAfter("fun ErrorOverlay")
             .substringBefore("internal fun RemoveCurrentMediaDialog")
         assertTrue(
-            "错误遮罩使用 ErrorOutline 与语义 errorContainer 容器层级",
+            "错误遮罩使用 ErrorOutline 与中性表面容器层级",
             error.contains("AppIcons.ErrorOutline") &&
-                error.contains("appColors.errorContainerColor") &&
-                error.contains("MaterialTheme.colorScheme.onErrorContainer"),
+                error.contains("appColors.surfaceHigh") &&
+                error.contains("appColors.textSecondary") &&
+                !error.contains("errorContainerColor") &&
+                !error.contains("onErrorContainer"),
         )
     }
 

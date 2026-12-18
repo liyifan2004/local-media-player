@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate；读取主源码 ui/player（PlayerScreenLayout、PlayerOverlays、PlayerScreenEffects、PlayerStateViews、PlayerNotificationPermission、PlayerScreenRecording）与 ui/theme/Motion.kt
-[OUTPUT]: 导出 PlayerFifteenthRoundStructureTest（底栏高度非快照持有器、前台服务同步成功提交与失败重试、动效 tween 缓动 token、弹窗按钮主题色与禁用色、错误容器语义 token 的结构门禁与纯规则断言）
-[POS]: test/ui/player 的第十五轮复验结构门禁与纯规则。锁定布局期快照回写、同步失败不重试、tween 缺缓动、内联按钮颜色绕过禁用色与错误容器绕过语义 token 的回归。
+[OUTPUT]: 导出 PlayerFifteenthRoundStructureTest（底栏高度非快照持有器、前台服务同步成功提交与失败重试、动效 tween 缓动 token、弹窗按钮主题色与禁用色、错误视图中性表面 token 的结构门禁与纯规则断言）
+[POS]: test/ui/player 的第十五轮复验结构门禁与纯规则。锁定布局期快照回写、同步失败不重试、tween 缺缓动、内联按钮颜色绕过禁用色与错误视图暴露红色告警的回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -167,23 +167,36 @@ class PlayerFifteenthRoundStructureTest {
     }
 
     @Test
-    fun errorContentUsesSemanticErrorContainerToken() {
+    fun errorViewsUseNeutralSurfaceTokens() {
         val stateViews = source("ui/player/PlayerStateViews.kt")
-        val errorContent = stateViews.substringAfter("fun PlayerErrorContent")
-        assertTrue(
-            "PlayerErrorContent 错误占位容器引用 appColors.errorContainerColor",
-            errorContent.contains("iconContainer = appColors.errorContainerColor"),
+        assertFalse(
+            "PlayerStateViews 不得继续使用红色 errorContainerColor",
+            stateViews.contains("errorContainerColor"),
         )
         assertFalse(
-            "PlayerErrorContent 不得绕过语义 token 直接使用 MaterialTheme.colorScheme.errorContainer",
-            errorContent.contains("MaterialTheme.colorScheme.errorContainer"),
+            "PlayerStateViews 不得继续使用红色 onErrorContainer",
+            stateViews.contains("onErrorContainer"),
         )
+        assertFalse(
+            "PlayerStateViews 不得绕过语义 token 直接使用 MaterialTheme.colorScheme.errorContainer",
+            stateViews.contains("MaterialTheme.colorScheme.errorContainer"),
+        )
+        val errorOverlay = stateViews.substringAfter("fun ErrorOverlay")
+            .substringBefore("fun PlayerErrorContent")
         assertTrue(
-            "PlayerErrorContent 继续复用 EmptyState 并保留其他参数",
+            "ErrorOverlay 错误遮罩使用中性表面容器与次级图标色",
+            errorOverlay.contains("icon = AppIcons.ErrorOutline") &&
+                errorOverlay.contains("iconTint = appColors.textSecondary") &&
+                errorOverlay.contains("iconContainerColor = appColors.surfaceHigh"),
+        )
+        val errorContent = stateViews.substringAfter("fun PlayerErrorContent")
+        assertTrue(
+            "PlayerErrorContent 继续复用 EmptyState 默认中性样式并保留救援操作",
             errorContent.contains("EmptyState(") &&
                 errorContent.contains("icon = AppIcons.ErrorOutline") &&
-                errorContent.contains("iconTint = MaterialTheme.colorScheme.onErrorContainer") &&
-                errorContent.contains("action = {"),
+                errorContent.contains("action = {") &&
+                !errorContent.contains("iconTint =") &&
+                !errorContent.contains("iconContainer ="),
         )
     }
 }

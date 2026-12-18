@@ -98,7 +98,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collect
-import com.liyifan.oneframe.ui.theme.errorContainerColor
 
 @Composable
 fun HistoryRoute(
@@ -346,8 +345,6 @@ private fun HistoryScreen(
                     icon = AppIcons.ErrorOutline,
                     title = stringResource(R.string.history_load_failed_title),
                     description = stringResource(R.string.history_load_failed_description),
-                    iconTint = MaterialTheme.colorScheme.onErrorContainer,
-                    iconContainer = appColors.errorContainerColor,
                     action = {
                         AppPrimaryButton(
                             text = stringResource(R.string.history_retry),

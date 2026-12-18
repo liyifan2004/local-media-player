@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、FavoritesFilterControls.kt
-[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 以重试后重新补焦、错误态使用 appColors.errorContainerColor 语义 token 源码门禁，5 个用例）
-[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误容器语义 token。
+[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 以重试后重新补焦、错误态采用 EmptyState 默认中性样式、筛选行 FlowRow 换行源码门禁，6 个用例）
+[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误态中性样式与筛选行换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -111,19 +111,50 @@ class FavoritesUxRegressionTest {
     }
 
     @Test
-    fun favorites_error_state_uses_semantic_error_container_token() {
+    fun favorites_error_state_uses_neutral_empty_state_style() {
         val screen = source("ui/favorites/FavoritesScreen.kt")
         assertTrue(
-            "收藏错误态图标容器必须使用 appColors.errorContainerColor",
-            screen.contains("iconContainer = appColors.errorContainerColor"),
+            "收藏错误态保留 ErrorOutline 图标",
+            screen.contains("AppIcons.ErrorOutline"),
         )
         assertFalse(
-            "收藏错误态不得再绕过语义 token 使用 MaterialTheme.colorScheme.errorContainer",
+            "收藏错误态不得再使用红色 errorContainerColor 图标容器",
+            screen.contains("errorContainerColor"),
+        )
+        assertFalse(
+            "收藏错误态不得再使用 onErrorContainer 红色图标前景",
+            screen.contains("onErrorContainer"),
+        )
+        assertFalse(
+            "收藏错误态不得绕过语义 token 使用 MaterialTheme.colorScheme.errorContainer",
             screen.contains("MaterialTheme.colorScheme.errorContainer"),
         )
         assertTrue(
             "收藏页保留 appColors 导入",
             screen.contains("import com.liyifan.oneframe.ui.theme.appColors"),
+        )
+    }
+
+    @Test
+    fun favorites_filter_row_wraps_without_horizontal_scroll() {
+        val components = source("ui/favorites/FavoritesComponents.kt")
+        assertTrue(
+            "收藏筛选行必须经 FlowRow 换行且保留标签筛选与类型单选分组",
+            Regex("""\bFlowRow\(""").findAll(components).count() >= 2 &&
+                components.contains(".selectableGroup()") &&
+                components.contains("TagFilterChip(") &&
+                components.contains("ChoiceChip("),
+        )
+        assertTrue(
+            "收藏筛选 FlowRow 横向与纵向间距均为 8dp",
+            Regex("""horizontalArrangement = Arrangement\.spacedBy\(AppSpacing\.controlGap\)""")
+                .findAll(components).count() >= 2 &&
+                Regex("""verticalArrangement = Arrangement\.spacedBy\(Spacing\.s8\)""")
+                    .findAll(components).count() >= 2,
+        )
+        assertFalse(
+            "收藏筛选行不得保留窄条横向滑动",
+            components.contains("horizontalScroll"),
         )
     }
 }

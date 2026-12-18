@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui.search 源码
-[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与返回首页接线、收藏星标与成功/失败 Snackbar 及错误态语义 token 样式源码检查 5 个用例）
-[POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与 Snackbar 反馈以及错误态 appColors.errorContainerColor 语义 token 样式。
+[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与返回首页接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式源码检查 5 个用例）
+[POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与 Snackbar 反馈以及错误态中性 EmptyState 样式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -112,10 +112,12 @@ class SearchRowLayoutPolicyTest {
                 screen.contains("R.string.search_favorite_update_failed"),
         )
         assertTrue(
-            "搜索错误态必须统一 ErrorOutline 与 error/errorContainer 语义 token EmptyState 样式",
+            "搜索错误态必须保留 ErrorOutline 与 EmptyState 默认中性图标样式",
             screen.contains("icon = AppIcons.ErrorOutline") &&
-                screen.contains("iconTint = MaterialTheme.colorScheme.onErrorContainer") &&
-                screen.contains("iconContainer = appColors.errorContainerColor"),
+                !screen.contains("errorContainerColor") &&
+                !screen.contains("onErrorContainer") &&
+                !screen.contains("iconTint =") &&
+                !screen.contains("iconContainer ="),
         )
     }
 }

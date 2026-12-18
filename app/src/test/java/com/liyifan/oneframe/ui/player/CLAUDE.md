@@ -40,9 +40,9 @@ members:
   PlayerReenterUrlSubmitPolicyTest.kt: 重新输入链接弹窗 IME 完成提交判定纯规则（合法 HTTPS 提交、空/不安全/缺主机/格式错误给出具体错误）与非法保留焦点并 error 播报源码门禁（2 个用例）
   PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）、麦克风权限被拒弹窗重选决策与 saveable 状态/heading/returnFocusRequester 源码门禁、录音选择弹窗与麦克风被拒弹窗共用已挂载归还器的焦点门禁、player_recording_prefs 读写下沉 IO、初始 saveable 不读盘与 DeferredSharedPreferences 惰性获取源码门禁（5 个用例）
   PlayerFourteenthRoundStructureTest.kt: 第十四轮复验结构门禁与纯规则（PlaybackServiceSyncGate 回前台/开播重建与去重及仅 sync 成功提交、弹层同窗口 Snackbar 可聚焦、锁定捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距、队列 LazyColumn contentType、横屏音频预留 Spacing token，6 个用例）
-  PlayerFifteenthRoundStructureTest.kt: 第十五轮复验结构门禁与纯规则（底栏高度非快照持有器布局期读取、PlaybackServiceSyncGate 决策只读成功提交失败重试、播放页与叠加层 tween 缓动 token、弹窗按钮主题色与禁用色、错误容器 appColors.errorContainerColor，5 个用例）
+  PlayerFifteenthRoundStructureTest.kt: 第十五轮复验结构门禁与纯规则（底栏高度非快照持有器布局期读取、PlaybackServiceSyncGate 决策只读成功提交失败重试、播放页与叠加层 tween 缓动 token、弹窗按钮主题色与禁用色、错误视图使用中性表面 token 且不暴露 errorContainerColor/onErrorContainer，5 个用例）
   PlayerCapturePendingPublishTest.kt: 第十五轮截图 MediaStore 发布回归（shouldPublishCapturedMediaStoreEntry 仅在 update 影响行数 >0 时成功，resolver.update 返回值校验后成功、失败记录 AppLog 并删除占位条目的源码门禁，2 个用例）
   PlayerFifteenthRoundMediaActionsTest.kt: 第十五轮复验媒体动作结构门禁（file:// 分享/外部打开改 suspend 并在 IO 转换 MediaStore 且无 runBlocking、后台暂停跳过应用内主动启动外部 Activity 抑制状态与跨包共享单例、playback 不反向依赖 ui 包，3 个用例）
-  PlayerUiRefinementTest.kt: 新版播放页视觉精修结构门禁（手势提示经顶栏 gestureHint 插槽排在标题下方且 FlowRow 逐项卡片、音频封面无描边 extraLarge 与标题层级及 tonal 占位徽章、视频顶栏两行单行元数据去重文件名、控制层 48dp/32dp 图标与底栏等宽排版、终态/错误遮罩图标容器、弹层分区标题与间距统一，7 个用例）
+  PlayerUiRefinementTest.kt: 新版播放页视觉精修结构门禁（手势提示经顶栏 gestureHint 插槽排在标题下方且 FlowRow 逐项卡片、音频封面无描边 extraLarge 与标题层级及 tonal 占位徽章、视频顶栏两行单行元数据去重文件名、控制层 48dp/32dp 图标与底栏等宽排版、终态/错误遮罩图标容器（错误态取中性表面）、弹层分区标题与间距统一，7 个用例）
   MediaInfoGridPolicyTest.kt: 媒体信息短字段两列网格纯规则与源码门禁（twoColumnMinWidth 与 1.3× 字体倍率退化边界、MediaInfoShortGrid 两列块与 weight、MediaInfoCell 合并语义与等宽数字、文件名/相对路径/画面/声音长行整行 MediaInfoRow，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
