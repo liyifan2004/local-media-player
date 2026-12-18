@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test 与 kotlinx.coroutines（CompletableDeferred/CancellationException/Job/SupervisorJob/launch）；依赖主源码 data.ImportTaskState/ImportTaskTracker/ImportTaskRunner/MediaRepository 与 testing 的 FakeImportedFolderDao/FakeMediaItemDao
-[OUTPUT]: 导出 ImportTaskTest（任务状态机防重复/终态消费、应用级作用域存活、取消与失败时事务整体回滚、后台导入状态流转）
+[OUTPUT]: 导出 ImportTaskTest（任务状态机防重复/终态消费、并发 tryStart 仅单一成功、空计划拒绝且不进入 Running、应用级作用域存活、取消与失败时事务整体回滚、后台导入状态流转）
 [POS]: data 层导入任务与事务语义的 JVM 单元测试，锁定离开页面不取消、原子回滚与结果保留供消费的行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,6 +26,10 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -231,5 +235,47 @@ class ImportTaskTest {
         assertTrue(folderDao.currentFolders().isEmpty())
         assertTrue(mediaDao.currentItems().isEmpty())
         importScope.coroutineContext[Job]?.cancel()
+    }
+
+    @Test
+    fun tracker_concurrent_try_start_allows_single_winner() {
+        val tracker = ImportTaskTracker()
+        val threads = 8
+        val ready = CountDownLatch(threads)
+        val start = CountDownLatch(1)
+        val winners = AtomicInteger(0)
+        val pool = Executors.newFixedThreadPool(threads)
+        try {
+            val futures = (0 until threads).map {
+                pool.submit {
+                    ready.countDown()
+                    start.await()
+                    if (tracker.tryStart()) winners.incrementAndGet()
+                }
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            start.countDown()
+            futures.forEach { future -> future.get(5, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+        assertEquals(1, winners.get())
+        assertEquals(ImportTaskState.Running, tracker.state.value)
+    }
+
+    @Test
+    fun runner_rejects_empty_plans_without_entering_running() = runTest {
+        val appScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val tracker = ImportTaskTracker()
+        var executed = 0
+        val runner = ImportTaskRunner(appScope, tracker) {
+            executed++
+            summary
+        }
+
+        assertFalse(runner.start(emptyList()))
+        assertEquals(ImportTaskState.Idle, tracker.state.value)
+        advanceUntilIdle()
+        assertEquals(0, executed)
     }
 }

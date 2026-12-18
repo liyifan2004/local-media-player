@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、Flow、map、combine）、data.ImportedFolderDao/MediaItemDao/TagDao 与实体及聚合投影（MediaLibraryTotals/FolderMediaSummary）、domain 的 MediaType/ImportSummary/TagSummary/MediaTagPair/TagMergeStats
-[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeMediaItemDao 实现 observeRecentHistory 有界流、getRecentHistory 与含隐藏条目的 getHistoryIncludingHidden，searchByPatterns 按多模式 LIKE 子串交集过滤可见条目并记录 searchCalls 计数，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照）及辅助构造函数 makeMediaItem
-[POS]: test/testing 的 JVM 数据层测试替身，让 MediaRepository 无需 Room/Android Context 即可用于 ViewModel 状态机单测。
+[INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、Flow、map、combine）、data.ImportedFolderDao/MediaItemDao/TagDao/MediaResumeStateDao 与实体及聚合投影（MediaLibraryTotals/FolderMediaSummary/MediaResumeStateEntity）、domain 的 MediaType/ImportSummary/TagSummary/MediaTagPair/TagMergeStats
+[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、FakeMediaResumeStateDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeMediaItemDao 实现 observeRecentHistory 有界流、getRecentHistory 与含隐藏条目的 getHistoryIncludingHidden，searchByPatterns 按多模式 LIKE 子串交集过滤可见条目并记录 searchCalls 计数，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照，FakeMediaResumeStateDao 按 pathKey 读写移除恢复账本并记录 getByPathKeys 分块）及辅助构造函数 makeMediaItem
+[POS]: test/testing 的 JVM 数据层测试替身，让 MediaRepository 无需 Room/Android Context 即可用于 ViewModel 状态机单测与导入恢复账本、文件夹快照单测。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,8 @@ import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemDao
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaLibraryTotals
+import com.liyifan.oneframe.data.MediaResumeStateDao
+import com.liyifan.oneframe.data.MediaResumeStateEntity
 import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.MediaTagName
 import com.liyifan.oneframe.data.TagDao
@@ -563,5 +565,43 @@ class FakeTagDao(
             sourceMediaCount = sourceMediaCount,
             addedMediaCount = sourceMediaCount - sharedMediaCount,
         )
+    }
+}
+
+/** 内存版移除恢复账本 DAO：记录 getByPathKeys 分块并支持读写失败注入。 */
+class FakeMediaResumeStateDao(
+    initial: List<MediaResumeStateEntity> = emptyList(),
+) : MediaResumeStateDao {
+    private val states = LinkedHashMap<String, MediaResumeStateEntity>().apply {
+        initial.forEach { state -> put(state.pathKey, state) }
+    }
+
+    val readChunks: MutableList<List<String>> = mutableListOf()
+    var readFailure: Exception? = null
+    var upsertFailure: Exception? = null
+
+    fun currentStates(): List<MediaResumeStateEntity> = states.values.toList()
+
+    fun stateFor(pathKey: String): MediaResumeStateEntity? = states[pathKey]
+
+    override suspend fun getByPathKeys(pathKeys: List<String>): List<MediaResumeStateEntity> {
+        readChunks += pathKeys.toList()
+        readFailure?.let { throw it }
+        return pathKeys.mapNotNull { key -> states[key] }
+    }
+
+    override suspend fun getByPathKey(pathKey: String): MediaResumeStateEntity? {
+        readFailure?.let { throw it }
+        return states[pathKey]
+    }
+
+    override suspend fun upsertAll(items: List<MediaResumeStateEntity>) {
+        upsertFailure?.let { throw it }
+        items.forEach { state -> states[state.pathKey] = state }
+    }
+
+    override suspend fun upsert(state: MediaResumeStateEntity) {
+        upsertFailure?.let { throw it }
+        states[state.pathKey] = state
     }
 }

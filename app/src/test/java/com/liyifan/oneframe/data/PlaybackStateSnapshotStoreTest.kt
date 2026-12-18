@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 data 包的 PlaybackStateSnapshot、PlaybackStateSnapshotStore
-[OUTPUT]: 导出 PlaybackStateSnapshotStoreTest（初始未观测、noteEngineObserved 标记、record 写入快照并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、并发写入与读取总是一致配对 6 个用例）
+[OUTPUT]: 导出 PlaybackStateSnapshotStoreTest（初始未观测、noteEngineObserved 标记、record 写入快照并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、resetForTest 清空快照与观测标记、并发写入与读取总是一致配对 7 个用例）
 [POS]: data 层的进程内播放快照单测。锁定挂件/磁贴冷启动只读快照而不触发 ExoPlayer 构造所需的状态语义与并发原子性。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -101,5 +101,18 @@ class PlaybackStateSnapshotStoreTest {
         } finally {
             executor.shutdownNow()
         }
+    }
+
+    @Test
+    fun resetForTest_clears_snapshot_and_observed_marker() {
+        PlaybackStateSnapshotStore.record(
+            PlaybackStateSnapshot(isPlaying = true, hasLoadedMedia = true),
+        )
+        PlaybackStateSnapshotStore.noteEngineObserved()
+
+        PlaybackStateSnapshotStore.resetForTest()
+
+        assertNull(PlaybackStateSnapshotStore.snapshot())
+        assertFalse(PlaybackStateSnapshotStore.isEngineObserved())
     }
 }

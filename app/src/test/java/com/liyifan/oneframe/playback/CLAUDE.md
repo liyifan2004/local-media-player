@@ -12,5 +12,8 @@ members:
   PlaybackNotificationGateTest.kt: 播放通知结构门禁（buildQueueAwarePlayerCommands 保留播放暂停/进度跳转/快进快退命令并按队列可切性增删上一首/下一首，PlaybackService 创建本地化低重要性静音播放通知渠道并配置 DefaultMediaNotificationProvider 渠道 id/名称与小图标，sessionActivity、媒体上一首/下一首按键转发与队列命令动态刷新、暂停态通知媒体动作不依赖 isPlaybackOngoing 的源码门禁、PlaybackEngine 标题/艺术家/封面元数据及中英渠道文案断言）
   PlaybackEqualizerPolicyTest.kt: 均衡器纯规则与线程纪律测试（毫贝转 dB 向外取整区间、5 段预设/自定义映射到设备段数并夹取毫贝、状态签名去重、PlaybackEngine 均衡器创建与 setBandLevel 必须在专用单线程执行器 off-main 串行执行的源码门禁，4 个用例）
   PlaybackLocalDataSourceTest.kt: 本地播放数据源与外挂字幕替换回归门禁（PlaybackEngine 媒体源工厂必须用 DefaultDataSource.Factory 包装 HTTP 数据源以支持本地 URI，保留网络超时配置；外挂字幕经 replaceMediaItem 与源修订键更新且不在替换路径 setMediaItem+prepare，2 个用例）
+  QueueAwarePlaybackPlayerTest.kt: MediaSession 播放器适配器纯 JVM 单测（availableCommands/isCommandAvailable 按处理器可切性增删并保留基础命令、hasNext/hasNextMediaItem/hasNextWindow/hasPreviousMediaItem 转发、next/seekToNext*/seekToPrevious* 全部转发队列桥且不调用委托人 seek/next、无处理器安全空操作、buildQueueAwarePlayerCommands 增删边界，5 个用例）
+  PlaybackServiceRuleBoundaryTest.kt: 播放服务纯规则边界测试（命令授权空动作/空字符串/空令牌、可信控制器空包名与受信任优先、Media3 空字符串动作自启拒绝、未授权停服与补前台互补矩阵、画中画切换全状态矩阵，3 个用例）
+  PlaybackEngineAssemblyGateTest.kt: 播放内核装配与恢复源码门禁（GainAudioProcessor 接入/重试策略/LoadControl 缓冲常量/音频属性/唤醒模式切换、ensurePreparedForPlayback 与 playFromCurrentState 状态恢复及失败日志、prepareAndPlay 媒体 ID/元数据/外挂字幕配置/起播位置/倍速/playWhenReady 顺序，3 个用例）
   PlaybackRound21Test.kt: 第二十一轮验收门禁（画中画切换按 playWhenReady/结束态判定纯规则、QueueAwarePlaybackPlayer hasPreviousMediaItem/seekToPrevious 转发测试、PlaybackMediaButtonReceiver 非导出清单与按键过滤/私有令牌冷启动门禁、PlaybackService 画中画切换与 ACTION_MEDIA_KEY 受控入口源码门禁、MainActivity PiP 监听 playWhenReady/playbackState 与动作构造门禁，5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

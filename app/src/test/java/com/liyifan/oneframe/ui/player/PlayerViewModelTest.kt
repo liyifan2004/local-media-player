@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerExternalMediaProvenance/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、后台睡眠定时停止标志写入与重播/重试/切集清除、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除、同一媒体在途移除去重与重复调用等待同一结果、ViewModel mediaRemovalState 进行中/成功/失败状态与旋转恢复、失败后恢复重试与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话与队列命令处理器直至会话结束或前台恢复、显式用户退出释放共享会话）
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、后台睡眠定时停止标志写入与重播/重试/切集清除、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除、同一媒体在途移除去重与重复调用等待同一结果、ViewModel mediaRemovalState 进行中/成功/失败状态与旋转恢复、失败后恢复重试与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话与队列命令处理器直至会话结束或前台恢复、配置重建保留共享会话与队列处理器、显式用户退出释放共享会话）
 [POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO（含阻塞 delete 的在途移除去重替身）与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -844,6 +844,48 @@ class PlayerViewModelTest {
             viewModel.removeCurrentMediaFromLibrary { result.complete(it) }
             assertFalse(withTimeout(5_000L) { result.await() })
             assertTrue(fixture.mediaDao.currentItems().any { it.id == 1L })
+        }
+    }
+
+    @Test
+    fun configuration_change_keeps_shared_session_and_queue_handler() = withPlayer(mediaId = 1L) { fixture ->
+        PlaybackQueueCommands.clearForTest()
+        PlaybackSessionHolder.resetForTest()
+        try {
+            val store = ViewModelStore()
+            val factory = object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
+            }
+            val viewModel = ViewModelProvider(store, factory)[PlayerViewModel::class.java]
+            viewModel.awaitLoaded()
+            val coordinator = viewModel.sleepTimer
+            viewModel.recordHostActivityDestroyState(
+                isChangingConfigurations = true,
+                isFinishing = true,
+            )
+            store.clear()
+
+            val probeOwner = Any()
+            val probed = PlaybackSessionHolder.acquireSleepTimer(
+                owner = probeOwner,
+                storage = NoOpSleepTimerStorage,
+                restoreDispatcher = Dispatchers.Unconfined,
+            )
+            assertSame(
+                "配置重建（即使 isFinishing=true）必须保留共享睡眠定时会话",
+                coordinator,
+                probed,
+            )
+            assertTrue(
+                "配置重建保留队列命令处理器",
+                PlaybackQueueCommands.canGoNext(),
+            )
+            PlaybackSessionHolder.releaseSleepTimer(probeOwner)
+        } finally {
+            PlaybackQueueCommands.clearForTest()
+            PlaybackSessionHolder.resetForTest()
         }
     }
 }

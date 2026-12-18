@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 data.MediaItemEntity、domain（AppSettings、MediaType、RepeatMode）与主源码 ui.player（PlayerUiState、PlayerAutoAdvanceController）
-[OUTPUT]: 导出 PlayerAutoAdvanceControllerTest（后台自动连播实时状态连续推进、关闭自动连播显示结束态、单曲循环重播准备、定时播完停止不自动前进）
+[OUTPUT]: 导出 PlayerAutoAdvanceControllerTest（后台自动连播实时状态连续推进、关闭自动连播显示结束态、单曲循环重播准备、定时播完停止不自动前进、列表循环末项回到首项、关闭自动连播仍尊重单曲循环、空队列显示结束态、链式推进中实时读取设置变化，9 个用例）
 [POS]: ui/player 的后台自动连播决策器单元测试，模拟界面不重组时连续多集自动切换与引擎立即准备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -146,5 +146,61 @@ class PlayerAutoAdvanceControllerTest {
         assertEquals(listOf(1), harness.playedIndices)
         assertEquals(1, harness.preparedItems.size)
         assertEquals(1, harness.endedCount)
+    }
+
+    @Test
+    fun repeat_all_wraps_from_last_item_to_first() {
+        val harness = Harness(listOf(item(1), item(2), item(3)))
+        harness.state = harness.state.copy(item = harness.items[2], currentIndex = 2)
+        harness.setRepeatMode(RepeatMode.ALL)
+
+        harness.controller.onPlaybackEnded(endedBySleepTimer = false)
+
+        assertEquals(listOf(0), harness.playedIndices)
+        assertEquals(listOf(Triple(1L, 2_000L, 1)), harness.preparedItems)
+        assertEquals(1, harness.persistedCount)
+        assertEquals(0, harness.endedCount)
+    }
+
+    @Test
+    fun auto_play_next_off_still_replays_when_repeat_one() {
+        val harness = Harness(listOf(item(1), item(2)), AppSettings(autoPlayNext = false))
+        harness.setRepeatMode(RepeatMode.ONE)
+
+        harness.controller.onPlaybackEnded(endedBySleepTimer = false)
+
+        assertEquals(listOf(true), harness.replayCalls)
+        assertEquals(listOf(Triple(1L, 0L, 1)), harness.preparedItems)
+        assertTrue(harness.playedIndices.isEmpty())
+        assertEquals(0, harness.endedCount)
+        assertEquals(1, harness.persistedCount)
+    }
+
+    @Test
+    fun empty_or_invalid_queue_shows_ended_without_preparing() {
+        val harness = Harness(listOf(item(1)))
+        harness.state = harness.state.copy(item = null, siblings = emptyList(), currentIndex = 0)
+
+        harness.controller.onPlaybackEnded(endedBySleepTimer = false)
+
+        assertTrue(harness.playedIndices.isEmpty())
+        assertTrue(harness.preparedItems.isEmpty())
+        assertTrue(harness.replayCalls.isEmpty())
+        assertEquals(1, harness.endedCount)
+        assertEquals(1, harness.persistedCount)
+    }
+
+    @Test
+    fun chained_ended_events_read_live_settings_between_advances() {
+        val harness = Harness(listOf(item(1), item(2), item(3)))
+        harness.controller.onPlaybackEnded(endedBySleepTimer = false)
+        harness.settings = AppSettings(autoPlayNext = false)
+
+        harness.controller.onPlaybackEnded(endedBySleepTimer = false)
+
+        assertEquals(listOf(1), harness.playedIndices)
+        assertEquals(listOf(Triple(2L, 2_001L, 1)), harness.preparedItems)
+        assertEquals(1, harness.endedCount)
+        assertEquals(2, harness.persistedCount)
     }
 }
