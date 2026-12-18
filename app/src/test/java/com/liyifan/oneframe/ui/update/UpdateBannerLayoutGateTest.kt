@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 update.UpdateUiState、update.shouldAnnounceUpdateStatusInCard、ui.update 的 updateBannerTopOffset/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight 与 ui.navigation.Routes，以及 ui/update/UpdatePrompt.kt、ui/components/AppWindowInsets.kt、AppTopBar.kt、AppTopBarMetrics.kt 源码
-[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由计算横幅偏移且 TV 纵向过扫描只由 appTopSafeInsets 叠加一次的纯规则；resolveGlobalBannerVisible 在播放页隐藏全局横幅的纯规则；横幅读取 CurrentAppRoute.route 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁；错误提示中性样式与离开界面自动清理瞬时错误源码门禁，6 个用例）
-[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，锁定横幅按当前路由准确避开搜索输入框、目录副标题顶栏与第二操作行、带副标题页面且不重复叠加 TV 过扫描，播放页不叠加全局横幅遮挡画面与拦截点击，并锁定横幅/设置卡错误提示使用中性 textSecondary 样式且离开界面自动清除瞬时错误。
+[INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 update.UpdateUiState、update.shouldAnnounceUpdateStatusInCard、ui.update 的 updateBannerTopOffset/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight 与 ui.navigation.Routes，以及 ui/update/UpdatePrompt.kt、ui/navigation/AppTopBarObstruction.kt、ui/components/AppWindowInsets.kt、AppTopBar.kt、AppTopBarMetrics.kt 源码
+[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由计算横幅偏移、目录路由叠加动态遮挡高度且 TV 纵向过扫描只由 appTopSafeInsets 叠加一次的纯规则；按字体倍率动态计算搜索输入框高度（1.0× 72dp、2.0× 104dp 与非法倍率兜底）的纯规则与状态接线；resolveGlobalBannerVisible 在播放页隐藏全局横幅的纯规则；横幅读取 CurrentAppRoute.route、AppTopBarObstruction.extraHeightDp 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁；错误提示中性样式与离开界面自动清理瞬时错误源码门禁，7 个用例）
+[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，锁定横幅按当前路由与字体倍率准确避开搜索输入框、目录副标题顶栏、第二操作行与目录动态顶栏遮挡、带副标题页面且不重复叠加 TV 过扫描，播放页不叠加全局横幅遮挡画面与拦截点击，并锁定横幅/设置卡错误提示使用中性 textSecondary 样式且离开界面自动清除瞬时错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -96,8 +96,141 @@ class UpdateBannerLayoutGateTest {
 
     @Test
     fun banner_extra_heights_derive_from_existing_tokens() {
-        assertEquals(8.dp + 56.dp + 8.dp, updateBannerSearchInputHeight(56.dp))
         assertEquals(48.dp + 4.dp, updateBannerFolderActionRowHeight(48.dp, 4.dp))
+    }
+
+    @Test
+    fun banner_search_input_height_scales_with_font_scale() {
+        val fieldMinHeight = 56.dp
+        val labelLineHeight = 16.dp
+        val inputLineHeight = 20.dp
+        val fieldPadding = 8.dp
+        val containerPadding = 8.dp
+
+        assertEquals(
+            "1.0× 字号搜索框保持上下容器内边距加 56dp 最小高度",
+            72.dp,
+            updateBannerSearchInputHeight(
+                fieldMinHeight = fieldMinHeight,
+                fontScale = 1f,
+                labelLineHeight = labelLineHeight,
+                inputLineHeight = inputLineHeight,
+                fieldVerticalPadding = fieldPadding,
+                containerVerticalPadding = containerPadding,
+            ),
+        )
+        assertEquals(
+            "2.0× 字号标签与输入双行撑高到 104dp，横幅不得覆盖输入框底部",
+            104.dp,
+            updateBannerSearchInputHeight(
+                fieldMinHeight = fieldMinHeight,
+                fontScale = 2f,
+                labelLineHeight = labelLineHeight,
+                inputLineHeight = inputLineHeight,
+                fieldVerticalPadding = fieldPadding,
+                containerVerticalPadding = containerPadding,
+            ),
+        )
+        assertEquals(
+            "1.5× 字号按行高线性增长",
+            86.dp,
+            updateBannerSearchInputHeight(
+                fieldMinHeight = fieldMinHeight,
+                fontScale = 1.5f,
+                labelLineHeight = labelLineHeight,
+                inputLineHeight = inputLineHeight,
+                fieldVerticalPadding = fieldPadding,
+                containerVerticalPadding = containerPadding,
+            ),
+        )
+        assertEquals(
+            "小于 1.0× 的倍率不低于 1.0× 基准高度",
+            72.dp,
+            updateBannerSearchInputHeight(
+                fieldMinHeight = fieldMinHeight,
+                fontScale = 0.8f,
+                labelLineHeight = labelLineHeight,
+                inputLineHeight = inputLineHeight,
+                fieldVerticalPadding = fieldPadding,
+                containerVerticalPadding = containerPadding,
+            ),
+        )
+        assertEquals(
+            "非法字体倍率回退 1.0× 基准高度",
+            72.dp,
+            updateBannerSearchInputHeight(
+                fieldMinHeight = fieldMinHeight,
+                fontScale = Float.NaN,
+                labelLineHeight = labelLineHeight,
+                inputLineHeight = inputLineHeight,
+                fieldVerticalPadding = fieldPadding,
+                containerVerticalPadding = containerPadding,
+            ),
+        )
+    }
+
+    @Test
+    fun banner_offset_avoids_folder_dynamic_obstruction() {
+        val normalTopBar = 64.dp
+        val subtitledTopBar = 81.dp
+        val searchInput = 72.dp
+        val folderActionRow = 52.dp
+        val folderBase = subtitledTopBar + folderActionRow
+
+        assertEquals(
+            "目录页搜索展开/多选操作栏写入的额外高度必须叠加到横幅偏移",
+            folderBase + 48.dp,
+            updateBannerTopOffset(
+                route = Routes.FOLDER,
+                normalTopBarHeight = normalTopBar,
+                subtitledTopBarHeight = subtitledTopBar,
+                searchInputHeight = searchInput,
+                folderActionRowHeight = folderActionRow,
+                folderObstructionHeight = 48.dp,
+            ),
+        )
+        assertEquals(
+            "带路径参数的目录路由同样叠加动态遮挡高度",
+            folderBase + 96.dp,
+            updateBannerTopOffset(
+                route = "folder/7?path=Movies",
+                normalTopBarHeight = normalTopBar,
+                subtitledTopBarHeight = subtitledTopBar,
+                searchInputHeight = searchInput,
+                folderActionRowHeight = folderActionRow,
+                folderObstructionHeight = 96.dp,
+            ),
+        )
+        assertEquals(
+            "负值动态遮挡高度按 0 处理，不得向上回拉横幅",
+            folderBase,
+            updateBannerTopOffset(
+                route = Routes.FOLDER,
+                normalTopBarHeight = normalTopBar,
+                subtitledTopBarHeight = subtitledTopBar,
+                searchInputHeight = searchInput,
+                folderActionRowHeight = folderActionRow,
+                folderObstructionHeight = (-12).dp,
+            ),
+        )
+        assertEquals(
+            "非目录路由忽略目录动态遮挡高度",
+            normalTopBar,
+            updateBannerTopOffset(
+                route = Routes.HOME,
+                normalTopBarHeight = normalTopBar,
+                subtitledTopBarHeight = subtitledTopBar,
+                searchInputHeight = searchInput,
+                folderActionRowHeight = folderActionRow,
+                folderObstructionHeight = 48.dp,
+            ),
+        )
+        val obstruction = codeOf("ui/navigation/AppTopBarObstruction.kt")
+        assertTrue(
+            "AppTopBarObstruction 必须暴露可观察的 extraHeightDp 快照状态",
+            obstruction.contains("object AppTopBarObstruction") &&
+                obstruction.contains("var extraHeightDp: Float by mutableStateOf(0f)"),
+        )
     }
 
     @Test
@@ -146,6 +279,22 @@ class UpdateBannerLayoutGateTest {
                 update.contains("TextFieldDefaults.MinHeight") &&
                 update.contains("AppComponentTokens.IconButtonSize") &&
                 update.contains("updateBannerTopOffset("),
+        )
+        assertTrue(
+            "横幅必须读取 AppTopBarObstruction 状态并传给偏移规则实现动态避让",
+            update.contains("AppTopBarObstruction.extraHeightDp") &&
+                update.contains(".extraHeightDp.dp") &&
+                update.contains("folderObstructionHeight = folderObstructionHeight"),
+        )
+        assertTrue(
+            "搜索输入框避让高度必须按当前字体倍率与 typography 行高动态计算",
+            update.contains("LocalDensity.current") &&
+                update.contains("density.fontScale") &&
+                update.contains("MaterialTheme.typography.labelMedium.lineHeight.toDp()") &&
+                update.contains("MaterialTheme.typography.bodyMedium.lineHeight.toDp()") &&
+                !Regex(
+                    """updateBannerSearchInputHeight\(\s*TextFieldDefaults\.MinHeight\s*\)""",
+                ).containsMatchIn(update),
         )
         assertTrue(
             "TV 纵向过扫描只由 appTopSafeInsets 叠加一次，横幅偏移不再重复叠加",

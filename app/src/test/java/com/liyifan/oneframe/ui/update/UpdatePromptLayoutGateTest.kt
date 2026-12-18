@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/update/UpdatePrompt.kt 源码与 ui/theme/Spacing.kt
-[OUTPUT]: 导出 UpdatePromptLayoutGateTest（更新弹窗忽略/稍后按钮 FlowRow 换行门禁、等待 Wi-Fi 两个全宽按钮间距 ≥8dp 门禁、横幅操作 FlowRow 纵向间距 8dp 门禁，2 个用例）
-[POS]: test/ui/update 的更新弹窗与横幅大字号布局门禁。锁定 200% 字体或窄屏下按钮可读可点，全宽按钮之间保持 8dp 控件间距。
+[OUTPUT]: 导出 UpdatePromptLayoutGateTest（更新弹窗忽略/稍后按钮 FlowRow 换行门禁、等待 Wi-Fi 两个全宽按钮间距 ≥8dp 门禁、横幅操作 FlowRow 纵向间距 8dp 门禁、横幅动态顶栏遮挡与字体倍率搜索框避让状态接线门禁，3 个用例）
+[POS]: test/ui/update 的更新弹窗与横幅大字号布局门禁。锁定 200% 字体或窄屏下按钮可读可点，全宽按钮之间保持 8dp 控件间距，横幅按 AppTopBarObstruction 动态状态与字体倍率避让顶栏附加内容与搜索框。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -84,6 +84,32 @@ class UpdatePromptLayoutGateTest {
         assertFalse(
             "横幅操作 FlowRow 不得使用 4dp 纵向间距",
             bannerFlowRow.contains("verticalArrangement = Arrangement.spacedBy(Spacing.s4)"),
+        )
+    }
+
+    @Test
+    fun banner_offset_reads_dynamic_obstruction_state_and_font_scaled_search_height() {
+        val code = code()
+        val host = block(code, "fun UpdateStatusBannerHost(", "internal fun resolveGlobalBannerVisible(")
+        assertTrue(
+            "横幅偏移必须读取 AppTopBarObstruction.extraHeightDp 快照状态并转发给 updateBannerTopOffset",
+            host.contains("AppTopBarObstruction.extraHeightDp.dp") &&
+                host.contains("val folderObstructionHeight = AppTopBarObstruction.extraHeightDp.dp") &&
+                host.contains("folderObstructionHeight = folderObstructionHeight") &&
+                host.contains("updateBannerTopOffset("),
+        )
+        assertTrue(
+            "搜索框避让高度必须按当前字体倍率与 Material typography 行高动态计算",
+            host.contains("LocalDensity.current") &&
+                host.contains("density.fontScale") &&
+                host.contains("MaterialTheme.typography.labelMedium.lineHeight.toDp()") &&
+                host.contains("MaterialTheme.typography.bodyMedium.lineHeight.toDp()") &&
+                host.contains("Spacing.s8"),
+        )
+        assertFalse(
+            "搜索框高度不得再以固定单参数常量计算",
+            Regex("""updateBannerSearchInputHeight\(\s*TextFieldDefaults\.MinHeight\s*\)""")
+                .containsMatchIn(host),
         )
     }
 }
