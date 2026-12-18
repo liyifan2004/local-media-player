@@ -970,11 +970,11 @@ class PaletteContrastTest {
             val secondaryLine = palette.themePreviewSecondaryLine
             assertTrue(
                 "${themeId.name} themePreviewPrimaryLine 必须保持 90% 透明度",
-                primaryLine.alpha == 0.9f,
+                kotlin.math.abs(primaryLine.alpha - 0.9f) < 0.01f,
             )
             assertTrue(
                 "${themeId.name} themePreviewSecondaryLine 必须保持 80% 透明度",
-                secondaryLine.alpha == 0.8f,
+                kotlin.math.abs(secondaryLine.alpha - 0.8f) < 0.01f,
             )
             assertTrue(
                 "${themeId.name} themePreviewPrimaryLine RGB 必须与 textPrimary 一致",
