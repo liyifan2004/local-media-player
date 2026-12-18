@@ -26,7 +26,7 @@ class SettingsBackupReadFailureTest {
         )
         assertEquals(
             BackupReadFailureKind.TOO_LARGE,
-            classifyBackupReadFailure(BackupFileTooLargeException("512KB")),
+            classifyBackupReadFailure(BackupFileTooLargeException("2MB")),
         )
         assertEquals(
             BackupReadFailureKind.READ_FAILED,

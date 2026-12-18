@@ -77,7 +77,7 @@ members:
   WidgetPlaybackPolicyTest.kt: 桌面小组件播放按钮纯规则测试（无媒体无历史/播放中/暂停/无媒体有历史/当前媒体优先/按钮可见性与图标互斥，7 个用例）
   PlaybackRestartPolicyTest.kt: 挂件/磁贴播放前准备纯规则测试（空闲态 PREPARE、结束态 SEEK_TO_START、就绪/缓冲态 NONE、空闲优先于结束态，4 个用例）
   WidgetPolicyTest.kt: 桌面小组件展示规则测试：短标题与空白折叠、超长中文按 18 码点含省略号截断、空白/非法上限/emoji 代理对安全、进度百分比夹取与四舍五入、片尾 3 秒未看完边界、时钟 mm:ss 与 h:mm:ss 及负值、进度副文案与未知时长、空态文案、更新时间空值与刚刚/分钟/小时/天边界（12 个用例）
-  LibraryBackupTest.kt: 媒体库备份 JSON 编解码与合并规则测试：v1/v2/v3 编解码 round-trip、v3 隐藏标记 round-trip 与 v2 默认 false、isHidden 类型错误、v1 旧备份兼容 tags 为空、tags 缺失/null/空数组、非法标签过滤去重排序与 32 上限、tags 类型错误、字符串转义与 Unicode、未知字段忽略、版本校验与坏 JSON、字段类型/整数范围错误、URI 与条目结构错误、超 512KB 拒绝、字段默认与归零、合并匹配与跳过统计、重复 URI 标签合并与保留最近播放时间、未匹配不产生孤立标签、sanitizeTags/shouldExport（27 个用例）
+  LibraryBackupTest.kt: 媒体库备份 JSON 编解码与合并规则测试：v1/v2/v3 编解码 round-trip、v3 隐藏标记 round-trip 与 v2 默认 false、isHidden 类型错误、v1 旧备份兼容 tags 为空、tags 缺失/null/空数组、非法标签过滤去重排序与 32 上限、tags 类型错误、字符串转义与 Unicode、未知字段忽略、版本校验与坏 JSON、字段类型/整数范围错误、URI 与条目结构错误、超 2MB 拒绝与 MAX_BYTES/MAX_SIZE_LABEL 常量断言、字段默认与归零、合并匹配与跳过统计、重复 URI 标签合并与保留最近播放时间、未匹配不产生孤立标签、sanitizeTags/shouldExport（27 个用例）
   SearchSortPolicyTest.kt: 搜索结果排序纯规则测试：五种字段升降序、空列表、稳定兜底、先筛选后排序、类型/收藏/标签组合筛选后排序（13 个用例）
   MediaCapturePolicyTest.kt: 视频截图纯规则测试：非法字符去除与控制字符转空格、首尾空白与点修剪、空/非法标题回退、固定 UTC/Asia/Shanghai 时间戳文件名、PNG/JPEG 扩展名与 MIME、60 码点截断且不拆分代理对、尺寸上限内不变与超 8192 等比缩放到 4096 且至少 1 像素、非法尺寸与非法上限返回 null、路径与 MIME 常量（12 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.settings 的 PendingBackupImport、encodePendingBackupImport、decodePendingBackupImport、isLibraryBackupWithinLimit 与 domain（LibraryBackup）
 [OUTPUT]: 导出 SettingsPendingImportCodecTest（空值、设置导入 URI 往返、媒体库导入摘要往返且不携带完整 JSON、特殊字符转义、损坏文本回退 null 与媒体库导出大小上限判定）
-[POS]: ui/settings 的单元测试。锁定待确认备份导入的 rememberSaveable 轻量编码格式（仅来源 URI 与摘要计数）及媒体库导出 512KB 上限门禁。
+[POS]: ui/settings 的单元测试。锁定待确认备份导入的 rememberSaveable 轻量编码格式（仅来源 URI 与摘要计数）及媒体库导出 2MB 上限门禁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -68,6 +68,9 @@ class SettingsPendingImportCodecTest {
 
     @Test
     fun library_backup_export_limit_matches_import_max_bytes() {
+        assertEquals(2 * 1024 * 1024, LibraryBackup.MAX_BYTES)
+        assertEquals("2MB", LibraryBackup.MAX_SIZE_LABEL)
+        assertEquals(LibraryBackup.MAX_SIZE_LABEL, LIBRARY_BACKUP_LIMIT_LABEL)
         val small = LibraryBackup.encode(
             listOf(
                 com.liyifan.oneframe.domain.LibraryBackupEntry(

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryMediaItemRow.kt、HistoryRowMenu.kt 与 strings_history 中英资源
-[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、中英资源键完整性源码门禁，2 个用例）
-[POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见；历史行提取至 HistoryMediaItemRow.kt 后仍保留行内星标与重置确认焦点归还。
+[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、错误态使用 appColors.errorContainerColor 语义 token 源码门禁，3 个用例）
+[POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见；历史行提取至 HistoryMediaItemRow.kt 后仍保留行内星标与重置确认焦点归还；错误容器统一取 appColors.errorContainerColor。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -76,6 +76,23 @@ class HistoryUxRegressionTest {
             "HistoryRowMenu 支持外部传入触发按钮 FocusRequester",
             menu.contains("triggerFocusRequester: FocusRequester? = null") &&
                 menu.contains("resolvedTriggerFocusRequester"),
+        )
+    }
+
+    @Test
+    fun history_error_state_uses_semantic_error_container_token() {
+        val screen = source("ui/history/HistoryScreen.kt")
+        assertTrue(
+            "历史错误态图标容器必须使用 appColors.errorContainerColor",
+            screen.contains("iconContainer = appColors.errorContainerColor"),
+        )
+        assertFalse(
+            "历史错误态不得再绕过语义 token 使用 MaterialTheme.colorScheme.errorContainer",
+            screen.contains("MaterialTheme.colorScheme.errorContainer"),
+        )
+        assertTrue(
+            "历史页保留 appColors 导入",
+            screen.contains("import com.liyifan.oneframe.ui.theme.appColors"),
         )
     }
 

@@ -1,0 +1,91 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsComponents.kt、SettingsThemeSection.kt 及本包负责的全部 ui/update、ui/about、update 源码
+[OUTPUT]: 导出 SettingsRound15GateTest（主题/图标卡选中描边动画 State 下沉绘制阶段读取源码门禁、本包全部 tween 动画显式引用 MotionEasing 源码门禁，2 个用例）
+[POS]: test/ui/settings 的第十五轮重组与动效回归门禁。锁定可选卡片切换选中时不在组合阶段读取动画 State，且本包 tween 统一带缓动。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.settings
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsRound15GateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun codeOf(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+
+    @Test
+    fun selectable_card_border_animation_state_is_read_in_draw_phase_only() {
+        val code = codeOf("ui/settings/SettingsComponents.kt")
+        assertTrue(
+            "selectableCardBorder 必须是返回 Modifier 的共享扩展并在绘制阶段读取动画 State",
+            code.contains("internal fun Modifier.selectableCardBorder(") &&
+                code.contains("val borderColor = animateColorAsState(") &&
+                code.contains("val borderWidth = animateDpAsState(") &&
+                code.contains("drawWithContent {") &&
+                code.contains("color = borderColor.value") &&
+                code.contains("strokeWidthPx = borderWidth.value.toPx()"),
+        )
+        assertFalse(
+            "不得在组合阶段用 by 委托读取选中描边动画 State 导致每帧重组卡片",
+            code.contains("by animateColorAsState(") || code.contains("by animateDpAsState("),
+        )
+        val start = code.indexOf("internal fun Modifier.selectableCardBorder(")
+        val end = code.indexOf("private fun DrawScope.drawSelectableCardBorder", start)
+        assertTrue("找不到 selectableCardBorder 实现块", start >= 0 && end > start)
+        val block = code.substring(start, end)
+        val drawLambdaStart = block.indexOf("drawWithContent {")
+        assertTrue("绘制阶段 drawWithContent 必须在动画 State 读取之前声明", drawLambdaStart >= 0)
+        val beforeDraw = block.substring(0, drawLambdaStart)
+        assertFalse(
+            "动画 State 的 value 不得在 drawWithContent 之外的组合代码读取",
+            beforeDraw.contains("borderColor.value") || beforeDraw.contains("borderWidth.value"),
+        )
+        val themeCode = codeOf("ui/settings/SettingsThemeSection.kt")
+        assertTrue(
+            "主题卡必须经 selectableCardBorder 绘制选中描边",
+            themeCode.contains("selectableCardBorder(selected = selected, shape = shape)"),
+        )
+        assertFalse(
+            "主题卡不得把动画 BorderStroke 作为 Surface border 组合期读取",
+            themeCode.contains("border = selectableCardBorder("),
+        )
+    }
+
+    @Test
+    fun owned_package_tween_animations_specify_motion_easing() {
+        val ownedPrefixes = listOf(
+            "ui/history/",
+            "ui/favorites/",
+            "ui/settings/",
+            "ui/update/",
+            "ui/about/",
+            "update/",
+        )
+        val tweenCall = Regex("""\btween\s*\([^)]*\)""", RegexOption.DOT_MATCHES_ALL)
+        val violations = KotlinSourceScanner.kotlinSources(mainJavaDir).flatMap { file ->
+            val path = KotlinSourceScanner.relativePath(file, mainJavaDir)
+            if (ownedPrefixes.none { path.startsWith(it) }) return@flatMap emptyList()
+            val code = KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+            tweenCall.findAll(code).mapNotNull { match ->
+                if (match.value.contains("easing = MotionEasing.")) {
+                    null
+                } else {
+                    "$path: ${match.value.replace('\n', ' ').take(120)}"
+                }
+            }.toList()
+        }
+        assertTrue(
+            "本包 tween 动画必须显式指定 MotionEasing：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+}

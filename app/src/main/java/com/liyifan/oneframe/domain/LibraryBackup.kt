@@ -1,6 +1,6 @@
 /*
 [INPUT]: Kotlin 标准库（不依赖 Android org.json）；复用同包 TagPolicy 的名称校验/规范化、NaturalOrder 自然排序与共享 BackupJson 解析/转义工具
-[OUTPUT]: 导出 LibraryBackupEntry（含 tags、isHidden）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=3、MAX_BYTES=512KB、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting；DecodeResult.Failure 携带 BackupDecodeError 结构化错误类型与可选 fieldName/position）
+[OUTPUT]: 导出 LibraryBackupEntry（含 tags、isHidden）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=3、MAX_BYTES=2MB、MAX_SIZE_LABEL="2MB"、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting；DecodeResult.Failure 携带 BackupDecodeError 结构化错误类型与可选 fieldName/position）
 [POS]: domain 层的媒体库备份纯规则。v3 JSON 记录 uri、positionMs、lastPlayedAt、isFavorite、tags 与 isHidden（始终输出 tags 数组与 isHidden），不包含文件名与路径；decode 兼容 v1/v2（tags 为空或按规则解析，isHidden 缺失默认 false）与 v3（isHidden 必须为布尔），内置解析器忽略未知字段、校验版本与字段类型/整数范围、夹取负进度；mergeIntoExisting 按 URI 匹配现有条目、重复 URI 合并标签并保留最近播放时间、跳过未知/空 URI；shouldExport 判定进度、收藏、标签或隐藏任一存在的导出范围。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,7 +25,8 @@ data class MergeStats(
 
 object LibraryBackup {
     const val VERSION: Int = 3
-    const val MAX_BYTES: Int = 512 * 1024
+    const val MAX_BYTES: Int = 2 * 1024 * 1024
+    const val MAX_SIZE_LABEL: String = "2MB"
     const val MAX_TAGS_PER_MEDIA: Int = 32
 
     sealed interface DecodeResult {
@@ -72,7 +73,7 @@ object LibraryBackup {
             return DecodeResult.Failure("备份文件为空", BackupDecodeError.EMPTY)
         }
         if (raw.length > MAX_BYTES || raw.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
-            return DecodeResult.Failure("备份文件超过 512KB 上限", BackupDecodeError.FILE_TOO_LARGE)
+            return DecodeResult.Failure("备份文件超过 $MAX_SIZE_LABEL 上限", BackupDecodeError.FILE_TOO_LARGE)
         }
         val root = try {
             BackupJson.parse(raw)

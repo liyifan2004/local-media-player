@@ -259,7 +259,7 @@
     <string name="settings_backup_error_entry_missing_uri_format">Backup entry is missing uri: item %1$d</string>
     <string name="settings_backup_error_entry_empty_uri_format">Backup entry has an empty uri: item %1$d</string>
     <string name="settings_backup_error_entry_structure">Invalid backup entry format</string>
-    <string name="settings_library_backup_export_too_large">The library backup exceeds the 512 KB import limit, and no backup file was created. Remove some favorites, delete unused tags in Tag management, reset unneeded progress in Playback history, or restore hidden items you do not need to back up, then try again.</string>
+    <string name="settings_library_backup_export_too_large">The library backup exceeds the 2 MB import limit, and no backup file was created. Try again; if it still exceeds the limit, trim a small amount of backup content and export again.</string>
     <plurals name="settings_library_backup_export_success_format">
         <item quantity="one">Exported %1$d media record (progress, favorites, hidden state, and tags)</item>
         <item quantity="other">Exported %1$d media records (progress, favorites, hidden state, and tags)</item>

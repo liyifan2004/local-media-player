@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsBackupSection.kt、SettingsBackupViewModel.kt 与 strings_settings 中英资源
-[OUTPUT]: 导出 SettingsBackupExportPreflightTest（媒体库备份导出先校验载荷再打开文件选择器、结果回调再次校验并删除超限空文件、超限文案给出可行减项步骤，2 个用例）
-[POS]: test/ui/settings 的媒体库备份导出回归门禁。锁定额度超限时不留 0 字节文件且提示可行操作。
+[OUTPUT]: 导出 SettingsBackupExportPreflightTest（媒体库备份导出先校验载荷再打开文件选择器、结果回调再次校验并删除超限空文件、超限文案给出重试或少量精简提示且不引导删除数据，2 个用例）
+[POS]: test/ui/settings 的媒体库备份导出回归门禁。锁定额度超限时不留 0 字节文件且提示重试或少量精简后导出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -55,17 +55,24 @@ class SettingsBackupExportPreflightTest {
     }
 
     @Test
-    fun too_large_copy_explains_no_file_created_and_actionable_reduction_steps() {
+    fun too_large_copy_explains_no_file_created_and_retry_or_trim_steps() {
+        val section = backupSources()
+        assertTrue(
+            "媒体库上限标签必须与 LibraryBackup.MAX_SIZE_LABEL 同源",
+            section.contains("LIBRARY_BACKUP_LIMIT_LABEL = LibraryBackup.MAX_SIZE_LABEL"),
+        )
         val zh = resource("values/strings_settings.xml")
         val en = resource("values-en/strings_settings.xml")
+        assertTrue("中文超限文案需说明 2MB 上限", zh.contains("2MB"))
         assertTrue("中文超限文案需说明未创建文件", zh.contains("未创建备份文件"))
-        assertTrue("中文超限文案需给出取消收藏步骤", zh.contains("取消部分收藏"))
-        assertTrue("中文超限文案需给出移除标签步骤", zh.contains("移除不用的标签"))
-        assertTrue("中文超限文案需给出重置播放历史进度步骤", zh.contains("播放历史中重置"))
+        assertTrue("中文超限文案需建议重试", zh.contains("请重试"))
+        assertTrue("中文超限文案需建议少量精简后导出", zh.contains("精简少量备份内容"))
+        assertTrue("中文超限文案不得再引导删除收藏或标签数据", !zh.contains("取消部分收藏") && !zh.contains("移除不用的标签") && !zh.contains("重置不需要的进度"))
+        assertTrue("英文超限文案需说明 2 MB 上限", en.contains("2 MB"))
         assertTrue("英文超限文案需说明未创建文件", en.contains("no backup file was created"))
-        assertTrue("英文超限文案需给出取消收藏步骤", en.contains("Remove some favorites"))
-        assertTrue("英文超限文案需给出移除标签步骤", en.contains("delete unused tags"))
-        assertTrue("英文超限文案需给出重置历史进度步骤", en.contains("Playback history"))
+        assertTrue("英文超限文案需建议重试", en.contains("Try again"))
+        assertTrue("英文超限文案需建议少量精简后导出", en.contains("trim a small amount of backup content"))
+        assertTrue("英文超限文案不得再引导删除收藏或标签数据", !en.contains("Remove some favorites") && !en.contains("delete unused tags") && !en.contains("Playback history"))
         assertTrue("中英均需补充生成失败文案", zh.contains("\"settings_backup_error_build_export\"") && en.contains("\"settings_backup_error_build_export\""))
     }
 }

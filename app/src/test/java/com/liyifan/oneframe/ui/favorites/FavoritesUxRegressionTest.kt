@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、FavoritesFilterControls.kt
-[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 以重试后重新补焦源码门禁，4 个用例）
-[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导与重试后首焦点补焦不丢失。
+[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 以重试后重新补焦、错误态使用 appColors.errorContainerColor 语义 token 源码门禁，5 个用例）
+[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误容器语义 token。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.favorites
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -107,5 +108,22 @@ class FavoritesUxRegressionTest {
         }
         assertTrue("中文说明隐藏媒体恢复路径", zh.contains("隐藏的媒体"))
         assertTrue("英文说明隐藏媒体恢复路径", en.contains("Hidden media"))
+    }
+
+    @Test
+    fun favorites_error_state_uses_semantic_error_container_token() {
+        val screen = source("ui/favorites/FavoritesScreen.kt")
+        assertTrue(
+            "收藏错误态图标容器必须使用 appColors.errorContainerColor",
+            screen.contains("iconContainer = appColors.errorContainerColor"),
+        )
+        assertFalse(
+            "收藏错误态不得再绕过语义 token 使用 MaterialTheme.colorScheme.errorContainer",
+            screen.contains("MaterialTheme.colorScheme.errorContainer"),
+        )
+        assertTrue(
+            "收藏页保留 appColors 导入",
+            screen.contains("import com.liyifan.oneframe.ui.theme.appColors"),
+        )
     }
 }

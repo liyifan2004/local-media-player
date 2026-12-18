@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、DisposableEffect、LaunchedEffect、remember、collectAsStateWithLifecycle、viewModel/viewModelFactory、SnackbarHostState、LocalContext、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（heightIn）、ui.res.stringResource/pluralStringResource 与 semantics（heading、liveRegion、paneTitle、stateDescription）；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup、LibraryBackup 与 BackupDecodeError；依赖同包 SettingsBackupViewModel、SettingsBackupControls 与 PendingBackupImport；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme（Spacing、appColors）、ui.findActivity、util.AppLog、ByteArrayOutputStream 与 kotlinx.coroutines.CancellationException；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、encodePendingBackupImport/decodePendingBackupImport、SettingsBackupControls（含媒体库备份可用性开关、settingsBusy/libraryBusy 进行中状态、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
-[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。读取阶段超限抛出 BackupFileTooLargeException 并映射为 FILE_TOO_LARGE 专门上限文案（含待确认导入重读），其余读取异常映射为无法读取所选文件；SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器与结果 Snackbar 展示（事件由 SettingsBackupViewModel 队列交付，展示完成后消费，离开页面非配置变更时清空，内联结果文本移除）；媒体库导出先经 ViewModel 在 IO 预生成载荷并检查 UTF-8 编码大小不超过 LibraryBackup.MAX_BYTES，超限时在创建系统文件前直接提示可行减项办法且不留下 0 字节空文件，选择目标文件后写入前再次校验并在超限时尽力删除空文件；待确认导入由 SettingsBackupViewModel 保存来源 URI 与摘要计数，确认时在 IO 重新读取并解码，避免 TransactionTooLarge，设置与媒体库导入统一使用通配 MIME 过滤后再由解码层校验，导出与导入选文件及读写期间以 settingsBusy/libraryBusy 禁用按钮防重复触发；读写失败映射为可读原因而不拼接原始异常 message；解码失败按 BackupDecodeError 映射中英资源（NOT_SETTINGS_BACKUP 提示非法设置备份且不覆盖），未知类型回退通用损坏提示；导入确认弹窗标题带 heading 语义；导入确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库，支持 returnFocusRequester 关闭归还；取消或返回键仅清空待确认数据不写库；导入中禁用确认/取消按钮文字按 enabled 取 textTertiary。
+[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。读取阶段超限抛出 BackupFileTooLargeException 并映射为 FILE_TOO_LARGE 专门上限文案（含待确认导入重读），其余读取异常映射为无法读取所选文件；SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器与结果 Snackbar 展示（事件由 SettingsBackupViewModel 队列交付，展示完成后消费，离开页面非配置变更时清空，内联结果文本移除）；媒体库导出先经 ViewModel 在 IO 预生成载荷并检查 UTF-8 编码大小不超过 LibraryBackup.MAX_BYTES，超限时在创建系统文件前直接提示重试或少量精简后再导出且不留下 0 字节空文件，选择目标文件后写入前再次校验并在超限时尽力删除空文件；待确认导入由 SettingsBackupViewModel 保存来源 URI 与摘要计数，确认时在 IO 重新读取并解码，避免 TransactionTooLarge，设置与媒体库导入统一使用通配 MIME 过滤后再由解码层校验，导出与导入选文件及读写期间以 settingsBusy/libraryBusy 禁用按钮防重复触发；读写失败映射为可读原因而不拼接原始异常 message；解码失败按 BackupDecodeError 映射中英资源（NOT_SETTINGS_BACKUP 提示非法设置备份且不覆盖），未知类型回退通用损坏提示；导入确认弹窗标题带 heading 语义；导入确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库，支持 returnFocusRequester 关闭归还；取消或返回键仅清空待确认数据不写库；导入中禁用确认/取消按钮文字按 enabled 取 textTertiary。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -55,7 +55,7 @@ import kotlinx.coroutines.CancellationException
 internal const val BACKUP_FILE_NAME = "oneframe-settings.json"
 internal const val LIBRARY_BACKUP_FILE_NAME = "oneframe-library-backup.json"
 internal const val SETTINGS_BACKUP_LIMIT_LABEL = "64KB"
-internal const val LIBRARY_BACKUP_LIMIT_LABEL = "512KB"
+internal const val LIBRARY_BACKUP_LIMIT_LABEL = LibraryBackup.MAX_SIZE_LABEL
 
 internal sealed interface PendingBackupImport {
     val sourceUri: String
@@ -101,7 +101,7 @@ internal fun backupReadFailureMessage(context: Context, error: Throwable): Strin
         context.getString(R.string.settings_backup_error_read_file)
     }
 
-/** 媒体库导出内容是否落在 512KB 导入上限内（同时检查字符数与 UTF-8 字节数，与解码门禁一致）。 */
+/** 媒体库导出内容是否落在 2MB 导入上限内（同时检查字符数与 UTF-8 字节数，与解码门禁一致）。 */
 internal fun isLibraryBackupWithinLimit(
     encoded: String,
     maxBytes: Int = LibraryBackup.MAX_BYTES,
