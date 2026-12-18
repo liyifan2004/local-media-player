@@ -18,6 +18,9 @@ class PlayerSeventhRoundStructureTest {
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
     private fun source(relativePath: String): String {
+        if (relativePath == "ui/player/PlayerScreenLayout.kt") {
+            return KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir)
+        }
         val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
         assertTrue("找不到源码：$relativePath", file.isFile)
         return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
@@ -167,7 +170,7 @@ class PlayerSeventhRoundStructureTest {
             layout.contains("PersistentProgressBar") &&
                 layout.substringAfter("private fun BoxScope.PersistentProgressBar").contains(cutoutPadding) &&
                 layout.substringAfter("private fun BoxScope.PersistentProgressBar")
-                    .substringBefore("private fun GestureHintBanner")
+                    .substringBefore("fun GestureHintBanner")
                     .contains(".navigationBarsPadding()"),
         )
     }

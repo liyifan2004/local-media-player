@@ -21,9 +21,13 @@ class PlayerKeyboardShortcutsTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
-        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun codeOf(path: String): String = if (path == "ui/player/PlayerScreenLayout.kt") {
+        KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir)
+    } else {
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    }
 
     @Test
     fun maps_playback_keys_and_passes_system_or_key_up_events() {
@@ -505,10 +509,10 @@ class PlayerKeyboardShortcutsTest {
                 layout.contains("shouldHandlePlayerKeyboardShortcut(") &&
                 layout.contains("isTelevision = televisionUi"),
         )
-        val handlerStart = layout.indexOf("val handlePlayerKeyboardShortcut")
-        val handlerEnd = layout.indexOf("BoxWithConstraints(", handlerStart)
-        val handler = if (handlerStart >= 0 && handlerEnd > handlerStart) {
-            layout.substring(handlerStart, handlerEnd)
+        val keyboardActions = codeOf("ui/player/PlayerScreenKeyboardActions.kt")
+        val handlerStart = keyboardActions.indexOf("internal fun performPlayerKeyboardShortcut(")
+        val handler = if (handlerStart >= 0) {
+            keyboardActions.substring(handlerStart)
         } else {
             ""
         }

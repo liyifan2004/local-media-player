@@ -21,6 +21,9 @@ class PlayerFourteenthRoundStructureTest {
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
     private fun rawSource(relativePath: String): String {
+        if (relativePath == "ui/player/PlayerScreenLayout.kt") {
+            return KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir, mask = false)
+        }
         val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
         assertTrue("找不到源码：$relativePath", file.isFile)
         return file.readText(Charsets.UTF_8)
@@ -196,7 +199,7 @@ class PlayerFourteenthRoundStructureTest {
             "主窗口 Snackbar 仅在弹层隐藏且非 PiP 时渲染避免双窗口宿主",
             layout.contains("if (!isInPip && !modalVisible)"),
         )
-        val overlay = layout.substringAfter("private fun SheetFeedbackOverlay")
+        val overlay = layout.substringAfter("fun BoxScope.SheetFeedbackOverlay")
         assertTrue(
             "弹层反馈浮层只保留 HUD 非聚焦 Dialog",
             overlay.contains("SheetHudDialog(") && overlay.contains("FLAG_NOT_FOCUSABLE"),

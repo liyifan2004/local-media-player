@@ -20,6 +20,9 @@ class PlayerUiRefinementTest {
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
     private fun source(relativePath: String): String {
+        if (relativePath == "ui/player/PlayerScreenLayout.kt") {
+            return KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir)
+        }
         val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
         assertTrue("找不到源码：$relativePath", file.isFile)
         return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
@@ -57,8 +60,8 @@ class PlayerUiRefinementTest {
             "手势提示不得再以底部固定预留偏移压在中央控制区",
             layout.contains("bottom = AppPlayerLayout.bottomReserved + tvOverscanVertical"),
         )
-        val banner = layout.substringAfter("private fun GestureHintBanner")
-            .substringBefore("private fun RecordingIndicator")
+        val banner = layout.substringAfter("fun GestureHintBanner")
+            .substringBefore("fun RecordingIndicator")
         assertTrue(
             "手势提示卡必须逐项排布短句并带关闭图标",
             banner.contains("FlowRow(") &&

@@ -19,6 +19,9 @@ class PlayerTenthRoundStructureTest {
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
     private fun rawSource(relativePath: String): String {
+        if (relativePath == "ui/player/PlayerScreenLayout.kt") {
+            return KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir, mask = false)
+        }
         val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
         assertTrue("找不到源码：$relativePath", file.isFile)
         return file.readText(Charsets.UTF_8)

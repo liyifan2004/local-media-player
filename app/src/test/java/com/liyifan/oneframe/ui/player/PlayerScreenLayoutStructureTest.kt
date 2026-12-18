@@ -18,7 +18,7 @@ class PlayerScreenLayoutStructureTest {
     private val source: String by lazy {
         val file = File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerScreenLayout.kt")
         assertTrue("找不到 PlayerScreenLayout.kt", file.isFile)
-        KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+        KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir)
     }
 
     private fun resolveResDir(): File {
@@ -64,7 +64,7 @@ class PlayerScreenLayoutStructureTest {
             source.contains("val gestureHintAllowed = isPlayerGestureHintAllowed(") &&
                 source.contains("gestureHintAllowed &&"),
         )
-        val banner = source.substringAfter("private fun GestureHintBanner")
+        val banner = source.substringAfter("fun GestureHintBanner")
         assertTrue(
             "手势提示条必须提供「关闭手势提示」点击动作标签",
             banner.contains("R.string.player_gesture_hint_dismiss") &&

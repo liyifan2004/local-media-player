@@ -18,6 +18,9 @@ class PlayerFifteenthRoundStructureTest {
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
     private fun rawSource(relativePath: String): String {
+        if (relativePath == "ui/player/PlayerScreenLayout.kt") {
+            return KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir, mask = false)
+        }
         val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
         assertTrue("找不到源码：$relativePath", file.isFile)
         return file.readText(Charsets.UTF_8)
@@ -30,7 +33,7 @@ class PlayerFifteenthRoundStructureTest {
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "底栏实测高度必须写入非快照持有器",
-            layout.contains("private class BottomControlsHeightHolder") &&
+            layout.contains("internal class BottomControlsHeightHolder") &&
                 layout.contains("var heightPx: Int = 0") &&
                 layout.contains("val bottomControlsHeight = remember { BottomControlsHeightHolder() }") &&
                 layout.contains("bottomControlsHeight.heightPx = size.height"),

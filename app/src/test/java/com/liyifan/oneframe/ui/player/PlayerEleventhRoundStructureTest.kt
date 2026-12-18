@@ -21,6 +21,9 @@ class PlayerEleventhRoundStructureTest {
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
     private fun rawSource(relativePath: String): String {
+        if (relativePath == "ui/player/PlayerScreenLayout.kt") {
+            return KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir, mask = false)
+        }
         val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
         assertTrue("找不到源码：$relativePath", file.isFile)
         return file.readText(Charsets.UTF_8)
@@ -132,7 +135,7 @@ class PlayerEleventhRoundStructureTest {
             layout.contains("SheetFeedbackOverlay(") &&
                 layout.contains("sheetVisible = anySheetVisible"),
         )
-        val overlay = layout.substringAfter("private fun SheetFeedbackOverlay")
+        val overlay = layout.substringAfter("fun BoxScope.SheetFeedbackOverlay")
         assertTrue(
             "弹层反馈保留非聚焦 Dialog 浮层承载 HUD",
             overlay.contains("SheetHudDialog(") &&
@@ -292,13 +295,13 @@ class PlayerEleventhRoundStructureTest {
     @Test
     fun minimumTouchTargetsAndAudioDirectoryWidthAreEnforced() {
         val layout = source("ui/player/PlayerScreenLayout.kt")
-        val gestureHint = layout.substringAfter("private fun GestureHintBanner")
-            .substringBefore("private fun RecordingIndicator")
+        val gestureHint = layout.substringAfter("fun GestureHintBanner")
+            .substringBefore("fun RecordingIndicator")
         assertTrue(
             "手势提示点击表面至少 48dp 高",
             gestureHint.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
         )
-        val recording = layout.substringAfter("private fun RecordingIndicator")
+        val recording = layout.substringAfter("fun RecordingIndicator")
             .substringBefore("private const val GESTURE_HINT_PREFERENCES_NAME")
         assertTrue(
             "录像停止按钮与指示条至少 48dp 高",
