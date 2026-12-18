@@ -9,10 +9,10 @@ package com.liyifan.oneframe.ui.update
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.update.shouldShowUpdateNotificationPermissionGuide
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class UpdateNotificationPermissionGuideTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile

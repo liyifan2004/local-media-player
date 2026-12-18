@@ -8,6 +8,8 @@ directory:
   macrobenchmark/: Macrobenchmark 测试模块（com.android.test，冷启动与列表滚动基准，目标 :app 的 benchmark 变体）
   gradle/: 版本目录 libs.versions.toml 与 Gradle Wrapper
 config:
+  .editorconfig: ktlint 规则配置（IntelliJ 代码风格；行宽、属性命名与文件名规则因 L3 单行长注释、设计令牌大驼峰与模块职责命名停用）
+  config/detekt/: detekt 规则配置 detekt.yml 与存量问题基线 baseline.xml（门禁只拦截新增问题）
   settings.gradle.kts: 仓库源与模块包含（:app）
   build.gradle.kts: 根插件声明
   gradle/libs.versions.toml: 全部依赖与插件版本唯一来源，并持有应用版本号唯一来源 appVersionName
@@ -23,6 +25,7 @@ build:
     assemble: ./gradlew assembleDebug
     test: ./gradlew testDebugUnitTest
     lint: ./gradlew lintDebug
+    staticAnalysis: ./gradlew :app:detekt :app:ktlintCheck
     androidTest: ./gradlew connectedDebugAndroidTest
     release: ./gradlew assembleRelease（正式发布用 scripts/release.sh <versionName> "说明"）
 docs:

@@ -31,8 +31,6 @@ import com.liyifan.oneframe.data.FrameMemoryCache
 import com.liyifan.oneframe.data.MediaFrameExtractor
 import com.liyifan.oneframe.domain.InteractionTiming
 import com.liyifan.oneframe.domain.SeekPreviewPolicy
-import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +46,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val PREVIEW_MEMORY_BUDGET_BYTES: Int = 8 * 1024 * 1024
 private const val LOW_RAM_MEMORY_CLASS_MB: Int = 128
@@ -79,8 +79,7 @@ internal object SeekPreviewDiskCache {
     fun rootDirectory(cacheDir: File): File = File(cacheDir, DIRECTORY_NAME)
 
     /** 每次写入后登记；达到固定间隔返回 true 触发一次裁剪，避免每帧全目录扫描。 */
-    fun recordWriteAndShouldTrim(): Boolean =
-        writesSinceTrim.incrementAndGet() % TRIM_EVERY_WRITES == 0
+    fun recordWriteAndShouldTrim(): Boolean = writesSinceTrim.incrementAndGet() % TRIM_EVERY_WRITES == 0
 
     fun usage(cacheDir: File): Usage = try {
         val usage = FrameDiskCache.usage(
@@ -206,6 +205,7 @@ private class SeekFramePreviewLoader(
     private var retriever: MediaMetadataRetriever? = null
     private var preloadJob: Job? = null
     private var preloadedDurationMs: Long = -1L
+
     @Volatile private var released = false
 
     init {

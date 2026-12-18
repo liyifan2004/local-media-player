@@ -7,12 +7,12 @@
 
 package com.liyifan.oneframe.ui.player
 
-import java.nio.charset.Charset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.charset.Charset
 
 class ExternalSubtitleTransformTest {
     @Test

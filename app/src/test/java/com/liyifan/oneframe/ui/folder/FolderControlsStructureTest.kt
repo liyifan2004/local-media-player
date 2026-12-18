@@ -10,23 +10,21 @@ package com.liyifan.oneframe.ui.folder
 import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class FolderControlsStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawCodeOf(relativePath: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath
-        }.readText(Charsets.UTF_8)
+    private fun rawCodeOf(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+        KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath
+    }.readText(Charsets.UTF_8)
 
-    private fun codeOf(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawCodeOf(relativePath))
+    private fun codeOf(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(relativePath))
 
     private fun blockStartingAt(source: String, openBraceIndex: Int): String {
         var depth = 0
@@ -312,6 +310,7 @@ class FolderControlsStructureTest {
             Regex("""item\(key = "folder-header", contentType = "header"\)""").containsMatchIn(content),
         )
     }
+
     @Test
     fun expanded_filters_stack_group_titles_and_keep_favorites_in_own_row() {
         val code = codeOf("ui/folder/FolderControls.kt")
@@ -429,7 +428,8 @@ class FolderControlsStructureTest {
         val removeEnd = controls.indexOf("internal fun MarkUnwatchedConfirmDialog(", removeStart)
         assertTrue(
             "移除媒体的破坏性确认按钮保留错误色",
-            removeStart >= 0 && removeEnd > removeStart &&
+            removeStart >= 0 &&
+                removeEnd > removeStart &&
                 controls.substring(removeStart, removeEnd)
                     .contains("Text(confirmText, color = appColors.error)"),
         )

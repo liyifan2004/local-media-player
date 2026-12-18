@@ -92,20 +92,15 @@ class AppPreferencesTest {
             return block()
         }
 
-        override fun getString(key: String, defaultValue: String?): String? =
-            throwingAware { values[key] as? String ?: defaultValue }
+        override fun getString(key: String, defaultValue: String?): String? = throwingAware { values[key] as? String ?: defaultValue }
 
-        override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
-            throwingAware { values[key] as? Boolean ?: defaultValue }
+        override fun getBoolean(key: String, defaultValue: Boolean): Boolean = throwingAware { values[key] as? Boolean ?: defaultValue }
 
-        override fun getLong(key: String, defaultValue: Long): Long =
-            throwingAware { values[key] as? Long ?: defaultValue }
+        override fun getLong(key: String, defaultValue: Long): Long = throwingAware { values[key] as? Long ?: defaultValue }
 
-        override fun getInt(key: String, defaultValue: Int): Int =
-            throwingAware { values[key] as? Int ?: defaultValue }
+        override fun getInt(key: String, defaultValue: Int): Int = throwingAware { values[key] as? Int ?: defaultValue }
 
-        override fun getFloat(key: String, defaultValue: Float): Float =
-            throwingAware { values[key] as? Float ?: defaultValue }
+        override fun getFloat(key: String, defaultValue: Float): Float = throwingAware { values[key] as? Float ?: defaultValue }
 
         override fun contains(key: String): Boolean = throwingAware { values.containsKey(key) }
 
@@ -115,14 +110,16 @@ class AppPreferencesTest {
         }
     }
 
-    private fun preferences(file: FakePreferenceFile): AppPreferences =
-        AppPreferences(fileProvider = { file }, tag = "AppPreferencesTest")
+    private fun preferences(file: FakePreferenceFile): AppPreferences = AppPreferences(fileProvider = { file }, tag = "AppPreferencesTest")
 
     @Test
     fun backend_is_obtained_lazily_once_on_first_access() {
         var calls = 0
         val file = FakePreferenceFile()
-        val prefs = AppPreferences(fileProvider = { calls++; file }, tag = "LazyTest")
+        val prefs = AppPreferences(fileProvider = {
+            calls++
+            file
+        }, tag = "LazyTest")
         assertEquals(0, calls)
         val fallback: String? = "fallback"
         assertEquals("fallback", prefs.readString("missing", fallback))
@@ -174,7 +171,10 @@ class AppPreferencesTest {
 
         val untouched = FakePreferenceFile()
         var providerCalls = 0
-        val lazyPrefs = AppPreferences(fileProvider = { providerCalls++; untouched }, tag = "EmptyTest")
+        val lazyPrefs = AppPreferences(fileProvider = {
+            providerCalls++
+            untouched
+        }, tag = "EmptyTest")
         assertTrue(lazyPrefs.removeAll(emptyList(), "空删除失败"))
         assertEquals(0, providerCalls)
 

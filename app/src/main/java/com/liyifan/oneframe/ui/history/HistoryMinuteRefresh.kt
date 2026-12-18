@@ -11,10 +11,8 @@ internal const val HISTORY_MINUTE_MS: Long = 60_000L
 internal const val HISTORY_MINUTE_MIN_WAIT_MS: Long = 1_000L
 
 /** 距离下一整分钟的毫秒数，最低等待 1 秒避免刚过整分钟时立即循环更新。 */
-internal fun historyMinuteWaitMs(nowMs: Long): Long =
-    (HISTORY_MINUTE_MS - Math.floorMod(nowMs, HISTORY_MINUTE_MS))
-        .coerceAtLeast(HISTORY_MINUTE_MIN_WAIT_MS)
+internal fun historyMinuteWaitMs(nowMs: Long): Long = (HISTORY_MINUTE_MS - Math.floorMod(nowMs, HISTORY_MINUTE_MS))
+    .coerceAtLeast(HISTORY_MINUTE_MIN_WAIT_MS)
 
 /** 当前时间与上次刷新时间是否落在不同分钟桶，只有跨分钟才触发界面时间基准更新。 */
-internal fun shouldRefreshHistoryMinute(previousMs: Long, currentMs: Long): Boolean =
-    Math.floorDiv(previousMs, HISTORY_MINUTE_MS) != Math.floorDiv(currentMs, HISTORY_MINUTE_MS)
+internal fun shouldRefreshHistoryMinute(previousMs: Long, currentMs: Long): Boolean = Math.floorDiv(previousMs, HISTORY_MINUTE_MS) != Math.floorDiv(currentMs, HISTORY_MINUTE_MS)

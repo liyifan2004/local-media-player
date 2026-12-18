@@ -10,11 +10,11 @@ package com.liyifan.oneframe.ui.update
 import com.liyifan.oneframe.update.UpdateErrorKind
 import com.liyifan.oneframe.update.UpdateUiState
 import com.liyifan.oneframe.update.withUpdateError
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class UpdateErrorMessagesTest {
     @Test
@@ -97,8 +97,7 @@ class UpdateErrorMessagesTest {
         val zh = java.io.File(resDir, "values/strings_update.xml").readText(Charsets.UTF_8)
         val en = java.io.File(resDir, "values-en/strings_update.xml").readText(Charsets.UTF_8)
 
-        fun valueOf(xml: String, name: String): String =
-            Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
+        fun valueOf(xml: String, name: String): String = Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
 
         val zhSignature = valueOf(zh, "update_error_signature_mismatch")
         val enSignature = valueOf(en, "update_error_signature_mismatch")
@@ -124,8 +123,7 @@ class UpdateErrorMessagesTest {
         val zh = java.io.File(resDir, "values/strings_update.xml").readText(Charsets.UTF_8)
         val en = java.io.File(resDir, "values-en/strings_update.xml").readText(Charsets.UTF_8)
 
-        fun valueOf(xml: String, name: String): String =
-            Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
+        fun valueOf(xml: String, name: String): String = Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
 
         val downloadKeys = listOf(
             "update_error_download_failed",

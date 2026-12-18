@@ -17,8 +17,7 @@ internal const val APP_TOP_BAR_MAX_SUBTITLE_LINES = 2
 internal val APP_TOP_BAR_VERTICAL_TEXT_PADDING: Dp = Spacing.s16
 
 /** 应用最大档字体倍率（FontScaleOption.XLARGE.scale = 1.3×）及以上触发顶栏标题/副标题两行换行。 */
-internal fun shouldWrapAppTopBarText(fontScale: Float): Boolean =
-    fontScale >= FontScaleOption.XLARGE.scale
+internal fun shouldWrapAppTopBarText(fontScale: Float): Boolean = fontScale >= FontScaleOption.XLARGE.scale
 
 /**
  * 顶栏 expandedHeight 纯计算：普通字号直接返回 [minHeight]；大字号下按标题两行与

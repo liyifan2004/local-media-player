@@ -5,7 +5,6 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.history
 
 import androidx.lifecycle.SavedStateHandle
@@ -44,8 +43,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -121,7 +120,7 @@ class HistoryViewModel(
     private val selectedTagId = MutableStateFlow(savedStateHandle?.get<Long>(KEY_TAG_ID))
     private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
     private val _messages = MutableSharedFlow<HistoryMessage>(extraBufferCapacity = 8)
-    private val _pendingUndo = MutableStateFlow(HistoryUndoSlot.EMPTY)
+    private val pendingUndo = MutableStateFlow(HistoryUndoSlot.EMPTY)
     private val inFlightRemovals = mutableSetOf<Long>()
     private val inFlightHides = mutableSetOf<Long>()
     private val inFlightProgressUpdates = mutableSetOf<Long>()
@@ -457,7 +456,7 @@ class HistoryViewModel(
                 if (removed == null) {
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_remove_failed))
                 } else {
-                    _pendingUndo.value = _pendingUndo.value.record(removed)
+                    pendingUndo.value = pendingUndo.value.record(removed)
                     _messages.tryEmit(historyRemovalUndoable(removed.title, removed.mediaId))
                 }
             },
@@ -475,7 +474,7 @@ class HistoryViewModel(
      * 仅移除对应快照，成功提示已恢复，失败保留快照并提示重试。
      */
     fun undoRemove(mediaId: Long? = null) {
-        val pending = _pendingUndo.value.find(mediaId) ?: return
+        val pending = pendingUndo.value.find(mediaId) ?: return
         if (!inFlightUndoMedia.add(pending.mediaId)) return
         viewModelScope.launchUiAction(
             tag = "HistoryViewModel",
@@ -483,7 +482,7 @@ class HistoryViewModel(
             detail = { "mediaId=${pending.mediaId}" },
             onSuccess = { restored ->
                 if (restored) {
-                    _pendingUndo.update { slot -> slot.consume(pending) }
+                    pendingUndo.update { slot -> slot.consume(pending) }
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restored))
                 } else {
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restore_failed))
@@ -509,7 +508,7 @@ class HistoryViewModel(
                 savedStateHandle?.set(KEY_FILTER, HistoryFilter.ALL.name)
                 savedStateHandle?.set<Long?>(KEY_TAG_ID, null)
                 pendingHides.clear()
-                _pendingUndo.value = HistoryUndoSlot.EMPTY
+                pendingUndo.value = HistoryUndoSlot.EMPTY
             },
             onFailure = {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_clear_failed))

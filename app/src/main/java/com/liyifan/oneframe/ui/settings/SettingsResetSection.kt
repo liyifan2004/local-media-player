@@ -5,13 +5,8 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.settings
 
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppSecondaryButton
-import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -39,6 +34,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors

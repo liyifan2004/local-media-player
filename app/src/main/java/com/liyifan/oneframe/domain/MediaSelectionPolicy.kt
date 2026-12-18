@@ -36,11 +36,10 @@ object MediaSelectionPolicy {
     }
 
     /** 全选全部媒体条目；非媒体目标与重复 id 自动忽略。 */
-    fun selectAll(targets: List<MediaSelectionTarget>): Set<Long> =
-        targets.asSequence()
-            .filter { it.isMediaItem }
-            .map { it.id }
-            .toSet()
+    fun selectAll(targets: List<MediaSelectionTarget>): Set<Long> = targets.asSequence()
+        .filter { it.isMediaItem }
+        .map { it.id }
+        .toSet()
 
     /** 清空选择。 */
     fun clear(): Set<Long> = emptySet()
@@ -61,12 +60,11 @@ object MediaSelectionPolicy {
     }
 
     /** 从可见目标中提取已选媒体 id 列表，忽略非媒体目标并按目标顺序去重。 */
-    fun selectedMediaIds(selectedIds: Set<Long>, targets: List<MediaSelectionTarget>): List<Long> =
-        targets.asSequence()
-            .filter { it.isMediaItem && it.id in selectedIds }
-            .map { it.id }
-            .distinct()
-            .toList()
+    fun selectedMediaIds(selectedIds: Set<Long>, targets: List<MediaSelectionTarget>): List<Long> = targets.asSequence()
+        .filter { it.isMediaItem && it.id in selectedIds }
+        .map { it.id }
+        .distinct()
+        .toList()
 
     /** 汇总当前可见选择：选中数、可选项数、全选/部分选择状态、多选模式与选中项总时长。 */
     fun summary(selectedIds: Set<Long>, targets: List<MediaSelectionTarget>): MediaSelectionSummary {

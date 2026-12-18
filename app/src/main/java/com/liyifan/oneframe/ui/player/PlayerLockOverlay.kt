@@ -36,13 +36,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,19 +50,18 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.InteractionTiming
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import kotlinx.coroutines.delay
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 
 internal const val LOCK_OVERLAY_AUTO_HIDE_MS: Long = InteractionTiming.LockAutoHideMs
 
@@ -288,7 +287,8 @@ private fun Key.isLockOverlayRevealKey(): Boolean = when (this) {
     Key.DirectionCenter,
     Key.Enter,
     Key.NumPadEnter,
-    Key.Spacebar -> true
+    Key.Spacebar,
+    -> true
 
     else -> false
 }

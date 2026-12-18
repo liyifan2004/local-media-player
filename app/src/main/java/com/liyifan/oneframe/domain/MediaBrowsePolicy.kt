@@ -7,7 +7,6 @@
 
 package com.liyifan.oneframe.domain
 
-
 enum class MediaSortField {
     NAME,
     ADDED_AT,
@@ -62,16 +61,14 @@ object MediaBrowsePolicy {
                 MediaWatchStatus.IN_PROGRESS
     }
 
-    fun matchesMediaTypeFilter(mediaType: MediaType, filter: MediaTypeFilter): Boolean =
-        when (filter) {
-            MediaTypeFilter.ALL -> true
-            MediaTypeFilter.VIDEO -> mediaType == MediaType.VIDEO
-            MediaTypeFilter.AUDIO -> mediaType == MediaType.AUDIO
-        }
+    fun matchesMediaTypeFilter(mediaType: MediaType, filter: MediaTypeFilter): Boolean = when (filter) {
+        MediaTypeFilter.ALL -> true
+        MediaTypeFilter.VIDEO -> mediaType == MediaType.VIDEO
+        MediaTypeFilter.AUDIO -> mediaType == MediaType.AUDIO
+    }
 
     /** 仅收藏筛选：未开启时全部匹配，开启时只保留 isFavorite 为真的条目。 */
-    fun matchesFavorite(isFavorite: Boolean, onlyFavorites: Boolean): Boolean =
-        !onlyFavorites || isFavorite
+    fun matchesFavorite(isFavorite: Boolean, onlyFavorites: Boolean): Boolean = !onlyFavorites || isFavorite
 
     /**
      * 标签筛选：tagId 为 null 返回 null 表示不筛选；
@@ -86,8 +83,7 @@ object MediaBrowsePolicy {
     }
 
     /** 判断媒体是否通过标签筛选：允许集合为 null 表示不筛选。 */
-    fun matchesTag(mediaId: Long, allowedMediaIds: Set<Long>?): Boolean =
-        allowedMediaIds == null || mediaId in allowedMediaIds
+    fun matchesTag(mediaId: Long, allowedMediaIds: Set<Long>?): Boolean = allowedMediaIds == null || mediaId in allowedMediaIds
 
     /** 已看完判定统一委托 MediaWatchStatusPolicy（含零进度自然播完归零语义）。 */
     fun isWatched(

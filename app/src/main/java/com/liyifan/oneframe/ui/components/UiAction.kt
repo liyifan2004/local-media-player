@@ -33,8 +33,7 @@ class UiActionResult<out T> private constructor(
     companion object {
         fun <T> success(value: T): UiActionResult<T> = UiActionResult(result = value, error = null)
 
-        fun failure(error: Exception): UiActionResult<Nothing> =
-            UiActionResult(result = null, error = error)
+        fun failure(error: Exception): UiActionResult<Nothing> = UiActionResult(result = null, error = error)
     }
 }
 

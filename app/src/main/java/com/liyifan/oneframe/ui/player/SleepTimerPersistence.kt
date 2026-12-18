@@ -42,8 +42,11 @@ class SharedPreferencesSleepTimerStorage(context: Context) : SleepTimerStorage {
         } else {
             null
         }
-        if (optionKey == null && deadline == null) null
-        else StoredSleepTimer(optionKey = optionKey, wallDeadlineMs = deadline, customMinutes = customMinutes)
+        if (optionKey == null && deadline == null) {
+            null
+        } else {
+            StoredSleepTimer(optionKey = optionKey, wallDeadlineMs = deadline, customMinutes = customMinutes)
+        }
     }.getOrNull()
 
     override fun save(optionKey: String?, wallDeadlineMs: Long?, customMinutes: Int?) {
@@ -91,6 +94,5 @@ internal object SleepTimerPersistence {
     }
 
     /** 剩余毫秒数（不小于 0），供测试与恢复路径校验。 */
-    fun remainingMsFromWallDeadline(wallDeadlineMs: Long, nowWallMs: Long): Long =
-        (wallDeadlineMs - nowWallMs).coerceAtLeast(0L)
+    fun remainingMsFromWallDeadline(wallDeadlineMs: Long, nowWallMs: Long): Long = (wallDeadlineMs - nowWallMs).coerceAtLeast(0L)
 }

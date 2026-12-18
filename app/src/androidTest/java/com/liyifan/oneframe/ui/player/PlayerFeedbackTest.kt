@@ -9,7 +9,6 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import com.liyifan.oneframe.ui.theme.AppIcons
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +25,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.PlayerGestureHandlers
 import com.liyifan.oneframe.ui.components.PlayerGestureLayer
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Rule
 import org.junit.Test

@@ -20,11 +20,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -33,15 +28,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -53,14 +53,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,12 +82,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -100,6 +99,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -138,19 +138,19 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 internal enum class GestureHintItem {
     DOUBLE_TAP,
@@ -172,7 +172,6 @@ internal fun gestureHintItems(
     add(if (isVideo) GestureHintItem.VERTICAL_VIDEO else GestureHintItem.VERTICAL_AUDIO)
     if (gestureLongPressSpeedEnabled) add(GestureHintItem.LONG_PRESS_SPEED)
 }
-
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -284,8 +283,12 @@ internal fun PlayerScreenLayout(
     val canHandleRemoteMediaKeys = !ui.isControlsLocked &&
         ui.playbackErrorCategory == null &&
         !isInPip
-    val anySheetVisible = ui.speedSheetVisible || ui.volumeSheetVisible || ui.timerSheetVisible ||
-        ui.tracksSheetVisible || ui.brightnessSheetVisible || ui.queueSheetVisible ||
+    val anySheetVisible = ui.speedSheetVisible ||
+        ui.volumeSheetVisible ||
+        ui.timerSheetVisible ||
+        ui.tracksSheetVisible ||
+        ui.brightnessSheetVisible ||
+        ui.queueSheetVisible ||
         ui.settingsSheetVisible
     // 底部弹层与标签弹层共享同一模态可见状态：统一驱动自动隐藏、系统栏、Snackbar、字幕安全区、HUD 与表面重建。
     val modalVisible = anySheetVisible || tagDialogVisible
@@ -750,7 +753,8 @@ internal fun PlayerScreenLayout(
                 actions.touchControls()
             }
             PlayerKeyboardShortcut.VOLUME_UP,
-            PlayerKeyboardShortcut.VOLUME_DOWN -> {
+            PlayerKeyboardShortcut.VOLUME_DOWN,
+            -> {
                 val current = ui.volumeLevel
                 if (current > 0f) lastNonZeroVolume.floatValue = current
                 val target = adjustKeyboardVolume(
@@ -777,7 +781,8 @@ internal fun PlayerScreenLayout(
                 actions.touchControls()
             }
             PlayerKeyboardShortcut.BRIGHTNESS_UP,
-            PlayerKeyboardShortcut.BRIGHTNESS_DOWN -> {
+            PlayerKeyboardShortcut.BRIGHTNESS_DOWN,
+            -> {
                 val target = adjustKeyboardBrightness(
                     currentBrightness = ui.brightnessValue,
                     increase = shortcut == PlayerKeyboardShortcut.BRIGHTNESS_UP,
@@ -996,320 +1001,324 @@ internal fun PlayerScreenLayout(
                     },
                 ),
         ) {
-        if (isVideo) {
-            val videoViewportHeight = if (foldPosture.isTabletop) {
-                foldPosture.topPaneHeight
-            } else {
-                this@box.maxHeight
-            }
-            val rootAspectRatio = if (this@box.maxWidth.value > 0f && videoViewportHeight.value > 0f) {
-                this@box.maxWidth.value / videoViewportHeight.value
-            } else {
-                null
-            }
-            VideoSurfaceLayer(
-                player = player,
-                shouldKeepScreenOn = shouldKeepScreenOn,
-                resizeMode = PlayerResizeModes[ui.resizeIndex].first,
-                subtitleStyle = subtitleStyle,
-                viewAspectRatio = rootAspectRatio,
-                viewHeight = videoViewportHeight,
-                subtitleSafeArea = subtitleSafeArea,
-                controlsVisible = videoControlsVisible,
-                sheetVisible = modalVisible,
-                videoAspectRatio = videoAspectRatio,
-                surfaceHost = surfaceHost,
-                onPlayerViewAvailable = onPlayerViewAvailable,
-                topPaneHeight = if (foldPosture.isTabletop) foldPosture.topPaneHeight else null,
-            )
-        }
-
-        PlayerGestureHost(
-            player = player,
-            ui = ui,
-            itemUi = itemUi,
-            actions = actions,
-            settingsRepository = settingsRepository,
-            haptic = haptic,
-            seekStepMs = seekStepMs,
-            isVideo = isVideo,
-            enabled = !ui.touchExplorationEnabled &&
-                !isInPip &&
-                !ui.isEnded &&
-                !ui.isControlsLocked &&
-                ui.playbackErrorCategory == null,
-            gestureHorizontalSeekEnabled = gestureHorizontalSeekEnabled,
-            gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
-            gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
-            hapticsEnabled = hapticsEnabled,
-            longPressSpeed = longPressSpeed,
-            modifier = Modifier.matchParentSize(),
-        )
-
-        if (!isVideo) {
-            AudioPlayerLayout(
-                item = item,
-                artworkSizeDp = artworkSizeDp,
-                isLandscape = isLandscape,
-                controlsShown = controlsShown,
-                tabletopControlsPlacement = tabletopControlsPlacement,
-                centerControls = { primaryOnly ->
-                    centerControlsContent(appColors.surfaceElevated, appColors.textPrimary, primaryOnly)
-                },
-                bottomControls = { bottomControlsContent(controlsFocusModifier, false) },
-                lyricsLines = lyricsLines,
-                lyricsPositionProvider = { ui.displayedPositionMs() },
-                onOpenDirectory = if (
-                    isAudioOpenDirectoryEnabled(
-                        isExternalMedia = isExternalMediaId(item.id),
-                        isControlsLocked = ui.isControlsLocked,
-                        terminalOverlayActive = terminalOverlayActive,
-                    )
-                ) {
-                    { actions.onOpenDirectory(item.folderId, item.parentPath) }
+            if (isVideo) {
+                val videoViewportHeight = if (foldPosture.isTabletop) {
+                    foldPosture.topPaneHeight
+                } else {
+                    this@box.maxHeight
+                }
+                val rootAspectRatio = if (this@box.maxWidth.value > 0f && videoViewportHeight.value > 0f) {
+                    this@box.maxWidth.value / videoViewportHeight.value
                 } else {
                     null
-                },
-            )
-        }
-
-        if (isVideo && canRevealControlsByKey && !ui.controlsVisible) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = showControlsLabel
-                        onClick(label = showControlsLabel) {
-                            onShowControlsByKey()
-                            true
-                        }
-                    },
-            )
-        }
-
-        BufferingOverlayHost(
-            ui = ui,
-            isVideo = isVideo,
-            isInPip = isInPip,
-            tabletopTopPaneHeight = if (foldPosture.isTabletop) foldPosture.topPaneHeight else null,
-        )
-
-        AnimatedVisibility(
-            visible = !isInPip && !ui.isControlsLocked && ui.longPressHolding,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .windowInsetsPadding(appTopSafeInsets())
-                .padding(top = AppPlayerLayout.topControlsClearance + tvOverscanVertical),
-            enter = fadeIn(tween(MotionDuration.Micro, easing = MotionEasing.EmphasizedDecelerate)),
-            exit = fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)),
-        ) {
-            LongPressSpeedBanner(longPressSpeed = longPressSpeed)
-        }
-
-        PlayerTopBarOverlay(
-            item = item,
-            downFocusRequester = if (controlsShown) centerPlayFocusTarget.requester else null,
-            isVideo = isVideo,
-            controlsVisible = controlsShown,
-            hasPlaybackError = ui.playbackErrorCategory != null,
-            incognitoActive = incognitoActive,
-            isInPip = isInPip,
-            isEnded = ui.isEnded,
-            actions = actions,
-            onSettingsClick = {
-                ui.recordSheetTriggerFocus(PlayerSheet.SETTINGS, settingsTriggerFocusTarget)
-                actions.openSettingsSheet()
-            },
-            settingsTriggerModifier = settingsTriggerFocusTarget.modifier().then(
-                if (tagDialogReturnFocusRequester != null) {
-                    Modifier.focusRequester(tagDialogReturnFocusRequester)
-                } else {
-                    Modifier
-                },
-            ),
-            isLocked = ui.isControlsLocked,
-            isLandscape = isLandscape,
-            modifier = controlsFocusModifier,
-            gestureHint = gestureHintSlot,
-        )
-
-        if (incognitoBadgeVisible &&
-            badgePlacement == IncognitoBadgePlacement.STANDALONE
-        ) {
-            IncognitoBadgeHost(
-                incognitoActive = true,
-                isVideo = isVideo,
-                actions = actions,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(appTopSafeInsets())
-                    .padding(
-                        start = Spacing.s12 + tvOverscanHorizontal,
-                        top = Spacing.s8 + tvOverscanVertical,
-                    ),
-            )
-        }
-
-        if (isVideo) {
-            AnimatedVisibility(
-                visible = centerControlsVisible && tabletopCenterControlsFit,
-                modifier = if (isLandscape && !foldPosture.isTabletop) {
-                    Modifier.align(Alignment.Center)
-                } else {
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .offset {
-                            val measuredBottomBarHeightDp = with(screenDensity) {
-                                bottomControlsHeight.heightPx.toDp().value
-                            }
-                            val baseBottomPaddingDp = portraitCenterControlsBottomPaddingDp(
-                                measuredBottomBarHeightDp = measuredBottomBarHeightDp,
-                                fallbackDp = AppPlayerLayout.bottomReserved.value,
-                                minGapDp = Spacing.s16.value,
-                            )
-                            val bottomPaddingDp = if (foldPosture.isTabletop) {
-                                tabletopControlsPlacement(measuredBottomBarHeightDp).bottomPaddingDp
-                            } else {
-                                baseBottomPaddingDp
-                            }
-                            IntOffset(
-                                x = 0,
-                                y = -with(screenDensity) { bottomPaddingDp.dp.roundToPx() },
-                            )
-                        }
-                },
-                enter = fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate)) +
-                    scaleIn(
-                        tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate),
-                        initialScale = 0.92f,
-                    ),
-                exit = fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
-                    scaleOut(
-                        tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
-                        targetScale = 0.94f,
-                    ),
-            ) {
-                PlayerCenterControls(
-                    isPlaying = ui.playWhenReady,
-                    hasPrevious = state.hasPrevious,
-                    hasNext = state.hasNext,
-                    stepMs = seekStepMs,
-                    onPrevious = actions.goPrevious,
-                    onRewind = { actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs) },
-                    onTogglePlayPause = actions.togglePlayPause,
-                    onForward = { actions.seekTo(player.currentPosition + seekStepMs, seekStepMs) },
-                    onNext = actions.goNext,
-                    controlBackground = Color.Transparent,
-                    foreground = MediaOverlayTokens.OverlayTextPrimary,
-                    transparentBackground = true,
-                    modifier = controlsFocusModifier,
-                    primaryButtonModifier = videoPlayPauseFocusTarget.modifier(),
-                    primaryOnly = foldPosture.isTabletop && tabletopCenterControlsCompact,
+                }
+                VideoSurfaceLayer(
+                    player = player,
+                    shouldKeepScreenOn = shouldKeepScreenOn,
+                    resizeMode = PlayerResizeModes[ui.resizeIndex].first,
+                    subtitleStyle = subtitleStyle,
+                    viewAspectRatio = rootAspectRatio,
+                    viewHeight = videoViewportHeight,
+                    subtitleSafeArea = subtitleSafeArea,
+                    controlsVisible = videoControlsVisible,
+                    sheetVisible = modalVisible,
+                    videoAspectRatio = videoAspectRatio,
+                    surfaceHost = surfaceHost,
+                    onPlayerViewAvailable = onPlayerViewAvailable,
+                    topPaneHeight = if (foldPosture.isTabletop) foldPosture.topPaneHeight else null,
                 )
             }
 
-            AnimatedVisibility(
-                visible = videoControlsVisible,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                enter = fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)),
-                exit = fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)),
-            ) {
+            PlayerGestureHost(
+                player = player,
+                ui = ui,
+                itemUi = itemUi,
+                actions = actions,
+                settingsRepository = settingsRepository,
+                haptic = haptic,
+                seekStepMs = seekStepMs,
+                isVideo = isVideo,
+                enabled = !ui.touchExplorationEnabled &&
+                    !isInPip &&
+                    !ui.isEnded &&
+                    !ui.isControlsLocked &&
+                    ui.playbackErrorCategory == null,
+                gestureHorizontalSeekEnabled = gestureHorizontalSeekEnabled,
+                gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
+                gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
+                hapticsEnabled = hapticsEnabled,
+                longPressSpeed = longPressSpeed,
+                modifier = Modifier.matchParentSize(),
+            )
+
+            if (!isVideo) {
+                AudioPlayerLayout(
+                    item = item,
+                    artworkSizeDp = artworkSizeDp,
+                    isLandscape = isLandscape,
+                    controlsShown = controlsShown,
+                    tabletopControlsPlacement = tabletopControlsPlacement,
+                    centerControls = { primaryOnly ->
+                        centerControlsContent(appColors.surfaceElevated, appColors.textPrimary, primaryOnly)
+                    },
+                    bottomControls = { bottomControlsContent(controlsFocusModifier, false) },
+                    lyricsLines = lyricsLines,
+                    lyricsPositionProvider = { ui.displayedPositionMs() },
+                    onOpenDirectory = if (
+                        isAudioOpenDirectoryEnabled(
+                            isExternalMedia = isExternalMediaId(item.id),
+                            isControlsLocked = ui.isControlsLocked,
+                            terminalOverlayActive = terminalOverlayActive,
+                        )
+                    ) {
+                        { actions.onOpenDirectory(item.folderId, item.parentPath) }
+                    } else {
+                        null
+                    },
+                )
+            }
+
+            if (isVideo && canRevealControlsByKey && !ui.controlsVisible) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops))
-                        .windowInsetsPadding(
-                            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal),
-                        )
-                        .navigationBarsPadding()
-                        .onSizeChanged { size ->
-                            subtitleSafeArea.updateControlsHeight(size.height)
-                            bottomControlsHeight.heightPx = size.height
-                            if (foldPosture.isTabletop) {
-                                val density = screenDensity.density
-                                val measuredHeightDp = if (density > 0f) {
-                                    size.height / density
-                                } else {
-                                    0f
-                                }
-                                val placement = tabletopControlsPlacement(measuredHeightDp)
-                                if (tabletopCenterControlsFit != placement.visible) {
-                                    tabletopCenterControlsFit = placement.visible
-                                }
-                                if (tabletopCenterControlsCompact != placement.compact) {
-                                    tabletopCenterControlsCompact = placement.compact
-                                }
+                        .matchParentSize()
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = showControlsLabel
+                            onClick(label = showControlsLabel) {
+                                onShowControlsByKey()
+                                true
                             }
                         },
+                )
+            }
+
+            BufferingOverlayHost(
+                ui = ui,
+                isVideo = isVideo,
+                isInPip = isInPip,
+                tabletopTopPaneHeight = if (foldPosture.isTabletop) foldPosture.topPaneHeight else null,
+            )
+
+            AnimatedVisibility(
+                visible = !isInPip && !ui.isControlsLocked && ui.longPressHolding,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(appTopSafeInsets())
+                    .padding(top = AppPlayerLayout.topControlsClearance + tvOverscanVertical),
+                enter = fadeIn(tween(MotionDuration.Micro, easing = MotionEasing.EmphasizedDecelerate)),
+                exit = fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)),
+            ) {
+                LongPressSpeedBanner(longPressSpeed = longPressSpeed)
+            }
+
+            PlayerTopBarOverlay(
+                item = item,
+                downFocusRequester = if (controlsShown) centerPlayFocusTarget.requester else null,
+                isVideo = isVideo,
+                controlsVisible = controlsShown,
+                hasPlaybackError = ui.playbackErrorCategory != null,
+                incognitoActive = incognitoActive,
+                isInPip = isInPip,
+                isEnded = ui.isEnded,
+                actions = actions,
+                onSettingsClick = {
+                    ui.recordSheetTriggerFocus(PlayerSheet.SETTINGS, settingsTriggerFocusTarget)
+                    actions.openSettingsSheet()
+                },
+                settingsTriggerModifier = settingsTriggerFocusTarget.modifier().then(
+                    if (tagDialogReturnFocusRequester != null) {
+                        Modifier.focusRequester(tagDialogReturnFocusRequester)
+                    } else {
+                        Modifier
+                    },
+                ),
+                isLocked = ui.isControlsLocked,
+                isLandscape = isLandscape,
+                modifier = controlsFocusModifier,
+                gestureHint = gestureHintSlot,
+            )
+
+            if (incognitoBadgeVisible &&
+                badgePlacement == IncognitoBadgePlacement.STANDALONE
+            ) {
+                IncognitoBadgeHost(
+                    incognitoActive = true,
+                    isVideo = isVideo,
+                    actions = actions,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .windowInsetsPadding(appTopSafeInsets())
+                        .padding(
+                            start = Spacing.s12 + tvOverscanHorizontal,
+                            top = Spacing.s8 + tvOverscanVertical,
+                        ),
+                )
+            }
+
+            if (isVideo) {
+                AnimatedVisibility(
+                    visible = centerControlsVisible && tabletopCenterControlsFit,
+                    modifier = if (isLandscape && !foldPosture.isTabletop) {
+                        Modifier.align(Alignment.Center)
+                    } else {
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .offset {
+                                val measuredBottomBarHeightDp = with(screenDensity) {
+                                    bottomControlsHeight.heightPx.toDp().value
+                                }
+                                val baseBottomPaddingDp = portraitCenterControlsBottomPaddingDp(
+                                    measuredBottomBarHeightDp = measuredBottomBarHeightDp,
+                                    fallbackDp = AppPlayerLayout.bottomReserved.value,
+                                    minGapDp = Spacing.s16.value,
+                                )
+                                val bottomPaddingDp = if (foldPosture.isTabletop) {
+                                    tabletopControlsPlacement(measuredBottomBarHeightDp).bottomPaddingDp
+                                } else {
+                                    baseBottomPaddingDp
+                                }
+                                IntOffset(
+                                    x = 0,
+                                    y = -with(screenDensity) { bottomPaddingDp.dp.roundToPx() },
+                                )
+                            }
+                    },
+                    enter = fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate)) +
+                        scaleIn(
+                            tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate),
+                            initialScale = 0.92f,
+                        ),
+                    exit = fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
+                        scaleOut(
+                            tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
+                            targetScale = 0.94f,
+                        ),
                 ) {
-                    bottomControlsContent(controlsFocusModifier, true)
+                    PlayerCenterControls(
+                        isPlaying = ui.playWhenReady,
+                        hasPrevious = state.hasPrevious,
+                        hasNext = state.hasNext,
+                        stepMs = seekStepMs,
+                        onPrevious = actions.goPrevious,
+                        onRewind = { actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs) },
+                        onTogglePlayPause = actions.togglePlayPause,
+                        onForward = { actions.seekTo(player.currentPosition + seekStepMs, seekStepMs) },
+                        onNext = actions.goNext,
+                        controlBackground = Color.Transparent,
+                        foreground = MediaOverlayTokens.OverlayTextPrimary,
+                        transparentBackground = true,
+                        modifier = controlsFocusModifier,
+                        primaryButtonModifier = videoPlayPauseFocusTarget.modifier(),
+                        primaryOnly = foldPosture.isTabletop && tabletopCenterControlsCompact,
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = videoControlsVisible,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)),
+                    exit = fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops))
+                            .windowInsetsPadding(
+                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal),
+                            )
+                            .navigationBarsPadding()
+                            .onSizeChanged { size ->
+                                subtitleSafeArea.updateControlsHeight(size.height)
+                                bottomControlsHeight.heightPx = size.height
+                                if (foldPosture.isTabletop) {
+                                    val density = screenDensity.density
+                                    val measuredHeightDp = if (density > 0f) {
+                                        size.height / density
+                                    } else {
+                                        0f
+                                    }
+                                    val placement = tabletopControlsPlacement(measuredHeightDp)
+                                    if (tabletopCenterControlsFit != placement.visible) {
+                                        tabletopCenterControlsFit = placement.visible
+                                    }
+                                    if (tabletopCenterControlsCompact != placement.compact) {
+                                        tabletopCenterControlsCompact = placement.compact
+                                    }
+                                }
+                            },
+                    ) {
+                        bottomControlsContent(controlsFocusModifier, true)
+                    }
                 }
             }
-        }
 
-        if (isVideo && persistentChrome && !isInPip && !ui.isControlsLocked &&
-            !ui.isEnded && ui.playbackErrorCategory == null
-        ) {
-            PersistentChromeHost(
-                item = item,
+            if (isVideo &&
+                persistentChrome &&
+                !isInPip &&
+                !ui.isControlsLocked &&
+                !ui.isEnded &&
+                ui.playbackErrorCategory == null
+            ) {
+                PersistentChromeHost(
+                    item = item,
+                    ui = ui,
+                    incognitoBadge = {
+                        IncognitoBadgeHost(
+                            incognitoActive = incognitoActive,
+                            isVideo = true,
+                            actions = actions,
+                            modifier = Modifier.padding(top = Spacing.s8),
+                        )
+                    },
+                )
+            }
+
+            if (isVideo && !isInPip) {
+                SubtitleCueSemanticsHost(player = player)
+            }
+
+            PlayerHudOverlay(
                 ui = ui,
-                incognitoBadge = {
-                    IncognitoBadgeHost(
-                        incognitoActive = incognitoActive,
-                        isVideo = true,
-                        actions = actions,
-                        modifier = Modifier.padding(top = Spacing.s8),
-                    )
-                },
-            )
-        }
-
-        if (isVideo && !isInPip) {
-            SubtitleCueSemanticsHost(player = player)
-        }
-
-        PlayerHudOverlay(
-            ui = ui,
-            isInPip = isInPip,
-            suppressed = modalVisible,
-        )
-
-        if (
-            shouldShowRecordingIndicator(
-                isRecording = isRecording,
                 isInPip = isInPip,
-                terminalOverlayActive = terminalOverlayActive,
+                suppressed = modalVisible,
             )
-        ) {
-            RecordingIndicator(
-                onStopRecording = onStopRecording,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .windowInsetsPadding(appTopSafeInsets())
-                    .padding(
-                        top = AppPlayerLayout.recordingIndicatorTop + tvOverscanVertical,
-                        end = AppSpacing.screenHorizontal + tvOverscanHorizontal,
-                    ),
-            )
-        }
 
-        if (!isInPip && !modalVisible) {
-            AppSnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = AppPlayerLayout.snackbarBottomClearance + tvOverscanVertical),
-            )
-        }
+            if (
+                shouldShowRecordingIndicator(
+                    isRecording = isRecording,
+                    isInPip = isInPip,
+                    terminalOverlayActive = terminalOverlayActive,
+                )
+            ) {
+                RecordingIndicator(
+                    onStopRecording = onStopRecording,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .windowInsetsPadding(appTopSafeInsets())
+                        .padding(
+                            top = AppPlayerLayout.recordingIndicatorTop + tvOverscanVertical,
+                            end = AppSpacing.screenHorizontal + tvOverscanHorizontal,
+                        ),
+                )
+            }
 
-        SheetFeedbackOverlay(
-            ui = ui,
-            sheetVisible = anySheetVisible,
-            isInPip = isInPip,
-        )
+            if (!isInPip && !modalVisible) {
+                AppSnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = AppPlayerLayout.snackbarBottomClearance + tvOverscanVertical),
+                )
+            }
+
+            SheetFeedbackOverlay(
+                ui = ui,
+                sheetVisible = anySheetVisible,
+                isInPip = isInPip,
+            )
         }
 
         AnimatedVisibility(
@@ -1894,7 +1903,8 @@ private fun Key.isRemoteMediaKey(): Boolean = when (this) {
     Key.MediaFastForward,
     Key.MediaRewind,
     Key.Info,
-    Key.Menu -> true
+    Key.Menu,
+    -> true
 
     else -> false
 }
@@ -1914,7 +1924,8 @@ private fun Key.isConfirmKey(): Boolean = when (this) {
     Key.DirectionCenter,
     Key.Enter,
     Key.NumPadEnter,
-    Key.Spacebar -> true
+    Key.Spacebar,
+    -> true
 
     else -> false
 }

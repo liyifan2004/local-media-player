@@ -35,11 +35,9 @@ object FolderPreferencesCodec {
 
     fun encodeSortDirection(direction: SortDirection): String = direction.name.lowercase(Locale.ROOT)
 
-    fun parseSortField(raw: String?, default: MediaSortField = MediaSortField.NAME): MediaSortField =
-        parseEnum(raw = raw, entries = MediaSortField.entries, default = default)
+    fun parseSortField(raw: String?, default: MediaSortField = MediaSortField.NAME): MediaSortField = parseEnum(raw = raw, entries = MediaSortField.entries, default = default)
 
-    fun parseSortDirection(raw: String?, default: SortDirection = SortDirection.ASC): SortDirection =
-        parseEnum(raw = raw, entries = SortDirection.entries, default = default)
+    fun parseSortDirection(raw: String?, default: SortDirection = SortDirection.ASC): SortDirection = parseEnum(raw = raw, entries = SortDirection.entries, default = default)
 
     fun parseGridMode(raw: Boolean?, default: Boolean = true): Boolean = raw ?: default
 

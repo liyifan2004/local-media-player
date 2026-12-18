@@ -19,7 +19,6 @@ import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlannedImportFolder
 import com.liyifan.oneframe.domain.PlannedImportItem
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +33,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class PlaybackQueueHandoffInstrumentedTest {
@@ -267,11 +267,9 @@ class PlaybackQueueHandoffInstrumentedTest {
         )
     }
 
-    private fun item(fileName: String): MediaItemEntity =
-        requireNotNull(itemsByFileName[fileName]) { "缺少测试条目：$fileName" }
+    private fun item(fileName: String): MediaItemEntity = requireNotNull(itemsByFileName[fileName]) { "缺少测试条目：$fileName" }
 
-    private fun launchPlayer(mediaId: Long): PlayerViewModel =
-        onMain { PlayerViewModel(repository, mediaId) }
+    private fun launchPlayer(mediaId: Long): PlayerViewModel = onMain { PlayerViewModel(repository, mediaId) }
 
     private fun awaitLoaded(viewModel: PlayerViewModel): PlayerUiState {
         val deadline = SystemClock.uptimeMillis() + LOAD_TIMEOUT_MS

@@ -14,7 +14,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,9 +30,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
@@ -41,6 +37,8 @@ import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.releaseFocusOnBack
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors

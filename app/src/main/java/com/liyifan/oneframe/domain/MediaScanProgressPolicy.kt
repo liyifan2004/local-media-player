@@ -25,16 +25,13 @@ object MediaScanProgressPolicy {
 
     fun initial(): MediaScanProgress = MediaScanProgress(MediaScanStage.VIDEO, 0)
 
-    fun video(scannedCount: Int): MediaScanProgress =
-        MediaScanProgress(MediaScanStage.VIDEO, scannedCount.coerceAtLeast(0))
+    fun video(scannedCount: Int): MediaScanProgress = MediaScanProgress(MediaScanStage.VIDEO, scannedCount.coerceAtLeast(0))
 
     /** 音频阶段累计数量包含已读取的视频条目，界面展示统一总数。 */
-    fun audio(videoCount: Int, audioScannedCount: Int): MediaScanProgress =
-        MediaScanProgress(
-            stage = MediaScanStage.AUDIO,
-            scannedCount = videoCount.coerceAtLeast(0) + audioScannedCount.coerceAtLeast(0),
-        )
+    fun audio(videoCount: Int, audioScannedCount: Int): MediaScanProgress = MediaScanProgress(
+        stage = MediaScanStage.AUDIO,
+        scannedCount = videoCount.coerceAtLeast(0) + audioScannedCount.coerceAtLeast(0),
+    )
 
-    fun shouldReport(processedCount: Int): Boolean =
-        processedCount > 0 && processedCount % REPORT_INTERVAL == 0
+    fun shouldReport(processedCount: Int): Boolean = processedCount > 0 && processedCount % REPORT_INTERVAL == 0
 }

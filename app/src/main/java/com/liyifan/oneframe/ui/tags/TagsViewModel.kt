@@ -5,7 +5,6 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.tags
 
 import androidx.lifecycle.ViewModel
@@ -75,8 +74,8 @@ class TagsViewModel(
     )
 
     private val _busy = MutableStateFlow(false)
-    private val _tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
-    private val _loadStatus = MutableStateFlow(TagsLoadStatus.LOADING)
+    private val _tags = MutableStateFlow<List<TagSummary>>(emptyList())
+    private val loadStatus = MutableStateFlow(TagsLoadStatus.LOADING)
     private var mediaTagPairs: List<MediaTagPair> = emptyList()
     private var observeJob: Job? = null
     private var nextMergeId: Long = 0L
@@ -84,7 +83,7 @@ class TagsViewModel(
     private val mergeUndoSnapshots = LinkedHashMap<Long, MergeUndoSnapshot>()
     private val deleteUndoSnapshots = LinkedHashMap<Long, DeleteUndoSnapshot>()
     private val _message = MutableStateFlow<TagsMessage?>(null)
-    private val _searchQuery = MutableStateFlow("")
+    private val searchQuery = MutableStateFlow("")
 
     init {
         viewModelScope.launchUiAction(
@@ -100,15 +99,15 @@ class TagsViewModel(
 
     private fun startObservingTags() {
         observeJob?.cancel()
-        _loadStatus.value = TagsLoadStatus.LOADING
+        loadStatus.value = TagsLoadStatus.LOADING
         observeJob = viewModelScope.launchUiAction(
             tag = "Tags",
             action = "observeSummaries",
-            onFailure = { _loadStatus.value = TagsLoadStatus.ERROR },
+            onFailure = { loadStatus.value = TagsLoadStatus.ERROR },
         ) {
             repository.tags.observeSummaries().collect { summaries ->
-                _tagSummaries.value = summaries
-                _loadStatus.value = TagsLoadStatus.READY
+                _tags.value = summaries
+                loadStatus.value = TagsLoadStatus.READY
             }
         }
     }
@@ -119,13 +118,13 @@ class TagsViewModel(
         startObservingTags()
     }
 
-    val tags: StateFlow<List<TagSummary>> = _tagSummaries.asStateFlow()
+    val tags: StateFlow<List<TagSummary>> = _tags.asStateFlow()
 
     /** 标签列表、搜索词与加载阶段合并后的页面状态；新增/重命名/删除/合并后过滤结果随标签流自动更新。 */
     val uiState: StateFlow<TagsUiState> = combine(
-        _tagSummaries,
-        _searchQuery,
-        _loadStatus,
+        _tags,
+        searchQuery,
+        loadStatus,
     ) { summaries, query, status ->
         TagsUiState(tags = summaries, searchQuery = query, loadStatus = status)
     }.stateIn(
@@ -141,12 +140,12 @@ class TagsViewModel(
 
     /** 更新标签搜索词；空白查询等价于不过滤。 */
     fun setSearchQuery(query: String) {
-        _searchQuery.value = query
+        searchQuery.value = query
     }
 
     /** 清空标签搜索词并恢复全部标签展示。 */
     fun clearSearch() {
-        _searchQuery.value = ""
+        searchQuery.value = ""
     }
 
     /** 以单飞 busy 闸门执行写操作；无论正常结束、异常还是协程取消都在 finally 释放 busy。 */
@@ -201,7 +200,7 @@ class TagsViewModel(
 
     fun deleteTag(tagId: Long) {
         launchExclusive {
-            val tagName = _tagSummaries.value.firstOrNull { tag -> tag.id == tagId }?.name.orEmpty()
+            val tagName = _tags.value.firstOrNull { tag -> tag.id == tagId }?.name.orEmpty()
             val linkedMediaIds = mediaTagPairs
                 .filter { pair -> pair.tagId == tagId }
                 .map { pair -> pair.mediaId }
@@ -263,7 +262,8 @@ class TagsViewModel(
                     TagWriteResult.NotFound,
                     TagWriteResult.EmptyName,
                     TagWriteResult.TooLong,
-                    TagWriteResult.InvalidCharacter -> false
+                    TagWriteResult.InvalidCharacter,
+                    -> false
                 }
             }
             val restored = if (outcome.isSuccess) outcome.value else false
@@ -364,7 +364,8 @@ class TagsViewModel(
                     TagWriteResult.NotFound,
                     TagWriteResult.EmptyName,
                     TagWriteResult.TooLong,
-                    TagWriteResult.InvalidCharacter -> TagsError.MERGE_FAILED
+                    TagWriteResult.InvalidCharacter,
+                    -> TagsError.MERGE_FAILED
                 }
             }
             val error = if (outcome.isSuccess) outcome.value else TagsError.MERGE_FAILED

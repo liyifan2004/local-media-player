@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 
 interface NetworkMediaHistoryStore {
     fun load(): List<NetworkMediaEntry>
+
     /** 在 IO 线程写入网络媒体记录，成功返回 true；失败返回 false 供调用方回滚状态并提示。 */
     suspend fun save(entries: List<NetworkMediaEntry>): Boolean
 }
@@ -33,18 +34,17 @@ class SharedPreferencesNetworkMediaHistoryStore internal constructor(
         emptyList()
     }
 
-    override suspend fun save(entries: List<NetworkMediaEntry>): Boolean =
-        withContext(Dispatchers.IO) {
-            try {
-                val encoded = NetworkMediaHistoryCodec.encode(entries)
-                preferences.edit("networkMediaHistory.save 失败")
-                    .putString(KEY_ENTRIES, encoded)
-                    .commit()
-            } catch (error: Exception) {
-                AppLog.failure(TAG, "networkMediaHistory.save", error)
-                false
-            }
+    override suspend fun save(entries: List<NetworkMediaEntry>): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val encoded = NetworkMediaHistoryCodec.encode(entries)
+            preferences.edit("networkMediaHistory.save 失败")
+                .putString(KEY_ENTRIES, encoded)
+                .commit()
+        } catch (error: Exception) {
+            AppLog.failure(TAG, "networkMediaHistory.save", error)
+            false
         }
+    }
 
     companion object {
         const val PREFERENCES_NAME = "network_media_history"

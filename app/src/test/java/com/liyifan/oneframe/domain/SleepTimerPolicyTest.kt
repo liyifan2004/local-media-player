@@ -139,7 +139,11 @@ class SleepTimerPolicyTest {
             SleepTimerPolicy.FADE_DURATION_MS / SleepTimerPolicy.FADE_STEPS,
             SleepTimerPolicy.FADE_STEP_INTERVAL_MS,
         )
-        assertEquals(1f, SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS / 2L) +
-            SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS / 2L), 0.0001f)
+        assertEquals(
+            1f,
+            SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS / 2L) +
+                SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS / 2L),
+            0.0001f,
+        )
     }
 }

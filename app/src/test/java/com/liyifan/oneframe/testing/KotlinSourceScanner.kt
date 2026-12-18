@@ -28,12 +28,10 @@ object KotlinSourceScanner {
         )
     }
 
-    fun kotlinSources(mainJavaDir: File): List<File> =
-        mainJavaDir.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+    fun kotlinSources(mainJavaDir: File): List<File> = mainJavaDir.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
 
-    fun relativePath(file: File, mainJavaDir: File): String =
-        file.relativeTo(mainJavaDir).invariantSeparatorsPath
-            .removePrefix("com/liyifan/oneframe/")
+    fun relativePath(file: File, mainJavaDir: File): String = file.relativeTo(mainJavaDir).invariantSeparatorsPath
+        .removePrefix("com/liyifan/oneframe/")
 
     /**
      * 词法剥离注释：`//` 行注释与可嵌套 `/* ... */` 块注释替换为空格，保留换行以维持行号；
@@ -71,8 +69,10 @@ object KotlinSourceScanner {
                 }
                 continue
             }
-            if (char == '"' && index + 2 < source.length &&
-                source[index + 1] == '"' && source[index + 2] == '"'
+            if (char == '"' &&
+                index + 2 < source.length &&
+                source[index + 1] == '"' &&
+                source[index + 2] == '"'
             ) {
                 val end = findRawStringEnd(source, index)
                 out.append(source, index, end)
@@ -133,8 +133,10 @@ object KotlinSourceScanner {
                 }
                 continue
             }
-            if (char == '"' && index + 2 < source.length &&
-                source[index + 1] == '"' && source[index + 2] == '"'
+            if (char == '"' &&
+                index + 2 < source.length &&
+                source[index + 1] == '"' &&
+                source[index + 2] == '"'
             ) {
                 val end = findRawStringEnd(source, index)
                 for (cursor in index until end) {
@@ -172,8 +174,10 @@ object KotlinSourceScanner {
                 index = findTemplateExpressionEnd(source, index + 2)
                 continue
             }
-            if (source[index] == '"' && index + 2 < source.length &&
-                source[index + 1] == '"' && source[index + 2] == '"'
+            if (source[index] == '"' &&
+                index + 2 < source.length &&
+                source[index + 1] == '"' &&
+                source[index + 2] == '"'
             ) {
                 return index + 3
             }
@@ -226,8 +230,10 @@ object KotlinSourceScanner {
                 }
                 continue
             }
-            if (char == '"' && index + 2 < source.length &&
-                source[index + 1] == '"' && source[index + 2] == '"'
+            if (char == '"' &&
+                index + 2 < source.length &&
+                source[index + 1] == '"' &&
+                source[index + 2] == '"'
             ) {
                 index = findRawStringEnd(source, index)
                 continue
@@ -335,8 +341,7 @@ object KotlinSourceScanner {
         return lastWord == "fun" || lastWord == "class"
     }
 
-    fun lineOf(source: String, offset: Int): Int =
-        source.take(offset).count { it == '\n' } + 1
+    fun lineOf(source: String, offset: Int): Int = source.take(offset).count { it == '\n' } + 1
 
     /** 判断调用块内是否存在非空 `contentDescription = ...` 赋值（排除 null、空字符串与空白字符串）。 */
     fun hasNonEmptyContentDescription(text: String): Boolean {
@@ -350,11 +355,10 @@ object KotlinSourceScanner {
     }
 
     /** 判断调用块内是否存在 `semantics { ... }` 且其中声明了非空 contentDescription。 */
-    fun hasSemanticsContentDescription(text: String): Boolean =
-        trailingLambdaBlocks(text, "semantics").any { block ->
-            val body = block.text.substringAfter('{', missingDelimiterValue = "")
-            hasNonEmptyContentDescription(body)
-        }
+    fun hasSemanticsContentDescription(text: String): Boolean = trailingLambdaBlocks(text, "semantics").any { block ->
+        val body = block.text.substringAfter('{', missingDelimiterValue = "")
+        hasNonEmptyContentDescription(body)
+    }
 
     private fun isNonBlankValue(stripped: String, rawStart: Int): Boolean {
         var index = rawStart

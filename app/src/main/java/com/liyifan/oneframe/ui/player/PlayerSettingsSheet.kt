@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -57,33 +56,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatState
-import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.settings.SettingsCard
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.AppList
 
 internal const val PLAYER_TOOL_GRID_COLUMNS: Int = 2
 
 /** 将工具操作按固定 2 列等宽网格切分为行；末行不足一列时由调用方以等宽空位补齐。 */
-internal fun <T> playerToolGridRows(items: List<T>): List<List<T>> =
-    if (items.isEmpty()) emptyList() else items.chunked(PLAYER_TOOL_GRID_COLUMNS)
+internal fun <T> playerToolGridRows(items: List<T>): List<List<T>> = if (items.isEmpty()) emptyList() else items.chunked(PLAYER_TOOL_GRID_COLUMNS)
 
 /** 将已按功能分组的工具操作逐组排布为等宽网格行；同组保持相邻，组内不足两列由调用方补齐空位。 */
-internal fun <T> playerToolGridRowsByGroup(groups: List<List<T>>): List<List<T>> =
-    groups.filter { it.isNotEmpty() }.flatMap { group -> playerToolGridRows(group) }
+internal fun <T> playerToolGridRowsByGroup(groups: List<List<T>>): List<List<T>> = groups.filter { it.isNotEmpty() }.flatMap { group -> playerToolGridRows(group) }
 
 private data class PlayerToolAction(
     val icon: ImageVector,
@@ -234,8 +229,12 @@ fun PlayerSettingsSheetContent(
                 R.string.player_open_externally
             },
         )
-        val hasTools = showCapture || showFrameStep || showScreenRecording ||
-            showSharePosition || showShareFile || showOpenExternal
+        val hasTools = showCapture ||
+            showFrameStep ||
+            showScreenRecording ||
+            showSharePosition ||
+            showShareFile ||
+            showOpenExternal
         if (hasTools) {
             Spacer(Modifier.height(AppSpacing.sectionGap))
             PlayerSheetSectionTitle(

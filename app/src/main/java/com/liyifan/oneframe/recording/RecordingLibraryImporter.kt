@@ -18,12 +18,12 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlannedImportFolder
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
 
 internal object RecordingLibraryImporter {
     private val fallbackScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

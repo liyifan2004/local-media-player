@@ -13,6 +13,15 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -23,15 +32,6 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.util.concurrent.atomic.AtomicReference
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class UpdateDownloader(private val context: Context) {
     private val appContext = context.applicationContext
@@ -165,7 +165,8 @@ class UpdateDownloader(private val context: Context) {
                         detail = code.toString(),
                     )
                 }
-                if (code == 206 && existingBytes > 0L &&
+                if (code == 206 &&
+                    existingBytes > 0L &&
                     !isPartialContentRangeValid(connection.getHeaderField("Content-Range"), existingBytes)
                 ) {
                     AppLog.w(
@@ -326,8 +327,9 @@ class UpdateDownloader(private val context: Context) {
     }
 
     private fun isRetryable(error: Exception): Boolean = when (error) {
-        is UpdateDownloadException -> error.kind == UpdateErrorKind.DOWNLOAD_HTTP_STATUS &&
-            error.detail?.toIntOrNull()?.let { it == 408 || it == 429 || it in 500..599 } == true
+        is UpdateDownloadException ->
+            error.kind == UpdateErrorKind.DOWNLOAD_HTTP_STATUS &&
+                error.detail?.toIntOrNull()?.let { it == 408 || it == 429 || it in 500..599 } == true
         is SocketTimeoutException,
         is ConnectException,
         is SocketException,
@@ -384,12 +386,11 @@ class UpdateDownloader(private val context: Context) {
     }
 
     @Suppress("DEPRECATION")
-    private fun signatureFlag(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
-        } else {
-            PackageManager.GET_SIGNATURES
-        }
+    private fun signatureFlag(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        PackageManager.GET_SIGNING_CERTIFICATES
+    } else {
+        PackageManager.GET_SIGNATURES
+    }
 
     @Suppress("DEPRECATION")
     private fun signingDigests(packageInfo: PackageInfo): Set<String> {
@@ -406,7 +407,8 @@ class UpdateDownloader(private val context: Context) {
     private fun cleanupOldFiles(directory: File, keepFile: File) {
         val keepTemp = File(directory, "download-${keepFile.name.removePrefix("update-").removeSuffix(".apk")}.tmp")
         directory.listFiles()?.forEach { file ->
-            if (file != keepFile && file != keepTemp &&
+            if (file != keepFile &&
+                file != keepTemp &&
                 (file.name.endsWith(".apk") || file.name.endsWith(".tmp"))
             ) {
                 file.delete()
@@ -431,9 +433,8 @@ class UpdateDownloader(private val context: Context) {
             downloadedBytes: Long,
             lastReportedBytes: Long,
             elapsedSinceLastReportMs: Long,
-        ): Boolean =
-            elapsedSinceLastReportMs >= PROGRESS_THROTTLE_MS ||
-                downloadedBytes - lastReportedBytes >= PROGRESS_THROTTLE_BYTES
+        ): Boolean = elapsedSinceLastReportMs >= PROGRESS_THROTTLE_MS ||
+            downloadedBytes - lastReportedBytes >= PROGRESS_THROTTLE_BYTES
 
         /** 解析 Content-Range 的完整长度（如 bytes 100-999/1000 → 1000）；缺失或非法返回 null。 */
         internal fun parseContentRangeTotal(header: String?): Long? {
@@ -455,7 +456,6 @@ class UpdateDownloader(private val context: Context) {
         }
 
         /** 206 续传响应必须携带与请求偏移一致的 Content-Range 起点，否则需重新全量下载。 */
-        internal fun isPartialContentRangeValid(header: String?, requestedOffset: Long): Boolean =
-            parseContentRangeStart(header) == requestedOffset
+        internal fun isPartialContentRangeValid(header: String?, requestedOffset: Long): Boolean = parseContentRangeStart(header) == requestedOffset
     }
 }

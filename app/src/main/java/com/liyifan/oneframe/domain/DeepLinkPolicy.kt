@@ -89,8 +89,13 @@ object DeepLinkPolicy {
         for (byte in bytes) {
             val value = byte.toInt() and 0xFF
             val char = value.toChar()
-            if (char in 'A'..'Z' || char in 'a'..'z' || char in '0'..'9' ||
-                char == '-' || char == '_' || char == '.' || char == '~'
+            if (char in 'A'..'Z' ||
+                char in 'a'..'z' ||
+                char in '0'..'9' ||
+                char == '-' ||
+                char == '_' ||
+                char == '.' ||
+                char == '~'
             ) {
                 builder.append(char)
             } else {

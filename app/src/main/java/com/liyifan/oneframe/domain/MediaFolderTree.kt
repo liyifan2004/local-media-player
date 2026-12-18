@@ -173,10 +173,8 @@ object MediaFolderTree {
             }
     }
 
-    fun countMediaInSubtree(root: ImportFolderTreeNode, selectedPaths: Set<String>): Int {
-        return normalizeSelection(selectedPaths).sumOf { path ->
-            findNode(root, path)?.recursiveMediaCount ?: 0
-        }
+    fun countMediaInSubtree(root: ImportFolderTreeNode, selectedPaths: Set<String>): Int = normalizeSelection(selectedPaths).sumOf { path ->
+        findNode(root, path)?.recursiveMediaCount ?: 0
     }
 
     private fun buildNode(

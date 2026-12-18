@@ -11,20 +11,19 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class UpdatePromptLayoutGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun code(): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/update/UpdatePrompt.kt" }
-            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun code(): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/update/UpdatePrompt.kt" }
+        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
 
     private fun block(code: String, startMarker: String, endMarker: String): String {
         val start = code.indexOf(startMarker)

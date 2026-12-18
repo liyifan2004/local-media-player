@@ -5,26 +5,7 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.search
-import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import com.liyifan.oneframe.domain.MediaType
-import com.liyifan.oneframe.domain.AppThemeId
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateEndPadding
-
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppOutlinedTextField
-import com.liyifan.oneframe.ui.components.AppUiMessage
-import com.liyifan.oneframe.ui.components.AppUiUndoAction
-import com.liyifan.oneframe.ui.components.appUiResource
-import com.liyifan.oneframe.ui.components.asComposableText
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,35 +18,35 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,66 +57,82 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagSummary
-import java.util.Locale
-import com.liyifan.oneframe.ui.components.AppSnackbarHost
-import com.liyifan.oneframe.ui.components.AppSortMenu
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
+import com.liyifan.oneframe.ui.components.AppSortMenu
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
-import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.components.AppUiMessage
+import com.liyifan.oneframe.ui.components.AppUiUndoAction
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
+import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.components.appUiResource
+import com.liyifan.oneframe.ui.components.asComposableText
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /** 搜索消息到统一一次性消息模型的薄映射：保留收藏/隐藏/撤销与历史删除语义。 */
 internal fun SearchMessage.toUiMessage(): AppUiMessage = when (this) {
@@ -414,164 +411,164 @@ private fun SearchScreen(
                         },
                     ),
             ) {
-            if (normalizedQuery.isNotEmpty()) {
-                FilterChips(
-                    selected = uiState.filter,
-                    favoritesOnly = uiState.favoritesOnly,
-                    tags = uiState.tags,
-                    selectedTagId = uiState.selectedTagId,
-                    onSelect = onFilterSelect,
-                    onToggleFavoritesOnly = onToggleFavoritesOnly,
-                    onTagFilterChange = onTagFilterChange,
-                    modifier = Modifier.padding(
-                        start = AppSpacing.screenHorizontal,
-                        end = AppSpacing.screenHorizontal,
-                        top = Spacing.s8,
-                        bottom = Spacing.s4,
-                    ),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) {
-                when (val phase = uiState.phase) {
-                    SearchPhase.Idle -> if (normalizedQuery.isEmpty() && uiState.history.isNotEmpty()) {
-                        RecentSearches(
-                            history = uiState.history,
-                            onSelect = { query ->
-                                onHistorySelect(query)
-                                if (televisionOrKeyboardInput) {
-                                    requestInputFocus(false)
-                                } else {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                }
-                            },
-                            onRemove = onRemoveHistoryItem,
-                            onClear = { showClearHistoryDialog = true },
-                            clearFocusRequester = clearHistoryTriggerRequester,
-                            bottomInset = padding.calculateBottomPadding(),
-                        )
-                    } else if (uiState.libraryEmpty && uiState.hiddenCount > 0) {
-                        StateMessage(
-                            icon = AppIcons.VisibilityOff,
-                            title = stringResource(R.string.search_hidden_empty_title),
-                            description = pluralStringResource(
-                                R.plurals.search_hidden_empty_description,
-                                uiState.hiddenCount,
-                                uiState.hiddenCount,
-                            ),
-                            action = {
-                                AppPrimaryButton(
-                                    text = stringResource(R.string.search_hidden_empty_open_hidden),
-                                    onClick = onOpenHidden,
-                                )
-                            },
-                            bottomInset = padding.calculateBottomPadding(),
-                        )
-                    } else if (uiState.libraryEmpty) {
-                        StateMessage(
-                            icon = AppIcons.Search,
-                            title = stringResource(R.string.search_empty_library_title),
-                            description = stringResource(R.string.search_empty_library_description),
-                            action = {
-                                AppPrimaryButton(
-                                    text = stringResource(R.string.search_empty_library_action),
-                                    onClick = onImportClick,
-                                )
-                            },
-                            bottomInset = padding.calculateBottomPadding(),
-                        )
-                    } else {
-                        StateMessage(
-                            icon = AppIcons.Search,
-                            title = stringResource(R.string.search_idle_title),
-                            description = stringResource(R.string.search_idle_description),
-                            bottomInset = padding.calculateBottomPadding(),
-                        )
-                    }
-
-                    SearchPhase.Loading -> Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        DelayedLoadingIndicator()
-                    }
-
-                    is SearchPhase.Error -> StateMessage(
-                        icon = AppIcons.ErrorOutline,
-                        title = stringResource(R.string.search_error_title),
-                        description = searchErrorMessage(phase.error),
-                        action = {
-                            AppPrimaryButton(
-                                text = stringResource(R.string.search_retry),
-                                onClick = retryWithListFocus,
-                                leadingIcon = AppIcons.Refresh,
-                            )
-                        },
-                        bottomInset = padding.calculateBottomPadding(),
+                if (normalizedQuery.isNotEmpty()) {
+                    FilterChips(
+                        selected = uiState.filter,
+                        favoritesOnly = uiState.favoritesOnly,
+                        tags = uiState.tags,
+                        selectedTagId = uiState.selectedTagId,
+                        onSelect = onFilterSelect,
+                        onToggleFavoritesOnly = onToggleFavoritesOnly,
+                        onTagFilterChange = onTagFilterChange,
+                        modifier = Modifier.padding(
+                            start = AppSpacing.screenHorizontal,
+                            end = AppSpacing.screenHorizontal,
+                            top = Spacing.s8,
+                            bottom = Spacing.s4,
+                        ),
                     )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) {
+                    when (val phase = uiState.phase) {
+                        SearchPhase.Idle -> if (normalizedQuery.isEmpty() && uiState.history.isNotEmpty()) {
+                            RecentSearches(
+                                history = uiState.history,
+                                onSelect = { query ->
+                                    onHistorySelect(query)
+                                    if (televisionOrKeyboardInput) {
+                                        requestInputFocus(false)
+                                    } else {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                    }
+                                },
+                                onRemove = onRemoveHistoryItem,
+                                onClear = { showClearHistoryDialog = true },
+                                clearFocusRequester = clearHistoryTriggerRequester,
+                                bottomInset = padding.calculateBottomPadding(),
+                            )
+                        } else if (uiState.libraryEmpty && uiState.hiddenCount > 0) {
+                            StateMessage(
+                                icon = AppIcons.VisibilityOff,
+                                title = stringResource(R.string.search_hidden_empty_title),
+                                description = pluralStringResource(
+                                    R.plurals.search_hidden_empty_description,
+                                    uiState.hiddenCount,
+                                    uiState.hiddenCount,
+                                ),
+                                action = {
+                                    AppPrimaryButton(
+                                        text = stringResource(R.string.search_hidden_empty_open_hidden),
+                                        onClick = onOpenHidden,
+                                    )
+                                },
+                                bottomInset = padding.calculateBottomPadding(),
+                            )
+                        } else if (uiState.libraryEmpty) {
+                            StateMessage(
+                                icon = AppIcons.Search,
+                                title = stringResource(R.string.search_empty_library_title),
+                                description = stringResource(R.string.search_empty_library_description),
+                                action = {
+                                    AppPrimaryButton(
+                                        text = stringResource(R.string.search_empty_library_action),
+                                        onClick = onImportClick,
+                                    )
+                                },
+                                bottomInset = padding.calculateBottomPadding(),
+                            )
+                        } else {
+                            StateMessage(
+                                icon = AppIcons.Search,
+                                title = stringResource(R.string.search_idle_title),
+                                description = stringResource(R.string.search_idle_description),
+                                bottomInset = padding.calculateBottomPadding(),
+                            )
+                        }
 
-                    is SearchPhase.Results -> if (phase.items.isEmpty()) {
-                        EmptySearchResults(
-                            query = normalizedQuery,
-                            filter = uiState.filter,
-                            favoritesOnly = uiState.favoritesOnly,
-                            tags = uiState.tags,
-                            selectedTagId = uiState.selectedTagId,
-                            unfilteredCount = phase.unfilteredCount,
-                            libraryEmpty = uiState.libraryEmpty,
-                            hiddenCount = uiState.hiddenCount,
-                            onBack = onBack,
-                            onImportClick = onImportClick,
-                            onOpenHidden = onOpenHidden,
-                            onClearFilters = clearFiltersWithListFocus,
-                            onClearQuery = clearQueryAndFocusInput,
+                        SearchPhase.Loading -> Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            DelayedLoadingIndicator()
+                        }
+
+                        is SearchPhase.Error -> StateMessage(
+                            icon = AppIcons.ErrorOutline,
+                            title = stringResource(R.string.search_error_title),
+                            description = searchErrorMessage(phase.error),
+                            action = {
+                                AppPrimaryButton(
+                                    text = stringResource(R.string.search_retry),
+                                    onClick = retryWithListFocus,
+                                    leadingIcon = AppIcons.Refresh,
+                                )
+                            },
                             bottomInset = padding.calculateBottomPadding(),
                         )
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.search_result_count_format,
-                                    phase.items.size,
-                                    phase.items.size,
-                                ),
-                                style = MaterialTheme.typography.labelSmall.tabular(),
-                                color = appColors.textTertiary,
-                                modifier = Modifier
-                                    .padding(
-                                        start = AppSpacing.screenHorizontal,
-                                        end = AppSpacing.screenHorizontal,
-                                        top = Spacing.s4,
-                                        bottom = Spacing.s4,
-                                    )
-                                    .semantics { liveRegion = LiveRegionMode.Polite },
+
+                        is SearchPhase.Results -> if (phase.items.isEmpty()) {
+                            EmptySearchResults(
+                                query = normalizedQuery,
+                                filter = uiState.filter,
+                                favoritesOnly = uiState.favoritesOnly,
+                                tags = uiState.tags,
+                                selectedTagId = uiState.selectedTagId,
+                                unfilteredCount = phase.unfilteredCount,
+                                libraryEmpty = uiState.libraryEmpty,
+                                hiddenCount = uiState.hiddenCount,
+                                onBack = onBack,
+                                onImportClick = onImportClick,
+                                onOpenHidden = onOpenHidden,
+                                onClearFilters = clearFiltersWithListFocus,
+                                onClearQuery = clearQueryAndFocusInput,
+                                bottomInset = padding.calculateBottomPadding(),
                             )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                            ) {
-                                SearchResultList(
-                                    items = phase.items,
-                                    query = normalizedQuery,
-                                    onPlayItem = onPlayItem,
-                                    onToggleFavorite = onToggleFavorite,
-                                    onHideItem = onHideItem,
-                                    bottomInset = padding.calculateBottomPadding(),
+                        } else {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.search_result_count_format,
+                                        phase.items.size,
+                                        phase.items.size,
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                    color = appColors.textTertiary,
                                     modifier = Modifier
-                                        .onFocusChanged { listHasFocus = it.hasFocus }
-                                        .initialFocusGroup(listFocusRequester),
+                                        .padding(
+                                            start = AppSpacing.screenHorizontal,
+                                            end = AppSpacing.screenHorizontal,
+                                            top = Spacing.s4,
+                                            bottom = Spacing.s4,
+                                        )
+                                        .semantics { liveRegion = LiveRegionMode.Polite },
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                ) {
+                                    SearchResultList(
+                                        items = phase.items,
+                                        query = normalizedQuery,
+                                        onPlayItem = onPlayItem,
+                                        onToggleFavorite = onToggleFavorite,
+                                        onHideItem = onHideItem,
+                                        bottomInset = padding.calculateBottomPadding(),
+                                        modifier = Modifier
+                                            .onFocusChanged { listHasFocus = it.hasFocus }
+                                            .initialFocusGroup(listFocusRequester),
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
         }
     }
 
@@ -938,7 +935,6 @@ private fun EmptySearchResults(
         )
     }
 }
-
 
 /** 请求焦点后以 onFocusChanged 实际状态判定成功；失败重试一次，再失败 moveFocus(Next) 兜底。 */
 private suspend fun FocusRequester.requestFocusVerified(

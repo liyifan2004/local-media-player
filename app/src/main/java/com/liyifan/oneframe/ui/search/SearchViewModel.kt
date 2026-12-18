@@ -5,7 +5,6 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.search
 
 import android.content.Context
@@ -199,8 +198,7 @@ class SharedPreferencesSearchHistoryStore internal constructor(
 ) : SearchHistoryStore {
     constructor(context: Context) : this(AppPreferences(context, PREFERENCES_NAME, TAG))
 
-    override fun load(): List<String> =
-        MediaSearchPolicy.decodeHistory(preferences.readString(KEY_HISTORY, null))
+    override fun load(): List<String> = MediaSearchPolicy.decodeHistory(preferences.readString(KEY_HISTORY, null))
 
     override fun save(history: List<String>) {
         preferences.putString(
@@ -883,8 +881,7 @@ class SearchViewModel(
         refreshResultsInCurrentCoroutine()
     }
 
-    private fun isCurrentQuery(normalizedQuery: String): Boolean =
-        MediaSearchPolicy.normalizeQuery(_uiState.value.query) == normalizedQuery
+    private fun isCurrentQuery(normalizedQuery: String): Boolean = MediaSearchPolicy.normalizeQuery(_uiState.value.query) == normalizedQuery
 
     private fun rebuildResultsInBackground() {
         rebuildJob?.cancel()
@@ -922,8 +919,7 @@ class SearchViewModel(
         }
     }
 
-    private fun allowedMediaIdsFor(tagId: Long?): Set<Long>? =
-        MediaBrowsePolicy.mediaIdsForTag(tagId, tagPairs)
+    private fun allowedMediaIdsFor(tagId: Long?): Set<Long>? = MediaBrowsePolicy.mediaIdsForTag(tagId, tagPairs)
 
     private fun MediaItemEntity.toSortKey(): MediaSortKey = MediaSortKey(
         id = id,

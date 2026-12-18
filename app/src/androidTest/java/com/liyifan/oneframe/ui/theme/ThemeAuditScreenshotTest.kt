@@ -11,10 +11,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -24,9 +24,9 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaLibraryDatabase
 import com.liyifan.oneframe.data.MediaRepository
-import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.MediaCandidate
@@ -44,8 +44,6 @@ import com.liyifan.oneframe.ui.player.PlayerCenterControls
 import com.liyifan.oneframe.ui.player.TopBarOverlay
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.SettingsRoute
-import java.io.File
-import java.io.FileOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,6 +51,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
+import java.io.FileOutputStream
 
 class ThemeAuditScreenshotTest {
     @get:Rule
@@ -92,6 +92,7 @@ class ThemeAuditScreenshotTest {
         val captured = outputDir.listFiles { file -> file.extension == "jpg" }.orEmpty().size
         assertTrue("应为全部主题生成巡检截图，实际 $captured", captured >= AppThemeId.entries.size)
     }
+
     @Test
     fun capture_folder_grid_for_all_eight_themes() {
         val thumbnailStore = ThumbnailStore(context)
@@ -152,22 +153,21 @@ class ThemeAuditScreenshotTest {
         }
     }
 
-    private fun sampleItem(id: Long, title: String, mediaType: MediaType, fileName: String) =
-        MediaItemEntity(
-            id = id,
-            folderId = 1L,
-            uri = "content://sample/$id",
-            title = title,
-            fileName = fileName,
-            mediaType = mediaType,
-            durationMs = 180_000L + id * 15_000L,
-            sizeBytes = 4_000_000L + id * 1_000_000L,
-            relativePath = fileName,
-            parentPath = "",
-            addedAt = 100L + id,
-            positionMs = if (id == 1L) 60_000L else 0L,
-            isFavorite = id == 2L || id == 4L,
-        )
+    private fun sampleItem(id: Long, title: String, mediaType: MediaType, fileName: String) = MediaItemEntity(
+        id = id,
+        folderId = 1L,
+        uri = "content://sample/$id",
+        title = title,
+        fileName = fileName,
+        mediaType = mediaType,
+        durationMs = 180_000L + id * 15_000L,
+        sizeBytes = 4_000_000L + id * 1_000_000L,
+        relativePath = fileName,
+        parentPath = "",
+        addedAt = 100L + id,
+        positionMs = if (id == 1L) 60_000L else 0L,
+        isFavorite = id == 2L || id == 4L,
+    )
 
     @Test
     fun capture_home_for_all_eight_themes() {
@@ -436,5 +436,4 @@ class ThemeAuditScreenshotTest {
         }
         assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
     }
-
 }

@@ -10,21 +10,20 @@ package com.liyifan.oneframe.ui.player
 import androidx.compose.ui.input.key.Key
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerKeyboardShortcutsTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
 
     @Test
     fun maps_playback_keys_and_passes_system_or_key_up_events() {
@@ -521,8 +520,10 @@ class PlayerKeyboardShortcutsTest {
                 handler.contains("AppIcons.VolumeUp") &&
                 handler.contains("AppIcons.VolumeX") &&
                 handler.contains("R.string.player_hud_volume") &&
-                (handler.contains("R.string.player_hud_muted") ||
-                    (handler.contains("mutedHudLabel") && layout.contains("R.string.player_hud_muted"))) &&
+                (
+                    handler.contains("R.string.player_hud_muted") ||
+                        (handler.contains("mutedHudLabel") && layout.contains("R.string.player_hud_muted"))
+                    ) &&
                 handler.contains("VolumeGainPolicy.percentLabel(target)") &&
                 Regex("actions\\.touchControls\\(\\)").findAll(handler).count() >= 6,
         )

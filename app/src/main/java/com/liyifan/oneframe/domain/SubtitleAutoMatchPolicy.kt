@@ -75,23 +75,20 @@ object SubtitleAutoMatchPolicy {
     const val MAX_SUBTITLE_DIRECTORY_SCAN_SDK_INT: Int = 29
 
     /** 此 API 级别是否允许以 MediaStore.Files 扫描同目录非媒体字幕/歌词候选。 */
-    fun isSubtitleDirectoryScanSupported(sdkInt: Int): Boolean =
-        sdkInt <= MAX_SUBTITLE_DIRECTORY_SCAN_SDK_INT
+    fun isSubtitleDirectoryScanSupported(sdkInt: Int): Boolean = sdkInt <= MAX_SUBTITLE_DIRECTORY_SCAN_SDK_INT
 
     /**
      * 规范化为存储根相对目录（保留大小写）：统一反斜杠、去掉首尾空白与首尾斜杠、丢弃空段与 `.` 段。
      * 存储根目录返回空串；扫描器与策略使用同一坐标，根目录不执行目录扫描。
      */
-    fun normalizeDirectory(relativeDirectory: String): String =
-        relativeDirectory.trim()
-            .replace('\\', '/')
-            .split('/')
-            .filter { segment -> segment.isNotEmpty() && segment != "." }
-            .joinToString("/")
+    fun normalizeDirectory(relativeDirectory: String): String = relativeDirectory.trim()
+        .replace('\\', '/')
+        .split('/')
+        .filter { segment -> segment.isNotEmpty() && segment != "." }
+        .joinToString("/")
 
     /** 目录比较键：在规范化存储根相对目录上统一小写；根目录键为空串。 */
-    fun directoryKey(relativeDirectory: String): String =
-        normalizeDirectory(relativeDirectory).lowercase(Locale.ROOT)
+    fun directoryKey(relativeDirectory: String): String = normalizeDirectory(relativeDirectory).lowercase(Locale.ROOT)
 
     /** 由导入文件夹 sourcePath 与条目 parentPath 合成存储根相对目录；根目录返回空串。 */
     fun storageRelativeDirectory(sourcePath: String, parentPath: String): String {
@@ -206,11 +203,10 @@ object SubtitleAutoMatchPolicy {
         )
     }
 
-    private fun baseName(fileName: String): String =
-        fileName.trim()
-            .substringAfterLast('/')
-            .substringAfterLast('\\')
-            .trim()
+    private fun baseName(fileName: String): String = fileName.trim()
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .trim()
 
     private fun matchStem(mediaStemLower: String, candidateStem: String): StemMatch? {
         val candidateStemLower = candidateStem.lowercase(Locale.ROOT)
@@ -218,8 +214,10 @@ object SubtitleAutoMatchPolicy {
         val prefix = "$mediaStemLower."
         if (!candidateStemLower.startsWith(prefix)) return null
         val remainder = candidateStemLower.substring(prefix.length)
-        if (remainder.isEmpty() || remainder.startsWith('.') ||
-            remainder.endsWith('.') || remainder.contains("..")
+        if (remainder.isEmpty() ||
+            remainder.startsWith('.') ||
+            remainder.endsWith('.') ||
+            remainder.contains("..")
         ) {
             return null
         }
@@ -228,8 +226,7 @@ object SubtitleAutoMatchPolicy {
         return StemMatch(tokens)
     }
 
-    private fun isSuffixToken(token: String): Boolean =
-        token in QUALIFIER_TOKENS || isLanguageToken(token)
+    private fun isSuffixToken(token: String): Boolean = token in QUALIFIER_TOKENS || isLanguageToken(token)
 
     private fun isLanguageToken(token: String): Boolean {
         if (token.isEmpty() || token in QUALIFIER_TOKENS) return false

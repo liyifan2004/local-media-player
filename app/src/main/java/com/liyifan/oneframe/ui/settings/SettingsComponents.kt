@@ -5,29 +5,19 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.settings
 
-import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -36,6 +26,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -87,7 +77,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -96,49 +85,42 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import com.liyifan.oneframe.ui.theme.AmoledBlackPalette
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.ZincDarkPalette
-import com.liyifan.oneframe.ui.theme.ZincLightPalette
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppLanguagePolicy
-import com.liyifan.oneframe.domain.AppThemeId
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
-import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.SettingsCodec
-import com.liyifan.oneframe.domain.SubtitleBackground
-import com.liyifan.oneframe.domain.SubtitlePosition
-import com.liyifan.oneframe.domain.SubtitleSize
-import com.liyifan.oneframe.domain.SubtitleTextColor
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppCardContainer
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
 import com.liyifan.oneframe.ui.components.ChoiceChip
-import com.liyifan.oneframe.ui.player.shouldStackSpeedScopeChips
 import com.liyifan.oneframe.ui.components.appFocusRingForShape
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
-import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.player.shouldStackSpeedScopeChips
+import com.liyifan.oneframe.ui.theme.AmoledBlackPalette
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
+import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.ZincDarkPalette
+import com.liyifan.oneframe.ui.theme.ZincLightPalette
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.controlBorder
 
 internal const val SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS: Int = 3
 
@@ -147,18 +129,16 @@ internal const val SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS: Int = 3
  * 保证常规字号 360dp 与 320dp 窄屏下三项状态都可见；其余摘要常规单行，
  * 字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）允许两行避免大字号截断。
  */
-internal fun settingsSummaryMaxLines(fontScale: Float, fieldCount: Int = 1): Int =
-    if (fieldCount >= SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS ||
-        fontScale >= FontScaleOption.XLARGE.scale
-    ) {
-        2
-    } else {
-        1
-    }
+internal fun settingsSummaryMaxLines(fontScale: Float, fieldCount: Int = 1): Int = if (fieldCount >= SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS ||
+    fontScale >= FontScaleOption.XLARGE.scale
+) {
+    2
+} else {
+    1
+}
 
 /** 应用图标样式网格列数：字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）降为单列，避免大字号标签截断。 */
-internal fun appIconStyleGridColumns(fontScale: Float): Int =
-    if (fontScale >= FontScaleOption.XLARGE.scale) 1 else AppIconStyle.entries.size
+internal fun appIconStyleGridColumns(fontScale: Float): Int = if (fontScale >= FontScaleOption.XLARGE.scale) 1 else AppIconStyle.entries.size
 
 internal const val DOUBLE_TAP_STEP_COLUMNS_DEFAULT: Int = 4
 internal const val DOUBLE_TAP_STEP_COLUMNS_COMPACT: Int = 2
@@ -197,54 +177,54 @@ internal fun SettingsEntryRow(
             .fillMaxWidth()
             .heightIn(min = AppSettingsLayout.menuRowMinHeight),
     ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = appColors.textSecondary,
-                modifier = Modifier.size(AppIconSize.s24),
-            )
-            Spacer(Modifier.width(AppSpacing.inlineGap))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = appColors.textPrimary,
-            )
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-                maxLines = summaryMaxLines,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (trailingCount != null) {
-            Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-            Text(
-                text = trailingCount,
-                style = MaterialTheme.typography.labelMedium.tabular(),
-                color = appColors.textTertiary,
-            )
-        }
-        Spacer(Modifier.width(Spacing.s4))
-        Icon(
-            imageVector = AppIcons.ChevronRight,
-            contentDescription = null,
-            tint = appColors.textTertiary,
+        Row(
             modifier = Modifier
-                .size(AppIconSize.s20)
-                .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
-        )
-    }
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = appColors.textSecondary,
+                    modifier = Modifier.size(AppIconSize.s24),
+                )
+                Spacer(Modifier.width(AppSpacing.inlineGap))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = appColors.textPrimary,
+                )
+                Spacer(Modifier.height(AppSpacing.tightGap))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                    maxLines = summaryMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (trailingCount != null) {
+                Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+                Text(
+                    text = trailingCount,
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = appColors.textTertiary,
+                )
+            }
+            Spacer(Modifier.width(Spacing.s4))
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = null,
+                tint = appColors.textTertiary,
+                modifier = Modifier
+                    .size(AppIconSize.s20)
+                    .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
+            )
+        }
     }
 }
 
@@ -726,102 +706,102 @@ private fun AppIconStyleCard(
     }
     val labelColor = if (enabled) appColors.textPrimary else appColors.textTertiary
     CompositionLocalProvider(LocalIndication provides focusIndication) {
-    Surface(
-        shape = shape,
-        color = appColors.surface,
-        border = if (enabled) null else BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
-        modifier = modifier
-            .clip(shape)
-            .onFocusChanged { onFocusChanged(it.hasFocus) }
-            .focusRequester(focusRequester)
-            .then(
-                if (enabled) {
-                    Modifier
-                } else {
-                    Modifier
-                        .appFocusRingForShape(
-                            interactionSource = disabledFocusInteraction,
-                            shape = shape,
-                        )
-                        .focusable(interactionSource = disabledFocusInteraction)
-                },
-            )
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .then(animatedBorderModifier),
-    ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            if (singleColumn) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Spacing.s8),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppIconStylePreview(
-                        style = style,
-                        modifier = Modifier.size(Spacing.s56),
-                    )
-                    Spacer(Modifier.width(AppSpacing.inlineGap))
-                    Text(
-                        text = stringResource(labelRes),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = labelColor,
-                        minLines = 2,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(Spacing.s8),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    AppIconStylePreview(
-                        style = style,
+        Surface(
+            shape = shape,
+            color = appColors.surface,
+            border = if (enabled) null else BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
+            modifier = modifier
+                .clip(shape)
+                .onFocusChanged { onFocusChanged(it.hasFocus) }
+                .focusRequester(focusRequester)
+                .then(
+                    if (enabled) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .appFocusRingForShape(
+                                interactionSource = disabledFocusInteraction,
+                                shape = shape,
+                            )
+                            .focusable(interactionSource = disabledFocusInteraction)
+                    },
+                )
+                .selectable(
+                    selected = selected,
+                    enabled = enabled,
+                    role = Role.RadioButton,
+                    onClick = onClick,
+                )
+                .then(animatedBorderModifier),
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                if (singleColumn) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1f),
-                    )
-                    Spacer(Modifier.height(AppSpacing.tightGap))
-                    Text(
-                        text = stringResource(labelRes),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = labelColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                            .padding(Spacing.s8),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIconStylePreview(
+                            style = style,
+                            modifier = Modifier.size(Spacing.s56),
+                        )
+                        Spacer(Modifier.width(AppSpacing.inlineGap))
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = labelColor,
+                            minLines = 2,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(Spacing.s8),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        AppIconStylePreview(
+                            style = style,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f),
+                        )
+                        Spacer(Modifier.height(AppSpacing.tightGap))
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = labelColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-            }
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(Spacing.s4)
-                        .size(Spacing.s16)
-                        .clip(CircleShape)
-                        .background(appColors.accent)
-                        .clearAndSetSemantics { },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Check,
-                        contentDescription = null,
-                        tint = appColors.onAccent,
-                        modifier = Modifier.size(AppIconSize.s12),
-                    )
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(Spacing.s4)
+                            .size(Spacing.s16)
+                            .clip(CircleShape)
+                            .background(appColors.accent)
+                            .clearAndSetSemantics { },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Check,
+                            contentDescription = null,
+                            tint = appColors.onAccent,
+                            modifier = Modifier.size(AppIconSize.s12),
+                        )
+                    }
                 }
             }
         }
-    }
     }
 }
 

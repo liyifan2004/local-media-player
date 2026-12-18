@@ -61,8 +61,7 @@ object PlayerControlMath {
     }
 
     /** 垂直滑动手势：向上（负位移比例）提高亮度，向下降低，范围 [0.01, 1]。 */
-    fun adjustBrightness(startBrightness: Float, dyFraction: Float): Float =
-        (startBrightness - dyFraction).coerceIn(0.01f, 1f)
+    fun adjustBrightness(startBrightness: Float, dyFraction: Float): Float = (startBrightness - dyFraction).coerceIn(0.01f, 1f)
 
     /** 垂直滑动手势：向上（负位移比例）提高音量，向下降低，结果为整数档位并夹在 [0, maxIndex]。 */
     fun adjustVolumeIndex(startIndex: Int, dyFraction: Float, maxIndex: Int): Int {

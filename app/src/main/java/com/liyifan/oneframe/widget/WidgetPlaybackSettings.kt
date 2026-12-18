@@ -20,16 +20,15 @@ internal data class WidgetPlaybackSettings(
     val preferredSubtitleLanguage: String?,
 )
 
-internal fun widgetPlaybackSettings(settings: AppSettings): WidgetPlaybackSettings =
-    WidgetPlaybackSettings(
-        appVolumeLevel = settings.appVolumeLevel,
-        equalizerEnabled = settings.equalizerEnabled,
-        equalizerPreset = settings.equalizerPreset,
-        equalizerBandValues = settings.equalizerBandValues,
-        preferredAudioLanguage = SettingsCodec
-            .parseLanguagePreference(settings.preferredAudioLanguage)
-            .takeIf { it.isNotEmpty() },
-        preferredSubtitleLanguage = SettingsCodec
-            .parseLanguagePreference(settings.preferredSubtitleLanguage)
-            .takeIf { it.isNotEmpty() },
-    )
+internal fun widgetPlaybackSettings(settings: AppSettings): WidgetPlaybackSettings = WidgetPlaybackSettings(
+    appVolumeLevel = settings.appVolumeLevel,
+    equalizerEnabled = settings.equalizerEnabled,
+    equalizerPreset = settings.equalizerPreset,
+    equalizerBandValues = settings.equalizerBandValues,
+    preferredAudioLanguage = SettingsCodec
+        .parseLanguagePreference(settings.preferredAudioLanguage)
+        .takeIf { it.isNotEmpty() },
+    preferredSubtitleLanguage = SettingsCodec
+        .parseLanguagePreference(settings.preferredSubtitleLanguage)
+        .takeIf { it.isNotEmpty() },
+)

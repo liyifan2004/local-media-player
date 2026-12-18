@@ -62,8 +62,7 @@ object FolderAliasPolicy {
     }
 
     /** 判断是否为导入文件夹中的存储根文件夹：路径规范化后为空。根文件夹不提供重命名入口。 */
-    fun isRootFolder(sourcePath: String): Boolean =
-        MediaFolderTree.normalizePath(sourcePath.trim()).isEmpty()
+    fun isRootFolder(sourcePath: String): Boolean = MediaFolderTree.normalizePath(sourcePath.trim()).isEmpty()
 
     /** 展示名优先非空规范化 storedName；否则回退 sourcePath 末段目录名；再回退「未命名文件夹」。 */
     fun displayName(

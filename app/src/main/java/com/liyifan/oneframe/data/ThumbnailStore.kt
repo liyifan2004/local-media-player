@@ -193,8 +193,7 @@ class ThumbnailStore(context: Context) {
         }
     }
 
-    private fun loadLockFor(uri: String): Mutex =
-        loadLocks[(uri.hashCode() and Int.MAX_VALUE) % LOAD_LOCK_STRIPES]
+    private fun loadLockFor(uri: String): Mutex = loadLocks[(uri.hashCode() and Int.MAX_VALUE) % LOAD_LOCK_STRIPES]
 
     private suspend fun trimDiskCacheIfNeeded() {
         trimLock.withLock {
@@ -234,26 +233,25 @@ class ThumbnailStore(context: Context) {
         }
     }
 
-    private fun extractBitmap(uri: String, mediaType: MediaType): Bitmap? =
-        MediaFrameExtractor.extractWithRetriever(
-            context = appContext,
-            uri = Uri.parse(uri),
-            onOutOfMemory = { error ->
-                AppLog.w(TAG, "提取缩略图内存不足 uri=$uri type=$mediaType", error)
-            },
-            onError = { error ->
-                AppLog.w(TAG, "提取缩略图失败 uri=$uri type=$mediaType", error)
-            },
-            onReleaseError = { error ->
-                AppLog.w(TAG, "释放 MediaMetadataRetriever 失败 uri=$uri", error)
-            },
-        ) { retriever ->
-            if (mediaType == MediaType.VIDEO) {
-                extractVideoFrame(retriever, uri)
-            } else {
-                extractEmbeddedPicture(retriever, uri)
-            }
+    private fun extractBitmap(uri: String, mediaType: MediaType): Bitmap? = MediaFrameExtractor.extractWithRetriever(
+        context = appContext,
+        uri = Uri.parse(uri),
+        onOutOfMemory = { error ->
+            AppLog.w(TAG, "提取缩略图内存不足 uri=$uri type=$mediaType", error)
+        },
+        onError = { error ->
+            AppLog.w(TAG, "提取缩略图失败 uri=$uri type=$mediaType", error)
+        },
+        onReleaseError = { error ->
+            AppLog.w(TAG, "释放 MediaMetadataRetriever 失败 uri=$uri", error)
+        },
+    ) { retriever ->
+        if (mediaType == MediaType.VIDEO) {
+            extractVideoFrame(retriever, uri)
+        } else {
+            extractEmbeddedPicture(retriever, uri)
         }
+    }
 
     private fun extractVideoFrame(retriever: MediaMetadataRetriever, uri: String): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -321,16 +319,14 @@ class ThumbnailStore(context: Context) {
         )
     }
 
-    private fun decodeDiskThumbnail(file: File, uri: String): Bitmap? =
-        MediaFrameExtractor.decodeSampledFile(
-            file = file,
-            sampleSizeForWidth = { width -> ThumbnailDecodePolicy.sampleSizeForWidth(width) },
-            onOutOfMemory = { error -> AppLog.w(TAG, "解码磁盘缩略图内存不足 uri=$uri", error) },
-            onError = { error -> AppLog.w(TAG, "解码磁盘缩略图失败 uri=$uri", error) },
-        )
+    private fun decodeDiskThumbnail(file: File, uri: String): Bitmap? = MediaFrameExtractor.decodeSampledFile(
+        file = file,
+        sampleSizeForWidth = { width -> ThumbnailDecodePolicy.sampleSizeForWidth(width) },
+        onOutOfMemory = { error -> AppLog.w(TAG, "解码磁盘缩略图内存不足 uri=$uri", error) },
+        onError = { error -> AppLog.w(TAG, "解码磁盘缩略图失败 uri=$uri", error) },
+    )
 
-    private fun cacheFileName(uri: String): String =
-        FrameDiskCache.sha1FileName(uri, CACHE_FILE_SUFFIX)
+    private fun cacheFileName(uri: String): String = FrameDiskCache.sha1FileName(uri, CACHE_FILE_SUFFIX)
 
     private companion object {
         const val TAG = "ThumbnailStore"

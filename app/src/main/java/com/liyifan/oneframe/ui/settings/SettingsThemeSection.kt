@@ -43,18 +43,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppColors
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppThemePreviewTokens
-import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.themePreviewPrimaryLine
 import com.liyifan.oneframe.ui.theme.themePreviewSecondaryLine
 import com.liyifan.oneframe.ui.theme.toPalette
-import com.liyifan.oneframe.ui.theme.controlBorder
 
 private val AppearanceThemeGridThemes: List<AppThemeId> = listOf(
     AppThemeId.ZINC_LIGHT,
@@ -65,8 +65,7 @@ private val AppearanceThemeGridThemes: List<AppThemeId> = listOf(
 internal fun appearanceThemeGridThemes(): List<AppThemeId> = AppearanceThemeGridThemes
 
 /** 当前生效主题是否为未在外观页展示的旧主题。 */
-internal fun isLegacyAppearanceTheme(effectiveTheme: AppThemeId): Boolean =
-    effectiveTheme !in AppearanceThemeGridThemes
+internal fun isLegacyAppearanceTheme(effectiveTheme: AppThemeId): Boolean = effectiveTheme !in AppearanceThemeGridThemes
 
 /** 外观页明暗模式三段：跟随系统、固定浅色、固定深色。 */
 internal enum class AppearanceMode {

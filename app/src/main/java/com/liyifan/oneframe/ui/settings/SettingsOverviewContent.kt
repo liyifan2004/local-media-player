@@ -6,14 +6,6 @@
  */
 
 package com.liyifan.oneframe.ui.settings
-import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import com.liyifan.oneframe.ui.components.EmptyState
-import com.liyifan.oneframe.ui.components.AppPrimaryButton
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,8 +31,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.R
@@ -50,13 +45,17 @@ import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.StartupThemePolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
 
 internal data class SettingsOverviewCategory(
     val icon: ImageVector,

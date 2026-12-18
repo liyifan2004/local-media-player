@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.folder
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,17 +38,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.progressFraction
@@ -62,13 +57,8 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppClickableSurface
-import com.liyifan.oneframe.ui.components.DurationBadge
-import com.liyifan.oneframe.ui.components.HighlightedText
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.MediaTagChips
-import com.liyifan.oneframe.ui.components.MediaThumbnail
-import com.liyifan.oneframe.ui.components.MediaListRow as SharedMediaListRow
-import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -76,12 +66,12 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.tvFocusScale
+import com.liyifan.oneframe.ui.components.MediaListRow as SharedMediaListRow
 
 @Composable
 internal fun SubfolderGridTile(
@@ -441,8 +431,7 @@ private fun FolderMediaMetaBlock(
 }
 
 /** 行宽不足或大字号时把行尾操作移至正文下方；委托共享 MediaRowStackPolicy，由列表容器统一计算后传入。 */
-internal fun shouldStackFolderMediaRowActions(availableWidthDp: Float, fontScale: Float): Boolean =
-    MediaRowStackPolicy.shouldStackActions(availableWidthDp, fontScale)
+internal fun shouldStackFolderMediaRowActions(availableWidthDp: Float, fontScale: Float): Boolean = MediaRowStackPolicy.shouldStackActions(availableWidthDp, fontScale)
 
 @Composable
 private fun subfolderMetaText(

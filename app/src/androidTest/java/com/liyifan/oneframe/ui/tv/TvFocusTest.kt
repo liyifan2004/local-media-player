@@ -206,8 +206,7 @@ class TvFocusTest {
         composeRule.onNode(matcher).assertIsFocused()
     }
 
-    private fun hasNode(matcher: SemanticsMatcher): Boolean =
-        composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+    private fun hasNode(matcher: SemanticsMatcher): Boolean = composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
     private companion object {
         val keyboardInputModeManager: InputModeManager = object : InputModeManager {

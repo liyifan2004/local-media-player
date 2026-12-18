@@ -110,8 +110,7 @@ internal fun resolveChipVisualState(selected: Boolean, enabled: Boolean): ChipVi
 }
 
 /** 选中勾选图标仅为可选中态显示；禁用优先于选中，禁用芯片不渲染勾选线索。 */
-internal fun shouldShowChipSelectedMark(selected: Boolean, enabled: Boolean): Boolean =
-    selected && enabled
+internal fun shouldShowChipSelectedMark(selected: Boolean, enabled: Boolean): Boolean = selected && enabled
 
 /** 选择角色（RadioButton/Checkbox 等）经 selectable 暴露选中状态；Role.Button 仅触发点击不暴露 Selected 语义。 */
 internal fun chipUsesSelectableSemantics(role: Role): Boolean = role != Role.Button
@@ -202,7 +201,7 @@ private fun ChoiceChipContent(
                             role = Role.Button,
                             onClick = onClick,
                         )
-                    }
+                    },
                 )
                 .widthIn(min = AppComponentTokens.ChipMinWidth)
                 .heightIn(min = AppComponentTokens.ChipMinHeight)

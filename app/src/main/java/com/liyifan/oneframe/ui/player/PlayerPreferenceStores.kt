@@ -28,17 +28,13 @@ internal class DeferredSharedPreferences(
         preferences.readString(WARM_UP_KEY, null)
     }
 
-    fun getString(key: String, defaultValue: String?): String? =
-        preferences.readString(key, defaultValue)
+    fun getString(key: String, defaultValue: String?): String? = preferences.readString(key, defaultValue)
 
-    fun getBoolean(key: String, defaultValue: Boolean): Boolean =
-        preferences.getBoolean(key, defaultValue)
+    fun getBoolean(key: String, defaultValue: Boolean): Boolean = preferences.getBoolean(key, defaultValue)
 
-    fun getLong(key: String, defaultValue: Long): Long =
-        preferences.getLong(key, defaultValue)
+    fun getLong(key: String, defaultValue: Long): Long = preferences.getLong(key, defaultValue)
 
-    fun getInt(key: String, defaultValue: Int): Int =
-        preferences.getInt(key, defaultValue)
+    fun getInt(key: String, defaultValue: Int): Int = preferences.getInt(key, defaultValue)
 
     fun contains(key: String): Boolean = preferences.contains(key)
 

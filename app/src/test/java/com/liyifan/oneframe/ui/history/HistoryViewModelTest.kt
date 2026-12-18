@@ -25,7 +25,6 @@ import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
-import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +44,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
@@ -139,31 +139,28 @@ class HistoryViewModelTest {
         private val delegate: ImportedFolderDao,
         private val toggle: FailureToggle,
     ) : ImportedFolderDao by delegate {
-        override fun observeAll(): Flow<List<ImportedFolderEntity>> =
-            if (toggle.fail) {
-                flow { throw IllegalStateException("db closed") }
-            } else {
-                delegate.observeAll()
-            }
+        override fun observeAll(): Flow<List<ImportedFolderEntity>> = if (toggle.fail) {
+            flow { throw IllegalStateException("db closed") }
+        } else {
+            delegate.observeAll()
+        }
     }
 
     private class FailingTagDao(
         private val delegate: TagDao,
         private val toggle: FailureToggle,
     ) : TagDao by delegate {
-        override fun observeSummaries(): Flow<List<TagSummary>> =
-            if (toggle.fail) {
-                flow { throw IllegalStateException("db closed") }
-            } else {
-                delegate.observeSummaries()
-            }
+        override fun observeSummaries(): Flow<List<TagSummary>> = if (toggle.fail) {
+            flow { throw IllegalStateException("db closed") }
+        } else {
+            delegate.observeSummaries()
+        }
 
-        override fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>> =
-            if (toggle.fail) {
-                flow { throw IllegalStateException("db closed") }
-            } else {
-                delegate.observeAllMediaTagPairs()
-            }
+        override fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>> = if (toggle.fail) {
+            flow { throw IllegalStateException("db closed") }
+        } else {
+            delegate.observeAllMediaTagPairs()
+        }
     }
 
     private fun withFixture(

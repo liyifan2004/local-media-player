@@ -26,7 +26,8 @@ enum class FolderTitleError {
     TOO_LONG,
     INVALID_CHARACTER,
     MEDIA_MISSING,
-    RENAME_FAILED;
+    RENAME_FAILED,
+    ;
 
     companion object {
         fun from(error: MediaTitleError): FolderTitleError = when (error) {

@@ -27,16 +27,14 @@ class GainAudioProcessor : BaseAudioProcessor() {
         gain = if (value.isFinite()) value.coerceAtLeast(1f) else 1f
     }
 
-    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        return when (inputAudioFormat.encoding) {
-            C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT -> {
-                activeEncoding = inputAudioFormat.encoding
-                inputAudioFormat
-            }
-            else -> {
-                activeEncoding = C.ENCODING_INVALID
-                AudioProcessor.AudioFormat.NOT_SET
-            }
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat = when (inputAudioFormat.encoding) {
+        C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT -> {
+            activeEncoding = inputAudioFormat.encoding
+            inputAudioFormat
+        }
+        else -> {
+            activeEncoding = C.ENCODING_INVALID
+            AudioProcessor.AudioFormat.NOT_SET
         }
     }
 

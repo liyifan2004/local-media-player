@@ -7,16 +7,16 @@
 
 package com.liyifan.oneframe.ui.player
 
-import android.os.Build
 import android.app.Activity
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,9 +31,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.liyifan.oneframe.shouldUseDarkScrimForLightNavigationBar
-import com.liyifan.oneframe.ui.components.rememberAppWindowSize
-import com.liyifan.oneframe.ui.components.isTelevisionUi
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -54,13 +51,16 @@ import com.liyifan.oneframe.domain.TrackDescriptor
 import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.playback.isExternalSubtitleTrackId
+import com.liyifan.oneframe.shouldUseDarkScrimForLightNavigationBar
+import com.liyifan.oneframe.ui.components.isTelevisionUi
+import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.util.withAppLocale
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @Composable
 fun NotificationPermissionEffect(
@@ -133,7 +133,8 @@ internal class PlaybackServiceSyncGate {
         lifecycleStarted: Boolean,
         serviceRunning: Boolean,
     ): Boolean {
-        if (!playWhenReady && syncedItemKey == itemKey &&
+        if (!playWhenReady &&
+            syncedItemKey == itemKey &&
             syncedForegroundGeneration == foregroundGeneration
         ) {
             syncedPlayWhenReady = false
@@ -285,18 +286,34 @@ data class PlayerChromeState(
     val touchExplorationEnabled: Boolean = false,
 ) {
     val anySheetVisible: Boolean
-        get() = speedSheetVisible || volumeSheetVisible || timerSheetVisible ||
-            tracksSheetVisible || brightnessSheetVisible || queueSheetVisible ||
+        get() = speedSheetVisible ||
+            volumeSheetVisible ||
+            timerSheetVisible ||
+            tracksSheetVisible ||
+            brightnessSheetVisible ||
+            queueSheetVisible ||
             settingsSheetVisible
 
     val shouldHideSystemBars: Boolean
-        get() = isVideo && !controlsVisible && !isEnded && !hasPlaybackError &&
-            !longPressHolding && !anySheetVisible
+        get() = isVideo &&
+            !controlsVisible &&
+            !isEnded &&
+            !hasPlaybackError &&
+            !longPressHolding &&
+            !anySheetVisible
 
     val shouldAutoHideControls: Boolean
-        get() = isVideo && controlsVisible && !isLocked && !hasControlFocus && isPlaying &&
-            !isEnded && !longPressHolding && !anySheetVisible &&
-            !isDraggingSeek && !isVerticalAdjusting && !hasPlaybackError &&
+        get() = isVideo &&
+            controlsVisible &&
+            !isLocked &&
+            !hasControlFocus &&
+            isPlaying &&
+            !isEnded &&
+            !longPressHolding &&
+            !anySheetVisible &&
+            !isDraggingSeek &&
+            !isVerticalAdjusting &&
+            !hasPlaybackError &&
             !touchExplorationEnabled
 }
 
@@ -382,7 +399,8 @@ fun RestoreSystemBarsEffect(
                 controller.show(WindowInsetsCompat.Type.systemBars())
                 controller.isAppearanceLightStatusBars = latestPaletteIsLight
                 controller.isAppearanceLightNavigationBars =
-                    latestPaletteIsLight && !darkNavigationScrim
+                    latestPaletteIsLight &&
+                    !darkNavigationScrim
             }
         }
     }
@@ -806,12 +824,10 @@ private fun applyTrackOverride(player: Player, id: String, trackType: Int) {
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun Tracks.audioTrackDescriptors(): List<TrackDescriptor> =
-    trackDescriptorsOfType(C.TRACK_TYPE_AUDIO)
+private fun Tracks.audioTrackDescriptors(): List<TrackDescriptor> = trackDescriptorsOfType(C.TRACK_TYPE_AUDIO)
 
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun Tracks.textTrackDescriptors(): List<TrackDescriptor> =
-    trackDescriptorsOfType(C.TRACK_TYPE_TEXT)
+private fun Tracks.textTrackDescriptors(): List<TrackDescriptor> = trackDescriptorsOfType(C.TRACK_TYPE_TEXT)
 
 @androidx.annotation.OptIn(UnstableApi::class)
 private fun Tracks.trackDescriptorsOfType(trackType: Int): List<TrackDescriptor> {

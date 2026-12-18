@@ -8,12 +8,12 @@
 package com.liyifan.oneframe.ui.about
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 class AboutLicenseAndFocusGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -42,10 +42,9 @@ class AboutLicenseAndFocusGateTest {
         return result
     }
 
-    private fun rawSource(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .readText(Charsets.UTF_8)
+    private fun rawSource(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .readText(Charsets.UTF_8)
 
     @Test
     fun raw_license_texts_are_bundled_with_full_content() {

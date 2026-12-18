@@ -12,8 +12,7 @@ object IncognitoPolicy {
     fun shouldPersistProgress(isIncognito: Boolean): Boolean = !isIncognito
 
     /** 无痕播放开启或时长未知时不记录播放位置。 */
-    fun shouldRecordPosition(isIncognito: Boolean, durationMs: Long): Boolean =
-        !isIncognito && durationMs > 0L
+    fun shouldRecordPosition(isIncognito: Boolean, durationMs: Long): Boolean = !isIncognito && durationMs > 0L
 
     /** 无痕播放开启时不更新最近播放时间。 */
     fun shouldUpdateRecentPlayed(isIncognito: Boolean): Boolean = !isIncognito

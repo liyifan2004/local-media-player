@@ -16,7 +16,8 @@ enum class AppThemeId(val storageKey: String) {
     MOON_BAMBOO("moon_bamboo"),
     ROSE_PLUM("rose_plum"),
     NIGHT_BERRY("night_berry"),
-    AMOLED_BLACK("amoled_black");
+    AMOLED_BLACK("amoled_black"),
+    ;
 
     val title: String get() = UserFacingText.string(themeTitleKey(this))
     val description: String get() = UserFacingText.string(themeDescriptionKey(this))
@@ -37,12 +38,10 @@ enum class AppThemeId(val storageKey: String) {
         AMOLED_BLACK -> ZINC_LIGHT
     }
 
-    fun resolveThemeId(systemDark: Boolean): AppThemeId =
-        if (systemDark) darkCounterpart() else lightCounterpart()
+    fun resolveThemeId(systemDark: Boolean): AppThemeId = if (systemDark) darkCounterpart() else lightCounterpart()
 
     companion object {
-        fun resolveThemeId(themeId: AppThemeId, systemDark: Boolean): AppThemeId =
-            themeId.resolveThemeId(systemDark)
+        fun resolveThemeId(themeId: AppThemeId, systemDark: Boolean): AppThemeId = themeId.resolveThemeId(systemDark)
     }
 }
 
@@ -77,7 +76,8 @@ enum class FontScaleOption(
     SMALL("small", 0.9f),
     STANDARD("standard", 1.0f),
     LARGE("large", 1.15f),
-    XLARGE("xlarge", 1.3f);
+    XLARGE("xlarge", 1.3f),
+    ;
 
     val label: String get() = UserFacingText.string(fontScaleKey(this))
 }
@@ -103,8 +103,7 @@ object FontScalePolicy {
     }
 
     /** 将存储键解析为四档之一；null 与未知键回退 STANDARD。 */
-    fun parse(raw: String?): FontScaleOption =
-        scaleOptions.firstOrNull { it.storageKey == raw } ?: DEFAULT_OPTION
+    fun parse(raw: String?): FontScaleOption = scaleOptions.firstOrNull { it.storageKey == raw } ?: DEFAULT_OPTION
 
     fun storageKey(scale: Float): String = resolve(scale).storageKey
 
@@ -115,15 +114,15 @@ object FontScalePolicy {
     fun label(option: FontScaleOption): String = option.label
 
     /** 主题叠加到系统字体缩放的倍率安全范围夹取，非有限值回退 1.0。 */
-    fun clampedThemeScale(scale: Float): Float =
-        if (scale.isFinite()) scale.coerceIn(MIN_THEME_SCALE, MAX_THEME_SCALE) else DEFAULT_SCALE
+    fun clampedThemeScale(scale: Float): Float = if (scale.isFinite()) scale.coerceIn(MIN_THEME_SCALE, MAX_THEME_SCALE) else DEFAULT_SCALE
 }
 
 /** 播放页屏幕方向偏好：以纯存储键表达，由 UI 层映射为 ActivityInfo.SCREEN_ORIENTATION_*。 */
 enum class PlayerOrientationOption(val storageKey: String) {
     AUTO("auto"),
     LANDSCAPE("landscape"),
-    PORTRAIT("portrait");
+    PORTRAIT("portrait"),
+    ;
 
     val label: String get() = UserFacingText.string(orientationKey(this))
 }
@@ -139,8 +138,7 @@ object PlayerOrientationPolicy {
     val options: List<PlayerOrientationOption> = PlayerOrientationOption.entries
 
     /** 将存储键解析为方向选项；忽略大小写，null 与未知键回退 AUTO。 */
-    fun parse(raw: String?): PlayerOrientationOption =
-        options.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: DEFAULT_OPTION
+    fun parse(raw: String?): PlayerOrientationOption = options.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: DEFAULT_OPTION
 
     fun storageKey(option: PlayerOrientationOption): String = option.storageKey
 
@@ -159,8 +157,7 @@ object AppLanguagePolicy {
     val options: List<AppLanguage> = AppLanguage.entries
 
     /** 将存储键解析为应用语言；忽略大小写，null 与未知键回退 SYSTEM。 */
-    fun parse(raw: String?): AppLanguage =
-        options.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: DEFAULT_OPTION
+    fun parse(raw: String?): AppLanguage = options.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: DEFAULT_OPTION
 
     fun storageKey(language: AppLanguage): String = language.storageKey
 }
@@ -265,8 +262,7 @@ object SettingsCodec {
     const val DEFAULT_EQUALIZER_ENABLED: Boolean = AudioEqualizerPolicy.DEFAULT_ENABLED
     val DEFAULT_EQUALIZER_PRESET: EqualizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET
 
-    fun parseThemeId(raw: String?): AppThemeId =
-        AppThemeId.entries.firstOrNull { it.storageKey == raw } ?: AppThemeId.ZINC_LIGHT
+    fun parseThemeId(raw: String?): AppThemeId = AppThemeId.entries.firstOrNull { it.storageKey == raw } ?: AppThemeId.ZINC_LIGHT
 
     fun parseSpeedScope(raw: String?): SpeedApplyScope = when (raw) {
         "current_media" -> SpeedApplyScope.CURRENT_MEDIA
@@ -274,59 +270,43 @@ object SettingsCodec {
         else -> SpeedApplyScope.REMEMBER_GLOBALLY
     }
 
-    fun parseDoubleTapStep(raw: Long?): Long =
-        if (raw != null && raw in DOUBLE_TAP_STEPS_MS) raw else DEFAULT_DOUBLE_TAP_STEP_MS
+    fun parseDoubleTapStep(raw: Long?): Long = if (raw != null && raw in DOUBLE_TAP_STEPS_MS) raw else DEFAULT_DOUBLE_TAP_STEP_MS
 
-    fun parseResumeRewindSeconds(raw: Int?): Int =
-        if (raw != null && raw in RESUME_REWIND_OPTIONS) raw else DEFAULT_RESUME_REWIND_SECONDS
+    fun parseResumeRewindSeconds(raw: Int?): Int = if (raw != null && raw in RESUME_REWIND_OPTIONS) raw else DEFAULT_RESUME_REWIND_SECONDS
 
     fun parseBoolean(raw: Boolean?, default: Boolean): Boolean = raw ?: default
 
-    fun parseFollowSystemTheme(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_FOLLOW_SYSTEM_THEME)
+    fun parseFollowSystemTheme(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_FOLLOW_SYSTEM_THEME)
 
-    fun parseOfflineMode(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_OFFLINE_MODE)
+    fun parseOfflineMode(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_OFFLINE_MODE)
 
-    fun parseIncognitoPlayback(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_INCOGNITO_PLAYBACK)
+    fun parseIncognitoPlayback(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_INCOGNITO_PLAYBACK)
 
-    fun parseAutoPipEnabled(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_AUTO_PIP_ENABLED)
+    fun parseAutoPipEnabled(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_AUTO_PIP_ENABLED)
 
-    fun parseAutoPlayNext(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_AUTO_PLAY_NEXT)
+    fun parseAutoPlayNext(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_AUTO_PLAY_NEXT)
 
-    fun parsePersistentPlayerChrome(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = false)
+    fun parsePersistentPlayerChrome(raw: Boolean?): Boolean = parseBoolean(raw, default = false)
 
-    fun parseAbRepeatEnabled(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_AB_REPEAT_ENABLED)
+    fun parseAbRepeatEnabled(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_AB_REPEAT_ENABLED)
 
     fun parseAppIconStyle(raw: String?): AppIconStyle = AppIconStylePolicy.parse(raw)
 
-    fun parseGestureHorizontalSeekEnabled(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_GESTURE_HORIZONTAL_SEEK_ENABLED)
+    fun parseGestureHorizontalSeekEnabled(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_GESTURE_HORIZONTAL_SEEK_ENABLED)
 
-    fun parseGestureDoubleTapSeekEnabled(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_GESTURE_DOUBLE_TAP_SEEK_ENABLED)
+    fun parseGestureDoubleTapSeekEnabled(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_GESTURE_DOUBLE_TAP_SEEK_ENABLED)
 
-    fun parseGestureLongPressSpeedEnabled(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_GESTURE_LONG_PRESS_SPEED_ENABLED)
+    fun parseGestureLongPressSpeedEnabled(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_GESTURE_LONG_PRESS_SPEED_ENABLED)
 
-    fun parseHapticsEnabled(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_HAPTICS_ENABLED)
+    fun parseHapticsEnabled(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_HAPTICS_ENABLED)
 
     fun parseSubtitleSize(raw: String?): SubtitleSize = SubtitleStylePolicy.parseSize(raw)
 
-    fun parseSubtitlePosition(raw: String?): SubtitlePosition =
-        SubtitleStylePolicy.parsePosition(raw)
+    fun parseSubtitlePosition(raw: String?): SubtitlePosition = SubtitleStylePolicy.parsePosition(raw)
 
-    fun parseSubtitleBackground(raw: String?): SubtitleBackground =
-        SubtitleStylePolicy.parseBackground(raw)
+    fun parseSubtitleBackground(raw: String?): SubtitleBackground = SubtitleStylePolicy.parseBackground(raw)
 
-    fun parseSubtitleTextColor(raw: String?): SubtitleTextColor =
-        SubtitleStylePolicy.parseTextColor(raw)
+    fun parseSubtitleTextColor(raw: String?): SubtitleTextColor = SubtitleStylePolicy.parseTextColor(raw)
 
     fun parseLongPressSpeed(raw: Float?): Float {
         if (raw == null || raw.isNaN()) return PlaybackSpeedPolicy.LONG_PRESS_SPEED
@@ -350,12 +330,10 @@ object SettingsCodec {
     /** 解析字体大小存储键为倍率，未知键回退 1.0f。 */
     fun parseFontScaleKey(raw: String?): Float = FontScalePolicy.parse(raw).scale
 
-    fun parseEqualizerEnabled(raw: Boolean?): Boolean =
-        parseBoolean(raw, default = DEFAULT_EQUALIZER_ENABLED)
+    fun parseEqualizerEnabled(raw: Boolean?): Boolean = parseBoolean(raw, default = DEFAULT_EQUALIZER_ENABLED)
 
     /** 解析播放器屏幕方向存储键（auto/landscape/portrait），忽略大小写，未知键回退 AUTO。 */
-    fun parsePlayerOrientationKey(raw: String?): PlayerOrientationOption =
-        PlayerOrientationPolicy.parse(raw)
+    fun parsePlayerOrientationKey(raw: String?): PlayerOrientationOption = PlayerOrientationPolicy.parse(raw)
 
     /** 将播放器屏幕方向编码为存储键（auto/landscape/portrait）。 */
     fun encodePlayerOrientationKey(option: PlayerOrientationOption): String = option.storageKey
@@ -367,15 +345,13 @@ object SettingsCodec {
     fun encodeAppLanguageKey(language: AppLanguage): String = AppLanguagePolicy.storageKey(language)
 
     /** 解析均衡器预设存储键（小写枚举名），忽略大小写，未知键回退 FLAT。 */
-    fun parseEqualizerPresetKey(raw: String?): EqualizerPreset =
-        AudioEqualizerPolicy.parsePreset(raw)
+    fun parseEqualizerPresetKey(raw: String?): EqualizerPreset = AudioEqualizerPolicy.parsePreset(raw)
 
     /** 将均衡器预设编码为存储键：小写枚举名（flat/rock/pop/classical/bass_boost/custom）。 */
     fun encodeEqualizerPresetKey(preset: EqualizerPreset): String = preset.name.lowercase()
 
     /** 将 5 段增益归一化后编码为逗号分隔字符串，如 "0,4,-1,2,3"。 */
-    fun encodeEqualizerBandValues(values: List<Int>): String =
-        AudioEqualizerPolicy.normalizeBandValues(values).joinToString(",")
+    fun encodeEqualizerBandValues(values: List<Int>): String = AudioEqualizerPolicy.normalizeBandValues(values).joinToString(",")
 
     /** 解析逗号分隔的 5 段增益；null、空白、错长度或非法数字回退 5 段全 0，越界值逐段夹取。 */
     fun parseEqualizerBandValues(raw: String?): List<Int> {

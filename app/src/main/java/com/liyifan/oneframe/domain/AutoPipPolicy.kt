@@ -19,13 +19,17 @@ object AutoPipPolicy {
         isFinishing: Boolean,
         isChangingConfigurations: Boolean = false,
         appInitiatedExternalLaunch: Boolean = false,
-    ): Boolean = autoPipEnabled && videoActive && isPlaying && !isInPip &&
-        !isFinishing && !isChangingConfigurations && !appInitiatedExternalLaunch
+    ): Boolean = autoPipEnabled &&
+        videoActive &&
+        isPlaying &&
+        !isInPip &&
+        !isFinishing &&
+        !isChangingConfigurations &&
+        !appInitiatedExternalLaunch
 
     /** Android 12（API 31）起优先由系统 AutoEnter 在滑回桌面时进入 PiP，低版本才回退 onUserLeaveHint。 */
     fun shouldUseLegacyUserLeaveHint(sdkInt: Int): Boolean = sdkInt < AUTO_ENTER_MIN_SDK
 
     /** 把视频宽高换算为 PiP 安全宽高比：未知或非法尺寸回退 16:9，超宽/超窄按系统范围夹取。 */
-    fun safeAspectRatio(videoWidth: Int, videoHeight: Int): PipAspectRatio =
-        PipAspectPolicy.computeAspectRatio(videoWidth, videoHeight)
+    fun safeAspectRatio(videoWidth: Int, videoHeight: Int): PipAspectRatio = PipAspectPolicy.computeAspectRatio(videoWidth, videoHeight)
 }

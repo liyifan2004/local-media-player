@@ -6,13 +6,6 @@
  */
 
 package com.liyifan.oneframe.ui.importflow
-import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import com.liyifan.oneframe.domain.ImportFolderTreeNode
-import com.liyifan.oneframe.domain.AppThemeId
-import androidx.compose.ui.tooling.preview.Preview
-
-import androidx.compose.runtime.withFrameNanos
-
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -23,10 +16,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,11 +37,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -59,20 +52,21 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -80,20 +74,21 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.FolderTreeSearchPolicy
-import com.liyifan.oneframe.domain.ImportedFolderStatus
+import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.ImportedFolderStatus
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.MediaScanProgress
 import com.liyifan.oneframe.domain.MediaScanStage
@@ -103,9 +98,9 @@ import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
-import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
+import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.BreadcrumbBar
@@ -120,11 +115,13 @@ import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -157,11 +154,12 @@ fun ImportRoute(
         lastPermissionRequestSnapshotRaw = null
         hasPermission = current.granted
         limitedAccess = current.limited
-        val permanent = !current.granted && context.findActivity()?.let { activity ->
-            MediaPermissions.requiredPermissions().none { permission ->
-                ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
-            }
-        } ?: false
+        val permanent = !current.granted &&
+            context.findActivity()?.let { activity ->
+                MediaPermissions.requiredPermissions().none { permission ->
+                    ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+                }
+            } ?: false
         when (
             permissionRequestOutcome(
                 previousGranted = previous?.granted ?: false,
@@ -219,7 +217,8 @@ fun ImportRoute(
             }
         } else if (!permanentlyDenied && deniedOnce) {
             val activity = context.findActivity()
-            if (activity != null && MediaPermissions.requiredPermissions().none { permission ->
+            if (activity != null &&
+                MediaPermissions.requiredPermissions().none { permission ->
                     ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
                 }
             ) {
@@ -255,11 +254,12 @@ fun ImportRoute(
     }
 
     PredictiveBackHandler(
-        enabled = hasPermission && (
-            searchExpanded ||
-                uiState.searchQuery.isNotEmpty() ||
-                uiState.currentPath.isNotEmpty()
-            ),
+        enabled = hasPermission &&
+            (
+                searchExpanded ||
+                    uiState.searchQuery.isNotEmpty() ||
+                    uiState.currentPath.isNotEmpty()
+                ),
     ) { backFlow ->
         backFlow.collect { }
         when (importBackAction(searchExpanded, uiState.searchQuery, uiState.currentPath)) {
@@ -337,17 +337,14 @@ private object AppInitiatedRequestMultiplePermissionsContract :
     ActivityResultContract<Array<String>, Map<String, Boolean>>() {
     private val delegate = ActivityResultContracts.RequestMultiplePermissions()
 
-    override fun createIntent(context: Context, input: Array<String>): Intent =
-        markAppInitiatedExternalIntent(delegate.createIntent(context, input))
+    override fun createIntent(context: Context, input: Array<String>): Intent = markAppInitiatedExternalIntent(delegate.createIntent(context, input))
 
-    override fun parseResult(resultCode: Int, intent: Intent?): Map<String, Boolean> =
-        delegate.parseResult(resultCode, intent)
+    override fun parseResult(resultCode: Int, intent: Intent?): Map<String, Boolean> = delegate.parseResult(resultCode, intent)
 
     override fun getSynchronousResult(
         context: Context,
         input: Array<String>,
-    ): ActivityResultContract.SynchronousResult<Map<String, Boolean>>? =
-        delegate.getSynchronousResult(context, input)
+    ): ActivityResultContract.SynchronousResult<Map<String, Boolean>>? = delegate.getSynchronousResult(context, input)
 }
 
 private fun Context.openAppSettings() {
@@ -932,117 +929,116 @@ private fun ImportContent(
                                         },
                                     ),
                                 contentPadding = PaddingValues(
-                                start = safeStart + AppLayout.groupedInset,
-                                end = safeEnd + AppLayout.groupedInset,
-                                top = AppSpacing.screenTop,
-                                bottom = AppLayout.screenBottom + padding.calculateBottomPadding(),
-                            ),
-                        ) {
-                            var hasPrecedingSection = false
-                            fun sectionTopSpacing(): Modifier =
-                                if (hasPrecedingSection) Modifier.padding(top = AppSpacing.cardGap) else Modifier
+                                    start = safeStart + AppLayout.groupedInset,
+                                    end = safeEnd + AppLayout.groupedInset,
+                                    top = AppSpacing.screenTop,
+                                    bottom = AppLayout.screenBottom + padding.calculateBottomPadding(),
+                                ),
+                            ) {
+                                var hasPrecedingSection = false
+                                fun sectionTopSpacing(): Modifier = if (hasPrecedingSection) Modifier.padding(top = AppSpacing.cardGap) else Modifier
 
-                            if (limitedAccess) {
-                                item(key = "limited-banner") {
-                                    LimitedAccessBanner(
-                                        onOpenSettings = onOpenSettings,
-                                        onRequestMoreAccess = onRequestMoreAccess,
-                                        modifier = Modifier.padding(horizontal = AppLayout.rowContentInset),
-                                    )
-                                }
-                                hasPrecedingSection = true
-                            }
-                            if (uiState.currentPath.isNotEmpty()) {
-                                val topSpacing = sectionTopSpacing()
-                                item(key = "breadcrumb") {
-                                    BreadcrumbBar(
-                                        crumbs = MediaFolderTree.breadcrumbs(
-                                            path = uiState.currentPath,
-                                            rootLabel = rootName,
-                                        ),
-                                        onNavigate = onEnterDirectory,
-                                        modifier = topSpacing,
-                                    )
-                                }
-                                hasPrecedingSection = true
-                            }
-                            val currentFolderSpacing = sectionTopSpacing()
-                            item(key = "current-folder") {
-                                CurrentFolderCard(
-                                    node = currentNode,
-                                    currentPath = uiState.currentPath,
-                                    selectedPaths = selectedPaths,
-                                    onToggleSelection = { onToggleSelection(uiState.currentPath) },
-                                    importedStatus = importedStatusForPath(uiState.currentPath),
-                                    modifier = currentFolderSpacing.padding(horizontal = AppLayout.rowContentInset),
-                                    enabled = !uiState.isImporting,
-                                )
-                            }
-                            hasPrecedingSection = true
-                            if (currentNode.children.isNotEmpty()) {
-                                val headerSpacing = sectionTopSpacing()
-                                item(key = "children-header") {
-                                    SectionHeader(
-                                        title = stringResource(R.string.import_subfolders_title),
-                                        meta = pluralStringResource(
-                                            R.plurals.import_subfolders_meta_format,
-                                            currentNode.children.size,
-                                            currentNode.children.size,
-                                        ),
-                                        modifier = headerSpacing.padding(horizontal = AppLayout.rowContentInset),
-                                    )
-                                }
-                                itemsIndexed(
-                                    items = currentNode.children,
-                                    key = { _, child -> "dir:" + child.path },
-                                    contentType = { _, _ -> "folder-row" },
-                                ) { index, child ->
-                                    GroupedRowContainer(
-                                        isFirst = index == 0,
-                                        isLast = index == currentNode.children.lastIndex,
-                                    ) {
-                                        FolderNodeRow(
-                                            node = child,
-                                            selected = child.path in selectedPaths,
-                                            coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
-                                                child.path,
-                                                selectedPaths,
-                                            ),
-                                            onEnter = { onEnterDirectory(child.path) },
-                                            onToggleSelection = { onToggleSelection(child.path) },
-                                            importedStatus = importedStatusForPath(child.path),
-                                            enabled = !uiState.isImporting,
+                                if (limitedAccess) {
+                                    item(key = "limited-banner") {
+                                        LimitedAccessBanner(
+                                            onOpenSettings = onOpenSettings,
+                                            onRequestMoreAccess = onRequestMoreAccess,
+                                            modifier = Modifier.padding(horizontal = AppLayout.rowContentInset),
                                         )
                                     }
+                                    hasPrecedingSection = true
                                 }
-                                hasPrecedingSection = true
-                            }
-                            if (currentNode.directMedia.isNotEmpty()) {
-                                val headerSpacing = sectionTopSpacing()
-                                item(key = "media-header") {
-                                    SectionHeader(
-                                        title = stringResource(R.string.import_direct_media_title),
-                                        meta = pluralStringResource(
-                                            R.plurals.import_section_media_meta_format,
-                                            currentNode.directMedia.size,
-                                            currentNode.directMedia.size,
-                                        ),
-                                        modifier = headerSpacing.padding(horizontal = AppLayout.rowContentInset),
+                                if (uiState.currentPath.isNotEmpty()) {
+                                    val topSpacing = sectionTopSpacing()
+                                    item(key = "breadcrumb") {
+                                        BreadcrumbBar(
+                                            crumbs = MediaFolderTree.breadcrumbs(
+                                                path = uiState.currentPath,
+                                                rootLabel = rootName,
+                                            ),
+                                            onNavigate = onEnterDirectory,
+                                            modifier = topSpacing,
+                                        )
+                                    }
+                                    hasPrecedingSection = true
+                                }
+                                val currentFolderSpacing = sectionTopSpacing()
+                                item(key = "current-folder") {
+                                    CurrentFolderCard(
+                                        node = currentNode,
+                                        currentPath = uiState.currentPath,
+                                        selectedPaths = selectedPaths,
+                                        onToggleSelection = { onToggleSelection(uiState.currentPath) },
+                                        importedStatus = importedStatusForPath(uiState.currentPath),
+                                        modifier = currentFolderSpacing.padding(horizontal = AppLayout.rowContentInset),
+                                        enabled = !uiState.isImporting,
                                     )
                                 }
-                                itemsIndexed(
-                                    items = currentNode.directMedia,
-                                    key = { _, media -> "media:" + media.uri },
-                                    contentType = { _, _ -> "media-row" },
-                                ) { index, media ->
-                                    GroupedRowContainer(
-                                        isFirst = index == 0,
-                                        isLast = index == currentNode.directMedia.lastIndex,
-                                    ) {
-                                        DirectMediaRow(candidate = media)
+                                hasPrecedingSection = true
+                                if (currentNode.children.isNotEmpty()) {
+                                    val headerSpacing = sectionTopSpacing()
+                                    item(key = "children-header") {
+                                        SectionHeader(
+                                            title = stringResource(R.string.import_subfolders_title),
+                                            meta = pluralStringResource(
+                                                R.plurals.import_subfolders_meta_format,
+                                                currentNode.children.size,
+                                                currentNode.children.size,
+                                            ),
+                                            modifier = headerSpacing.padding(horizontal = AppLayout.rowContentInset),
+                                        )
+                                    }
+                                    itemsIndexed(
+                                        items = currentNode.children,
+                                        key = { _, child -> "dir:" + child.path },
+                                        contentType = { _, _ -> "folder-row" },
+                                    ) { index, child ->
+                                        GroupedRowContainer(
+                                            isFirst = index == 0,
+                                            isLast = index == currentNode.children.lastIndex,
+                                        ) {
+                                            FolderNodeRow(
+                                                node = child,
+                                                selected = child.path in selectedPaths,
+                                                coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
+                                                    child.path,
+                                                    selectedPaths,
+                                                ),
+                                                onEnter = { onEnterDirectory(child.path) },
+                                                onToggleSelection = { onToggleSelection(child.path) },
+                                                importedStatus = importedStatusForPath(child.path),
+                                                enabled = !uiState.isImporting,
+                                            )
+                                        }
+                                    }
+                                    hasPrecedingSection = true
+                                }
+                                if (currentNode.directMedia.isNotEmpty()) {
+                                    val headerSpacing = sectionTopSpacing()
+                                    item(key = "media-header") {
+                                        SectionHeader(
+                                            title = stringResource(R.string.import_direct_media_title),
+                                            meta = pluralStringResource(
+                                                R.plurals.import_section_media_meta_format,
+                                                currentNode.directMedia.size,
+                                                currentNode.directMedia.size,
+                                            ),
+                                            modifier = headerSpacing.padding(horizontal = AppLayout.rowContentInset),
+                                        )
+                                    }
+                                    itemsIndexed(
+                                        items = currentNode.directMedia,
+                                        key = { _, media -> "media:" + media.uri },
+                                        contentType = { _, _ -> "media-row" },
+                                    ) { index, media ->
+                                        GroupedRowContainer(
+                                            isFirst = index == 0,
+                                            isLast = index == currentNode.directMedia.lastIndex,
+                                        ) {
+                                            DirectMediaRow(candidate = media)
+                                        }
                                     }
                                 }
-                            }
                             }
                         }
                     }
@@ -1127,10 +1123,8 @@ private fun ImportContent(
     }
 }
 
-
 /** 仅当当前路径相对记住的路径实际变化时把导入列表滚到首项；配置重建保留 LazyListState 位置。 */
-internal fun shouldResetImportScroll(previousPath: String, currentPath: String): Boolean =
-    previousPath != currentPath
+internal fun shouldResetImportScroll(previousPath: String, currentPath: String): Boolean = previousPath != currentPath
 
 /** 导入页系统返回动作：搜索态（展开或仍有搜索词）先关闭搜索，搜索未展开才返回上一级目录。 */
 internal enum class ImportBackAction {

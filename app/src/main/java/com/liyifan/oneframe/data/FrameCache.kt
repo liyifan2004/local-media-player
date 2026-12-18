@@ -14,10 +14,10 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.util.LruCache
+import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.security.MessageDigest
-import kotlinx.coroutines.CancellationException
-import com.liyifan.oneframe.util.AppLog
 
 private const val TAG = "FrameCache"
 
@@ -213,8 +213,7 @@ internal object FrameDiskCache {
     }
 
     /** 按 lastModified 升序、同时间按路径稳定排序，供最旧优先淘汰复用。 */
-    fun oldestFirst(files: List<File>): List<File> =
-        files.sortedWith(compareBy<File> { file -> file.lastModified() }.thenBy { file -> file.path })
+    fun oldestFirst(files: List<File>): List<File> = files.sortedWith(compareBy<File> { file -> file.lastModified() }.thenBy { file -> file.path })
 
     /** 递归/平铺裁剪：总字节数与文件数任一超过上限时按最旧优先删除，直至两项均满足。 */
     fun trimToLimits(
@@ -369,12 +368,11 @@ internal object MediaFrameExtractor {
      * 创建并绑定数据源；setDataSource 失败时立即安全释放 retriever 后原样抛出，
      * 避免网络直链/失效权限 URI 反复拖动时累积未释放的 native retriever。
      */
-    fun createRetriever(context: Context, uri: Uri): MediaMetadataRetriever =
-        bindOrRelease(
-            create = { MediaMetadataRetriever() },
-            bind = { retriever -> retriever.setDataSource(context, uri) },
-            release = { retriever -> releaseSafely(retriever) },
-        )
+    fun createRetriever(context: Context, uri: Uri): MediaMetadataRetriever = bindOrRelease(
+        create = { MediaMetadataRetriever() },
+        bind = { retriever -> retriever.setDataSource(context, uri) },
+        release = { retriever -> releaseSafely(retriever) },
+    )
 
     /**
      * 通用绑定托管：bind 抛错时先 release 资源再原样抛出原始异常，
@@ -577,10 +575,9 @@ internal object MediaFrameExtractor {
     }
 
     /** 等比缩放到最大宽度：仅当宽于上限时计算目标高度并缩放，供进度预览使用。 */
-    fun scaledHeightForMaxWidth(sourceWidth: Int, sourceHeight: Int, maxWidthPx: Int): Int =
-        (sourceHeight * (maxWidthPx.toFloat() / sourceWidth))
-            .toInt()
-            .coerceAtLeast(1)
+    fun scaledHeightForMaxWidth(sourceWidth: Int, sourceHeight: Int, maxWidthPx: Int): Int = (sourceHeight * (maxWidthPx.toFloat() / sourceWidth))
+        .toInt()
+        .coerceAtLeast(1)
 
     /** 按目标宽高缩放并回收原图，OOM 时按 recycleOnFailure 决定是否回收并返回 null。 */
     fun scaleBitmap(

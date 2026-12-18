@@ -7,11 +7,11 @@
 
 package com.liyifan.oneframe.ui.history
 
-import org.junit.Rule
-import com.liyifan.oneframe.testing.DomainStringsTestRule
 import com.liyifan.oneframe.domain.HistoryDateLabel
 import com.liyifan.oneframe.domain.HistoryGroupingPolicy
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.w3c.dom.Element
 import org.w3c.dom.Node

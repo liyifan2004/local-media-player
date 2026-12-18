@@ -8,20 +8,19 @@
 package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class SettingsRound22GateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawSource(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .readText(Charsets.UTF_8)
+    private fun rawSource(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .readText(Charsets.UTF_8)
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
 
@@ -33,8 +32,7 @@ class SettingsRound22GateTest {
         return candidates.first { it.isFile }.readText(Charsets.UTF_8)
     }
 
-    private fun stringValue(xml: String, name: String): String =
-        Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
+    private fun stringValue(xml: String, name: String): String = Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
 
     private fun pluralItems(xml: String, name: String): Map<String, String> {
         val block = Regex("""<plurals name="$name">([\s\S]*?)</plurals>""")
@@ -124,7 +122,8 @@ class SettingsRound22GateTest {
         val doc = designSystemDoc()
         assertTrue(
             "设计规范版本升至 2.30 且变更记录首行同步",
-            designSystemVersionAtLeast(doc, 2, 30) && doc.contains("| 2.30 | verified |") &&
+            designSystemVersionAtLeast(doc, 2, 30) &&
+                doc.contains("| 2.30 | verified |") &&
                 doc.contains("| 2.29 | verified |"),
         )
         assertTrue(
@@ -187,7 +186,8 @@ class SettingsRound22GateTest {
             policy.contains("AMBER(\"amber\", 0xFFFFD54F.toInt())") &&
                 policy.contains("if (raw == LEGACY_SUBTITLE_COLOR_CYAN_STORAGE_KEY) return SubtitleTextColor.AMBER") &&
                 policy.contains("DomainStringKey.SUBTITLE_COLOR_AMBER") &&
-                !policy.contains("SubtitleTextColor.CYAN") && !policy.contains("CYAN(\""),
+                !policy.contains("SubtitleTextColor.CYAN") &&
+                !policy.contains("CYAN(\""),
         )
         val preview = rawSource("ui/settings/SubtitlePreviewSection.kt")
         assertTrue(

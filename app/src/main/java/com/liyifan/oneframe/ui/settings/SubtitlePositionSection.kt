@@ -25,8 +25,8 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
-import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppSpacing
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -75,8 +75,7 @@ object DynamicShortcutPolicy {
     }
 
     /** 合法正 mediaId 生成播放器深链；非正 id 返回 null。 */
-    fun deepLinkFor(mediaId: Long): String? =
-        if (mediaId > 0L) "$DEEP_LINK_PREFIX$mediaId" else null
+    fun deepLinkFor(mediaId: Long): String? = if (mediaId > 0L) "$DEEP_LINK_PREFIX$mediaId" else null
 
     /** 标题清理：控制字符与空白折叠为单个空格并去首尾空白；保留中文、Emoji 与其他可见字符。 */
     fun sanitizeTitle(raw: String): String {
@@ -114,23 +113,20 @@ object DynamicShortcutPolicy {
     }
 
     /** 目标列表的稳定签名，用于比较是否需要再次写入系统快捷方式。 */
-    fun signature(targets: List<DynamicShortcutTarget>): String =
-        targets.joinToString(SIGNATURE_TARGET_SEPARATOR) { target ->
-            listOf(
-                target.mediaId.toString(),
-                target.shortLabel,
-                target.longLabel,
-            ).joinToString(SIGNATURE_FIELD_SEPARATOR)
-        }
+    fun signature(targets: List<DynamicShortcutTarget>): String = targets.joinToString(SIGNATURE_TARGET_SEPARATOR) { target ->
+        listOf(
+            target.mediaId.toString(),
+            target.shortLabel,
+            target.longLabel,
+        ).joinToString(SIGNATURE_FIELD_SEPARATOR)
+    }
 
     /** 上次签名与本次目标不同才需要更新系统快捷方式；首次（null）总是更新。 */
-    fun shouldUpdate(previousSignature: String?, targets: List<DynamicShortcutTarget>): Boolean =
-        previousSignature != signature(targets)
+    fun shouldUpdate(previousSignature: String?, targets: List<DynamicShortcutTarget>): Boolean = previousSignature != signature(targets)
 
-    private fun isCandidate(entry: DynamicShortcutEntry): Boolean =
-        entry.mediaId > 0L &&
-            HistoryPolicy.isHistoryEntry(entry.lastPlayedAtMs) &&
-            WidgetPolicy.isResumable(positionMs = entry.positionMs, durationMs = entry.durationMs)
+    private fun isCandidate(entry: DynamicShortcutEntry): Boolean = entry.mediaId > 0L &&
+        HistoryPolicy.isHistoryEntry(entry.lastPlayedAtMs) &&
+        WidgetPolicy.isResumable(positionMs = entry.positionMs, durationMs = entry.durationMs)
 
     private fun truncateByCodePoints(text: String, maxCodePoints: Int): String {
         if (maxCodePoints <= 0) return ELLIPSIS

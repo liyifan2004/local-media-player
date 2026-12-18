@@ -7,9 +7,9 @@
 
 package com.liyifan.oneframe.system
 
-import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ManifestQueriesConsistencyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -30,8 +30,7 @@ class ManifestQueriesConsistencyTest {
         )
     }
 
-    private fun stripComments(xml: String): String =
-        xml.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+    private fun stripComments(xml: String): String = xml.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
 
     private data class IntentEntry(val actions: Set<String>, val mimeTypes: Set<String>)
 

@@ -106,15 +106,14 @@ class ImportBrowseRestorePolicyTest {
         )
     }
 
-    private fun candidate(directoryPath: String, fileName: String, mediaType: MediaType) =
-        MediaCandidate(
-            uri = "content://media/$directoryPath/$fileName",
-            fileName = fileName,
-            title = fileName,
-            directoryPath = directoryPath,
-            mediaType = mediaType,
-            durationMs = 1_000L,
-            sizeBytes = 1_024L,
-            dateModifiedMs = 0L,
-        )
+    private fun candidate(directoryPath: String, fileName: String, mediaType: MediaType) = MediaCandidate(
+        uri = "content://media/$directoryPath/$fileName",
+        fileName = fileName,
+        title = fileName,
+        directoryPath = directoryPath,
+        mediaType = mediaType,
+        durationMs = 1_000L,
+        sizeBytes = 1_024L,
+        dateModifiedMs = 0L,
+    )
 }

@@ -56,7 +56,6 @@ class GainAudioProcessorTest {
         assertEquals(-0.5f, output.float, 0.0001f)
     }
 
-
     @Test
     fun unity_gain_keeps_high_amplitude_float_samples_unchanged() {
         val processor = GainAudioProcessor()

@@ -84,7 +84,6 @@ class PlayerControlMathTest {
         assertEquals(0, PlayerControlMath.adjustVolumeIndex(3, -0.5f, 0))
     }
 
-
     @Test
     fun snapSeekFraction_snaps_near_edges_only() {
         assertEquals(0f, PlayerControlMath.snapSeekFraction(0.005f), 0.0001f)

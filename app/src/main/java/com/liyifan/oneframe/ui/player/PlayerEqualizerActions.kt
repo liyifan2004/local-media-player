@@ -8,12 +8,12 @@
 package com.liyifan.oneframe.ui.player
 
 import android.content.Context
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.playback.PlaybackEngine
+import com.liyifan.oneframe.ui.theme.AppIcons
 
 internal class PlayerEqualizerActions(
     private val context: Context,
@@ -154,13 +154,12 @@ internal class PlayerEqualizerActions(
         }
     }
 
-    private fun clampedBandShorts(values: List<Int>): List<Short> =
-        values.map { level ->
-            level.coerceIn(
-                AudioEqualizerPolicy.MIN_GAIN_DB.toInt(),
-                AudioEqualizerPolicy.MAX_GAIN_DB.toInt(),
-            ).toShort()
-        }
+    private fun clampedBandShorts(values: List<Int>): List<Short> = values.map { level ->
+        level.coerceIn(
+            AudioEqualizerPolicy.MIN_GAIN_DB.toInt(),
+            AudioEqualizerPolicy.MAX_GAIN_DB.toInt(),
+        ).toShort()
+    }
 }
 
 internal data class EqualizerBandUpdatePlan(

@@ -9,10 +9,10 @@ package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class MediaAccessPermissionPolicyTest {
     private fun granted(vararg permissions: String): (String) -> Boolean {

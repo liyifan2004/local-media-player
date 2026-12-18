@@ -49,12 +49,10 @@ data class HistoryStats(
 
 object HistoryPolicy {
     /** lastPlayedAt 为正数才视为播放历史条目。 */
-    fun isHistoryEntry(lastPlayedAt: Long?): Boolean =
-        lastPlayedAt != null && lastPlayedAt > 0L
+    fun isHistoryEntry(lastPlayedAt: Long?): Boolean = lastPlayedAt != null && lastPlayedAt > 0L
 
     /** 没有任何有效播放历史条目时为空状态。 */
-    fun isEmpty(entries: List<HistoryKey>): Boolean =
-        entries.none { isHistoryEntry(it.lastPlayedAt) }
+    fun isEmpty(entries: List<HistoryKey>): Boolean = entries.none { isHistoryEntry(it.lastPlayedAt) }
 
     /**
      * 历史条目 id 顺序：过滤无效时间戳，按 id 去重并保留最大时间戳，
@@ -121,25 +119,23 @@ object HistoryPolicy {
     }
 
     /** 按筛选维度过滤历史记录并保持原有顺序。 */
-    fun filter(records: List<HistoryRecord>, filter: HistoryFilter): List<HistoryRecord> =
-        records.filter { matchesFilter(it, filter) }
+    fun filter(records: List<HistoryRecord>, filter: HistoryFilter): List<HistoryRecord> = records.filter { matchesFilter(it, filter) }
 
     /**
      * 单条记录的累计观看时长：
      * 已看完计全长，观看中计已观看进度（已知全长时夹取到全长），其余计 0。
      */
-    fun watchedDurationMs(positionMs: Long, durationMs: Long): Long =
-        when (progressKind(positionMs, durationMs)) {
-            HistoryProgressKind.FINISHED -> durationMs.coerceAtLeast(0L)
-            HistoryProgressKind.IN_PROGRESS ->
-                if (durationMs > 0L) {
-                    positionMs.coerceIn(0L, durationMs)
-                } else {
-                    positionMs
-                }
+    fun watchedDurationMs(positionMs: Long, durationMs: Long): Long = when (progressKind(positionMs, durationMs)) {
+        HistoryProgressKind.FINISHED -> durationMs.coerceAtLeast(0L)
+        HistoryProgressKind.IN_PROGRESS ->
+            if (durationMs > 0L) {
+                positionMs.coerceIn(0L, durationMs)
+            } else {
+                positionMs
+            }
 
-            HistoryProgressKind.PLAYED -> 0L
-        }
+        HistoryProgressKind.PLAYED -> 0L
+    }
 
     /** 汇总全部历史记录（不受当前筛选影响）的统计摘要。 */
     fun stats(records: List<HistoryRecord>): HistoryStats {

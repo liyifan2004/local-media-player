@@ -6133,7 +6133,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：800 行文件、48 参数函数、大段重复 catch 只能靠人工审计发现；代码风格与复杂度无机器约束，后续优化容易继续累积。
 - 优化建议：接入 ktlint（格式）+ detekt（复杂度/长函数/未用参数/宽泛捕获/SwallowedException 规则），基线先记录存量再逐阶段清零；把 `ktlintCheck`、`detekt` 聚合进 `check` 与 CI 单入口，避免新增零散脚本。
 - 技能依据：shackles_constitution（可形式化约束下沉为机器门禁）；honest-engineering 静态分析；chrisbanes `gradle-run`（统一验证入口）。
-- 状态：未修复（v0.9.33 复核：未接入 detekt/ktlint 静态分析）
+- 状态：已修复（v0.9.57：接入 detekt 1.23.8 与 ktlint 15.0.1；detekt 默认规则集叠加项目配置，存量 1483 条记录为 baseline 只拦截新增问题；ktlint 按 IntelliJ 代码风格全仓格式化并通过 ktlintCheck；两者聚合进 check 与 CI 单入口）
 
 ## [ENG-34] Gradle Wrapper 缺少校验和与 URL 校验关闭
 - 优先级：P2

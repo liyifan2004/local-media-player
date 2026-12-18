@@ -345,8 +345,7 @@ object MediaSearchPolicy {
         return dedupeHistory(entries)
     }
 
-    private fun dedupeHistory(history: List<String>): List<String> =
-        history.mapNotNull(::normalizeHistoryQuery).distinctBy { it.lowercase() }
+    private fun dedupeHistory(history: List<String>): List<String> = history.mapNotNull(::normalizeHistoryQuery).distinctBy { it.lowercase() }
 
     private fun escapeHistoryEntry(entry: String): String = buildString(entry.length) {
         for (char in entry) {

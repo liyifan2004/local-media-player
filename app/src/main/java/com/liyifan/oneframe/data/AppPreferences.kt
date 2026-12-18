@@ -41,20 +41,15 @@ internal interface PreferenceEditor {
 private class SharedPreferencesFile(
     private val preferences: SharedPreferences,
 ) : PreferenceFile {
-    override fun getString(key: String, defaultValue: String?): String? =
-        preferences.getString(key, defaultValue)
+    override fun getString(key: String, defaultValue: String?): String? = preferences.getString(key, defaultValue)
 
-    override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
-        preferences.getBoolean(key, defaultValue)
+    override fun getBoolean(key: String, defaultValue: Boolean): Boolean = preferences.getBoolean(key, defaultValue)
 
-    override fun getLong(key: String, defaultValue: Long): Long =
-        preferences.getLong(key, defaultValue)
+    override fun getLong(key: String, defaultValue: Long): Long = preferences.getLong(key, defaultValue)
 
-    override fun getInt(key: String, defaultValue: Int): Int =
-        preferences.getInt(key, defaultValue)
+    override fun getInt(key: String, defaultValue: Int): Int = preferences.getInt(key, defaultValue)
 
-    override fun getFloat(key: String, defaultValue: Float): Float =
-        preferences.getFloat(key, defaultValue)
+    override fun getFloat(key: String, defaultValue: Float): Float = preferences.getFloat(key, defaultValue)
 
     override fun contains(key: String): Boolean = preferences.contains(key)
 
@@ -124,20 +119,15 @@ internal class AppPreferencesEditor(
         }
     }
 
-    fun putString(key: String, value: String): AppPreferencesEditor =
-        applyOperation { it.putString(key, value) }
+    fun putString(key: String, value: String): AppPreferencesEditor = applyOperation { it.putString(key, value) }
 
-    fun putBoolean(key: String, value: Boolean): AppPreferencesEditor =
-        applyOperation { it.putBoolean(key, value) }
+    fun putBoolean(key: String, value: Boolean): AppPreferencesEditor = applyOperation { it.putBoolean(key, value) }
 
-    fun putLong(key: String, value: Long): AppPreferencesEditor =
-        applyOperation { it.putLong(key, value) }
+    fun putLong(key: String, value: Long): AppPreferencesEditor = applyOperation { it.putLong(key, value) }
 
-    fun putInt(key: String, value: Int): AppPreferencesEditor =
-        applyOperation { it.putInt(key, value) }
+    fun putInt(key: String, value: Int): AppPreferencesEditor = applyOperation { it.putInt(key, value) }
 
-    fun putFloat(key: String, value: Float): AppPreferencesEditor =
-        applyOperation { it.putFloat(key, value) }
+    fun putFloat(key: String, value: Float): AppPreferencesEditor = applyOperation { it.putFloat(key, value) }
 
     fun remove(key: String): AppPreferencesEditor = applyOperation { it.remove(key) }
 
@@ -187,86 +177,72 @@ internal class AppPreferences internal constructor(
     )
 
     /** 读取字符串键；异常时记录 failureMessage 并返回 null。 */
-    fun getString(key: String, failureMessage: String): String? =
-        try {
-            file.getString(key, null)
-        } catch (error: Exception) {
-            AppLog.w(tag, failureMessage, error)
-            null
-        }
+    fun getString(key: String, failureMessage: String): String? = try {
+        file.getString(key, null)
+    } catch (error: Exception) {
+        AppLog.w(tag, failureMessage, error)
+        null
+    }
 
     /** 读取字符串键并在缺失/异常时返回 defaultValue；异常记录 AppLog。 */
-    fun readString(key: String, defaultValue: String?): String? =
-        try {
-            file.getString(key, defaultValue)
-        } catch (error: Exception) {
-            AppLog.w(tag, "读取偏好失败 key=$key", error)
-            defaultValue
-        }
+    fun readString(key: String, defaultValue: String?): String? = try {
+        file.getString(key, defaultValue)
+    } catch (error: Exception) {
+        AppLog.w(tag, "读取偏好失败 key=$key", error)
+        defaultValue
+    }
 
-    fun getBoolean(key: String, defaultValue: Boolean): Boolean =
-        try {
-            file.getBoolean(key, defaultValue)
-        } catch (error: Exception) {
-            AppLog.w(tag, "读取偏好失败 key=$key", error)
-            defaultValue
-        }
+    fun getBoolean(key: String, defaultValue: Boolean): Boolean = try {
+        file.getBoolean(key, defaultValue)
+    } catch (error: Exception) {
+        AppLog.w(tag, "读取偏好失败 key=$key", error)
+        defaultValue
+    }
 
-    fun getLong(key: String, defaultValue: Long): Long =
-        try {
-            file.getLong(key, defaultValue)
-        } catch (error: Exception) {
-            AppLog.w(tag, "读取偏好失败 key=$key", error)
-            defaultValue
-        }
+    fun getLong(key: String, defaultValue: Long): Long = try {
+        file.getLong(key, defaultValue)
+    } catch (error: Exception) {
+        AppLog.w(tag, "读取偏好失败 key=$key", error)
+        defaultValue
+    }
 
-    fun getInt(key: String, defaultValue: Int): Int =
-        try {
-            file.getInt(key, defaultValue)
-        } catch (error: Exception) {
-            AppLog.w(tag, "读取偏好失败 key=$key", error)
-            defaultValue
-        }
+    fun getInt(key: String, defaultValue: Int): Int = try {
+        file.getInt(key, defaultValue)
+    } catch (error: Exception) {
+        AppLog.w(tag, "读取偏好失败 key=$key", error)
+        defaultValue
+    }
 
-    fun getFloat(key: String, defaultValue: Float): Float =
-        try {
-            file.getFloat(key, defaultValue)
-        } catch (error: Exception) {
-            AppLog.w(tag, "读取偏好失败 key=$key", error)
-            defaultValue
-        }
+    fun getFloat(key: String, defaultValue: Float): Float = try {
+        file.getFloat(key, defaultValue)
+    } catch (error: Exception) {
+        AppLog.w(tag, "读取偏好失败 key=$key", error)
+        defaultValue
+    }
 
-    fun contains(key: String): Boolean =
-        try {
-            file.contains(key)
-        } catch (error: Exception) {
-            AppLog.w(tag, "读取偏好失败 key=$key", error)
-            false
-        }
+    fun contains(key: String): Boolean = try {
+        file.contains(key)
+    } catch (error: Exception) {
+        AppLog.w(tag, "读取偏好失败 key=$key", error)
+        false
+    }
 
     /** 创建安全编辑器；apply 为异步落盘，commit 返回同步写盘结果。 */
-    fun edit(failureMessage: String): AppPreferencesEditor =
-        AppPreferencesEditor(fileProvider = { file }, tag = tag, failureMessage = failureMessage)
+    fun edit(failureMessage: String): AppPreferencesEditor = AppPreferencesEditor(fileProvider = { file }, tag = tag, failureMessage = failureMessage)
 
     /** 写入字符串键；异常时记录 failureMessage 并返回 false。 */
-    fun putString(key: String, value: String, failureMessage: String): Boolean =
-        edit(failureMessage).putString(key, value).apply()
+    fun putString(key: String, value: String, failureMessage: String): Boolean = edit(failureMessage).putString(key, value).apply()
 
-    fun putBoolean(key: String, value: Boolean, failureMessage: String): Boolean =
-        edit(failureMessage).putBoolean(key, value).apply()
+    fun putBoolean(key: String, value: Boolean, failureMessage: String): Boolean = edit(failureMessage).putBoolean(key, value).apply()
 
-    fun putLong(key: String, value: Long, failureMessage: String): Boolean =
-        edit(failureMessage).putLong(key, value).apply()
+    fun putLong(key: String, value: Long, failureMessage: String): Boolean = edit(failureMessage).putLong(key, value).apply()
 
-    fun putInt(key: String, value: Int, failureMessage: String): Boolean =
-        edit(failureMessage).putInt(key, value).apply()
+    fun putInt(key: String, value: Int, failureMessage: String): Boolean = edit(failureMessage).putInt(key, value).apply()
 
-    fun putFloat(key: String, value: Float, failureMessage: String): Boolean =
-        edit(failureMessage).putFloat(key, value).apply()
+    fun putFloat(key: String, value: Float, failureMessage: String): Boolean = edit(failureMessage).putFloat(key, value).apply()
 
     /** 删除单个键；异常时记录 failureMessage 并返回 false。 */
-    fun remove(key: String, failureMessage: String): Boolean =
-        edit(failureMessage).remove(key).apply()
+    fun remove(key: String, failureMessage: String): Boolean = edit(failureMessage).remove(key).apply()
 
     /** 清空全部键；synchronous 为 true 时使用 commit 并返回落盘结果。 */
     fun clear(failureMessage: String, synchronous: Boolean = false): Boolean {

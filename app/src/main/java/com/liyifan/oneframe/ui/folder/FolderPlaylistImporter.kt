@@ -15,9 +15,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -27,14 +27,14 @@ import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import com.liyifan.oneframe.ui.player.AppInitiatedOpenDocumentContract
 import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
-import java.io.ByteArrayOutputStream
-import java.net.URLDecoder
-import java.net.URLEncoder
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.util.Locale
 
 internal val PLAYLIST_IMPORT_MIME_TYPES: Array<String> = arrayOf(
     "audio/x-mpegurl",
@@ -207,8 +207,7 @@ private fun fileNameFromUri(uri: String): String? = uri
     .substringAfterLast('/')
     .takeIf { it.isNotBlank() }
 
-private fun stemOf(fileName: String): String =
-    if ('.' in fileName) fileName.substringBeforeLast('.') else fileName
+private fun stemOf(fileName: String): String = if ('.' in fileName) fileName.substringBeforeLast('.') else fileName
 
 private fun unmatchedEntryTitle(entry: M3uEntry): String {
     val title = entry.title.trim()
@@ -228,12 +227,10 @@ internal fun isValidM3uDocument(text: String): Boolean {
 }
 
 /** 仅当 resetKey 相对上次记住的 key 实际变化时清空待确认导入；首帧与配置重建不误清。 */
-internal fun shouldClearPendingPlaylistImport(lastResetKey: String?, currentResetKey: String?): Boolean =
-    lastResetKey != currentResetKey
+internal fun shouldClearPendingPlaylistImport(lastResetKey: String?, currentResetKey: String?): Boolean = lastResetKey != currentResetKey
 
 /** 无匹配条目时不弹窗；存在未匹配或重复跳过条目时需用户确认后才播放。 */
-internal fun shouldConfirmPlaylistImport(result: PlaylistImportQueue): Boolean =
-    result.mediaIds.isNotEmpty() && (result.unmatchedCount > 0 || result.duplicateCount > 0)
+internal fun shouldConfirmPlaylistImport(result: PlaylistImportQueue): Boolean = result.mediaIds.isNotEmpty() && (result.unmatchedCount > 0 || result.duplicateCount > 0)
 
 internal fun pendingPlaylistImportFor(result: PlaylistImportQueue): PendingPlaylistImport? {
     val firstMediaId = result.mediaIds.firstOrNull() ?: return null

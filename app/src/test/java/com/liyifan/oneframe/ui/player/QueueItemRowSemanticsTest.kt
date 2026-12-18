@@ -8,9 +8,9 @@
 package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class QueueItemRowSemanticsTest {
     private val source: String by lazy {

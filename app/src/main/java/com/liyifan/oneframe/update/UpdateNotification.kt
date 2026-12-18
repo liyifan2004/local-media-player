@@ -23,11 +23,11 @@ import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 const val UPDATE_NOTIFICATION_ID: Int = 4100
 const val UPDATE_NOTIFICATION_CHANNEL_ID: String = "updates"
@@ -87,8 +87,7 @@ private val DOWNLOAD_FAILURE_NOTIFICATION_ERROR_KINDS = setOf(
 )
 
 /** 当前错误是否属于应在通知栏保留失败反馈的下载失败类型。 */
-internal fun isDownloadFailureNotificationErrorKind(kind: UpdateErrorKind?): Boolean =
-    kind != null && kind in DOWNLOAD_FAILURE_NOTIFICATION_ERROR_KINDS
+internal fun isDownloadFailureNotificationErrorKind(kind: UpdateErrorKind?): Boolean = kind != null && kind in DOWNLOAD_FAILURE_NOTIFICATION_ERROR_KINDS
 
 /** 下载失败或超时且无就绪版本、未离线、未忽略时保留非 ongoing 失败通知供重试。 */
 internal fun shouldShowDownloadFailureNotification(state: UpdateUiState): Boolean {

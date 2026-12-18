@@ -9,14 +9,14 @@ package com.liyifan.oneframe.playback
 
 import androidx.media3.common.Player
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
-import java.lang.reflect.Proxy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
+import java.lang.reflect.Proxy
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackRound21Test {

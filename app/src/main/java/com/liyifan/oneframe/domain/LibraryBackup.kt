@@ -111,9 +111,9 @@ object LibraryBackup {
         val versionNumber = version.toInt()
         val itemsValue = root.entries["items"]
             ?: return DecodeResult.Failure(
-            UserFacingText.string(DomainStringKey.BACKUP_MISSING_ITEMS),
-            BackupDecodeError.MISSING_ITEMS,
-        )
+                UserFacingText.string(DomainStringKey.BACKUP_MISSING_ITEMS),
+                BackupDecodeError.MISSING_ITEMS,
+            )
         val items = itemsValue as? BackupJsonArray
             ?: return DecodeResult.Failure(
                 message = UserFacingText.string(
@@ -209,8 +209,7 @@ object LibraryBackup {
         )
     }
 
-    private fun isAtLeastAsRecent(candidate: LibraryBackupEntry, previous: LibraryBackupEntry): Boolean =
-        (candidate.lastPlayedAt ?: Long.MIN_VALUE) >= (previous.lastPlayedAt ?: Long.MIN_VALUE)
+    private fun isAtLeastAsRecent(candidate: LibraryBackupEntry, previous: LibraryBackupEntry): Boolean = (candidate.lastPlayedAt ?: Long.MIN_VALUE) >= (previous.lastPlayedAt ?: Long.MIN_VALUE)
 
     private fun decodeEntries(items: List<BackupJsonValue>, version: Int): List<LibraryBackupEntry> {
         val entries = ArrayList<LibraryBackupEntry>(items.size)
@@ -310,8 +309,10 @@ private fun BackupJsonValue?.optionalWholeLong(field: String): Long? = when (thi
 
 private fun BackupJsonNumber.wholeLong(field: String): Long {
     val number = value
-    if (!number.isFinite() || number != kotlin.math.floor(number) ||
-        number < -MAX_SAFE_INTEGER || number > MAX_SAFE_INTEGER
+    if (!number.isFinite() ||
+        number != kotlin.math.floor(number) ||
+        number < -MAX_SAFE_INTEGER ||
+        number > MAX_SAFE_INTEGER
     ) {
         throw LibraryFieldValueException(field)
     }

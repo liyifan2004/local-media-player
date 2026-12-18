@@ -7,27 +7,10 @@
 
 package com.liyifan.oneframe.ui.about
 
-import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
-
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalFocusManager
-
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.withFrameNanos
-import androidx.lifecycle.compose.LifecycleResumeEffect
-
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateEndPadding
-
 import android.content.Intent
+import android.net.Uri
 import androidx.annotation.RawRes
 import androidx.annotation.StringRes
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,53 +22,64 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -94,32 +88,33 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
-import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
-import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
-import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
+import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateSettingsCard
-import kotlinx.coroutines.launch
 import com.liyifan.oneframe.util.AppLog
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import kotlinx.coroutines.launch
 
 private const val REPOSITORY_URL = "https://github.com/liyifan2004/oneframe-player"
 
@@ -323,120 +318,120 @@ private fun AboutScreen(
                     .widthIn(max = ScreenLayoutPolicy.WIDE_CONTENT_MAX_WIDTH_DP.dp)
                     .fillMaxWidth()
                     .focusRestorer(),
-            contentPadding = PaddingValues(
-                start = AppSpacing.screenHorizontal,
-                end = AppSpacing.screenHorizontal,
-                top = AppSpacing.screenTop,
-                bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
-            ),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
-        ) {
-            item(key = "brand", contentType = "about-brand") {
-                BrandHeader()
-            }
-            if (updateManager != null) {
-                item(key = "update-card", contentType = "about-update-card") {
-                    Box(
-                        modifier = Modifier
-                            .onFocusChanged { updateCardHasFocus = it.hasFocus }
-                            .initialFocusGroup(initialFocusRequester),
-                    ) {
-                        UpdateSettingsCard(
-                            updateManager = updateManager,
-                            statusFocusableWhenDisabled = true,
-                        )
-                    }
+                contentPadding = PaddingValues(
+                    start = AppSpacing.screenHorizontal,
+                    end = AppSpacing.screenHorizontal,
+                    top = AppSpacing.screenTop,
+                    bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
+                ),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
+            ) {
+                item(key = "brand", contentType = "about-brand") {
+                    BrandHeader()
                 }
-            }
-            item(key = "privacy-header", contentType = "about-section-header") {
-                SectionHeader(
-                    title = stringResource(R.string.about_privacy_section_title),
-                )
-            }
-            item(key = "privacy-card", contentType = "about-privacy-card") {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
-                    PrivacyGroup(
-                        title = stringResource(R.string.about_privacy_device_title),
-                        statements = privacyDeviceResources,
-                    )
-                    PrivacyGroup(
-                        title = stringResource(R.string.about_privacy_network_title),
-                        statements = privacyNetworkResources,
-                    )
-                }
-            }
-            item(key = "license-header", contentType = "about-section-header") {
-                SectionHeader(
-                    title = stringResource(R.string.about_license_section_title),
-                )
-            }
-            item(key = "license-card", contentType = "about-license-card") {
-                Column {
-                    Text(
-                        text = stringResource(R.string.about_license_intro),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.textSecondary,
-                    )
-                    Spacer(Modifier.height(Spacing.s12))
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-                        openSourceComponents.forEachIndexed { index, component ->
-                            LicenseComponentRow(
-                                name = stringResource(component.nameRes),
-                                licenseLabel = stringResource(component.licenseLabelRes),
-                                onClick = { selectedLicenseIndex = index },
-                                modifier = Modifier.focusRequester(licenseFocusRequesters[index]),
+                if (updateManager != null) {
+                    item(key = "update-card", contentType = "about-update-card") {
+                        Box(
+                            modifier = Modifier
+                                .onFocusChanged { updateCardHasFocus = it.hasFocus }
+                                .initialFocusGroup(initialFocusRequester),
+                        ) {
+                            UpdateSettingsCard(
+                                updateManager = updateManager,
+                                statusFocusableWhenDisabled = true,
                             )
                         }
                     }
-                    Spacer(Modifier.height(Spacing.s12))
-                    Text(
-                        text = stringResource(R.string.about_license_footer),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textTertiary,
+                }
+                item(key = "privacy-header", contentType = "about-section-header") {
+                    SectionHeader(
+                        title = stringResource(R.string.about_privacy_section_title),
                     )
-                    Spacer(Modifier.height(Spacing.s16))
-                    HorizontalDivider(color = appColors.borderSubtle)
-                    Spacer(Modifier.height(Spacing.s16))
-                    Text(
-                        text = stringResource(R.string.about_github_repo_label),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = appColors.textPrimary,
-                    )
-                    Spacer(Modifier.height(AppSpacing.tightGap))
-                    SelectionContainer {
-                        Text(
-                            text = REPOSITORY_URL,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = appColors.textSecondary,
+                }
+                item(key = "privacy-card", contentType = "about-privacy-card") {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
+                        PrivacyGroup(
+                            title = stringResource(R.string.about_privacy_device_title),
+                            statements = privacyDeviceResources,
                         )
-                    }
-                    Spacer(Modifier.height(Spacing.s12))
-                    val uriHandler = LocalUriHandler.current
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                    ) {
-                        AppPrimaryButton(
-                            text = stringResource(R.string.about_open_github_repo),
-                            onClick = { uriHandler.openUri(REPOSITORY_URL) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        AppSecondaryButton(
-                            text = stringResource(R.string.about_copy_github_repo),
-                            onClick = {
-                                clipboardManager.setText(AnnotatedString(REPOSITORY_URL))
-                                copyScope.launch {
-                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                    snackbarHostState.showSnackbar(copiedMessage)
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
+                        PrivacyGroup(
+                            title = stringResource(R.string.about_privacy_network_title),
+                            statements = privacyNetworkResources,
                         )
                     }
                 }
+                item(key = "license-header", contentType = "about-section-header") {
+                    SectionHeader(
+                        title = stringResource(R.string.about_license_section_title),
+                    )
+                }
+                item(key = "license-card", contentType = "about-license-card") {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.about_license_intro),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = appColors.textSecondary,
+                        )
+                        Spacer(Modifier.height(Spacing.s12))
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                            openSourceComponents.forEachIndexed { index, component ->
+                                LicenseComponentRow(
+                                    name = stringResource(component.nameRes),
+                                    licenseLabel = stringResource(component.licenseLabelRes),
+                                    onClick = { selectedLicenseIndex = index },
+                                    modifier = Modifier.focusRequester(licenseFocusRequesters[index]),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(Spacing.s12))
+                        Text(
+                            text = stringResource(R.string.about_license_footer),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.textTertiary,
+                        )
+                        Spacer(Modifier.height(Spacing.s16))
+                        HorizontalDivider(color = appColors.borderSubtle)
+                        Spacer(Modifier.height(Spacing.s16))
+                        Text(
+                            text = stringResource(R.string.about_github_repo_label),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = appColors.textPrimary,
+                        )
+                        Spacer(Modifier.height(AppSpacing.tightGap))
+                        SelectionContainer {
+                            Text(
+                                text = REPOSITORY_URL,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = appColors.textSecondary,
+                            )
+                        }
+                        Spacer(Modifier.height(Spacing.s12))
+                        val uriHandler = LocalUriHandler.current
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                        ) {
+                            AppPrimaryButton(
+                                text = stringResource(R.string.about_open_github_repo),
+                                onClick = { uriHandler.openUri(REPOSITORY_URL) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            AppSecondaryButton(
+                                text = stringResource(R.string.about_copy_github_repo),
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(REPOSITORY_URL))
+                                    copyScope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(copiedMessage)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
             }
-        }
         }
     }
     selectedLicenseIndex?.let { index ->
@@ -448,7 +443,6 @@ private fun AboutScreen(
         )
     }
 }
-
 
 /** 请求焦点后以 onFocusChanged 实际状态判定成功；失败重试一次，再失败 moveFocus(Next) 兜底。 */
 private suspend fun FocusRequester.requestFocusVerified(

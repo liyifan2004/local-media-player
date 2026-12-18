@@ -7,9 +7,9 @@
 
 package com.liyifan.oneframe.domain
 
-import org.junit.Rule
 import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 
 class AppThemePairingTest {
@@ -39,6 +39,7 @@ class AppThemePairingTest {
             )
         }
     }
+
     @Test
     fun every_theme_description_contains_scene_positioning_and_is_distinct() {
         val descriptions = AppThemeId.entries.map { it.description }
@@ -51,5 +52,4 @@ class AppThemePairingTest {
         }
         org.junit.Assert.assertEquals(AppThemeId.entries.size, descriptions.toSet().size)
     }
-
 }

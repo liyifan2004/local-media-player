@@ -100,8 +100,7 @@ object TagPolicy {
     }
 
     /** 按名称过滤标签摘要并保持既有顺序；空白查询返回全部标签。 */
-    fun filterSummaries(tags: List<TagSummary>, query: String): List<TagSummary> =
-        tags.filter { tag -> matchesQuery(tag.name, query) }
+    fun filterSummaries(tags: List<TagSummary>, query: String): List<TagSummary> = tags.filter { tag -> matchesQuery(tag.name, query) }
 
     /** 校验合并参数：先判来源与目标相同，再按标签列表检查来源与目标是否存在。 */
     fun validateMerge(sourceId: Long, targetId: Long, tags: List<TagSummary>): TagMergeError? {
@@ -117,19 +116,16 @@ object TagPolicy {
         TagMergeError.TARGET_NOT_FOUND -> UserFacingText.string(DomainStringKey.TAG_MERGE_ERROR_TARGET_MISSING)
     }
 
-    fun mergeDescription(sourceName: String): String =
-        UserFacingText.string(DomainStringKey.TAG_MERGE_DESCRIPTION_FORMAT, sourceName)
+    fun mergeDescription(sourceName: String): String = UserFacingText.string(DomainStringKey.TAG_MERGE_DESCRIPTION_FORMAT, sourceName)
 
     /** 可作为合并目标的标签：排除来源自身并保持既有排序。 */
-    fun mergeTargets(tags: List<TagSummary>, sourceId: Long): List<TagSummary> =
-        tags.filter { tag -> tag.id != sourceId }
+    fun mergeTargets(tags: List<TagSummary>, sourceId: Long): List<TagSummary> = tags.filter { tag -> tag.id != sourceId }
 
     /** 按名称自然序排序，名称相同按 id 升序保证稳定。 */
-    fun sortSummaries(summaries: List<TagSummary>): List<TagSummary> =
-        summaries.sortedWith { first, second ->
-            val comparison = NaturalOrder.compare(first.name, second.name)
-            if (comparison != 0) comparison else first.id.compareTo(second.id)
-        }
+    fun sortSummaries(summaries: List<TagSummary>): List<TagSummary> = summaries.sortedWith { first, second ->
+        val comparison = NaturalOrder.compare(first.name, second.name)
+        if (comparison != 0) comparison else first.id.compareTo(second.id)
+    }
 
     /** 判定标签在所选媒体集合中的三态：ALL 全部拥有，SOME 部分拥有，NONE 全部没有；空集合返回 NONE。 */
     fun tagSelectionState(

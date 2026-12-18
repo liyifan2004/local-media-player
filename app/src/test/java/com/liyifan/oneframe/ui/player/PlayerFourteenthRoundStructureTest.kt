@@ -10,11 +10,11 @@ package com.liyifan.oneframe.ui.player
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerFourteenthRoundStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -26,8 +26,7 @@ class PlayerFourteenthRoundStructureTest {
         return file.readText(Charsets.UTF_8)
     }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun source(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     private fun countOccurrences(text: String, needle: String): Int {
         var count = 0

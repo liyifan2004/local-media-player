@@ -86,8 +86,7 @@ class PlayerSessionSnapshotTest {
         )
     }
 
-    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState =
-        withTimeout(5_000L) { uiState.first { !it.isLoading } }
+    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState = withTimeout(5_000L) { uiState.first { !it.isLoading } }
 
     @Test
     fun codec_roundtrips_internal_and_external_snapshots_with_arbitrary_text() {

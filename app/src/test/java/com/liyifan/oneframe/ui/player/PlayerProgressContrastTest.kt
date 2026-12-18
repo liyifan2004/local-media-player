@@ -10,10 +10,9 @@ package com.liyifan.oneframe.ui.player
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import com.liyifan.oneframe.ui.theme.toPalette
-import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.playerAudioSeekBarColors
+import com.liyifan.oneframe.ui.theme.toPalette
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow

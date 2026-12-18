@@ -5,7 +5,6 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.favorites
 
 import androidx.lifecycle.SavedStateHandle
@@ -31,7 +30,6 @@ import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppUiMessage
 import com.liyifan.oneframe.ui.components.AppUiUndoAction
 import com.liyifan.oneframe.ui.components.appUiResource
-import com.liyifan.oneframe.ui.components.appUiText
 import com.liyifan.oneframe.ui.components.launchUiAction
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CoroutineDispatcher
@@ -48,7 +46,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 data class FavoriteEntry(
     val item: MediaItemEntity,

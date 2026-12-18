@@ -28,7 +28,6 @@ import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +45,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FolderViewModelTest {
@@ -248,8 +248,7 @@ class FolderViewModelTest {
         }
     }
 
-    private suspend fun FolderViewModel.awaitUi(predicate: (FolderUiState) -> Boolean): FolderUiState =
-        withTimeout(5_000L) { uiState.first { state -> predicate(state) } }
+    private suspend fun FolderViewModel.awaitUi(predicate: (FolderUiState) -> Boolean): FolderUiState = withTimeout(5_000L) { uiState.first { state -> predicate(state) } }
 
     private fun List<MediaItemEntity>.ids(): List<Long> = map { it.id }
 

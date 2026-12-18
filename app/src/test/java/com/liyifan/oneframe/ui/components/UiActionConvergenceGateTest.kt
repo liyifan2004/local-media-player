@@ -10,25 +10,17 @@ package com.liyifan.oneframe.ui.components
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.favorites.FavoritesMessage
-import com.liyifan.oneframe.ui.favorites.toUiMessage as favoritesToUiMessage
 import com.liyifan.oneframe.ui.folder.FolderMessage
 import com.liyifan.oneframe.ui.folder.FolderUndoAction
-import com.liyifan.oneframe.ui.folder.toUiMessage as folderToUiMessage
 import com.liyifan.oneframe.ui.hidden.HiddenMediaMessage
-import com.liyifan.oneframe.ui.hidden.toUiMessage as hiddenToUiMessage
 import com.liyifan.oneframe.ui.history.HistoryMessage
-import com.liyifan.oneframe.ui.history.toUiMessage as historyToUiMessage
 import com.liyifan.oneframe.ui.home.HomeMessage
 import com.liyifan.oneframe.ui.home.HomeUndoAction
-import com.liyifan.oneframe.ui.home.toUiMessage as homeToUiMessage
 import com.liyifan.oneframe.ui.search.SearchMessage
-import com.liyifan.oneframe.ui.search.toUiMessage as searchToUiMessage
 import com.liyifan.oneframe.ui.tags.TagsMessage
-import com.liyifan.oneframe.ui.tags.toUiMessage as tagsToUiMessage
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogLevel
 import com.liyifan.oneframe.util.AppLogWriter
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,15 +31,22 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import com.liyifan.oneframe.ui.favorites.toUiMessage as favoritesToUiMessage
+import com.liyifan.oneframe.ui.folder.toUiMessage as folderToUiMessage
+import com.liyifan.oneframe.ui.hidden.toUiMessage as hiddenToUiMessage
+import com.liyifan.oneframe.ui.history.toUiMessage as historyToUiMessage
+import com.liyifan.oneframe.ui.home.toUiMessage as homeToUiMessage
+import com.liyifan.oneframe.ui.search.toUiMessage as searchToUiMessage
+import com.liyifan.oneframe.ui.tags.toUiMessage as tagsToUiMessage
 
 class UiActionConvergenceGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
 
     @Test
     fun page_messages_map_to_unified_model_preserving_semantics_and_undo_targets() {
@@ -115,11 +114,13 @@ class UiActionConvergenceGateTest {
     @Test
     fun run_ui_action_wraps_success_logs_failure_and_rethrows_cancellation() = runBlocking {
         val entries = mutableListOf<Triple<String, String, Throwable?>>()
-        AppLog.installWriterForTest(AppLogWriter { level, tag, message, throwable ->
-            if (level == AppLogLevel.WARN) {
-                entries += Triple(tag, message, throwable)
-            }
-        })
+        AppLog.installWriterForTest(
+            AppLogWriter { level, tag, message, throwable ->
+                if (level == AppLogLevel.WARN) {
+                    entries += Triple(tag, message, throwable)
+                }
+            },
+        )
         try {
             val success = runUiAction("UiActionTest", "ok", detail = { "id=1" }) { 42 }
             assertTrue(success.isSuccess)

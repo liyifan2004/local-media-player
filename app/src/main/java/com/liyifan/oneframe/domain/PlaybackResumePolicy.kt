@@ -17,8 +17,7 @@ object PlaybackResumePolicy {
     const val SAVE_INTERVAL_MS: Long = 5_000L
 
     /** 播放中进度落盘节流：每次写入至少间隔 [SAVE_INTERVAL_MS]，暂停/退出/切后台另行落盘。 */
-    fun shouldPersist(nowElapsedMs: Long, lastSavedElapsedMs: Long, isPlaying: Boolean): Boolean =
-        isPlaying && nowElapsedMs - lastSavedElapsedMs >= SAVE_INTERVAL_MS
+    fun shouldPersist(nowElapsedMs: Long, lastSavedElapsedMs: Long, isPlaying: Boolean): Boolean = isPlaying && nowElapsedMs - lastSavedElapsedMs >= SAVE_INTERVAL_MS
 
     /** 暂停与 seek 立即落盘的准入条件：内部媒体（正 mediaId）、时长已知且非无痕。 */
     fun shouldPersistImmediately(
@@ -48,6 +47,5 @@ object PlaybackResumePolicy {
         return positionMs
     }
 
-    private fun isNearEnd(positionMs: Long, durationMs: Long): Boolean =
-        durationMs > 0L && positionMs >= durationMs - END_THRESHOLD_MS
+    private fun isNearEnd(positionMs: Long, durationMs: Long): Boolean = durationMs > 0L && positionMs >= durationMs - END_THRESHOLD_MS
 }

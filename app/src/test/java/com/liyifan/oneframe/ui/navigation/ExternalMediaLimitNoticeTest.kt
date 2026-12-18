@@ -8,20 +8,19 @@
 package com.liyifan.oneframe.ui.navigation
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ExternalMediaLimitNoticeTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun sourceOf(relativePath: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
-            .readText(Charsets.UTF_8)
+    private fun sourceOf(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
+        .readText(Charsets.UTF_8)
 
     private fun resDir(): File = listOf(
         File(workingDir, "src/main/res"),

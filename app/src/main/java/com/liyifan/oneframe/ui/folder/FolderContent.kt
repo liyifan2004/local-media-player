@@ -11,42 +11,38 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderSearchPolicy
@@ -56,11 +52,13 @@ import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
-import com.liyifan.oneframe.ui.components.MediaTagChips
 import com.liyifan.oneframe.ui.components.SectionHeader
-import com.liyifan.oneframe.ui.components.WatchStatusBadge
+import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 
 /** 目录滚动记忆条目：写入时的布局形态、惰性索引与偏移，以及首个可见媒体 id 作为跨布局锚点。 */
 internal data class FolderScrollEntry(
@@ -130,8 +128,7 @@ internal fun isFolderDirectoryEmpty(
     directMediaCount == 0
 
 /** 仅展开宽度（≥840dp，含平板、折叠屏展开态与桌面窗口）启用双窗格。 */
-internal fun shouldUseFolderDualPane(widthClass: ScreenWidthClass): Boolean =
-    widthClass == ScreenWidthClass.EXPANDED
+internal fun shouldUseFolderDualPane(widthClass: ScreenWidthClass): Boolean = widthClass == ScreenWidthClass.EXPANDED
 
 /** 递归搜索命中子目录媒体时返回其相对目录路径，其余情况返回空串。 */
 internal fun searchSubpathFor(uiState: FolderUiState, parentPath: String): String {
@@ -246,173 +243,173 @@ internal fun FolderGridContent(
     val safeStart = innerPadding.calculateStartPadding(layoutDirection)
     val safeEnd = innerPadding.calculateEndPadding(layoutDirection)
     BoxWithConstraints(modifier = modifier) {
-    val folderColumns = folderGridColumns(
-        widthDp = maxWidth.value,
-        fontScale = LocalDensity.current.fontScale,
-        televisionDevice = televisionDevice,
-    )
-    val anchorIndex = anchorMediaId?.let { id ->
-        folderMediaLazyIndex(
-            hasHeader = header != null,
-            subfolderCount = uiState.subfolders.size,
-            hasItems = uiState.items.isNotEmpty(),
-            mediaPosition = uiState.items.indexOfFirst { item -> item.id == id },
-            columns = folderColumns,
+        val folderColumns = folderGridColumns(
+            widthDp = maxWidth.value,
+            fontScale = LocalDensity.current.fontScale,
+            televisionDevice = televisionDevice,
         )
-    }
-    // scrollKey 作为键：键变化（换目录、换筛选、单双栏切换）与配置重建都以锚点行或记忆位置新建状态，首帧不先回顶部再跳。
-    // 位置只取自 FolderScrollMemory，不用 Saver 保存 Lazy 状态，避免布局来回切换时命中过期保存态。
-    val gridState = remember(scrollKey) {
-        LazyGridState(
-            firstVisibleItemIndex = anchorIndex ?: initialScroll?.getOrNull(0) ?: 0,
-            firstVisibleItemScrollOffset = if (anchorIndex != null) 0 else initialScroll?.getOrNull(1) ?: 0,
-        )
-    }
-    LaunchedEffect(scrollKey) {
-        snapshotFlow {
-            val visibleItems = gridState.layoutInfo.visibleItemsInfo
-            if (visibleItems.isEmpty()) {
-                null
-            } else {
-                Triple(
-                    gridState.firstVisibleItemIndex,
-                    gridState.firstVisibleItemScrollOffset,
-                    visibleItems.firstOrNull { item -> item.key is Long }?.key as? Long,
-                )
-            }
-        }.filterNotNull().distinctUntilChanged().collect { (index, offset, anchor) ->
-            saveScrollForComposition(scrollKey, index, offset, anchor)
+        val anchorIndex = anchorMediaId?.let { id ->
+            folderMediaLazyIndex(
+                hasHeader = header != null,
+                subfolderCount = uiState.subfolders.size,
+                hasItems = uiState.items.isNotEmpty(),
+                mediaPosition = uiState.items.indexOfFirst { item -> item.id == id },
+                columns = folderColumns,
+            )
         }
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(folderColumns),
-        state = gridState,
-        modifier = Modifier.fillMaxSize().focusRestorer(),
-        contentPadding = PaddingValues(
-            start = safeStart + AppSpacing.screenHorizontal,
-            end = safeEnd + AppSpacing.screenHorizontal,
-            top = AppSpacing.screenTop + innerPadding.calculateTopPadding(),
-            bottom = AppSpacing.screenBottom + innerPadding.calculateBottomPadding(),
-        ),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-    ) {
-        val headerContent = header
-        if (headerContent != null) {
-            item(
-                key = "folder-header",
-                span = { GridItemSpan(maxLineSpan) },
-                contentType = "header",
-            ) {
-                headerContent()
+        // scrollKey 作为键：键变化（换目录、换筛选、单双栏切换）与配置重建都以锚点行或记忆位置新建状态，首帧不先回顶部再跳。
+        // 位置只取自 FolderScrollMemory，不用 Saver 保存 Lazy 状态，避免布局来回切换时命中过期保存态。
+        val gridState = remember(scrollKey) {
+            LazyGridState(
+                firstVisibleItemIndex = anchorIndex ?: initialScroll?.getOrNull(0) ?: 0,
+                firstVisibleItemScrollOffset = if (anchorIndex != null) 0 else initialScroll?.getOrNull(1) ?: 0,
+            )
+        }
+        LaunchedEffect(scrollKey) {
+            snapshotFlow {
+                val visibleItems = gridState.layoutInfo.visibleItemsInfo
+                if (visibleItems.isEmpty()) {
+                    null
+                } else {
+                    Triple(
+                        gridState.firstVisibleItemIndex,
+                        gridState.firstVisibleItemScrollOffset,
+                        visibleItems.firstOrNull { item -> item.key is Long }?.key as? Long,
+                    )
+                }
+            }.filterNotNull().distinctUntilChanged().collect { (index, offset, anchor) ->
+                saveScrollForComposition(scrollKey, index, offset, anchor)
             }
         }
-        if (uiState.subfolders.isNotEmpty()) {
-            item(
-                key = "subfolders-header",
-                span = { GridItemSpan(maxLineSpan) },
-                contentType = "section-header",
-            ) {
-                SectionHeader(
-                    title = stringResource(R.string.folder_section_folders),
-                    meta = pluralStringResource(
-                        R.plurals.folder_count_format,
-                        uiState.subfolders.size,
-                        uiState.subfolders.size,
-                    ),
-                )
-            }
-            items(
-                items = uiState.subfolders,
-                key = { "dir-${it.path}" },
-                contentType = { "folder" },
-            ) { subfolder ->
-                SubfolderGridTile(
-                    subfolder = subfolder,
-                    enabled = !uiState.selectionMode,
-                    onClick = { onOpenDirectory(subfolder.path) },
-                )
-            }
-        }
-        if (uiState.items.isNotEmpty()) {
-            item(
-                key = "items-header",
-                span = { GridItemSpan(maxLineSpan) },
-                contentType = "section-header",
-            ) {
-                SectionHeader(
-                    title = when {
-                        uiState.isSearchActive -> stringResource(R.string.folder_section_search_results)
-                        uiState.subfolders.isNotEmpty() -> stringResource(R.string.folder_section_media_here)
-                        else -> stringResource(R.string.folder_section_media)
-                    },
-                    meta = pluralStringResource(
-                        R.plurals.folder_count_format,
-                        uiState.items.size,
-                        uiState.items.size,
-                    ),
-                    modifier = Modifier.padding(top = Spacing.s4),
-                )
-            }
-            items(
-                items = uiState.items,
-                key = { it.id },
-                contentType = { "media" },
-            ) { item ->
-                MediaGridTile(
-                    item = item,
-                    isSelectionMode = uiState.selectionMode,
-                    isSelected = item.id in uiState.selectedIds,
-                    onClick = {
-                        if (uiState.selectionMode) onToggleSelection(item.id) else onItemClick(item.id)
-                    },
-                    onLongClick = { onToggleSelection(item.id) },
-                    onToggleFavorite = { onToggleFavorite(item) },
-                    tags = uiState.tagsByMediaId[item.id].orEmpty(),
-                    onEditTags = { trigger -> onEditMediaTags(item.id, trigger) },
-                    onRequestRename = { trigger -> onRequestRenameItem(item.id, trigger) },
-                    onHide = { onHideItem(item.id) },
-                    onRequestRemove = { trigger -> onRequestRemoveItem(item.id, trigger) },
-                    highlightQuery = highlightQuery,
-                    searchSubpath = searchSubpathFor(uiState, item.parentPath),
-                )
-            }
-        }
-        if (uiState.items.isEmpty() && uiState.isSearchActive) {
-            item(
-                key = "search-empty",
-                span = { GridItemSpan(maxLineSpan) },
-                contentType = "empty-state",
-            ) {
-                SearchEmptyState(
-                    query = uiState.searchQuery,
-                    recursive = uiState.searchRecursive,
-                    hasActiveFilters = uiState.hasActiveFilters,
-                    onClearSearch = onClearSearch,
-                    onClearFilters = onClearFilters,
-                    modifier = Modifier.padding(top = AppSpacing.blockGap),
-                )
-            }
-        }
-        if (
-            uiState.items.isEmpty() &&
-            !uiState.isSearchActive &&
-            (uiState.mediaInDirectoryCount > 0 || uiState.hasActiveFilters)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(folderColumns),
+            state = gridState,
+            modifier = Modifier.fillMaxSize().focusRestorer(),
+            contentPadding = PaddingValues(
+                start = safeStart + AppSpacing.screenHorizontal,
+                end = safeEnd + AppSpacing.screenHorizontal,
+                top = AppSpacing.screenTop + innerPadding.calculateTopPadding(),
+                bottom = AppSpacing.screenBottom + innerPadding.calculateBottomPadding(),
+            ),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         ) {
-            item(
-                key = "filter-empty",
-                span = { GridItemSpan(maxLineSpan) },
-                contentType = "empty-state",
+            val headerContent = header
+            if (headerContent != null) {
+                item(
+                    key = "folder-header",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "header",
+                ) {
+                    headerContent()
+                }
+            }
+            if (uiState.subfolders.isNotEmpty()) {
+                item(
+                    key = "subfolders-header",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "section-header",
+                ) {
+                    SectionHeader(
+                        title = stringResource(R.string.folder_section_folders),
+                        meta = pluralStringResource(
+                            R.plurals.folder_count_format,
+                            uiState.subfolders.size,
+                            uiState.subfolders.size,
+                        ),
+                    )
+                }
+                items(
+                    items = uiState.subfolders,
+                    key = { "dir-${it.path}" },
+                    contentType = { "folder" },
+                ) { subfolder ->
+                    SubfolderGridTile(
+                        subfolder = subfolder,
+                        enabled = !uiState.selectionMode,
+                        onClick = { onOpenDirectory(subfolder.path) },
+                    )
+                }
+            }
+            if (uiState.items.isNotEmpty()) {
+                item(
+                    key = "items-header",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "section-header",
+                ) {
+                    SectionHeader(
+                        title = when {
+                            uiState.isSearchActive -> stringResource(R.string.folder_section_search_results)
+                            uiState.subfolders.isNotEmpty() -> stringResource(R.string.folder_section_media_here)
+                            else -> stringResource(R.string.folder_section_media)
+                        },
+                        meta = pluralStringResource(
+                            R.plurals.folder_count_format,
+                            uiState.items.size,
+                            uiState.items.size,
+                        ),
+                        modifier = Modifier.padding(top = Spacing.s4),
+                    )
+                }
+                items(
+                    items = uiState.items,
+                    key = { it.id },
+                    contentType = { "media" },
+                ) { item ->
+                    MediaGridTile(
+                        item = item,
+                        isSelectionMode = uiState.selectionMode,
+                        isSelected = item.id in uiState.selectedIds,
+                        onClick = {
+                            if (uiState.selectionMode) onToggleSelection(item.id) else onItemClick(item.id)
+                        },
+                        onLongClick = { onToggleSelection(item.id) },
+                        onToggleFavorite = { onToggleFavorite(item) },
+                        tags = uiState.tagsByMediaId[item.id].orEmpty(),
+                        onEditTags = { trigger -> onEditMediaTags(item.id, trigger) },
+                        onRequestRename = { trigger -> onRequestRenameItem(item.id, trigger) },
+                        onHide = { onHideItem(item.id) },
+                        onRequestRemove = { trigger -> onRequestRemoveItem(item.id, trigger) },
+                        highlightQuery = highlightQuery,
+                        searchSubpath = searchSubpathFor(uiState, item.parentPath),
+                    )
+                }
+            }
+            if (uiState.items.isEmpty() && uiState.isSearchActive) {
+                item(
+                    key = "search-empty",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "empty-state",
+                ) {
+                    SearchEmptyState(
+                        query = uiState.searchQuery,
+                        recursive = uiState.searchRecursive,
+                        hasActiveFilters = uiState.hasActiveFilters,
+                        onClearSearch = onClearSearch,
+                        onClearFilters = onClearFilters,
+                        modifier = Modifier.padding(top = AppSpacing.blockGap),
+                    )
+                }
+            }
+            if (
+                uiState.items.isEmpty() &&
+                !uiState.isSearchActive &&
+                (uiState.mediaInDirectoryCount > 0 || uiState.hasActiveFilters)
             ) {
-                FilterEmptyState(
-                    selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
-                    noDirectMedia = uiState.mediaInDirectoryCount == 0,
-                    onClearFilters = onClearFilters,
-                    modifier = Modifier.padding(top = AppSpacing.blockGap),
-                )
+                item(
+                    key = "filter-empty",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "empty-state",
+                ) {
+                    FilterEmptyState(
+                        selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
+                        noDirectMedia = uiState.mediaInDirectoryCount == 0,
+                        onClearFilters = onClearFilters,
+                        modifier = Modifier.padding(top = AppSpacing.blockGap),
+                    )
+                }
             }
         }
-    }
     }
 }
 
@@ -502,115 +499,115 @@ internal fun FolderListContent(
                     },
                 ),
         ) {
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().focusRestorer(),
-        contentPadding = PaddingValues(
-            start = safeStart + AppSpacing.screenHorizontal,
-            end = safeEnd + AppSpacing.screenHorizontal,
-            top = AppSpacing.screenTop + innerPadding.calculateTopPadding(),
-            bottom = AppSpacing.screenBottom + innerPadding.calculateBottomPadding(),
-        ),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-    ) {
-        val headerContent = header
-        if (headerContent != null) {
-            item(key = "folder-header", contentType = "header") {
-                headerContent()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().focusRestorer(),
+                contentPadding = PaddingValues(
+                    start = safeStart + AppSpacing.screenHorizontal,
+                    end = safeEnd + AppSpacing.screenHorizontal,
+                    top = AppSpacing.screenTop + innerPadding.calculateTopPadding(),
+                    bottom = AppSpacing.screenBottom + innerPadding.calculateBottomPadding(),
+                ),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            ) {
+                val headerContent = header
+                if (headerContent != null) {
+                    item(key = "folder-header", contentType = "header") {
+                        headerContent()
+                    }
+                }
+                if (uiState.subfolders.isNotEmpty()) {
+                    item(key = "subfolders-header", contentType = "section-header") {
+                        SectionHeader(
+                            title = stringResource(R.string.folder_section_folders),
+                            meta = pluralStringResource(
+                                R.plurals.folder_count_format,
+                                uiState.subfolders.size,
+                                uiState.subfolders.size,
+                            ),
+                        )
+                    }
+                    items(
+                        items = uiState.subfolders,
+                        key = { "dir-${it.path}" },
+                        contentType = { "folder" },
+                    ) { subfolder ->
+                        SubfolderListRow(
+                            subfolder = subfolder,
+                            enabled = !uiState.selectionMode,
+                            onClick = { onOpenDirectory(subfolder.path) },
+                        )
+                    }
+                }
+                if (uiState.items.isNotEmpty()) {
+                    item(key = "items-header", contentType = "section-header") {
+                        SectionHeader(
+                            title = when {
+                                uiState.isSearchActive -> stringResource(R.string.folder_section_search_results)
+                                uiState.subfolders.isNotEmpty() -> stringResource(R.string.folder_section_media_here)
+                                else -> stringResource(R.string.folder_section_media)
+                            },
+                            meta = pluralStringResource(
+                                R.plurals.folder_count_format,
+                                uiState.items.size,
+                                uiState.items.size,
+                            ),
+                            modifier = Modifier.padding(top = Spacing.s8),
+                        )
+                    }
+                    items(
+                        items = uiState.items,
+                        key = { it.id },
+                        contentType = { "media" },
+                    ) { item ->
+                        MediaListRow(
+                            item = item,
+                            isSelectionMode = uiState.selectionMode,
+                            isSelected = item.id in uiState.selectedIds,
+                            onClick = {
+                                if (uiState.selectionMode) onToggleSelection(item.id) else onItemClick(item.id)
+                            },
+                            onLongClick = { onToggleSelection(item.id) },
+                            onToggleFavorite = { onToggleFavorite(item) },
+                            tags = uiState.tagsByMediaId[item.id].orEmpty(),
+                            onEditTags = { trigger -> onEditMediaTags(item.id, trigger) },
+                            onRequestRename = { trigger -> onRequestRenameItem(item.id, trigger) },
+                            onHide = { onHideItem(item.id) },
+                            onRequestRemove = { trigger -> onRequestRemoveItem(item.id, trigger) },
+                            highlightQuery = highlightQuery,
+                            searchSubpath = searchSubpathFor(uiState, item.parentPath),
+                            sortField = uiState.sortField,
+                            stackActions = stackMediaActions,
+                        )
+                    }
+                }
+                if (uiState.items.isEmpty() && uiState.isSearchActive) {
+                    item(key = "search-empty", contentType = "empty-state") {
+                        SearchEmptyState(
+                            query = uiState.searchQuery,
+                            recursive = uiState.searchRecursive,
+                            hasActiveFilters = uiState.hasActiveFilters,
+                            onClearSearch = onClearSearch,
+                            onClearFilters = onClearFilters,
+                            modifier = Modifier.padding(top = AppSpacing.blockGap),
+                        )
+                    }
+                }
+                if (
+                    uiState.items.isEmpty() &&
+                    !uiState.isSearchActive &&
+                    (uiState.mediaInDirectoryCount > 0 || uiState.hasActiveFilters)
+                ) {
+                    item(key = "filter-empty", contentType = "empty-state") {
+                        FilterEmptyState(
+                            selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
+                            noDirectMedia = uiState.mediaInDirectoryCount == 0,
+                            onClearFilters = onClearFilters,
+                            modifier = Modifier.padding(top = AppSpacing.blockGap),
+                        )
+                    }
+                }
             }
-        }
-        if (uiState.subfolders.isNotEmpty()) {
-            item(key = "subfolders-header", contentType = "section-header") {
-                SectionHeader(
-                    title = stringResource(R.string.folder_section_folders),
-                    meta = pluralStringResource(
-                        R.plurals.folder_count_format,
-                        uiState.subfolders.size,
-                        uiState.subfolders.size,
-                    ),
-                )
-            }
-            items(
-                items = uiState.subfolders,
-                key = { "dir-${it.path}" },
-                contentType = { "folder" },
-            ) { subfolder ->
-                SubfolderListRow(
-                    subfolder = subfolder,
-                    enabled = !uiState.selectionMode,
-                    onClick = { onOpenDirectory(subfolder.path) },
-                )
-            }
-        }
-        if (uiState.items.isNotEmpty()) {
-            item(key = "items-header", contentType = "section-header") {
-                SectionHeader(
-                    title = when {
-                        uiState.isSearchActive -> stringResource(R.string.folder_section_search_results)
-                        uiState.subfolders.isNotEmpty() -> stringResource(R.string.folder_section_media_here)
-                        else -> stringResource(R.string.folder_section_media)
-                    },
-                    meta = pluralStringResource(
-                        R.plurals.folder_count_format,
-                        uiState.items.size,
-                        uiState.items.size,
-                    ),
-                    modifier = Modifier.padding(top = Spacing.s8),
-                )
-            }
-            items(
-                items = uiState.items,
-                key = { it.id },
-                contentType = { "media" },
-            ) { item ->
-                MediaListRow(
-                    item = item,
-                    isSelectionMode = uiState.selectionMode,
-                    isSelected = item.id in uiState.selectedIds,
-                    onClick = {
-                        if (uiState.selectionMode) onToggleSelection(item.id) else onItemClick(item.id)
-                    },
-                    onLongClick = { onToggleSelection(item.id) },
-                    onToggleFavorite = { onToggleFavorite(item) },
-                    tags = uiState.tagsByMediaId[item.id].orEmpty(),
-                    onEditTags = { trigger -> onEditMediaTags(item.id, trigger) },
-                    onRequestRename = { trigger -> onRequestRenameItem(item.id, trigger) },
-                    onHide = { onHideItem(item.id) },
-                    onRequestRemove = { trigger -> onRequestRemoveItem(item.id, trigger) },
-                    highlightQuery = highlightQuery,
-                    searchSubpath = searchSubpathFor(uiState, item.parentPath),
-                    sortField = uiState.sortField,
-                    stackActions = stackMediaActions,
-                )
-            }
-        }
-        if (uiState.items.isEmpty() && uiState.isSearchActive) {
-            item(key = "search-empty", contentType = "empty-state") {
-                SearchEmptyState(
-                    query = uiState.searchQuery,
-                    recursive = uiState.searchRecursive,
-                    hasActiveFilters = uiState.hasActiveFilters,
-                    onClearSearch = onClearSearch,
-                    onClearFilters = onClearFilters,
-                    modifier = Modifier.padding(top = AppSpacing.blockGap),
-                )
-            }
-        }
-        if (
-            uiState.items.isEmpty() &&
-            !uiState.isSearchActive &&
-            (uiState.mediaInDirectoryCount > 0 || uiState.hasActiveFilters)
-        ) {
-            item(key = "filter-empty", contentType = "empty-state") {
-                FilterEmptyState(
-                    selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
-                    noDirectMedia = uiState.mediaInDirectoryCount == 0,
-                    onClearFilters = onClearFilters,
-                    modifier = Modifier.padding(top = AppSpacing.blockGap),
-                )
-            }
-        }
-    }
         }
     }
 }

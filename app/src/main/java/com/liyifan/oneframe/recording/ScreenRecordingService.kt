@@ -50,6 +50,7 @@ class ScreenRecordingService : Service() {
     }
     private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
     @Volatile
     private var destroyed: Boolean = false
     private var mediaProjection: MediaProjection? = null
@@ -58,6 +59,7 @@ class ScreenRecordingService : Service() {
     private var mediaRecorder: MediaRecorder? = null
     private var recorderStarted: Boolean = false
     private var outputTarget: ScreenRecordingOutputTarget? = null
+
     @Volatile
     private var recordingActive: Boolean = false
     private var activeDimensions: RecordingDimensions? = null
@@ -72,6 +74,7 @@ class ScreenRecordingService : Service() {
     private var lastSavedToMediaStore: Boolean = false
     private var audioRecordingEnabled: Boolean = false
     private var recordingStartedAtWallMs: Long = 0L
+
     @Volatile
     private var recordingPaused: Boolean = false
     private var pausedAtWallMs: Long = 0L
@@ -195,10 +198,14 @@ class ScreenRecordingService : Service() {
         )
         val foregroundStarted = runCatching {
             notifications.startForeground(recordAudio)
-        }.onFailure { AppLog.w(TAG, "启动录屏前台通知失败", it) }.isSuccess || (recordAudio && runCatching {
-            recordAudio = false
-            notifications.startForeground(recordAudio)
-        }.onFailure { AppLog.w(TAG, "降级启动录屏前台通知失败", it) }.isSuccess)
+        }.onFailure { AppLog.w(TAG, "启动录屏前台通知失败", it) }.isSuccess ||
+            (
+                recordAudio &&
+                    runCatching {
+                        recordAudio = false
+                        notifications.startForeground(recordAudio)
+                    }.onFailure { AppLog.w(TAG, "降级启动录屏前台通知失败", it) }.isSuccess
+                )
         if (!foregroundStarted) {
             ScreenRecordingState.publishOutcome(ScreenRecordingOutcome.FAILED)
             stopSelf()
@@ -742,9 +749,8 @@ class ScreenRecordingService : Service() {
         device.discardOutput(target)
     }
 
-    private fun hasRecordAudioPermission(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun hasRecordAudioPermission(): Boolean = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
 
     private suspend fun stopSelfAndNotification() {
         withContext(Dispatchers.Main.immediate) {
@@ -758,13 +764,12 @@ class ScreenRecordingService : Service() {
         }
     }
 
-    private fun readResultData(intent: Intent): Intent? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(EXTRA_RESULT_DATA)
-        }
+    private fun readResultData(intent: Intent): Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+    } else {
+        @Suppress("DEPRECATION")
+        intent.getParcelableExtra(EXTRA_RESULT_DATA)
+    }
 
     companion object {
         private const val TAG: String = "ScreenRecordingService"
@@ -783,15 +788,13 @@ class ScreenRecordingService : Service() {
             resultCode: Int,
             resultData: Intent,
             recordAudio: Boolean = false,
-        ): Intent =
-            Intent(context, ScreenRecordingService::class.java)
-                .setAction(ACTION_START)
-                .putExtra(EXTRA_RESULT_CODE, resultCode)
-                .putExtra(EXTRA_RESULT_DATA, resultData)
-                .putExtra(EXTRA_RECORD_AUDIO, recordAudio)
+        ): Intent = Intent(context, ScreenRecordingService::class.java)
+            .setAction(ACTION_START)
+            .putExtra(EXTRA_RESULT_CODE, resultCode)
+            .putExtra(EXTRA_RESULT_DATA, resultData)
+            .putExtra(EXTRA_RECORD_AUDIO, recordAudio)
 
-        fun stopIntent(context: Context): Intent =
-            Intent(context, ScreenRecordingService::class.java)
-                .setAction(ACTION_STOP)
+        fun stopIntent(context: Context): Intent = Intent(context, ScreenRecordingService::class.java)
+            .setAction(ACTION_STOP)
     }
 }

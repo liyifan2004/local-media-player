@@ -38,14 +38,14 @@ import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.playback.isExternalSubtitleAttachTargetCurrent
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.util.AppLog
-import java.io.ByteArrayOutputStream
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
 
 private const val TAG = "PlayerExternalSubtitle"
 
@@ -698,8 +698,11 @@ internal class PlayerExternalSubtitleController internal constructor(
         val originalUri = activeOriginalUri
         val mimeType = activeMimeType
         val currentSource = source
-        if (mediaId == null || mediaUri == null || originalUri == null ||
-            mimeType == null || currentSource == null
+        if (mediaId == null ||
+            mediaUri == null ||
+            originalUri == null ||
+            mimeType == null ||
+            currentSource == null
         ) {
             transform = clamped
             committedTransform = clamped

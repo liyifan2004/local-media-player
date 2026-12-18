@@ -62,21 +62,19 @@ object ImportBrowseStateCodec {
         )
     }
 
-    private fun buildEncoded(currentPath: String, selected: List<String>): String =
-        buildString {
-            append(VERSION)
+    private fun buildEncoded(currentPath: String, selected: List<String>): String = buildString {
+        append(VERSION)
+        append(SEPARATOR)
+        append(escape(currentPath))
+        append(SEPARATOR)
+        append(selected.size)
+        for (path in selected) {
             append(SEPARATOR)
-            append(escape(currentPath))
-            append(SEPARATOR)
-            append(selected.size)
-            for (path in selected) {
-                append(SEPARATOR)
-                append(escape(path))
-            }
+            append(escape(path))
         }
+    }
 
-    private fun clampPath(path: String): String =
-        if (path.length <= MAX_PATH_LENGTH) path else path.take(MAX_PATH_LENGTH)
+    private fun clampPath(path: String): String = if (path.length <= MAX_PATH_LENGTH) path else path.take(MAX_PATH_LENGTH)
 
     private fun escape(value: String): String = buildString(value.length) {
         for (char in value) {
@@ -131,8 +129,7 @@ data class ImportBrowseRestoreResult(
 
 object ImportBrowseRestorePolicy {
     /** 在新树中恢复保存状态：不存在的目录回落根目录，失效选择丢弃，剩余选择归一化为互不嵌套集合。 */
-    fun restore(saved: ImportBrowseState, root: ImportFolderTreeNode): ImportBrowseState =
-        restoreWithReport(saved, root).state
+    fun restore(saved: ImportBrowseState, root: ImportFolderTreeNode): ImportBrowseState = restoreWithReport(saved, root).state
 
     /** 与 restore 相同，同时返回失效选择数量供页面提示用户。 */
     fun restoreWithReport(saved: ImportBrowseState, root: ImportFolderTreeNode): ImportBrowseRestoreResult {

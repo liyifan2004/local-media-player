@@ -78,14 +78,13 @@ class FavoritesPlaylistExportTest {
         )
     }
 
-    private fun group(label: String, vararg items: MediaItemEntity): FavoriteGroup =
-        FavoriteGroup(
-            key = label,
-            locationLabel = label,
-            entries = items.map { item ->
-                FavoriteEntry(item = item, locationLabel = label)
-            },
-        )
+    private fun group(label: String, vararg items: MediaItemEntity): FavoriteGroup = FavoriteGroup(
+        key = label,
+        locationLabel = label,
+        entries = items.map { item ->
+            FavoriteEntry(item = item, locationLabel = label)
+        },
+    )
 
     private fun item(
         id: Long,

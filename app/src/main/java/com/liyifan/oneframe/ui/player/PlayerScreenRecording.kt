@@ -15,17 +15,6 @@ import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +31,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,10 +54,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.recording.ScreenRecordingOutcome
 import com.liyifan.oneframe.recording.ScreenRecordingService
@@ -65,12 +63,13 @@ import com.liyifan.oneframe.recording.ScreenRecordingState
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -88,9 +87,8 @@ internal class ScreenRecordingController(
     val dialogReturnFocusRequester: FocusRequester,
 )
 
-private fun hasRecordAudioPermission(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-        PackageManager.PERMISSION_GRANTED
+private fun hasRecordAudioPermission(context: Context): Boolean = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+    PackageManager.PERMISSION_GRANTED
 
 /** 是否展示录屏结果 HUD：异步读取已完成且该结果 id 尚未展示过。 */
 internal fun shouldShowRecordingResult(
@@ -105,10 +103,12 @@ internal fun isRecordingShareable(
     shareUris: List<String>,
 ): Boolean = when (outcome) {
     ScreenRecordingOutcome.SAVED,
-    ScreenRecordingOutcome.SAVED_APP_STORAGE -> shareUris.any { uri -> uri.isNotBlank() }
+    ScreenRecordingOutcome.SAVED_APP_STORAGE,
+    -> shareUris.any { uri -> uri.isNotBlank() }
     ScreenRecordingOutcome.STARTED,
     ScreenRecordingOutcome.FAILED,
-    ScreenRecordingOutcome.PERMISSION_DENIED -> false
+    ScreenRecordingOutcome.PERMISSION_DENIED,
+    -> false
 }
 
 /** 麦克风权限返回后的下一步：授权才带麦克风进入录屏授权，拒绝必须弹窗等待用户重选而非静默降级。 */
@@ -120,12 +120,11 @@ internal enum class RecordingMicPermissionStep {
 internal fun resolveRecordingMicPermissionStep(
     granted: Boolean,
     hasPermission: Boolean,
-): RecordingMicPermissionStep =
-    if (granted && hasPermission) {
-        RecordingMicPermissionStep.LAUNCH_CONSENT_WITH_MIC
-    } else {
-        RecordingMicPermissionStep.SHOW_MIC_DENIED_DIALOG
-    }
+): RecordingMicPermissionStep = if (granted && hasPermission) {
+    RecordingMicPermissionStep.LAUNCH_CONSENT_WITH_MIC
+} else {
+    RecordingMicPermissionStep.SHOW_MIC_DENIED_DIALOG
+}
 
 /** 麦克风被拒弹窗的用户选择。 */
 internal enum class RecordingMicDeniedChoice {
@@ -141,13 +140,12 @@ internal enum class RecordingMicDeniedAction {
     CANCEL_RECORDING,
 }
 
-internal fun resolveRecordingMicDeniedAction(choice: RecordingMicDeniedChoice): RecordingMicDeniedAction =
-    when (choice) {
-        RecordingMicDeniedChoice.RETRY_WITH_MIC -> RecordingMicDeniedAction.REQUEST_MIC_PERMISSION
-        RecordingMicDeniedChoice.CONTINUE_WITHOUT_MIC ->
-            RecordingMicDeniedAction.LAUNCH_PROJECTION_WITHOUT_MIC
-        RecordingMicDeniedChoice.CANCEL -> RecordingMicDeniedAction.CANCEL_RECORDING
-    }
+internal fun resolveRecordingMicDeniedAction(choice: RecordingMicDeniedChoice): RecordingMicDeniedAction = when (choice) {
+    RecordingMicDeniedChoice.RETRY_WITH_MIC -> RecordingMicDeniedAction.REQUEST_MIC_PERMISSION
+    RecordingMicDeniedChoice.CONTINUE_WITHOUT_MIC ->
+        RecordingMicDeniedAction.LAUNCH_PROJECTION_WITHOUT_MIC
+    RecordingMicDeniedChoice.CANCEL -> RecordingMicDeniedAction.CANCEL_RECORDING
+}
 
 @Composable
 internal fun rememberScreenRecordingController(

@@ -17,6 +17,5 @@ internal object MediaRowStackPolicy {
     /** 触发尾部操作下移的字体倍率阈值（应用最大档 1.3×）。 */
     const val largeFontScaleThreshold: Float = 1.3f
 
-    fun shouldStackActions(availableWidthDp: Float, fontScale: Float): Boolean =
-        availableWidthDp < compactWidthThreshold.value || fontScale >= largeFontScaleThreshold
+    fun shouldStackActions(availableWidthDp: Float, fontScale: Float): Boolean = availableWidthDp < compactWidthThreshold.value || fontScale >= largeFontScaleThreshold
 }

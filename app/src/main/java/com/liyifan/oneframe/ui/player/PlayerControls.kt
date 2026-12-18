@@ -18,19 +18,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,21 +46,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -69,8 +68,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatPolicy
@@ -80,32 +77,33 @@ import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
-import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
+import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
+import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.LocalAppColors
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import com.liyifan.oneframe.ui.theme.LocalAppColors
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.mediaPrimaryButtonColors
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.playerAudioSeekBarColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.findActivity
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 
 data class PlayerHud(
     val icon: ImageVector,
@@ -115,14 +113,12 @@ data class PlayerHud(
 )
 
 /** 媒体相对路径的所在目录部分；根目录文件返回空字符串。 */
-fun MediaItemEntity.displayDirectory(): String =
-    relativePath.substringBeforeLast('/', missingDelimiterValue = "")
+fun MediaItemEntity.displayDirectory(): String = relativePath.substringBeforeLast('/', missingDelimiterValue = "")
 
 /** 将 MediaOverlayTokens 的 alpha 色标转换为黑色遮罩 Brush。 */
-internal fun overlayScrimBrush(stops: List<Pair<Float, Float>>): Brush =
-    Brush.verticalGradient(
-        *MediaOverlayTokens.scrimColors(stops).toTypedArray(),
-    )
+internal fun overlayScrimBrush(stops: List<Pair<Float, Float>>): Brush = Brush.verticalGradient(
+    *MediaOverlayTokens.scrimColors(stops).toTypedArray(),
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -163,12 +159,13 @@ fun TopBarOverlay(
     val isPortrait = windowSize.heightDp >= windowSize.widthDp
     val stackTitleBelow = showTitle && isPortrait
     val isInMultiWindow = activity?.isInMultiWindowMode == true
-    val fullscreenAllowed = showFullscreenButton && canApplyPlayerOrientation(
-        widthDp = windowSize.widthDp,
-        heightDp = windowSize.heightDp,
-        isTv = televisionUi,
-        isInMultiWindow = isInMultiWindow,
-    )
+    val fullscreenAllowed = showFullscreenButton &&
+        canApplyPlayerOrientation(
+            widthDp = windowSize.widthDp,
+            heightDp = windowSize.heightDp,
+            isTv = televisionUi,
+            isInMultiWindow = isInMultiWindow,
+        )
     val downRequester = downFocusRequester
     val downFocusModifier = if (downRequester != null) {
         Modifier.focusProperties { down = downRequester }
@@ -787,69 +784,69 @@ internal fun PlayerBottomControlsLive(
                 .padding(horizontal = horizontalPadding)
                 .padding(top = Spacing.s4, bottom = Spacing.s8 + tvOverscanVertical),
         ) {
-        BottomTimerLabelRow(
-            timerLabel = timerLabel,
-            onTimerClick = onTimerClick,
-            overlayAccent = overlayAccent,
-            primaryText = primaryText,
-            abLoopActive = abLoopActive,
-            onAbClick = onAbClick,
-            timerTriggerModifier = timerTriggerModifier,
-            abTriggerModifier = abTriggerModifier,
-            stackControls = stackControls,
-        )
-        CompositionLocalProvider(
-            LocalHapticFeedback provides seekBarHaptic,
-            LocalAppColors provides seekBarColors,
-        ) {
-            LivePlayerSeekBar(
-                positionMs = positionMs,
-                bufferedPositionMs = bufferedPositionMs,
-                durationMs = durationMs,
-                isScrubbing = isScrubbing,
-                onScrubStart = onScrubStart,
-                onScrub = onScrub,
-                onScrubEnd = onScrubEnd,
-                darkOverlay = darkOverlay,
-                onScrubCancel = onScrubCancel,
-                onAccessibilitySeek = onAccessibilitySeek,
-                scrubPreview = scrubPreview,
-                keyboardSeekStepMs = keyboardSeekStepMs,
-                abRepeatState = abRepeatState,
-                abRepeatEnabled = abRepeatEnabled,
-                markerColor = overlayAccent,
-            )
-        }
-        if (stackControls) {
-            LivePlaybackTimeTexts(
-                positionMs = positionMs,
-                durationMs = durationMs,
+            BottomTimerLabelRow(
+                timerLabel = timerLabel,
+                onTimerClick = onTimerClick,
+                overlayAccent = overlayAccent,
                 primaryText = primaryText,
-                secondaryText = secondaryText,
-                modifier = Modifier.fillMaxWidth(),
+                abLoopActive = abLoopActive,
+                onAbClick = onAbClick,
+                timerTriggerModifier = timerTriggerModifier,
+                abTriggerModifier = abTriggerModifier,
+                stackControls = stackControls,
             )
-            Spacer(Modifier.height(Spacing.s4))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-                content = utilityButtons,
-            )
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            CompositionLocalProvider(
+                LocalHapticFeedback provides seekBarHaptic,
+                LocalAppColors provides seekBarColors,
             ) {
+                LivePlayerSeekBar(
+                    positionMs = positionMs,
+                    bufferedPositionMs = bufferedPositionMs,
+                    durationMs = durationMs,
+                    isScrubbing = isScrubbing,
+                    onScrubStart = onScrubStart,
+                    onScrub = onScrub,
+                    onScrubEnd = onScrubEnd,
+                    darkOverlay = darkOverlay,
+                    onScrubCancel = onScrubCancel,
+                    onAccessibilitySeek = onAccessibilitySeek,
+                    scrubPreview = scrubPreview,
+                    keyboardSeekStepMs = keyboardSeekStepMs,
+                    abRepeatState = abRepeatState,
+                    abRepeatEnabled = abRepeatEnabled,
+                    markerColor = overlayAccent,
+                )
+            }
+            if (stackControls) {
                 LivePlaybackTimeTexts(
                     positionMs = positionMs,
                     durationMs = durationMs,
                     primaryText = primaryText,
                     secondaryText = secondaryText,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                utilityButtons()
+                Spacer(Modifier.height(Spacing.s4))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = utilityButtons,
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LivePlaybackTimeTexts(
+                        positionMs = positionMs,
+                        durationMs = durationMs,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        modifier = Modifier.weight(1f),
+                    )
+                    utilityButtons()
+                }
             }
-        }
         }
     }
 }
@@ -1108,7 +1105,6 @@ private fun AbRepeatMarkerOverlay(
     }
 }
 
-
 @Composable
 private fun LivePlaybackTimeTexts(
     positionMs: () -> Long,
@@ -1174,44 +1170,43 @@ private fun PlayerUtilityButton(
     val focusIndication = rememberAppFocusIndicationForShape(shape)
     val accessibleName = playerUtilityButtonDescription(contentDescription, label)
     AppTooltip(label = contentDescription, description = tooltipDescription) {
-    Row(
-        modifier = Modifier
-            .then(triggerModifier)
-            .clip(shape)
-            .then(upFocusModifier)
-            .semantics { this.contentDescription = accessibleName }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = focusIndication,
-                role = Role.Button,
-                onClickLabel = contentDescription,
-                onClick = onClick,
+        Row(
+            modifier = Modifier
+                .then(triggerModifier)
+                .clip(shape)
+                .then(upFocusModifier)
+                .semantics { this.contentDescription = accessibleName }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = focusIndication,
+                    role = Role.Button,
+                    onClickLabel = contentDescription,
+                    onClick = onClick,
+                )
+                .defaultMinSize(minWidth = AppComponentTokens.TouchTarget, minHeight = AppComponentTokens.TouchTarget)
+                .heightIn(min = AppComponentTokens.TouchTarget)
+                .padding(horizontal = Spacing.s4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(AppIconSize.s18),
             )
-            .defaultMinSize(minWidth = AppComponentTokens.TouchTarget, minHeight = AppComponentTokens.TouchTarget)
-            .heightIn(min = AppComponentTokens.TouchTarget)
-            .padding(horizontal = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(AppIconSize.s18),
-        )
-        Spacer(Modifier.width(Spacing.s4))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.tabular(),
-            color = if (active) activeTint else normalText,
-            maxLines = 1,
-            softWrap = false,
-        )
-    }
+            Spacer(Modifier.width(Spacing.s4))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.tabular(),
+                color = if (active) activeTint else normalText,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 
-internal fun formatBrightnessPercent(value: Float): String =
-    "${(value.coerceIn(0f, 1f) * 100f).roundToInt()}%"
+internal fun formatBrightnessPercent(value: Float): String = "${(value.coerceIn(0f, 1f) * 100f).roundToInt()}%"
 
 @Composable
 fun PlayerHudPill(

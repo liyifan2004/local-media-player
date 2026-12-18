@@ -17,10 +17,9 @@ class FavoritesRowLayoutPolicyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun sourceText(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .readText(Charsets.UTF_8)
+    private fun sourceText(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .readText(Charsets.UTF_8)
 
     @Test
     fun favorites_group_list_uses_shared_media_row_and_stack_policy() {

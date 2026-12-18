@@ -40,5 +40,4 @@ internal class QueueAwarePlaybackPlayer(delegate: Player) : ForwardingPlayer(del
     override fun seekToPreviousMediaItem() {
         PlaybackQueueCommands.goPrevious()
     }
-
 }

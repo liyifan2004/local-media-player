@@ -111,8 +111,7 @@ object ExternalFilePolicy {
     }
 
     /** 从候选 URI 列表中取第一个受支持的 URI（去首尾空白）；没有则返回 null。 */
-    fun firstSupportedIncomingUri(candidates: List<String?>): String? =
-        supportedIncomingUris(candidates).firstOrNull()
+    fun firstSupportedIncomingUri(candidates: List<String?>): String? = supportedIncomingUris(candidates).firstOrNull()
 
     /** 生成展示标题：优先 displayName，其次 URI 路径末段，均无有效文本时按来源回退；回退文案可由调用层本地化传入。 */
     fun displayTitleFromUri(

@@ -4,3 +4,9 @@ root = true
 ktlint_code_style = intellij_idea
 # L3 文件头按 GEB 约定是单行长注释，行宽规则停用。
 max_line_length = off
+# 组合函数按 Compose 约定使用大驼峰。
+ktlint_function_naming_ignore_when_annotated_with = Composable
+# 设计令牌按项目约定使用大驼峰（Spacing.s8、MotionDuration.Entrance、InteractionTiming.HudVisibleMs），与常量蛇形命名互斥。
+ktlint_standard_property-naming = disabled
+# 文件名按模块职责命名（IconSize.kt、AppCurrentRoute.kt），不要求与单个声明同名。
+ktlint_standard_filename = disabled

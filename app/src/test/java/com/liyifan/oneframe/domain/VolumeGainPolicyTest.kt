@@ -67,7 +67,6 @@ class VolumeGainPolicyTest {
         )
     }
 
-
     @Test
     fun snapToKeyLevel_pulls_near_zero_full_and_max_levels() {
         assertEquals(0f, VolumeGainPolicy.snapToKeyLevel(0.015f), 0.0001f)
@@ -106,7 +105,6 @@ class VolumeGainPolicyTest {
         assertEquals(0.4f, VolumeGainPolicy.softLimit(0.4f), 0.0001f)
         assertTrue(VolumeGainPolicy.applyGainPcmFloat(0.9f, 2f) > 0.9f)
     }
-
 
     @Test
     fun unity_gain_passes_samples_through_without_soft_limiting() {

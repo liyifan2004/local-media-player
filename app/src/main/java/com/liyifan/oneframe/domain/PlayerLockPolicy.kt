@@ -17,16 +17,13 @@ object PlayerLockPolicy {
     fun canHandleGesture(locked: Boolean): Boolean = !locked
 
     /** 锁定时在常规控制层隐藏的情况下显示半透明锁徽标提示。 */
-    fun shouldShowLockBadge(locked: Boolean, controlsVisible: Boolean): Boolean =
-        locked && !controlsVisible
+    fun shouldShowLockBadge(locked: Boolean, controlsVisible: Boolean): Boolean = locked && !controlsVisible
 
     /** 锁定时系统返回键只解锁并消费事件，未锁定时交还默认导航。 */
-    fun consumeBackWhenLocked(locked: Boolean): LockBackAction =
-        if (locked) LockBackAction.UNLOCK else LockBackAction.DEFAULT
+    fun consumeBackWhenLocked(locked: Boolean): LockBackAction = if (locked) LockBackAction.UNLOCK else LockBackAction.DEFAULT
 
     /** 切换媒体（itemId 变化）时自动解除锁定。 */
-    fun resolveLockStateAfterMediaChange(locked: Boolean, mediaChanged: Boolean): Boolean =
-        if (mediaChanged) false else locked
+    fun resolveLockStateAfterMediaChange(locked: Boolean, mediaChanged: Boolean): Boolean = if (mediaChanged) false else locked
 
     /** 进入画中画时自动解除锁定，避免 PiP 中不可操作。 */
     fun shouldUnlockOnPipEnter(isInPip: Boolean): Boolean = isInPip

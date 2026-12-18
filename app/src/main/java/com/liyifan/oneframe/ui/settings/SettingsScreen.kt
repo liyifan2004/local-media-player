@@ -5,37 +5,10 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.settings
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateEndPadding
-
 import android.content.Context
 import android.content.Intent
-import android.provider.Settings as AndroidSettings
-import androidx.core.app.NotificationManagerCompat
-import androidx.compose.material3.Text
-
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.activity.compose.PredictiveBackHandler
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -43,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -53,77 +27,87 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.collect
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.PlayerOrientationOption
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.StartupThemePolicy
-import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleSize
-import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.domain.SubtitleTextColor
-import com.liyifan.oneframe.ui.home.HomeViewModel
-import com.liyifan.oneframe.ui.player.PipModeState
-import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
-import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
-import com.liyifan.oneframe.ui.player.shouldStackSpeedScopeChips
+import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.playback.ensurePlaybackNotificationChannel
+import com.liyifan.oneframe.recording.ensureRecordingNotificationChannel
+import com.liyifan.oneframe.system.AppIconApplyResult
+import com.liyifan.oneframe.system.AppIconManager
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -133,19 +117,25 @@ import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
-import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
-import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.findActivity
-import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.home.HomeViewModel
+import com.liyifan.oneframe.ui.player.PipModeState
+import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
+import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
+import com.liyifan.oneframe.ui.player.shouldStackSpeedScopeChips
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
+import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -155,14 +145,14 @@ import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateSettingsCard
 import com.liyifan.oneframe.ui.update.rememberUpdateUiState
 import com.liyifan.oneframe.ui.update.updateSettingsCardHasFocusableAction
-import com.liyifan.oneframe.system.AppIconApplyResult
-import com.liyifan.oneframe.system.AppIconManager
-import com.liyifan.oneframe.playback.ensurePlaybackNotificationChannel
-import com.liyifan.oneframe.recording.ensureRecordingNotificationChannel
 import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.widget.ContinueWatchingWidgetProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.provider.Settings as AndroidSettings
 
 @Composable
 fun SettingsRoute(
@@ -662,378 +652,295 @@ private fun SettingsScreen(
                 },
                 label = "settings-page-transition",
             ) { currentPage ->
-            listStateHolder.SaveableStateProvider(currentPage.name) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                val listState = rememberLazyListState()
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .widthIn(max = ScreenLayoutPolicy.WIDE_CONTENT_MAX_WIDTH_DP.dp)
-                        .fillMaxWidth()
-                        .focusRestorer(),
-                    contentPadding = PaddingValues(
-                        start = AppLayout.screenHorizontal,
-                        end = AppLayout.screenHorizontal,
-                        top = AppLayout.topBarDividerGap,
-                        bottom = AppLayout.screenBottom + bottomInset,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(
-                        if (currentPage == SettingsPage.OVERVIEW) Spacing.none else AppSpacing.blockGap,
-                    ),
-                ) {
-                    when (currentPage) {
-                        SettingsPage.OVERVIEW -> {
-                            item(
-                                key = "overview-search",
-                                contentType = "settings-overview-search",
-                            ) {
-                                SettingsOverviewSearchField(
-                                    query = overviewSearchQuery,
-                                    onQueryChange = { overviewSearchQuery = it },
-                                    focusRequester = overviewSearchFocusRequester,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                            val categories = overviewCategoryItems.associateBy { it.page }
-                            val groupSpecs = filterSettingsOverviewGroups(
-                                groups = settingsOverviewGroups(includeUpdates = updateManager != null),
-                                entries = overviewSearchEntries,
-                                query = overviewSearchQuery,
-                            )
-                            if (overviewSearchQuery.isNotEmpty()) {
-                                val resultCount = groupSpecs.sumOf { it.pages.size }
-                                item(
-                                    key = "overview-search-count",
-                                    contentType = "settings-overview-search-count",
-                                ) {
-                                    Text(
-                                        text = pluralStringResource(
-                                            R.plurals.settings_search_result_count_format,
-                                            resultCount,
-                                            resultCount,
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall.tabular(),
-                                        color = appColors.textTertiary,
-                                        modifier = Modifier
-                                            .padding(top = Spacing.s8)
-                                            .semantics { liveRegion = LiveRegionMode.Polite },
-                                    )
-                                }
-                            }
-                            if (groupSpecs.isEmpty()) {
-                                item(
-                                    key = "overview-search-empty",
-                                    contentType = "settings-overview-empty",
-                                ) {
-                                    EmptyState(
-                                        icon = AppIcons.SearchOff,
-                                        title = stringResource(R.string.settings_search_empty_title),
-                                        description = stringResource(
-                                            R.string.settings_search_empty_description,
-                                            overviewSearchQuery.trim(),
-                                        ),
-                                        modifier = Modifier.padding(top = AppSpacing.blockGap),
-                                        action = {
-                                            AppPrimaryButton(
-                                                text = stringResource(R.string.settings_search_clear_action),
-                                                onClick = clearOverviewSearch,
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                            groupSpecs.forEach { groupSpec ->
-                                item(
-                                    key = "overview-group-${groupSpec.group.name}",
-                                    contentType = "settings-category-group",
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = AppSpacing.sectionGap),
+                listStateHolder.SaveableStateProvider(currentPage.name) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        val listState = rememberLazyListState()
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .widthIn(max = ScreenLayoutPolicy.WIDE_CONTENT_MAX_WIDTH_DP.dp)
+                                .fillMaxWidth()
+                                .focusRestorer(),
+                            contentPadding = PaddingValues(
+                                start = AppLayout.screenHorizontal,
+                                end = AppLayout.screenHorizontal,
+                                top = AppLayout.topBarDividerGap,
+                                bottom = AppLayout.screenBottom + bottomInset,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(
+                                if (currentPage == SettingsPage.OVERVIEW) Spacing.none else AppSpacing.blockGap,
+                            ),
+                        ) {
+                            when (currentPage) {
+                                SettingsPage.OVERVIEW -> {
+                                    item(
+                                        key = "overview-search",
+                                        contentType = "settings-overview-search",
                                     ) {
-                                        Text(
-                                            text = stringResource(overviewGroupTitleRes(groupSpec.group)),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = appColors.textTertiary,
-                                            modifier = Modifier.semantics { heading() },
+                                        SettingsOverviewSearchField(
+                                            query = overviewSearchQuery,
+                                            onQueryChange = { overviewSearchQuery = it },
+                                            focusRequester = overviewSearchFocusRequester,
+                                            modifier = Modifier.fillMaxWidth(),
                                         )
-                                        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-                                        SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
-                                            groupSpec.pages.forEachIndexed { index, page ->
-                                                if (index > 0) {
-                                                    HorizontalDivider(color = appColors.borderSubtle)
-                                                }
-                                                val category = categories.getValue(page)
-                                                SettingsEntryRow(
-                                                    icon = category.icon,
-                                                    title = category.title,
-                                                    subtitle = category.subtitle,
-                                                    trailingCount = null,
-                                                    onClick = { navigateTo(currentPage, category.page) },
-                                                    horizontalPadding = AppSettingsLayout.menuRowPaddingHorizontal,
-                                                    summaryFieldCount = if (category.page == SettingsPage.ADVANCED) {
-                                                        SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS
-                                                    } else {
-                                                        1
-                                                    },
-                                                    modifier = Modifier
-                                                        .heightIn(min = AppSettingsLayout.menuRowMinHeight)
-                                                        .then(
-                                                            if (overviewFocusTarget == category.page) {
-                                                                Modifier.focusRequester(overviewFocusRequester)
+                                    }
+                                    val categories = overviewCategoryItems.associateBy { it.page }
+                                    val groupSpecs = filterSettingsOverviewGroups(
+                                        groups = settingsOverviewGroups(includeUpdates = updateManager != null),
+                                        entries = overviewSearchEntries,
+                                        query = overviewSearchQuery,
+                                    )
+                                    if (overviewSearchQuery.isNotEmpty()) {
+                                        val resultCount = groupSpecs.sumOf { it.pages.size }
+                                        item(
+                                            key = "overview-search-count",
+                                            contentType = "settings-overview-search-count",
+                                        ) {
+                                            Text(
+                                                text = pluralStringResource(
+                                                    R.plurals.settings_search_result_count_format,
+                                                    resultCount,
+                                                    resultCount,
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                                color = appColors.textTertiary,
+                                                modifier = Modifier
+                                                    .padding(top = Spacing.s8)
+                                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                                            )
+                                        }
+                                    }
+                                    if (groupSpecs.isEmpty()) {
+                                        item(
+                                            key = "overview-search-empty",
+                                            contentType = "settings-overview-empty",
+                                        ) {
+                                            EmptyState(
+                                                icon = AppIcons.SearchOff,
+                                                title = stringResource(R.string.settings_search_empty_title),
+                                                description = stringResource(
+                                                    R.string.settings_search_empty_description,
+                                                    overviewSearchQuery.trim(),
+                                                ),
+                                                modifier = Modifier.padding(top = AppSpacing.blockGap),
+                                                action = {
+                                                    AppPrimaryButton(
+                                                        text = stringResource(R.string.settings_search_clear_action),
+                                                        onClick = clearOverviewSearch,
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
+                                    groupSpecs.forEach { groupSpec ->
+                                        item(
+                                            key = "overview-group-${groupSpec.group.name}",
+                                            contentType = "settings-category-group",
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(top = AppSpacing.sectionGap),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(overviewGroupTitleRes(groupSpec.group)),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = appColors.textTertiary,
+                                                    modifier = Modifier.semantics { heading() },
+                                                )
+                                                Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                                                SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
+                                                    groupSpec.pages.forEachIndexed { index, page ->
+                                                        if (index > 0) {
+                                                            HorizontalDivider(color = appColors.borderSubtle)
+                                                        }
+                                                        val category = categories.getValue(page)
+                                                        SettingsEntryRow(
+                                                            icon = category.icon,
+                                                            title = category.title,
+                                                            subtitle = category.subtitle,
+                                                            trailingCount = null,
+                                                            onClick = { navigateTo(currentPage, category.page) },
+                                                            horizontalPadding = AppSettingsLayout.menuRowPaddingHorizontal,
+                                                            summaryFieldCount = if (category.page == SettingsPage.ADVANCED) {
+                                                                SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS
                                                             } else {
-                                                                Modifier
+                                                                1
                                                             },
-                                                        ),
+                                                            modifier = Modifier
+                                                                .heightIn(min = AppSettingsLayout.menuRowMinHeight)
+                                                                .then(
+                                                                    if (overviewFocusTarget == category.page) {
+                                                                        Modifier.focusRequester(overviewFocusRequester)
+                                                                    } else {
+                                                                        Modifier
+                                                                    },
+                                                                ),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                SettingsPage.APPEARANCE -> {
+                                    item(key = "appearance-mode-card", contentType = "settings-options-card") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                .initialFocusGroup(subPageFocusRequester),
+                                        ) {
+                                            SettingsCard {
+                                                AppearanceModeSection(
+                                                    selectedMode = appearanceModeFor(
+                                                        themeId = settings.themeId,
+                                                        followSystemTheme = settings.followSystemTheme,
+                                                    ),
+                                                    onModeSelect = onAppearanceModeSelect,
                                                 )
                                             }
                                         }
                                     }
-                                }
-                            }
-                        }
-
-                        SettingsPage.APPEARANCE -> {
-                            item(key = "appearance-mode-card", contentType = "settings-options-card") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                        .initialFocusGroup(subPageFocusRequester),
-                                ) {
-                                    SettingsCard {
-                                        AppearanceModeSection(
-                                            selectedMode = appearanceModeFor(
-                                                themeId = settings.themeId,
-                                                followSystemTheme = settings.followSystemTheme,
-                                            ),
-                                            onModeSelect = onAppearanceModeSelect,
+                                    item(key = "theme-grid", contentType = "settings-theme-grid") {
+                                        val effectiveTheme = StartupThemePolicy.resolve(
+                                            storedThemeKey = settings.themeId.storageKey,
+                                            followSystemTheme = settings.followSystemTheme,
+                                            systemDark = systemDark,
                                         )
-                                    }
-                                }
-                            }
-                            item(key = "theme-grid", contentType = "settings-theme-grid") {
-                                val effectiveTheme = StartupThemePolicy.resolve(
-                                    storedThemeKey = settings.themeId.storageKey,
-                                    followSystemTheme = settings.followSystemTheme,
-                                    systemDark = systemDark,
-                                )
-                                SettingsCard {
-                                    ThemeGrid(
-                                        effectiveTheme = effectiveTheme,
-                                        onThemeSelect = { chosen ->
-                                            appearanceModeForPreviewCard(chosen)?.let(onAppearanceModeSelect)
-                                        },
-                                    )
-                                }
-                            }
-                            item(key = "font-scale", contentType = "settings-options-card") {
-                                SettingsCard {
-                                    FontScaleSection(
-                                        selectedScale = settings.fontScale,
-                                        onFontScaleSelect = onFontScaleSelect,
-                                    )
-                                }
-                            }
-                            item(key = "app-icon", contentType = "settings-options-card") {
-                                SettingsCard {
-                                    AppIconStyleSection(
-                                        selectedStyle = settings.appIconStyle,
-                                        onSelect = onAppIconStyleSelect,
-                                        applying = appIconApplying,
-                                    )
-                                }
-                            }
-                        }
-
-                        SettingsPage.PLAYBACK -> {
-                            if (orientationApplicable) {
-                                item(key = "player-orientation", contentType = "settings-options-card") {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                            .initialFocusGroup(subPageFocusRequester),
-                                    ) {
                                         SettingsCard {
-                                            PlayerOrientationSection(
-                                                selectedOption = settings.playerOrientation,
-                                                onOrientationSelect = onPlayerOrientationSelect,
+                                            ThemeGrid(
+                                                effectiveTheme = effectiveTheme,
+                                                onThemeSelect = { chosen ->
+                                                    appearanceModeForPreviewCard(chosen)?.let(onAppearanceModeSelect)
+                                                },
+                                            )
+                                        }
+                                    }
+                                    item(key = "font-scale", contentType = "settings-options-card") {
+                                        SettingsCard {
+                                            FontScaleSection(
+                                                selectedScale = settings.fontScale,
+                                                onFontScaleSelect = onFontScaleSelect,
+                                            )
+                                        }
+                                    }
+                                    item(key = "app-icon", contentType = "settings-options-card") {
+                                        SettingsCard {
+                                            AppIconStyleSection(
+                                                selectedStyle = settings.appIconStyle,
+                                                onSelect = onAppIconStyleSelect,
+                                                applying = appIconApplying,
                                             )
                                         }
                                     }
                                 }
-                            }
-                            item(key = "speed-scope-card", contentType = "settings-options-card") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .then(
-                                            if (!orientationApplicable) {
-                                                Modifier
+
+                                SettingsPage.PLAYBACK -> {
+                                    if (orientationApplicable) {
+                                        item(key = "player-orientation", contentType = "settings-options-card") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
                                                     .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                                    .initialFocusGroup(subPageFocusRequester)
-                                            } else {
-                                                Modifier
-                                            },
-                                        ),
-                                ) {
-                                    SettingsCard {
-                                        val speedScopeTitle = stringResource(R.string.settings_speed_scope_title)
-                                        val speedScopeOptionSubtitle = stringResource(
-                                            if (settings.speedScope == SpeedApplyScope.CURRENT_MEDIA) {
-                                                R.string.settings_speed_scope_current_subtitle
-                                            } else {
-                                                R.string.settings_speed_scope_global_subtitle
-                                            },
-                                        )
-                                        SettingLabel(
-                                            title = speedScopeTitle,
-                                            subtitle = speedScopeOptionSubtitle,
-                                        )
-                                        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-                                        BoxWithConstraints(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .selectableGroup()
-                                                .semantics { contentDescription = speedScopeTitle },
-                                        ) {
-                                            val stackScopeChips = shouldStackSpeedScopeChips(
-                                                availableWidthDp = maxWidth.value,
-                                                fontScale = LocalDensity.current.fontScale,
-                                            )
-                                            val options = listOf(
-                                                SpeedApplyScope.CURRENT_MEDIA to R.string.settings_speed_scope_current,
-                                                SpeedApplyScope.REMEMBER_GLOBALLY to R.string.settings_speed_scope_global,
-                                            )
-                                            if (stackScopeChips) {
-                                                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
-                                                    options.forEach { (scope, labelRes) ->
-                                                        val optionLabel = stringResource(labelRes)
-                                                        val optionDescription = stringResource(
-                                                            R.string.settings_option_content_description_format,
-                                                            speedScopeTitle,
-                                                            optionLabel,
-                                                        )
-                                                        ChoiceChip(
-                                                            text = optionLabel,
-                                                            selected = settings.speedScope == scope,
-                                                            onClick = { onSpeedScopeSelect(scope) },
-                                                            shape = MaterialTheme.shapes.small,
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .semantics { contentDescription = optionDescription },
-                                                        )
-                                                    }
-                                                }
-                                            } else {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                                ) {
-                                                    options.forEach { (scope, labelRes) ->
-                                                        val optionLabel = stringResource(labelRes)
-                                                        val optionDescription = stringResource(
-                                                            R.string.settings_option_content_description_format,
-                                                            speedScopeTitle,
-                                                            optionLabel,
-                                                        )
-                                                        ChoiceChip(
-                                                            text = optionLabel,
-                                                            selected = settings.speedScope == scope,
-                                                            onClick = { onSpeedScopeSelect(scope) },
-                                                            shape = MaterialTheme.shapes.small,
-                                                            modifier = Modifier
-                                                                .weight(1f)
-                                                                .semantics { contentDescription = optionDescription },
-                                                        )
-                                                    }
+                                                    .initialFocusGroup(subPageFocusRequester),
+                                            ) {
+                                                SettingsCard {
+                                                    PlayerOrientationSection(
+                                                        selectedOption = settings.playerOrientation,
+                                                        onOrientationSelect = onPlayerOrientationSelect,
+                                                    )
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            }
-                            item(key = "playback-switches-card", contentType = "settings-switch-card") {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
-                                    SwitchRow(
-                                        title = stringResource(R.string.settings_auto_play_next_title),
-                                        subtitle = stringResource(R.string.settings_auto_play_next_subtitle),
-                                        checked = settings.autoPlayNext,
-                                        onCheckedChange = onAutoPlayNextChange,
-                                    )
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    SwitchRow(
-                                        title = stringResource(R.string.settings_persistent_chrome_title),
-                                        subtitle = stringResource(R.string.settings_persistent_chrome_subtitle),
-                                        checked = settings.persistentPlayerChrome,
-                                        onCheckedChange = onPersistentPlayerChromeChange,
-                                    )
-                                }
-                            }
-                        }
-
-                        SettingsPage.GESTURES -> {
-                            item(key = "gestures-card", contentType = "settings-options-card") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                        .initialFocusGroup(subPageFocusRequester),
-                                ) {
-                                SettingsCard {
-                                    Column {
-                                        val doubleTapTitle = stringResource(R.string.settings_double_tap_title)
-                                        SettingLabel(
-                                            title = doubleTapTitle,
-                                            subtitle = stringResource(R.string.settings_double_tap_subtitle),
-                                        )
-                                        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-                                        BoxWithConstraints(
+                                    item(key = "speed-scope-card", contentType = "settings-options-card") {
+                                        Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .selectableGroup()
-                                                .semantics { contentDescription = doubleTapTitle },
+                                                .then(
+                                                    if (!orientationApplicable) {
+                                                        Modifier
+                                                            .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                            .initialFocusGroup(subPageFocusRequester)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ),
                                         ) {
-                                            val columns = doubleTapStepColumns(
-                                                availableWidthDp = maxWidth.value,
-                                                fontScale = LocalDensity.current.fontScale,
-                                            )
-                                            val steps = SettingsCodec.DOUBLE_TAP_STEPS_MS
-                                            if (columns >= steps.size) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                            SettingsCard {
+                                                val speedScopeTitle = stringResource(R.string.settings_speed_scope_title)
+                                                val speedScopeOptionSubtitle = stringResource(
+                                                    if (settings.speedScope == SpeedApplyScope.CURRENT_MEDIA) {
+                                                        R.string.settings_speed_scope_current_subtitle
+                                                    } else {
+                                                        R.string.settings_speed_scope_global_subtitle
+                                                    },
+                                                )
+                                                SettingLabel(
+                                                    title = speedScopeTitle,
+                                                    subtitle = speedScopeOptionSubtitle,
+                                                )
+                                                Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                                                BoxWithConstraints(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .selectableGroup()
+                                                        .semantics { contentDescription = speedScopeTitle },
                                                 ) {
-                                                    steps.forEach { stepMs ->
-                                                        ChoiceChip(
-                                                            text = stringResource(R.string.settings_seconds_format, (stepMs / 1000).toInt()),
-                                                            selected = settings.doubleTapSeekStepMs == stepMs,
-                                                            onClick = { onDoubleTapStepSelect(stepMs) },
-                                                            shape = MaterialTheme.shapes.small,
-                                                            modifier = Modifier.weight(1f),
-                                                        )
-                                                    }
-                                                }
-                                            } else {
-                                                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
-                                                    steps.chunked(columns).forEach { rowSteps ->
+                                                    val stackScopeChips = shouldStackSpeedScopeChips(
+                                                        availableWidthDp = maxWidth.value,
+                                                        fontScale = LocalDensity.current.fontScale,
+                                                    )
+                                                    val options = listOf(
+                                                        SpeedApplyScope.CURRENT_MEDIA to R.string.settings_speed_scope_current,
+                                                        SpeedApplyScope.REMEMBER_GLOBALLY to R.string.settings_speed_scope_global,
+                                                    )
+                                                    if (stackScopeChips) {
+                                                        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                                                            options.forEach { (scope, labelRes) ->
+                                                                val optionLabel = stringResource(labelRes)
+                                                                val optionDescription = stringResource(
+                                                                    R.string.settings_option_content_description_format,
+                                                                    speedScopeTitle,
+                                                                    optionLabel,
+                                                                )
+                                                                ChoiceChip(
+                                                                    text = optionLabel,
+                                                                    selected = settings.speedScope == scope,
+                                                                    onClick = { onSpeedScopeSelect(scope) },
+                                                                    shape = MaterialTheme.shapes.small,
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .semantics { contentDescription = optionDescription },
+                                                                )
+                                                            }
+                                                        }
+                                                    } else {
                                                         Row(
                                                             modifier = Modifier.fillMaxWidth(),
                                                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                                         ) {
-                                                            rowSteps.forEach { stepMs ->
+                                                            options.forEach { (scope, labelRes) ->
+                                                                val optionLabel = stringResource(labelRes)
+                                                                val optionDescription = stringResource(
+                                                                    R.string.settings_option_content_description_format,
+                                                                    speedScopeTitle,
+                                                                    optionLabel,
+                                                                )
                                                                 ChoiceChip(
-                                                                    text = stringResource(R.string.settings_seconds_format, (stepMs / 1000).toInt()),
-                                                                    selected = settings.doubleTapSeekStepMs == stepMs,
-                                                                    onClick = { onDoubleTapStepSelect(stepMs) },
+                                                                    text = optionLabel,
+                                                                    selected = settings.speedScope == scope,
+                                                                    onClick = { onSpeedScopeSelect(scope) },
                                                                     shape = MaterialTheme.shapes.small,
-                                                                    modifier = Modifier.weight(1f),
+                                                                    modifier = Modifier
+                                                                        .weight(1f)
+                                                                        .semantics { contentDescription = optionDescription },
                                                                 )
                                                             }
                                                         }
@@ -1041,429 +948,512 @@ private fun SettingsScreen(
                                                 }
                                             }
                                         }
-                                        Spacer(Modifier.height(Spacing.s12))
-                                        HorizontalDivider(color = appColors.borderSubtle)
-                                        Spacer(Modifier.height(Spacing.s12))
-                                        PlayerGestureSettingsSection(
-                                            horizontalSeekEnabled = settings.gestureHorizontalSeekEnabled,
-                                            doubleTapSeekEnabled = settings.gestureDoubleTapSeekEnabled,
-                                            longPressSpeedEnabled = settings.gestureLongPressSpeedEnabled,
-                                            hapticsEnabled = settings.hapticsEnabled,
-                                            onHorizontalSeekChange = onGestureHorizontalSeekChange,
-                                            onDoubleTapSeekChange = onGestureDoubleTapSeekChange,
-                                            onLongPressSpeedChange = onGestureLongPressSpeedChange,
-                                            onHapticsChange = onHapticsEnabledChange,
-                                        )
                                     }
-                                }
-                                }
-                            }
-                        }
-
-                        SettingsPage.SUBTITLES -> {
-                            item(key = "subtitle-card", contentType = "settings-options-card") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                        .initialFocusGroup(subPageFocusRequester),
-                                ) {
-                                SettingsCard {
-                                    SubtitlePreviewSection(
-                                        size = settings.subtitleSize,
-                                        position = settings.subtitlePosition,
-                                        background = settings.subtitleBackground,
-                                        textColor = settings.subtitleTextColor,
-                                    )
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    val subtitleSizeTitle = stringResource(R.string.settings_subtitle_size_title)
-                                    SettingLabel(
-                                        title = subtitleSizeTitle,
-                                        subtitle = stringResource(R.string.settings_subtitle_size_subtitle),
-                                    )
-                                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-                                    FlowRow(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .selectableGroup()
-                                            .semantics { contentDescription = subtitleSizeTitle },
-                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                    ) {
-                                        SubtitleSize.entries.forEach { size ->
-                                            val optionLabel = stringResource(subtitleSizeLabelRes(size))
-                                            val optionDescription = stringResource(
-                                                R.string.settings_option_content_description_format,
-                                                subtitleSizeTitle,
-                                                optionLabel,
+                                    item(key = "playback-switches-card", contentType = "settings-switch-card") {
+                                        SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
+                                            SwitchRow(
+                                                title = stringResource(R.string.settings_auto_play_next_title),
+                                                subtitle = stringResource(R.string.settings_auto_play_next_subtitle),
+                                                checked = settings.autoPlayNext,
+                                                onCheckedChange = onAutoPlayNextChange,
                                             )
-                                            ChoiceChip(
-                                                text = optionLabel,
-                                                selected = settings.subtitleSize == size,
-                                                onClick = { onSubtitleSizeSelect(size) },
-                                                shape = MaterialTheme.shapes.small,
-                                                modifier = Modifier.semantics {
-                                                    contentDescription = optionDescription
-                                                },
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    SubtitlePositionSection(
-                                        selectedPosition = settings.subtitlePosition,
-                                        onPositionSelect = onSubtitlePositionSelect,
-                                    )
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    val subtitleBackgroundTitle = stringResource(R.string.settings_subtitle_background_title)
-                                    SettingLabel(
-                                        title = subtitleBackgroundTitle,
-                                        subtitle = stringResource(R.string.settings_subtitle_background_subtitle),
-                                    )
-                                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-                                    FlowRow(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .selectableGroup()
-                                            .semantics { contentDescription = subtitleBackgroundTitle },
-                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                    ) {
-                                        SubtitleBackground.entries.forEach { background ->
-                                            val optionLabel = stringResource(subtitleBackgroundLabelRes(background))
-                                            val optionDescription = stringResource(
-                                                R.string.settings_option_content_description_format,
-                                                subtitleBackgroundTitle,
-                                                optionLabel,
-                                            )
-                                            ChoiceChip(
-                                                text = optionLabel,
-                                                selected = settings.subtitleBackground == background,
-                                                onClick = { onSubtitleBackgroundSelect(background) },
-                                                shape = MaterialTheme.shapes.small,
-                                                modifier = Modifier.semantics {
-                                                    contentDescription = optionDescription
-                                                },
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    SubtitleColorSection(
-                                        selectedColor = settings.subtitleTextColor,
-                                        onColorSelect = onSubtitleTextColorSelect,
-                                    )
-                                }
-                                }
-                            }
-                        }
-
-                        SettingsPage.SCREEN -> {
-                            item(key = "screen-card", contentType = "settings-group-card") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                        .initialFocusGroup(subPageFocusRequester),
-                                ) {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
-                                    SwitchRow(
-                                        title = stringResource(R.string.settings_keep_screen_on_title),
-                                        subtitle = stringResource(R.string.settings_keep_screen_on_subtitle),
-                                        checked = settings.keepScreenOnVideo,
-                                        onCheckedChange = onKeepScreenOnChange,
-                                    )
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    SwitchRow(
-                                        title = stringResource(R.string.settings_background_playback_title),
-                                        subtitle = stringResource(R.string.settings_background_playback_subtitle),
-                                        checked = settings.backgroundPlayback,
-                                        onCheckedChange = onBackgroundPlaybackChange,
-                                    )
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    SwitchRow(
-                                        title = stringResource(R.string.settings_auto_pip_title),
-                                        subtitle = stringResource(R.string.settings_auto_pip_subtitle),
-                                        checked = settings.autoPipEnabled,
-                                        onCheckedChange = onAutoPipEnabledChange,
-                                    )
-                                }
-                                }
-                            }
-                            item(key = "notification-permission-card", contentType = "settings-notification-card") {
-                                SettingsCard {
-                                    SettingLabel(
-                                        title = stringResource(R.string.settings_notification_title),
-                                        subtitle = stringResource(R.string.settings_notification_subtitle),
-                                    )
-                                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                    ) {
-                                        Text(
-                                            text = stringResource(
-                                                if (notificationsEnabled) {
-                                                    R.string.settings_notification_enabled
-                                                } else {
-                                                    R.string.settings_notification_disabled
-                                                },
-                                            ),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = if (notificationsEnabled) {
-                                                appColors.textSecondary
-                                            } else {
-                                                appColors.textTertiary
-                                            },
-                                            modifier = Modifier.semantics {
-                                                liveRegion = LiveRegionMode.Polite
-                                            },
-                                        )
-                                        if (!notificationsEnabled) {
-                                            AppSecondaryButton(
-                                                text = stringResource(R.string.settings_notification_open),
-                                                onClick = onOpenNotificationSettings,
+                                            HorizontalDivider(color = appColors.borderSubtle)
+                                            SwitchRow(
+                                                title = stringResource(R.string.settings_persistent_chrome_title),
+                                                subtitle = stringResource(R.string.settings_persistent_chrome_subtitle),
+                                                checked = settings.persistentPlayerChrome,
+                                                onCheckedChange = onPersistentPlayerChromeChange,
                                             )
                                         }
                                     }
                                 }
-                            }
-                        }
 
-                        SettingsPage.LIBRARY -> {
-                            item(key = "tags-card", contentType = "settings-group-card") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                        .initialFocusGroup(subPageFocusRequester),
-                                ) {
-                                SettingsCard(contentPadding = PaddingValues(vertical = Spacing.s4)) {
-                                    Column {
-                                        TagsEntryRow(tagCount = tagCount, onClick = onTagsClick)
-                                        HorizontalDivider(color = appColors.borderSubtle)
-                                        HiddenMediaEntryRow(hiddenCount = hiddenCount, onClick = onHiddenClick)
-                                    }
-                                }
-                                }
-                            }
-                            libraryStatsState?.let { statsState ->
-                                item(key = "stats-card", contentType = "settings-card") {
-                                    SettingsCard {
-                                        LibraryStatsSection(state = statsState)
-                                    }
-                                }
-                            }
-                            missingMediaControls?.let { controls ->
-                                item(key = "missing-media-card", contentType = "settings-card") {
-                                    SettingsCard {
-                                        MissingMediaSection(
-                                            state = controls.state,
-                                            onScan = controls.onScan,
-                                            onOpenSettings = controls.onOpenSettings,
-                                            scanButtonModifier = Modifier.focusRequester(missingScanTriggerRequester),
-                                        )
-                                    }
-                                }
-                            }
-                            item(key = "cache-card", contentType = "settings-card") {
-                                SettingsCard {
-                                    ThumbnailCacheSection(
-                                        state = thumbnailCacheState,
-                                        onClear = onClearThumbnailCache,
-                                        onRetry = onRetryThumbnailCache,
-                                    )
-                                }
-                            }
-                        }
-
-                        SettingsPage.ADVANCED -> {
-                            item(key = "language-card", contentType = "settings-options-card") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                        .initialFocusGroup(subPageFocusRequester),
-                                ) {
-                                SettingsCard {
-                                    SettingsGroupHeading(
-                                        title = stringResource(R.string.settings_language_group_interface),
-                                    )
-                                    Spacer(Modifier.height(AppSpacing.tightGap))
-                                    AppLanguageSection(
-                                        title = stringResource(R.string.settings_app_language_title),
-                                        subtitle = stringResource(R.string.settings_app_language_subtitle),
-                                        selectedLanguage = settings.appLanguage,
-                                        onSelect = onAppLanguageSelect,
-                                    )
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    SettingsGroupHeading(
-                                        title = stringResource(R.string.settings_language_group_media),
-                                    )
-                                    Spacer(Modifier.height(AppSpacing.tightGap))
-                                    LanguagePreferenceSection(
-                                        title = stringResource(R.string.settings_preferred_audio_title),
-                                        subtitle = stringResource(R.string.settings_preferred_audio_subtitle),
-                                        selectedCode = settings.preferredAudioLanguage,
-                                        onSelect = onPreferredAudioLanguageSelect,
-                                    )
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    LanguagePreferenceSection(
-                                        title = stringResource(R.string.settings_preferred_subtitle_title),
-                                        subtitle = stringResource(R.string.settings_preferred_subtitle_subtitle),
-                                        selectedCode = settings.preferredSubtitleLanguage,
-                                        onSelect = onPreferredSubtitleLanguageSelect,
-                                    )
-                                }
-                                }
-                            }
-                            item(key = "advanced-playback-card", contentType = "settings-options-card") {
-                                SettingsCard {
-                                    val resumeRewindTitle = stringResource(R.string.settings_resume_rewind_title)
-                                    SettingLabel(
-                                        title = resumeRewindTitle,
-                                        subtitle = stringResource(R.string.settings_resume_rewind_subtitle),
-                                    )
-                                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-                                    FlowRow(
+                                SettingsPage.GESTURES -> {
+                                    item(key = "gestures-card", contentType = "settings-options-card") {
+                                        Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .selectableGroup()
-                                                .semantics { contentDescription = resumeRewindTitle },
-                                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                                .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                .initialFocusGroup(subPageFocusRequester),
                                         ) {
-                                        SettingsCodec.RESUME_REWIND_OPTIONS.forEach { seconds ->
-                                            ChoiceChip(
-                                                text = if (seconds == 0) stringResource(R.string.settings_off) else stringResource(R.string.settings_seconds_format, seconds),
-                                                selected = settings.resumeRewindSeconds == seconds,
-                                                onClick = { onResumeRewindSecondsSelect(seconds) },
-                                                shape = MaterialTheme.shapes.small,
+                                            SettingsCard {
+                                                Column {
+                                                    val doubleTapTitle = stringResource(R.string.settings_double_tap_title)
+                                                    SettingLabel(
+                                                        title = doubleTapTitle,
+                                                        subtitle = stringResource(R.string.settings_double_tap_subtitle),
+                                                    )
+                                                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                                                    BoxWithConstraints(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .selectableGroup()
+                                                            .semantics { contentDescription = doubleTapTitle },
+                                                    ) {
+                                                        val columns = doubleTapStepColumns(
+                                                            availableWidthDp = maxWidth.value,
+                                                            fontScale = LocalDensity.current.fontScale,
+                                                        )
+                                                        val steps = SettingsCodec.DOUBLE_TAP_STEPS_MS
+                                                        if (columns >= steps.size) {
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                                            ) {
+                                                                steps.forEach { stepMs ->
+                                                                    ChoiceChip(
+                                                                        text = stringResource(R.string.settings_seconds_format, (stepMs / 1000).toInt()),
+                                                                        selected = settings.doubleTapSeekStepMs == stepMs,
+                                                                        onClick = { onDoubleTapStepSelect(stepMs) },
+                                                                        shape = MaterialTheme.shapes.small,
+                                                                        modifier = Modifier.weight(1f),
+                                                                    )
+                                                                }
+                                                            }
+                                                        } else {
+                                                            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                                                                steps.chunked(columns).forEach { rowSteps ->
+                                                                    Row(
+                                                                        modifier = Modifier.fillMaxWidth(),
+                                                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                                                    ) {
+                                                                        rowSteps.forEach { stepMs ->
+                                                                            ChoiceChip(
+                                                                                text = stringResource(R.string.settings_seconds_format, (stepMs / 1000).toInt()),
+                                                                                selected = settings.doubleTapSeekStepMs == stepMs,
+                                                                                onClick = { onDoubleTapStepSelect(stepMs) },
+                                                                                shape = MaterialTheme.shapes.small,
+                                                                                modifier = Modifier.weight(1f),
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    Spacer(Modifier.height(Spacing.s12))
+                                                    HorizontalDivider(color = appColors.borderSubtle)
+                                                    Spacer(Modifier.height(Spacing.s12))
+                                                    PlayerGestureSettingsSection(
+                                                        horizontalSeekEnabled = settings.gestureHorizontalSeekEnabled,
+                                                        doubleTapSeekEnabled = settings.gestureDoubleTapSeekEnabled,
+                                                        longPressSpeedEnabled = settings.gestureLongPressSpeedEnabled,
+                                                        hapticsEnabled = settings.hapticsEnabled,
+                                                        onHorizontalSeekChange = onGestureHorizontalSeekChange,
+                                                        onDoubleTapSeekChange = onGestureDoubleTapSeekChange,
+                                                        onLongPressSpeedChange = onGestureLongPressSpeedChange,
+                                                        onHapticsChange = onHapticsEnabledChange,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                SettingsPage.SUBTITLES -> {
+                                    item(key = "subtitle-card", contentType = "settings-options-card") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                .initialFocusGroup(subPageFocusRequester),
+                                        ) {
+                                            SettingsCard {
+                                                SubtitlePreviewSection(
+                                                    size = settings.subtitleSize,
+                                                    position = settings.subtitlePosition,
+                                                    background = settings.subtitleBackground,
+                                                    textColor = settings.subtitleTextColor,
+                                                )
+                                                Spacer(Modifier.height(Spacing.s12))
+                                                val subtitleSizeTitle = stringResource(R.string.settings_subtitle_size_title)
+                                                SettingLabel(
+                                                    title = subtitleSizeTitle,
+                                                    subtitle = stringResource(R.string.settings_subtitle_size_subtitle),
+                                                )
+                                                Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                                                FlowRow(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .selectableGroup()
+                                                        .semantics { contentDescription = subtitleSizeTitle },
+                                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                                    verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                                ) {
+                                                    SubtitleSize.entries.forEach { size ->
+                                                        val optionLabel = stringResource(subtitleSizeLabelRes(size))
+                                                        val optionDescription = stringResource(
+                                                            R.string.settings_option_content_description_format,
+                                                            subtitleSizeTitle,
+                                                            optionLabel,
+                                                        )
+                                                        ChoiceChip(
+                                                            text = optionLabel,
+                                                            selected = settings.subtitleSize == size,
+                                                            onClick = { onSubtitleSizeSelect(size) },
+                                                            shape = MaterialTheme.shapes.small,
+                                                            modifier = Modifier.semantics {
+                                                                contentDescription = optionDescription
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                                Spacer(Modifier.height(Spacing.s12))
+                                                SubtitlePositionSection(
+                                                    selectedPosition = settings.subtitlePosition,
+                                                    onPositionSelect = onSubtitlePositionSelect,
+                                                )
+                                                Spacer(Modifier.height(Spacing.s12))
+                                                val subtitleBackgroundTitle = stringResource(R.string.settings_subtitle_background_title)
+                                                SettingLabel(
+                                                    title = subtitleBackgroundTitle,
+                                                    subtitle = stringResource(R.string.settings_subtitle_background_subtitle),
+                                                )
+                                                Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                                                FlowRow(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .selectableGroup()
+                                                        .semantics { contentDescription = subtitleBackgroundTitle },
+                                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                                    verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                                ) {
+                                                    SubtitleBackground.entries.forEach { background ->
+                                                        val optionLabel = stringResource(subtitleBackgroundLabelRes(background))
+                                                        val optionDescription = stringResource(
+                                                            R.string.settings_option_content_description_format,
+                                                            subtitleBackgroundTitle,
+                                                            optionLabel,
+                                                        )
+                                                        ChoiceChip(
+                                                            text = optionLabel,
+                                                            selected = settings.subtitleBackground == background,
+                                                            onClick = { onSubtitleBackgroundSelect(background) },
+                                                            shape = MaterialTheme.shapes.small,
+                                                            modifier = Modifier.semantics {
+                                                                contentDescription = optionDescription
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                                Spacer(Modifier.height(Spacing.s12))
+                                                SubtitleColorSection(
+                                                    selectedColor = settings.subtitleTextColor,
+                                                    onColorSelect = onSubtitleTextColorSelect,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                SettingsPage.SCREEN -> {
+                                    item(key = "screen-card", contentType = "settings-group-card") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                .initialFocusGroup(subPageFocusRequester),
+                                        ) {
+                                            SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
+                                                SwitchRow(
+                                                    title = stringResource(R.string.settings_keep_screen_on_title),
+                                                    subtitle = stringResource(R.string.settings_keep_screen_on_subtitle),
+                                                    checked = settings.keepScreenOnVideo,
+                                                    onCheckedChange = onKeepScreenOnChange,
+                                                )
+                                                HorizontalDivider(color = appColors.borderSubtle)
+                                                SwitchRow(
+                                                    title = stringResource(R.string.settings_background_playback_title),
+                                                    subtitle = stringResource(R.string.settings_background_playback_subtitle),
+                                                    checked = settings.backgroundPlayback,
+                                                    onCheckedChange = onBackgroundPlaybackChange,
+                                                )
+                                                HorizontalDivider(color = appColors.borderSubtle)
+                                                SwitchRow(
+                                                    title = stringResource(R.string.settings_auto_pip_title),
+                                                    subtitle = stringResource(R.string.settings_auto_pip_subtitle),
+                                                    checked = settings.autoPipEnabled,
+                                                    onCheckedChange = onAutoPipEnabledChange,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    item(key = "notification-permission-card", contentType = "settings-notification-card") {
+                                        SettingsCard {
+                                            SettingLabel(
+                                                title = stringResource(R.string.settings_notification_title),
+                                                subtitle = stringResource(R.string.settings_notification_subtitle),
+                                            )
+                                            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                                            FlowRow(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(
+                                                        if (notificationsEnabled) {
+                                                            R.string.settings_notification_enabled
+                                                        } else {
+                                                            R.string.settings_notification_disabled
+                                                        },
+                                                    ),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = if (notificationsEnabled) {
+                                                        appColors.textSecondary
+                                                    } else {
+                                                        appColors.textTertiary
+                                                    },
+                                                    modifier = Modifier.semantics {
+                                                        liveRegion = LiveRegionMode.Polite
+                                                    },
+                                                )
+                                                if (!notificationsEnabled) {
+                                                    AppSecondaryButton(
+                                                        text = stringResource(R.string.settings_notification_open),
+                                                        onClick = onOpenNotificationSettings,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                SettingsPage.LIBRARY -> {
+                                    item(key = "tags-card", contentType = "settings-group-card") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                .initialFocusGroup(subPageFocusRequester),
+                                        ) {
+                                            SettingsCard(contentPadding = PaddingValues(vertical = Spacing.s4)) {
+                                                Column {
+                                                    TagsEntryRow(tagCount = tagCount, onClick = onTagsClick)
+                                                    HorizontalDivider(color = appColors.borderSubtle)
+                                                    HiddenMediaEntryRow(hiddenCount = hiddenCount, onClick = onHiddenClick)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    libraryStatsState?.let { statsState ->
+                                        item(key = "stats-card", contentType = "settings-card") {
+                                            SettingsCard {
+                                                LibraryStatsSection(state = statsState)
+                                            }
+                                        }
+                                    }
+                                    missingMediaControls?.let { controls ->
+                                        item(key = "missing-media-card", contentType = "settings-card") {
+                                            SettingsCard {
+                                                MissingMediaSection(
+                                                    state = controls.state,
+                                                    onScan = controls.onScan,
+                                                    onOpenSettings = controls.onOpenSettings,
+                                                    scanButtonModifier = Modifier.focusRequester(missingScanTriggerRequester),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    item(key = "cache-card", contentType = "settings-card") {
+                                        SettingsCard {
+                                            ThumbnailCacheSection(
+                                                state = thumbnailCacheState,
+                                                onClear = onClearThumbnailCache,
+                                                onRetry = onRetryThumbnailCache,
                                             )
                                         }
                                     }
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    Spacer(Modifier.height(Spacing.s12))
-                                    LongPressInfoRow(
-                                        longPressSpeed = settings.longPressSpeed,
-                                        onLongPressSpeedChange = onLongPressSpeedChange,
-                                    )
                                 }
-                            }
-                            item(key = "advanced-privacy-card", contentType = "settings-group-card") {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
-                                    SwitchRow(
-                                        title = stringResource(R.string.settings_ab_repeat_title),
-                                        subtitle = stringResource(R.string.settings_ab_repeat_subtitle),
-                                        checked = settings.abRepeatEnabled,
-                                        onCheckedChange = onAbRepeatEnabledChange,
-                                    )
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    SwitchRow(
-                                        title = stringResource(R.string.settings_incognito_title),
-                                        subtitle = stringResource(R.string.settings_incognito_subtitle),
-                                        checked = settings.incognitoPlayback,
-                                        onCheckedChange = onIncognitoPlaybackChange,
-                                    )
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    SwitchRow(
-                                        title = stringResource(R.string.settings_offline_mode_title),
-                                        subtitle = stringResource(R.string.settings_offline_mode_subtitle),
-                                        checked = settings.offlineMode,
-                                        onCheckedChange = onOfflineModeChange,
-                                    )
-                                }
-                            }
-                            item(key = "reset-card", contentType = "settings-card") {
-                                SettingsCard {
-                                    SettingsResetSection(
-                                        state = resetControls.state,
-                                        onRequestReset = resetControls.onRequestReset,
-                                        triggerModifier = Modifier.focusRequester(resetTriggerRequester),
-                                    )
-                                }
-                            }
-                        }
 
-                        SettingsPage.UPDATES -> {
-                            if (updateManager != null) {
-                                item(key = "update-card", contentType = "settings-card") {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                            .initialFocusGroup(subPageFocusRequester),
-                                    ) {
-                                        UpdateSettingsCard(updateManager)
+                                SettingsPage.ADVANCED -> {
+                                    item(key = "language-card", contentType = "settings-options-card") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                .initialFocusGroup(subPageFocusRequester),
+                                        ) {
+                                            SettingsCard {
+                                                SettingsGroupHeading(
+                                                    title = stringResource(R.string.settings_language_group_interface),
+                                                )
+                                                Spacer(Modifier.height(AppSpacing.tightGap))
+                                                AppLanguageSection(
+                                                    title = stringResource(R.string.settings_app_language_title),
+                                                    subtitle = stringResource(R.string.settings_app_language_subtitle),
+                                                    selectedLanguage = settings.appLanguage,
+                                                    onSelect = onAppLanguageSelect,
+                                                )
+                                                Spacer(Modifier.height(Spacing.s12))
+                                                HorizontalDivider(color = appColors.borderSubtle)
+                                                Spacer(Modifier.height(Spacing.s12))
+                                                SettingsGroupHeading(
+                                                    title = stringResource(R.string.settings_language_group_media),
+                                                )
+                                                Spacer(Modifier.height(AppSpacing.tightGap))
+                                                LanguagePreferenceSection(
+                                                    title = stringResource(R.string.settings_preferred_audio_title),
+                                                    subtitle = stringResource(R.string.settings_preferred_audio_subtitle),
+                                                    selectedCode = settings.preferredAudioLanguage,
+                                                    onSelect = onPreferredAudioLanguageSelect,
+                                                )
+                                                Spacer(Modifier.height(Spacing.s12))
+                                                HorizontalDivider(color = appColors.borderSubtle)
+                                                Spacer(Modifier.height(Spacing.s12))
+                                                LanguagePreferenceSection(
+                                                    title = stringResource(R.string.settings_preferred_subtitle_title),
+                                                    subtitle = stringResource(R.string.settings_preferred_subtitle_subtitle),
+                                                    selectedCode = settings.preferredSubtitleLanguage,
+                                                    onSelect = onPreferredSubtitleLanguageSelect,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    item(key = "advanced-playback-card", contentType = "settings-options-card") {
+                                        SettingsCard {
+                                            val resumeRewindTitle = stringResource(R.string.settings_resume_rewind_title)
+                                            SettingLabel(
+                                                title = resumeRewindTitle,
+                                                subtitle = stringResource(R.string.settings_resume_rewind_subtitle),
+                                            )
+                                            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                                            FlowRow(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .selectableGroup()
+                                                    .semantics { contentDescription = resumeRewindTitle },
+                                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                            ) {
+                                                SettingsCodec.RESUME_REWIND_OPTIONS.forEach { seconds ->
+                                                    ChoiceChip(
+                                                        text = if (seconds == 0) stringResource(R.string.settings_off) else stringResource(R.string.settings_seconds_format, seconds),
+                                                        selected = settings.resumeRewindSeconds == seconds,
+                                                        onClick = { onResumeRewindSecondsSelect(seconds) },
+                                                        shape = MaterialTheme.shapes.small,
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.height(Spacing.s12))
+                                            HorizontalDivider(color = appColors.borderSubtle)
+                                            Spacer(Modifier.height(Spacing.s12))
+                                            LongPressInfoRow(
+                                                longPressSpeed = settings.longPressSpeed,
+                                                onLongPressSpeedChange = onLongPressSpeedChange,
+                                            )
+                                        }
+                                    }
+                                    item(key = "advanced-privacy-card", contentType = "settings-group-card") {
+                                        SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
+                                            SwitchRow(
+                                                title = stringResource(R.string.settings_ab_repeat_title),
+                                                subtitle = stringResource(R.string.settings_ab_repeat_subtitle),
+                                                checked = settings.abRepeatEnabled,
+                                                onCheckedChange = onAbRepeatEnabledChange,
+                                            )
+                                            HorizontalDivider(color = appColors.borderSubtle)
+                                            SwitchRow(
+                                                title = stringResource(R.string.settings_incognito_title),
+                                                subtitle = stringResource(R.string.settings_incognito_subtitle),
+                                                checked = settings.incognitoPlayback,
+                                                onCheckedChange = onIncognitoPlaybackChange,
+                                            )
+                                            HorizontalDivider(color = appColors.borderSubtle)
+                                            SwitchRow(
+                                                title = stringResource(R.string.settings_offline_mode_title),
+                                                subtitle = stringResource(R.string.settings_offline_mode_subtitle),
+                                                checked = settings.offlineMode,
+                                                onCheckedChange = onOfflineModeChange,
+                                            )
+                                        }
+                                    }
+                                    item(key = "reset-card", contentType = "settings-card") {
+                                        SettingsCard {
+                                            SettingsResetSection(
+                                                state = resetControls.state,
+                                                onRequestReset = resetControls.onRequestReset,
+                                                triggerModifier = Modifier.focusRequester(resetTriggerRequester),
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                        }
 
-                        SettingsPage.HELP -> {
-                            item(key = "help-card", contentType = "settings-card") {
-                                SettingsHelpSection(
-                                    firstEntryModifier = Modifier
-                                        .onFocusChanged {
-                                            subPageFocusStates[SettingsPage.HELP] = it.hasFocus
+                                SettingsPage.UPDATES -> {
+                                    if (updateManager != null) {
+                                        item(key = "update-card", contentType = "settings-card") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                    .initialFocusGroup(subPageFocusRequester),
+                                            ) {
+                                                UpdateSettingsCard(updateManager)
+                                            }
                                         }
-                                        .then(Modifier.focusRequester(subPageFocusRequester)),
-                                )
-                            }
-                        }
-
-                        SettingsPage.ABOUT -> {
-                            item(key = "about-card", contentType = "settings-card") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
-                                        .initialFocusGroup(subPageFocusRequester),
-                                ) {
-                                SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
-                                    AboutEntryRow(onClick = onAboutClick)
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    BackupSection(
-                                        title = stringResource(R.string.settings_backup_settings_title),
-                                        subtitle = stringResource(R.string.settings_backup_settings_subtitle),
-                                        exportLabel = stringResource(R.string.settings_backup_export_settings),
-                                        importLabel = stringResource(R.string.settings_backup_import_settings),
-                                        enabled = !settingsBackupBusy && !backupImportInProgress,
-                                        stackButtons = false,
-                                        onExport = onExportSettings,
-                                        onImport = onImportSettings,
-                                        importModifier = Modifier.focusRequester(settingsImportTriggerRequester),
-                                        exportBusy = settingsBackupOperation == SettingsBackupOperation.EXPORT,
-                                        importBusy = settingsBackupOperation == SettingsBackupOperation.IMPORT,
-                                    )
-                                    HorizontalDivider(color = appColors.borderSubtle)
-                                    BackupSection(
-                                        title = stringResource(R.string.settings_backup_library_title),
-                                        subtitle = stringResource(R.string.settings_backup_library_subtitle),
-                                        exportLabel = stringResource(R.string.settings_backup_export_library),
-                                        importLabel = stringResource(R.string.settings_backup_import_library),
-                                        enabled = libraryBackupEnabled &&
-                                            !libraryBackupBusy &&
-                                            !backupImportInProgress,
-                                        stackButtons = true,
-                                        onExport = onExportLibrary,
-                                        onImport = onImportLibrary,
-                                        importModifier = Modifier.focusRequester(libraryImportTriggerRequester),
-                                        exportBusy = libraryBackupOperation == SettingsBackupOperation.EXPORT,
-                                        importBusy = libraryBackupOperation == SettingsBackupOperation.IMPORT,
-                                    )
+                                    }
                                 }
+
+                                SettingsPage.HELP -> {
+                                    item(key = "help-card", contentType = "settings-card") {
+                                        SettingsHelpSection(
+                                            firstEntryModifier = Modifier
+                                                .onFocusChanged {
+                                                    subPageFocusStates[SettingsPage.HELP] = it.hasFocus
+                                                }
+                                                .then(Modifier.focusRequester(subPageFocusRequester)),
+                                        )
+                                    }
+                                }
+
+                                SettingsPage.ABOUT -> {
+                                    item(key = "about-card", contentType = "settings-card") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                .initialFocusGroup(subPageFocusRequester),
+                                        ) {
+                                            SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
+                                                AboutEntryRow(onClick = onAboutClick)
+                                                HorizontalDivider(color = appColors.borderSubtle)
+                                                BackupSection(
+                                                    title = stringResource(R.string.settings_backup_settings_title),
+                                                    subtitle = stringResource(R.string.settings_backup_settings_subtitle),
+                                                    exportLabel = stringResource(R.string.settings_backup_export_settings),
+                                                    importLabel = stringResource(R.string.settings_backup_import_settings),
+                                                    enabled = !settingsBackupBusy && !backupImportInProgress,
+                                                    stackButtons = false,
+                                                    onExport = onExportSettings,
+                                                    onImport = onImportSettings,
+                                                    importModifier = Modifier.focusRequester(settingsImportTriggerRequester),
+                                                    exportBusy = settingsBackupOperation == SettingsBackupOperation.EXPORT,
+                                                    importBusy = settingsBackupOperation == SettingsBackupOperation.IMPORT,
+                                                )
+                                                HorizontalDivider(color = appColors.borderSubtle)
+                                                BackupSection(
+                                                    title = stringResource(R.string.settings_backup_library_title),
+                                                    subtitle = stringResource(R.string.settings_backup_library_subtitle),
+                                                    exportLabel = stringResource(R.string.settings_backup_export_library),
+                                                    importLabel = stringResource(R.string.settings_backup_import_library),
+                                                    enabled = libraryBackupEnabled &&
+                                                        !libraryBackupBusy &&
+                                                        !backupImportInProgress,
+                                                    stackButtons = true,
+                                                    onExport = onExportLibrary,
+                                                    onImport = onImportLibrary,
+                                                    importModifier = Modifier.focusRequester(libraryImportTriggerRequester),
+                                                    exportBusy = libraryBackupOperation == SettingsBackupOperation.EXPORT,
+                                                    importBusy = libraryBackupOperation == SettingsBackupOperation.IMPORT,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            }
             }
             val pendingMissing = missingMediaControls?.state?.pendingMissing
             if (missingMediaControls != null && pendingMissing != null) {

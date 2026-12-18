@@ -78,12 +78,9 @@ object AbRepeatPolicy {
         return positionMs >= b
     }
 
-    fun formatPoint(positionMs: Long?, formatTime: (Long) -> String): String =
-        positionMs?.let(formatTime) ?: "--:--"
+    fun formatPoint(positionMs: Long?, formatTime: (Long) -> String): String = positionMs?.let(formatTime) ?: "--:--"
 
-    fun displayRange(state: AbRepeatState, formatTime: (Long) -> String): String =
-        "A ${formatPoint(state.aMs, formatTime)} · B ${formatPoint(state.bMs, formatTime)}"
+    fun displayRange(state: AbRepeatState, formatTime: (Long) -> String): String = "A ${formatPoint(state.aMs, formatTime)} · B ${formatPoint(state.bMs, formatTime)}"
 
-    private fun isKnownDuration(durationMs: Long?): Boolean =
-        durationMs != null && durationMs > 0L
+    private fun isKnownDuration(durationMs: Long?): Boolean = durationMs != null && durationMs > 0L
 }

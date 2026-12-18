@@ -7,7 +7,6 @@
 
 package com.liyifan.oneframe.ui.folder
 
-import androidx.annotation.StringRes
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaAssociationSnapshot
@@ -103,17 +102,16 @@ internal fun mediaUndoFor(
     message: String,
     tagIdsByMedia: Map<Long, Set<Long>> = emptyMap(),
     associations: MediaAssociationSnapshot = MediaAssociationSnapshot(),
-): MediaUndo? =
-    if (result.removedItems.isEmpty()) {
-        null
-    } else {
-        MediaUndo(
-            items = result.removedItems,
-            message = message,
-            tagIdsByMedia = tagIdsByMedia.filterKeys { id -> result.removedItems.any { it.id == id } },
-            associations = associations.limitedTo(result.removedItems.map { item -> item.uri }),
-        )
-    }
+): MediaUndo? = if (result.removedItems.isEmpty()) {
+    null
+} else {
+    MediaUndo(
+        items = result.removedItems,
+        message = message,
+        tagIdsByMedia = tagIdsByMedia.filterKeys { id -> result.removedItems.any { it.id == id } },
+        associations = associations.limitedTo(result.removedItems.map { item -> item.uri }),
+    )
+}
 
 internal fun removalMessage(result: MediaRemovalResult): String = when {
     result.removedCount == 0 -> "所选媒体已不在媒体库中"

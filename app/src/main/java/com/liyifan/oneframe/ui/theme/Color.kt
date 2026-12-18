@@ -296,7 +296,6 @@ object MediaOverlayTokens {
     /** 拖动时滑块外圈光晕透明度：24% 当前遮罩强调色，由调用方着色。 */
     const val ScrubThumbHaloAlpha: Float = 0.24f
 
-
     /** 播放器锁定态解锁按钮底遮罩：72% 黑，白色图标在亮画面上仍 ≥4.5:1。 */
     val LockUnlockButtonScrim = Color.Black.copy(alpha = 0.72f)
 
@@ -388,24 +387,19 @@ object MediaOverlayTokens {
     )
 
     /** 将遮罩色标（位置→alpha）转换为纯黑半透明色标；Hero/顶栏/底栏/常驻标题遮罩统一入口。 */
-    fun scrimColors(stops: List<Pair<Float, Float>>): List<Pair<Float, Color>> =
-        stops.map { (position, alpha) -> position to Color.Black.copy(alpha = alpha) }
+    fun scrimColors(stops: List<Pair<Float, Float>>): List<Pair<Float, Color>> = stops.map { (position, alpha) -> position to Color.Black.copy(alpha = alpha) }
 
     /** 遮罩禁用图标着色：保留着色 RGB，透明度固定为 OverlayTextMuted 的 64%。 */
-    fun disabledOverlayTint(tint: Color): Color =
-        tint.copy(alpha = OverlayTextMuted.alpha)
+    fun disabledOverlayTint(tint: Color): Color = tint.copy(alpha = OverlayTextMuted.alpha)
 
     /** 遮罩强调文字/步长着色：保留前景 RGB，透明度固定为 OverlayTextEmphasized 的 86%。 */
-    fun emphasizedOverlayText(foreground: Color): Color =
-        foreground.copy(alpha = OverlayTextEmphasized.alpha)
+    fun emphasizedOverlayText(foreground: Color): Color = foreground.copy(alpha = OverlayTextEmphasized.alpha)
 
     /** 拖动时滑块外圈光晕着色：保留遮罩强调 RGB，透明度固定为 ScrubThumbHaloAlpha 的 24%。 */
-    fun scrubThumbHalo(accent: Color): Color =
-        accent.copy(alpha = ScrubThumbHaloAlpha)
+    fun scrubThumbHalo(accent: Color): Color = accent.copy(alpha = ScrubThumbHaloAlpha)
 
     /** A-B 循环区间高亮着色：保留标记 RGB，透明度固定为 AbLoopHighlight 的 35%。 */
-    fun abLoopHighlight(markerColor: Color): Color =
-        markerColor.copy(alpha = AbLoopHighlight.alpha)
+    fun abLoopHighlight(markerColor: Color): Color = markerColor.copy(alpha = AbLoopHighlight.alpha)
 }
 
 private const val OverlayTextMinimumContrast = 4.55
@@ -456,19 +450,18 @@ private fun ensureOverlayContrast(color: Color, minimumRatio: Double): Color {
 }
 
 /** 系统高对比度文字模式下的配色增强：淡化色并入主文字，边框提升到可感知对比度。 */
-fun AppColors.withHighContrast(enabled: Boolean): AppColors =
-    if (!enabled) {
-        this
-    } else {
-        copy(
-            textSecondary = textPrimary,
-            textTertiary = textPrimary,
-            outline = textPrimary,
-            borderSubtle = textPrimary,
-            accentContainer = surfaceHigh,
-            onAccentContainer = textPrimary,
-        )
-    }
+fun AppColors.withHighContrast(enabled: Boolean): AppColors = if (!enabled) {
+    this
+} else {
+    copy(
+        textSecondary = textPrimary,
+        textTertiary = textPrimary,
+        outline = textPrimary,
+        borderSubtle = textPrimary,
+        accentContainer = surfaceHigh,
+        onAccentContainer = textPrimary,
+    )
+}
 
 private val ControlBorderCache = java.util.concurrent.ConcurrentHashMap<AppColors, Color>()
 
@@ -563,20 +556,18 @@ val AppColors.errorContainerColor: Color
     }
 
 /** 媒体遮罩上的强调色：浅色主题用白，深色主题保留色相并在最坏遮罩合成底上提亮至 ≥4.5:1。 */
-fun AppColors.overlayAccent(darkBackground: Boolean): Color =
-    if (!darkBackground) {
-        accent
-    } else {
-        ensureOverlayContrast(if (isLight) Color.White else accent, OverlayTextMinimumContrast)
-    }
+fun AppColors.overlayAccent(darkBackground: Boolean): Color = if (!darkBackground) {
+    accent
+} else {
+    ensureOverlayContrast(if (isLight) Color.White else accent, OverlayTextMinimumContrast)
+}
 
 /** 媒体遮罩上的警告/定时激活色：浅色主题用白，深色主题保留色相并在最坏遮罩合成底上提亮至 ≥4.5:1。 */
-fun AppColors.overlayWarning(darkBackground: Boolean): Color =
-    if (!darkBackground) {
-        warning
-    } else {
-        ensureOverlayContrast(if (isLight) Color.White else warning, OverlayTextMinimumContrast)
-    }
+fun AppColors.overlayWarning(darkBackground: Boolean): Color = if (!darkBackground) {
+    warning
+} else {
+    ensureOverlayContrast(if (isLight) Color.White else warning, OverlayTextMinimumContrast)
+}
 
 /** 纯黑 OLED：纯黑背景与高对比浅色强调，适合夜间省电场景。 */
 val AmoledBlackPalette = AppColors(

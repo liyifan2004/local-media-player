@@ -7,15 +7,11 @@
 
 package com.liyifan.oneframe.ui.folder
 
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.AppOutlinedTextField
-import com.liyifan.oneframe.ui.components.FilterToggleChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,24 +34,25 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
+import com.liyifan.oneframe.ui.components.FilterToggleChip
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.releaseFocusOnBack
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -164,8 +161,7 @@ internal fun FolderSearchInput(
 }
 
 /** 字体倍率达到大字号档位（1.3×）时把结果计数下移到开关芯片下一行，避免窄屏与 200% 字号裁切。 */
-internal fun shouldStackFolderSearchOptionsMeta(fontScale: Float): Boolean =
-    fontScale >= ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE
+internal fun shouldStackFolderSearchOptionsMeta(fontScale: Float): Boolean = fontScale >= ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE
 
 @Composable
 internal fun FolderSearchOptionsRow(

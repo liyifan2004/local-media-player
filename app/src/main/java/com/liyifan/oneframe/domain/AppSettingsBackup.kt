@@ -348,26 +348,23 @@ object AppSettingsBackup {
         return value.toString()
     }
 
-    private fun Map<String, BackupJsonValue>.optionalString(key: String): String? =
-        when (val value = this[key]) {
-            null -> null
-            is BackupJsonString -> value.value
-            else -> throw FieldTypeException(key)
-        }
+    private fun Map<String, BackupJsonValue>.optionalString(key: String): String? = when (val value = this[key]) {
+        null -> null
+        is BackupJsonString -> value.value
+        else -> throw FieldTypeException(key)
+    }
 
-    private fun Map<String, BackupJsonValue>.optionalBoolean(key: String): Boolean? =
-        when (val value = this[key]) {
-            null -> null
-            is BackupJsonBoolean -> value.value
-            else -> throw FieldTypeException(key)
-        }
+    private fun Map<String, BackupJsonValue>.optionalBoolean(key: String): Boolean? = when (val value = this[key]) {
+        null -> null
+        is BackupJsonBoolean -> value.value
+        else -> throw FieldTypeException(key)
+    }
 
-    private fun Map<String, BackupJsonValue>.optionalNumber(key: String): Double? =
-        when (val value = this[key]) {
-            null -> null
-            is BackupJsonNumber -> value.value
-            else -> throw FieldTypeException(key)
-        }
+    private fun Map<String, BackupJsonValue>.optionalNumber(key: String): Double? = when (val value = this[key]) {
+        null -> null
+        is BackupJsonNumber -> value.value
+        else -> throw FieldTypeException(key)
+    }
 }
 
 private class FieldTypeException(val field: String) : Exception()

@@ -29,7 +29,6 @@ import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogWriter
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +46,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -100,8 +100,7 @@ class HomeViewModelTest {
     private class FailingRestoreMediaItemDao(
         private val delegate: MediaItemDao,
     ) : MediaItemDao by delegate {
-        override suspend fun restoreLastPlayedAt(id: Long, lastPlayedAt: Long): Int =
-            error("模拟恢复最近播放失败")
+        override suspend fun restoreLastPlayedAt(id: Long, lastPlayedAt: Long): Int = error("模拟恢复最近播放失败")
     }
 
     private fun createFixture(

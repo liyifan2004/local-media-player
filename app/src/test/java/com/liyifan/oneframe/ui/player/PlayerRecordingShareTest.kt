@@ -10,11 +10,11 @@ package com.liyifan.oneframe.ui.player
 import com.liyifan.oneframe.recording.ScreenRecordingOutcome
 import com.liyifan.oneframe.recording.ScreenRecordingState
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerRecordingShareTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -26,8 +26,7 @@ class PlayerRecordingShareTest {
         return file.readText(Charsets.UTF_8)
     }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun source(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     private fun resDir(): File {
         val candidates = listOf(

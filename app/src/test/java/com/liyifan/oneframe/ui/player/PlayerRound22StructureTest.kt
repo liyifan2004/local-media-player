@@ -9,11 +9,11 @@ package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerRound22StructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -25,8 +25,7 @@ class PlayerRound22StructureTest {
         return file.readText(Charsets.UTF_8)
     }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun source(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     private fun resolveResDir(): File {
         val candidates = listOf(
@@ -37,8 +36,7 @@ class PlayerRound22StructureTest {
             ?: throw AssertionError("找不到 res 目录：${workingDir.absolutePath}")
     }
 
-    private fun strings(localeDir: String): String =
-        File(resolveResDir(), "$localeDir/strings_player.xml").readText(Charsets.UTF_8)
+    private fun strings(localeDir: String): String = File(resolveResDir(), "$localeDir/strings_player.xml").readText(Charsets.UTF_8)
 
     @Test
     fun top_bar_icon_buttons_use_eight_dp_gap() {

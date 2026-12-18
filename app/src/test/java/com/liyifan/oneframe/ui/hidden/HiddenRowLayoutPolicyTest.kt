@@ -8,10 +8,10 @@
 package com.liyifan.oneframe.ui.hidden
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class HiddenRowLayoutPolicyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile

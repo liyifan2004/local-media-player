@@ -24,9 +24,9 @@ import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.PlaybackStateSnapshot
 import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
+import com.liyifan.oneframe.domain.ExternalFilePolicy
 import com.liyifan.oneframe.domain.PlaybackRestartAction
 import com.liyifan.oneframe.domain.PlaybackRestartPolicy
-import com.liyifan.oneframe.domain.ExternalFilePolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.PlayerLaunchRoute
 import com.liyifan.oneframe.domain.PlayerLaunchRoutePolicy
@@ -192,8 +192,7 @@ class PlaybackTileService : TileService() {
     }
 
     /** 仅在本进程已观测播放器或前台播放服务运行时才安全访问引擎，避免冷启动构造 ExoPlayer。 */
-    private fun canAccessEngine(): Boolean =
-        PlaybackStateSnapshotStore.isEngineObserved() || PlaybackService.isRunning()
+    private fun canAccessEngine(): Boolean = PlaybackStateSnapshotStore.isEngineObserved() || PlaybackService.isRunning()
 
     private fun enginePlayer(): Player? {
         val application = application as? OneFrameApplication ?: return null

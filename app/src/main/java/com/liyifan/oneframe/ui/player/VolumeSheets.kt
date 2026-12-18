@@ -49,6 +49,7 @@ import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.appFocusRing
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -57,7 +58,6 @@ import com.liyifan.oneframe.ui.theme.appSwitchColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

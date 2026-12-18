@@ -40,12 +40,10 @@ object MediaWatchStatusPolicy {
     }
 
     /** 视为已看完：正进度落在片尾阈值内，或零进度且存在播放时间与有效时长。 */
-    fun isWatched(positionMs: Long, durationMs: Long, lastPlayedAt: Long? = null): Boolean =
-        status(positionMs, durationMs, lastPlayedAt) == MediaWatchStatus.WATCHED
+    fun isWatched(positionMs: Long, durationMs: Long, lastPlayedAt: Long? = null): Boolean = status(positionMs, durationMs, lastPlayedAt) == MediaWatchStatus.WATCHED
 
     /** 视为未看完：仅有正进度且未达到已看完阈值。 */
-    fun isUnfinished(positionMs: Long, durationMs: Long, lastPlayedAt: Long? = null): Boolean =
-        status(positionMs, durationMs, lastPlayedAt) == MediaWatchStatus.IN_PROGRESS
+    fun isUnfinished(positionMs: Long, durationMs: Long, lastPlayedAt: Long? = null): Boolean = status(positionMs, durationMs, lastPlayedAt) == MediaWatchStatus.IN_PROGRESS
 
     /** 观看百分比（0..100），仅用于观看中状态；无有效时长返回 null。 */
     fun progressPercent(positionMs: Long, durationMs: Long): Int? {

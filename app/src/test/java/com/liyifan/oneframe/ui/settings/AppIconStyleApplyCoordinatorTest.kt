@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.settings
 import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.system.AppIconApplyResult
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -21,6 +20,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class AppIconStyleApplyCoordinatorTest {
     private class FakeStorage(var applied: AppIconStyle? = null) : AppIconStyleApplyStorage {

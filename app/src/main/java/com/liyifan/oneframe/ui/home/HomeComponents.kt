@@ -7,9 +7,6 @@
 
 package com.liyifan.oneframe.ui.home
 
-import com.liyifan.oneframe.ui.components.AppClickableSurface
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,70 +35,69 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.components.AppDropdownMenu
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.progressFraction
-import com.liyifan.oneframe.domain.MediaScanProgress
-import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
+import com.liyifan.oneframe.domain.MediaScanProgress
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.ScreenWidthClass
+import com.liyifan.oneframe.ui.components.AppClickableSurface
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
-import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppHomeLayout
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.overlayAccent
-import com.liyifan.oneframe.ui.theme.thumbnailPlaceholderIcon
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.AppHomeLayout
+import com.liyifan.oneframe.ui.theme.thumbnailPlaceholderIcon
 
 /** 宽屏（≥840dp）Hero 采用横幅限宽与 16:9 比例，避免封面被压成贴边细条。 */
 internal const val WIDE_HERO_ASPECT_RATIO: Float = 16f / 9f
 
 /** 字体倍率 ≥ ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE（1.3×）时页脚计数允许两行，避免大字号下计数被截断。 */
-internal fun folderTileFooterMaxLines(fontScale: Float): Int =
-    if (fontScale >= ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE) 2 else 1
+internal fun folderTileFooterMaxLines(fontScale: Float): Int = if (fontScale >= ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE) 2 else 1
 
-internal fun shouldUseWideHeroLayout(windowWidthDp: Float): Boolean =
-    ScreenLayoutPolicy.widthClass(windowWidthDp) == ScreenWidthClass.EXPANDED
+internal fun shouldUseWideHeroLayout(windowWidthDp: Float): Boolean = ScreenLayoutPolicy.widthClass(windowWidthDp) == ScreenWidthClass.EXPANDED
 
 /** 宽屏 Hero 最小高度随字体倍率抬高，避免 16:9 固定高度裁切大字号按钮与文案。 */
-internal fun wideHeroMinHeight(fontScale: Float): Dp =
-    AppHomeLayout.heroMinHeightPortrait * fontScale.coerceAtLeast(1f)
+internal fun wideHeroMinHeight(fontScale: Float): Dp = AppHomeLayout.heroMinHeightPortrait * fontScale.coerceAtLeast(1f)
 
 /** 字体倍率 ≥ ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE（1.3×）时 Hero 进度信息改为上下两行避免截断。 */
-internal fun heroProgressStacksVertically(fontScale: Float): Boolean =
-    fontScale >= ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE
+internal fun heroProgressStacksVertically(fontScale: Float): Boolean = fontScale >= ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

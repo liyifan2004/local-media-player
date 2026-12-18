@@ -33,8 +33,10 @@ class ScreenLayoutPolicyTest {
         // 每列实际宽度反推不低于最小瓦片宽度。
         val width = 1280f
         val columns = ScreenLayoutPolicy.gridColumns(width, 180f)
-        val usable = (width - ScreenLayoutPolicy.GRID_HORIZONTAL_PADDING_DP -
-            (columns - 1) * ScreenLayoutPolicy.GRID_SPACING_DP) / columns
+        val usable = (
+            width - ScreenLayoutPolicy.GRID_HORIZONTAL_PADDING_DP -
+                (columns - 1) * ScreenLayoutPolicy.GRID_SPACING_DP
+            ) / columns
         assertTrue(usable >= 180f)
         // 自定义内边距/间距与非法最小宽度回退。
         assertEquals(2, ScreenLayoutPolicy.gridColumns(400f, 0f))
@@ -48,6 +50,7 @@ class ScreenLayoutPolicyTest {
         assertEquals(160, ScreenLayoutPolicy.audioArtworkSizeDp(891f, 411f))
         assertEquals(120, ScreenLayoutPolicy.audioArtworkSizeDp(640f, 320f))
     }
+
     @Test
     fun width_class_uses_compact_medium_expanded_breakpoints() {
         assertEquals(ScreenWidthClass.COMPACT, ScreenLayoutPolicy.widthClass(320f))
@@ -92,5 +95,4 @@ class ScreenLayoutPolicyTest {
         assertEquals(208, ScreenLayoutPolicy.recentCardWidthDp(1.25f))
         assertEquals(208, ScreenLayoutPolicy.recentCardWidthDp(2.0f))
     }
-
 }

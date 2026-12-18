@@ -11,13 +11,13 @@ import com.liyifan.oneframe.domain.DomainPluralKey
 import com.liyifan.oneframe.domain.DomainStringKey
 import com.liyifan.oneframe.domain.UserFacingStrings
 import com.liyifan.oneframe.domain.UserFacingText
-import java.io.File
-import java.util.Locale
-import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import java.io.File
+import java.util.Locale
+import javax.xml.parsers.DocumentBuilderFactory
 
 /** 按中文 values 资源解析领域文案的测试实现。 */
 object TestUserFacingStrings : UserFacingStrings {
@@ -45,8 +45,7 @@ object TestUserFacingStrings : UserFacingStrings {
         return format(template, args)
     }
 
-    private fun format(template: String, args: Array<out Any>): String =
-        if (args.isEmpty()) template else String.format(Locale.ROOT, template, *args)
+    private fun format(template: String, args: Array<out Any>): String = if (args.isEmpty()) template else String.format(Locale.ROOT, template, *args)
 
     private fun loadTables(): ResourceTables {
         val resDir = resolveResDir()

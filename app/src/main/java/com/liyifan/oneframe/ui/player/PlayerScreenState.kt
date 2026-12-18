@@ -11,7 +11,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -529,8 +528,7 @@ internal class PlayerScreenState(
 }
 
 /** 当前展示位置：拖动进度时取拖动位置，否则取播放快照位置。由进度叶子组件在自身重组域内读取。 */
-internal fun PlayerScreenState.displayedPositionMs(): Long =
-    if (isDraggingSeek) dragSeekPositionMs else currentPositionMs
+internal fun PlayerScreenState.displayedPositionMs(): Long = if (isDraggingSeek) dragSeekPositionMs else currentPositionMs
 
 @Stable
 internal class PlayerItemState(initialSpeed: Float) {
@@ -737,6 +735,10 @@ internal fun rememberPlayerSheetStates(): PlayerSheetStates {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun PlayerSheetStates.anySheetVisible(): Boolean =
-    speed.isVisible || volume.isVisible || timer.isVisible || tracks.isVisible ||
-        brightness.isVisible || queue.isVisible || settings.isVisible
+internal fun PlayerSheetStates.anySheetVisible(): Boolean = speed.isVisible ||
+    volume.isVisible ||
+    timer.isVisible ||
+    tracks.isVisible ||
+    brightness.isVisible ||
+    queue.isVisible ||
+    settings.isVisible

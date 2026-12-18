@@ -20,17 +20,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.pluralStringResource
@@ -41,8 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderTreeSearchRow
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
@@ -51,10 +49,12 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.AppLayout
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -117,83 +117,83 @@ internal fun FolderSearchResults(
                 )
             }
         } else {
-        LazyColumn(
-            modifier = contentModifier.focusRestorer(),
-            contentPadding = PaddingValues(
-            start = AppLayout.groupedInset,
-            end = AppLayout.groupedInset,
-            top = AppSpacing.screenTop,
-            bottom = AppLayout.screenBottom + bottomInset,
-        ),
-    ) {
-        if (limitedAccess) {
-            item(key = "search-limited-banner", contentType = "banner") {
-                LimitedAccessBanner(
-                    onOpenSettings = onOpenSettings,
-                    onRequestMoreAccess = onRequestMoreAccess,
-                    modifier = Modifier.padding(horizontal = AppLayout.rowContentInset),
-                )
-            }
-        }
-        item(key = "search-header", contentType = "header") {
-            SectionHeader(
-                title = stringResource(R.string.import_search_results_title),
-                meta = pluralStringResource(
-                    R.plurals.import_search_results_meta_format,
-                    matchedRows.size,
-                    matchedRows.size,
+            LazyColumn(
+                modifier = contentModifier.focusRestorer(),
+                contentPadding = PaddingValues(
+                    start = AppLayout.groupedInset,
+                    end = AppLayout.groupedInset,
+                    top = AppSpacing.screenTop,
+                    bottom = AppLayout.screenBottom + bottomInset,
                 ),
-                modifier = Modifier
-                    .padding(start = Spacing.s8, end = Spacing.s8, top = AppSpacing.screenTop)
-                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-        itemsIndexed(
-            items = matchedRows,
-            key = { _, row -> "search:" + row.node.path },
-            contentType = { _, _ -> "search-result" },
-        ) { _, row ->
-            val pathSegments = buildList {
-                if (resolvedRootLabel.isNotEmpty()) add(resolvedRootLabel)
-                addAll(row.node.path.split('/').filter { it.isNotEmpty() })
-            }
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = pathSegments.joinToString(separator = pathSeparator),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(
-                        start = Spacing.s8,
-                        end = Spacing.s8,
-                        top = AppSpacing.cardGap,
-                        bottom = Spacing.s4,
-                    ),
-                )
-                GroupedRowContainer(
-                    isFirst = true,
-                    isLast = true,
-                ) {
-                    FolderNodeRow(
-                        node = row.node,
-                        selected = row.node.path in selectedPaths,
-                        coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
-                            row.node.path,
-                            selectedPaths,
+            ) {
+                if (limitedAccess) {
+                    item(key = "search-limited-banner", contentType = "banner") {
+                        LimitedAccessBanner(
+                            onOpenSettings = onOpenSettings,
+                            onRequestMoreAccess = onRequestMoreAccess,
+                            modifier = Modifier.padding(horizontal = AppLayout.rowContentInset),
+                        )
+                    }
+                }
+                item(key = "search-header", contentType = "header") {
+                    SectionHeader(
+                        title = stringResource(R.string.import_search_results_title),
+                        meta = pluralStringResource(
+                            R.plurals.import_search_results_meta_format,
+                            matchedRows.size,
+                            matchedRows.size,
                         ),
-                        onEnter = { onEnterDirectory(row.node.path) },
-                        onToggleSelection = { onToggleSelection(row.node.path) },
-                        importedStatus = importedFolderStatus(
-                            row.node.path,
-                            normalizedImportedPaths,
-                        ),
-                        enabled = enabled,
+                        modifier = Modifier
+                            .padding(start = Spacing.s8, end = Spacing.s8, top = AppSpacing.screenTop)
+                            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                     )
                 }
+                itemsIndexed(
+                    items = matchedRows,
+                    key = { _, row -> "search:" + row.node.path },
+                    contentType = { _, _ -> "search-result" },
+                ) { _, row ->
+                    val pathSegments = buildList {
+                        if (resolvedRootLabel.isNotEmpty()) add(resolvedRootLabel)
+                        addAll(row.node.path.split('/').filter { it.isNotEmpty() })
+                    }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = pathSegments.joinToString(separator = pathSeparator),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.textTertiary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(
+                                start = Spacing.s8,
+                                end = Spacing.s8,
+                                top = AppSpacing.cardGap,
+                                bottom = Spacing.s4,
+                            ),
+                        )
+                        GroupedRowContainer(
+                            isFirst = true,
+                            isLast = true,
+                        ) {
+                            FolderNodeRow(
+                                node = row.node,
+                                selected = row.node.path in selectedPaths,
+                                coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
+                                    row.node.path,
+                                    selectedPaths,
+                                ),
+                                onEnter = { onEnterDirectory(row.node.path) },
+                                onToggleSelection = { onToggleSelection(row.node.path) },
+                                importedStatus = importedFolderStatus(
+                                    row.node.path,
+                                    normalizedImportedPaths,
+                                ),
+                                enabled = enabled,
+                            )
+                        }
+                    }
+                }
             }
-        }
-        }
         }
     }
 }

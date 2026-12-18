@@ -30,24 +30,24 @@ class HiddenMediaInstrumentedTest {
     @Before
     fun setUp() {
         runBlocking {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        database = Room.inMemoryDatabaseBuilder(context, MediaLibraryDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-        repository = MediaRepository(
-            folderDao = database.importedFolderDao(),
-            mediaItemDao = database.mediaItemDao(),
-            externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-        )
-        folderId = database.importedFolderDao().insert(
-            ImportedFolderEntity(name = "测试", sourcePath = "Movies/Test", importedAt = 1L),
-        )
-        database.mediaItemDao().insertAll(
-            listOf(
-                media(uri = "content://test/visible", title = "可见视频", isFavorite = true, lastPlayedAt = 10L),
-                media(uri = "content://test/hidden", title = "隐藏视频", isFavorite = true, lastPlayedAt = 20L, isHidden = true),
-            ),
-        )
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            database = Room.inMemoryDatabaseBuilder(context, MediaLibraryDatabase::class.java)
+                .allowMainThreadQueries()
+                .build()
+            repository = MediaRepository(
+                folderDao = database.importedFolderDao(),
+                mediaItemDao = database.mediaItemDao(),
+                externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            )
+            folderId = database.importedFolderDao().insert(
+                ImportedFolderEntity(name = "测试", sourcePath = "Movies/Test", importedAt = 1L),
+            )
+            database.mediaItemDao().insertAll(
+                listOf(
+                    media(uri = "content://test/visible", title = "可见视频", isFavorite = true, lastPlayedAt = 10L),
+                    media(uri = "content://test/hidden", title = "隐藏视频", isFavorite = true, lastPlayedAt = 20L, isHidden = true),
+                ),
+            )
         }
     }
 

@@ -11,11 +11,11 @@ import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerRound19StructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -27,8 +27,7 @@ class PlayerRound19StructureTest {
         return file.readText(Charsets.UTF_8)
     }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun source(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     @Test
     fun speed_scope_chips_stack_on_large_font_or_narrow_width() {
@@ -362,7 +361,7 @@ class PlayerRound19StructureTest {
         assertTrue(
             "使用深色 scrim 时关闭浅色导航栏图标保持白色图标",
             effects.contains("controller.isAppearanceLightNavigationBars = lightIcons && !darkNavigationScrim") &&
-                effects.contains("latestPaletteIsLight && !darkNavigationScrim"),
+                Regex("""latestPaletteIsLight\s*&&\s*!darkNavigationScrim""").containsMatchIn(effects),
         )
         val playerBars = effects.substringAfter("internal fun PlayerSystemBarsEffect")
             .substringBefore("@Composable\nfun RestoreSystemBarsEffect")

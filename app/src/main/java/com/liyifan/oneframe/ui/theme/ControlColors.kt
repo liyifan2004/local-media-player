@@ -61,17 +61,16 @@ data class MediaPrimaryButtonColors(
  * - onMediaOverlay = false（浅色/深色音频页等主题表面）：主题 accent 底 + onAccent 图标，
  *   accent 对 background/surfaceElevated 的既有非文本对比 ≥3:1，避免白色圆与浅底融为一体。
  */
-fun AppColors.mediaPrimaryButtonColors(onMediaOverlay: Boolean): MediaPrimaryButtonColors =
-    if (onMediaOverlay) {
-        MediaPrimaryButtonColors(
-            background = MediaOverlayTokens.OverlayPlayButtonBackground,
-            foreground = MediaOverlayTokens.PlayIconInk,
-            border = Color.Transparent,
-        )
-    } else {
-        MediaPrimaryButtonColors(
-            background = accent,
-            foreground = onAccent,
-            border = accent,
-        )
-    }
+fun AppColors.mediaPrimaryButtonColors(onMediaOverlay: Boolean): MediaPrimaryButtonColors = if (onMediaOverlay) {
+    MediaPrimaryButtonColors(
+        background = MediaOverlayTokens.OverlayPlayButtonBackground,
+        foreground = MediaOverlayTokens.PlayIconInk,
+        border = Color.Transparent,
+    )
+} else {
+    MediaPrimaryButtonColors(
+        background = accent,
+        foreground = onAccent,
+        border = accent,
+    )
+}

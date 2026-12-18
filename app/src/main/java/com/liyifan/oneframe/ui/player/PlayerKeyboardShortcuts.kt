@@ -39,7 +39,8 @@ internal fun resolvePlayerKeyboardShortcut(
         Key.Spacebar,
         Key.Enter,
         Key.NumPadEnter,
-        Key.DirectionCenter -> if (isShiftPressed) null else PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE
+        Key.DirectionCenter,
+        -> if (isShiftPressed) null else PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE
 
         Key.DirectionLeft -> PlayerKeyboardShortcut.SEEK_BACKWARD
         Key.DirectionRight -> PlayerKeyboardShortcut.SEEK_FORWARD
@@ -73,12 +74,14 @@ internal fun shouldHandlePlayerKeyboardShortcut(
 ): Boolean = when (shortcut) {
     PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE -> rootHasFocus || !controlsVisible
     PlayerKeyboardShortcut.SEEK_BACKWARD,
-    PlayerKeyboardShortcut.SEEK_FORWARD -> rootHasFocus || !controlsVisible
+    PlayerKeyboardShortcut.SEEK_FORWARD,
+    -> rootHasFocus || !controlsVisible
 
     PlayerKeyboardShortcut.VOLUME_UP,
     PlayerKeyboardShortcut.VOLUME_DOWN,
     PlayerKeyboardShortcut.BRIGHTNESS_UP,
-    PlayerKeyboardShortcut.BRIGHTNESS_DOWN -> rootHasFocus || !controlsVisible
+    PlayerKeyboardShortcut.BRIGHTNESS_DOWN,
+    -> rootHasFocus || !controlsVisible
 
     PlayerKeyboardShortcut.TOGGLE_FULLSCREEN -> isVideo
     PlayerKeyboardShortcut.TOGGLE_MUTE -> true
@@ -101,7 +104,8 @@ internal fun shouldPreemptControlReveal(
         PlayerKeyboardShortcut.VOLUME_UP,
         PlayerKeyboardShortcut.VOLUME_DOWN,
         PlayerKeyboardShortcut.BRIGHTNESS_UP,
-        PlayerKeyboardShortcut.BRIGHTNESS_DOWN -> true
+        PlayerKeyboardShortcut.BRIGHTNESS_DOWN,
+        -> true
 
         else -> false
     }
@@ -116,23 +120,21 @@ internal fun isControlRevealKey(key: Key): Boolean = when (key) {
     Key.DirectionCenter,
     Key.Enter,
     Key.NumPadEnter,
-    Key.Spacebar -> true
+    Key.Spacebar,
+    -> true
 
     else -> false
 }
 
-internal fun adjustKeyboardVolume(currentLevel: Float, increase: Boolean): Float =
-    VolumeGainPolicy.clampLevel(
-        currentLevel + if (increase) KEYBOARD_VOLUME_STEP else -KEYBOARD_VOLUME_STEP,
-    )
+internal fun adjustKeyboardVolume(currentLevel: Float, increase: Boolean): Float = VolumeGainPolicy.clampLevel(
+    currentLevel + if (increase) KEYBOARD_VOLUME_STEP else -KEYBOARD_VOLUME_STEP,
+)
 
-internal fun adjustKeyboardBrightness(currentBrightness: Float, increase: Boolean): Float =
-    (currentBrightness + if (increase) KEYBOARD_BRIGHTNESS_STEP else -KEYBOARD_BRIGHTNESS_STEP)
-        .coerceIn(0.01f, 1f)
+internal fun adjustKeyboardBrightness(currentBrightness: Float, increase: Boolean): Float = (currentBrightness + if (increase) KEYBOARD_BRIGHTNESS_STEP else -KEYBOARD_BRIGHTNESS_STEP)
+    .coerceIn(0.01f, 1f)
 
-internal fun resolveMuteToggleVolume(currentLevel: Float, lastNonZeroLevel: Float): Float =
-    if (currentLevel > 0f) {
-        0f
-    } else {
-        VolumeGainPolicy.clampLevel(lastNonZeroLevel.takeIf { it > 0f } ?: VolumeGainPolicy.DEFAULT_LEVEL)
-    }
+internal fun resolveMuteToggleVolume(currentLevel: Float, lastNonZeroLevel: Float): Float = if (currentLevel > 0f) {
+    0f
+} else {
+    VolumeGainPolicy.clampLevel(lastNonZeroLevel.takeIf { it > 0f } ?: VolumeGainPolicy.DEFAULT_LEVEL)
+}

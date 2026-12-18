@@ -7,29 +7,27 @@
 
 package com.liyifan.oneframe.domain
 
-import org.junit.Rule
 import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class LibraryBackupTest {
     @get:Rule
     val domainStringsRule = DomainStringsTestRule()
 
-    private fun decodeSuccess(raw: String): List<LibraryBackupEntry> =
-        when (val result = LibraryBackup.decode(raw)) {
-            is LibraryBackup.DecodeResult.Success -> result.entries
-            is LibraryBackup.DecodeResult.Failure -> throw AssertionError("解码失败：${result.message}")
-        }
+    private fun decodeSuccess(raw: String): List<LibraryBackupEntry> = when (val result = LibraryBackup.decode(raw)) {
+        is LibraryBackup.DecodeResult.Success -> result.entries
+        is LibraryBackup.DecodeResult.Failure -> throw AssertionError("解码失败：${result.message}")
+    }
 
-    private fun decodeFailure(raw: String): LibraryBackup.DecodeResult.Failure =
-        when (val result = LibraryBackup.decode(raw)) {
-            is LibraryBackup.DecodeResult.Failure -> result
-            is LibraryBackup.DecodeResult.Success -> throw AssertionError("预期解码失败，却得到 $result")
-        }
+    private fun decodeFailure(raw: String): LibraryBackup.DecodeResult.Failure = when (val result = LibraryBackup.decode(raw)) {
+        is LibraryBackup.DecodeResult.Failure -> result
+        is LibraryBackup.DecodeResult.Success -> throw AssertionError("预期解码失败，却得到 $result")
+    }
 
     @Test
     fun encode_then_decode_round_trips_all_fields() {
@@ -628,6 +626,7 @@ class LibraryBackupTest {
         assertEquals(BackupDecodeError.ENTRY_EMPTY_URI, blankUri.errorKind)
         assertEquals(1, blankUri.position)
     }
+
     @Test
     fun v3_round_trip_preserves_hidden_flag_and_v2_defaults_false() {
         val original = listOf(
@@ -644,5 +643,4 @@ class LibraryBackupTest {
         assertTrue(invalidHidden.message.contains("isHidden"))
         assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u1", isHidden = true)))
     }
-
 }

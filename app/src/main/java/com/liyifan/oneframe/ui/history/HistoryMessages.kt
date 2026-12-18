@@ -88,16 +88,14 @@ data class HistoryUndoSlot(
         get() = entries.values.lastOrNull()
 
     /** 按媒体 id 取快照；id 为 null 时取最近一条。 */
-    fun find(mediaId: Long?): RemovedHistoryEntry? =
-        if (mediaId == null) pending else entries[mediaId]
+    fun find(mediaId: Long?): RemovedHistoryEntry? = if (mediaId == null) pending else entries[mediaId]
 
     /** 仅当该媒体仍保存同一快照时移除，避免误删后续新快照。 */
-    fun consume(entry: RemovedHistoryEntry): HistoryUndoSlot =
-        if (entries[entry.mediaId] == entry) {
-            HistoryUndoSlot(entries = entries - entry.mediaId)
-        } else {
-            this
-        }
+    fun consume(entry: RemovedHistoryEntry): HistoryUndoSlot = if (entries[entry.mediaId] == entry) {
+        HistoryUndoSlot(entries = entries - entry.mediaId)
+    } else {
+        this
+    }
 
     /** 清空全部可撤销快照。 */
     fun clear(): HistoryUndoSlot = EMPTY
@@ -109,12 +107,11 @@ data class HistoryUndoSlot(
 
 internal fun historyRemovalMessage(title: String): String = "已移除「$title」"
 
-internal fun historyRemovalUndoable(title: String, mediaId: Long? = null): HistoryMessage.LocalizedUndoable =
-    HistoryMessage.LocalizedUndoable(
-        R.string.history_message_removed_format,
-        listOf(title),
-        undoMediaId = mediaId,
-    )
+internal fun historyRemovalUndoable(title: String, mediaId: Long? = null): HistoryMessage.LocalizedUndoable = HistoryMessage.LocalizedUndoable(
+    R.string.history_message_removed_format,
+    listOf(title),
+    undoMediaId = mediaId,
+)
 
 internal fun HistoryMessage.toAppUndoSnackbarMessage(
     text: String,
@@ -122,10 +119,12 @@ internal fun HistoryMessage.toAppUndoSnackbarMessage(
     onUndo: (Long?) -> Unit,
 ): AppUndoSnackbarMessage = when (this) {
     is HistoryMessage.Info,
-    is HistoryMessage.LocalizedInfo -> AppUndoSnackbarMessage.Info(text = text)
+    is HistoryMessage.LocalizedInfo,
+    -> AppUndoSnackbarMessage.Info(text = text)
 
     is HistoryMessage.Undoable,
-    is HistoryMessage.LocalizedUndoable -> AppUndoSnackbarMessage.Undoable(
+    is HistoryMessage.LocalizedUndoable,
+    -> AppUndoSnackbarMessage.Undoable(
         text = text,
         undoLabel = undoLabel,
         onUndo = { onUndo(undoMediaId) },

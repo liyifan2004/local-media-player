@@ -25,8 +25,6 @@ import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
-import java.util.LinkedHashMap
-import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +33,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.LinkedHashMap
+import java.util.TimeZone
 
 internal const val M3U_PLAYLIST_EXPORT_MIME_TYPE = "audio/x-mpegurl"
 
@@ -98,13 +98,12 @@ internal fun m3uPlaylistExportPayloadSizeBytes(payload: M3uPlaylistExportPayload
 }
 
 /** 将轻量保存状态编码为平铺字符串列表（版本、token、条目数、字节数），供 Saver 保存。 */
-internal fun encodeM3uPlaylistExportSavedState(state: M3uPlaylistExportSavedState): List<String> =
-    listOf(
-        M3U_EXPORT_STATE_FORMAT_VERSION,
-        state.token,
-        state.entryCount.toString(),
-        state.payloadBytes.toString(),
-    )
+internal fun encodeM3uPlaylistExportSavedState(state: M3uPlaylistExportSavedState): List<String> = listOf(
+    M3U_EXPORT_STATE_FORMAT_VERSION,
+    state.token,
+    state.entryCount.toString(),
+    state.payloadBytes.toString(),
+)
 
 /** 从平铺字符串列表恢复轻量保存状态；版本、字段数、token 或元数据越界时返回 null。 */
 internal fun decodeM3uPlaylistExportSavedState(encoded: List<String>): M3uPlaylistExportSavedState? {
@@ -233,8 +232,7 @@ private val SharedM3uPlaylistExportExecutor = M3uPlaylistExportExecutor(
     CoroutineScope(SupervisorJob() + Dispatchers.IO),
 )
 
-internal fun exportableM3uEntries(entries: List<M3uEntry>): List<M3uEntry> =
-    entries.filter { entry -> M3uPlaylistPolicy.sanitizeUri(entry.uri) != null }
+internal fun exportableM3uEntries(entries: List<M3uEntry>): List<M3uEntry> = entries.filter { entry -> M3uPlaylistPolicy.sanitizeUri(entry.uri) != null }
 
 internal fun suggestedM3uPlaylistExportFileName(
     sourceName: String,
@@ -273,8 +271,7 @@ internal fun planM3uPlaylistExport(
 internal fun createM3uPlaylistExportPayload(
     entries: List<M3uEntry>,
     suggestedFileName: String,
-): M3uPlaylistExportPayload? =
-    (planM3uPlaylistExport(entries, suggestedFileName) as? M3uPlaylistExportPlan.Ready)?.payload
+): M3uPlaylistExportPayload? = (planM3uPlaylistExport(entries, suggestedFileName) as? M3uPlaylistExportPlan.Ready)?.payload
 
 internal class M3uPlaylistExportController(
     val isExporting: Boolean,

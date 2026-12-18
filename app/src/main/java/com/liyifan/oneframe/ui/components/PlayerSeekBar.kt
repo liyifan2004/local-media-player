@@ -14,9 +14,9 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,14 +29,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -44,6 +43,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -52,8 +52,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -63,8 +63,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerControlMath
 import com.liyifan.oneframe.ui.formatPlaybackTime
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.overlayAccent
@@ -72,7 +73,6 @@ import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 
 private val SeekBarHeight = AppComponentTokens.TouchTarget
 private const val SEMANTIC_PROGRESS_STEP_MS = 1_000L
@@ -101,16 +101,13 @@ internal class SemanticProgressThrottle(
 }
 
 /** 解析键盘/无障碍步长：非正值回退默认 10 秒。 */
-internal fun resolveSeekStepMs(configuredStepMs: Long): Long =
-    if (configuredStepMs > 0L) configuredStepMs else KEYBOARD_SEEK_STEP_MS
+internal fun resolveSeekStepMs(configuredStepMs: Long): Long = if (configuredStepMs > 0L) configuredStepMs else KEYBOARD_SEEK_STEP_MS
 
 /** 自定义动作文案秒数：按实际步长四舍五入到秒，最少 1 秒。 */
-internal fun seekStepLabelSeconds(configuredStepMs: Long): Int =
-    ((resolveSeekStepMs(configuredStepMs) + 500L) / 1_000L).coerceAtLeast(1L).toInt()
+internal fun seekStepLabelSeconds(configuredStepMs: Long): Int = ((resolveSeekStepMs(configuredStepMs) + 500L) / 1_000L).coerceAtLeast(1L).toInt()
 
 /** 标准 setProgress 语义入参夹取：非数视为 0，其余夹取到 0..1。 */
-internal fun clampSetProgressFraction(fraction: Float): Float =
-    if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f)
+internal fun clampSetProgressFraction(fraction: Float): Float = if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f)
 
 /** 相对跳转目标位置：时长未知返回 null，否则夹取到 0..duration。 */
 internal fun seekRelativeTargetPositionMs(

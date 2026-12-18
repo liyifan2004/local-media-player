@@ -28,8 +28,7 @@ object ScreenLayoutPolicy {
     /** 内容区最大宽度：expanded 宽度限制 840dp 可读行宽，其余占满可用宽度。 */
     const val WIDE_CONTENT_MAX_WIDTH_DP: Int = 840
 
-    fun contentMaxWidthDp(widthDp: Float): Int? =
-        if (widthClass(widthDp) == ScreenWidthClass.EXPANDED) WIDE_CONTENT_MAX_WIDTH_DP else null
+    fun contentMaxWidthDp(widthDp: Float): Int? = if (widthClass(widthDp) == ScreenWidthClass.EXPANDED) WIDE_CONTENT_MAX_WIDTH_DP else null
 
     /** 首页横向轨道卡片宽度：随字体倍率放大，避免大字号标题过度压缩。 */
     fun recentCardWidthDp(fontScale: Float): Int = when {

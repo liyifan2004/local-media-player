@@ -18,11 +18,9 @@ class DesignSystemGateTest {
 
     private fun kotlinSources(): List<File> = KotlinSourceScanner.kotlinSources(mainJavaDir)
 
-    private fun relativePath(file: File): String =
-        KotlinSourceScanner.relativePath(file, mainJavaDir)
+    private fun relativePath(file: File): String = KotlinSourceScanner.relativePath(file, mainJavaDir)
 
-    private fun codeOnly(file: File): String =
-        KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    private fun codeOnly(file: File): String = KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
 
     @Test
     fun hardcoded_color_literals_only_allowed_in_theme_package() {

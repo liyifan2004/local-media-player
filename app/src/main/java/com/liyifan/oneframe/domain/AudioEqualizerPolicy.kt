@@ -83,10 +83,9 @@ object AudioEqualizerPolicy {
     }
 
     /** 校验频段增益列表：必须为 5 段且全部落在 -15..+15 dB。 */
-    fun isValidBandValues(values: List<Short>?): Boolean =
-        values != null &&
-            values.size == BAND_COUNT &&
-            values.all { it >= MIN_GAIN_DB && it <= MAX_GAIN_DB }
+    fun isValidBandValues(values: List<Short>?): Boolean = values != null &&
+        values.size == BAND_COUNT &&
+        values.all { it >= MIN_GAIN_DB && it <= MAX_GAIN_DB }
 
     /** 归一化频段增益：长度非法时回退给定预设的固定表，否则逐段夹取到默认范围。 */
     fun normalizeValues(preset: EqualizerPreset, values: List<Short>?): List<Short> {
@@ -95,8 +94,7 @@ object AudioEqualizerPolicy {
     }
 
     /** 以 +4 dB / 0 dB / -2 dB 格式展示增益。 */
-    fun formatGain(level: Short): String =
-        if (level > 0) "+$level dB" else "$level dB"
+    fun formatGain(level: Short): String = if (level > 0) "+$level dB" else "$level dB"
 
     /** 将 5 段预设按比例映射到设备实际段数；bandCount ≤ 0 返回空列表。 */
     fun mapValuesToBandCount(values: List<Short>, bandCount: Int): List<Short> {
@@ -140,17 +138,15 @@ object AudioEqualizerPolicy {
     }
 
     /** 第 index 段频段标签（如 60 Hz / 3.6 kHz / 14 kHz）；越界返回空串。 */
-    fun customLabel(index: Int): String =
-        BAND_CENTER_FREQUENCIES_HZ.getOrNull(index)?.let(::frequencyLabel).orEmpty()
+    fun customLabel(index: Int): String = BAND_CENTER_FREQUENCIES_HZ.getOrNull(index)?.let(::frequencyLabel).orEmpty()
 
     /** 以 60 Hz / 3.6 kHz / 14 kHz 格式展示频率。 */
     fun frequencyLabel(frequencyHz: Int): String {
         if (frequencyHz < 1000) return "$frequencyHz Hz"
         val kilohertz = frequencyHz / 1000
         val tenths = (frequencyHz % 1000) / 100
-        return if (tenths == 0) "$kilohertz kHz" else "$kilohertz.${tenths} kHz"
+        return if (tenths == 0) "$kilohertz kHz" else "$kilohertz.$tenths kHz"
     }
 
-    private fun clampGainInt(level: Int): Int =
-        level.coerceIn(MIN_GAIN_DB.toInt(), MAX_GAIN_DB.toInt())
+    private fun clampGainInt(level: Int): Int = level.coerceIn(MIN_GAIN_DB.toInt(), MAX_GAIN_DB.toInt())
 }

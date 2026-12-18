@@ -91,20 +91,18 @@ object ContinueWatchingPolicy {
             ?.id
     }
 
-    private fun isResumableEntry(entry: ResumeHistoryEntry): Boolean =
-        entry.durationMs > 0L &&
-            MediaWatchStatusPolicy.isUnfinished(
-                positionMs = entry.positionMs,
-                durationMs = entry.durationMs,
-                lastPlayedAt = entry.lastPlayedAtMs,
-            )
-
-    private fun isUnfinishedCandidate(candidate: ContinueCandidate): Boolean =
+    private fun isResumableEntry(entry: ResumeHistoryEntry): Boolean = entry.durationMs > 0L &&
         MediaWatchStatusPolicy.isUnfinished(
-            positionMs = candidate.positionMs,
-            durationMs = candidate.durationMs,
-            lastPlayedAt = candidate.lastPlayedAtMs,
+            positionMs = entry.positionMs,
+            durationMs = entry.durationMs,
+            lastPlayedAt = entry.lastPlayedAtMs,
         )
+
+    private fun isUnfinishedCandidate(candidate: ContinueCandidate): Boolean = MediaWatchStatusPolicy.isUnfinished(
+        positionMs = candidate.positionMs,
+        durationMs = candidate.durationMs,
+        lastPlayedAt = candidate.lastPlayedAtMs,
+    )
 
     private fun suggestionFor(
         candidates: List<ContinueCandidate>,

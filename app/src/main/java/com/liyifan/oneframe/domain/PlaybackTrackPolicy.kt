@@ -261,14 +261,11 @@ object PlaybackTrackPolicy {
         )
     }
 
-    fun audioLabel(descriptor: TrackDescriptor): String =
-        buildLabel(descriptor, DomainStringKey.TRACK_AUDIO_FORMAT)
+    fun audioLabel(descriptor: TrackDescriptor): String = buildLabel(descriptor, DomainStringKey.TRACK_AUDIO_FORMAT)
 
-    fun subtitleLabel(descriptor: TrackDescriptor): String =
-        buildLabel(descriptor, DomainStringKey.TRACK_SUBTITLE_FORMAT)
+    fun subtitleLabel(descriptor: TrackDescriptor): String = buildLabel(descriptor, DomainStringKey.TRACK_SUBTITLE_FORMAT)
 
-    fun buildAudioChoices(descriptors: List<TrackDescriptor>): List<TrackChoice> =
-        buildChoices(descriptors, ::audioLabel)
+    fun buildAudioChoices(descriptors: List<TrackDescriptor>): List<TrackChoice> = buildChoices(descriptors, ::audioLabel)
 
     /** 生成字幕选项：首位固定为「关闭字幕」（id = null），按输入顺序排序并保证标签唯一。 */
     fun buildSubtitleChoices(

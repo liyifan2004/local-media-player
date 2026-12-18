@@ -22,8 +22,7 @@ import com.liyifan.oneframe.ui.components.M3uPlaylistExportResult
 import com.liyifan.oneframe.ui.components.rememberM3uPlaylistExport
 
 internal const val PLAYLIST_EXPORT_MIME_TYPE = M3U_PLAYLIST_EXPORT_MIME_TYPE
-internal fun playlistSourceName(folderName: String?, currentPath: String): String =
-    folderName?.trim().orEmpty().ifEmpty { currentPath.substringAfterLast('/') }
+internal fun playlistSourceName(folderName: String?, currentPath: String): String = folderName?.trim().orEmpty().ifEmpty { currentPath.substringAfterLast('/') }
 
 internal class FolderPlaylistExport(
     val isExporting: Boolean,

@@ -52,7 +52,6 @@ class PlaybackSpeedPolicyTest {
         assertEquals("1.05x", PlaybackSpeedPolicy.format(1.05f))
     }
 
-
     @Test
     fun snapToPreset_pulls_nearby_values_to_presets_and_rounds_others() {
         assertEquals(1f, PlaybackSpeedPolicy.snapToPreset(1.015f), 0.0001f)

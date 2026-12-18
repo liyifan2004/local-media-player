@@ -12,12 +12,12 @@ import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class FolderPlaylistImportTest {
     private fun media(id: Long, uri: String): MediaItemEntity = MediaItemEntity(

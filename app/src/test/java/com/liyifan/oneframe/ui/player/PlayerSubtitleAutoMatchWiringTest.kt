@@ -8,10 +8,10 @@
 package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerSubtitleAutoMatchWiringTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -23,8 +23,7 @@ class PlayerSubtitleAutoMatchWiringTest {
         return file.readText(Charsets.UTF_8)
     }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun source(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     @Test
     fun scanner_queries_media_store_on_io_and_logs_failures() {

@@ -73,16 +73,13 @@ class FakeImportedFolderDao(
 
     override fun observeAll(): Flow<List<ImportedFolderEntity>> = folders
 
-    override fun observeById(id: Long): Flow<ImportedFolderEntity?> =
-        folders.map { list -> list.firstOrNull { it.id == id } }
+    override fun observeById(id: Long): Flow<ImportedFolderEntity?> = folders.map { list -> list.firstOrNull { it.id == id } }
 
-    override suspend fun getById(id: Long): ImportedFolderEntity? =
-        folders.value.firstOrNull { it.id == id }
+    override suspend fun getById(id: Long): ImportedFolderEntity? = folders.value.firstOrNull { it.id == id }
 
     override suspend fun getAll(): List<ImportedFolderEntity> = folders.value
 
-    override suspend fun getBySourcePath(sourcePath: String): ImportedFolderEntity? =
-        folders.value.firstOrNull { it.sourcePath == sourcePath }
+    override suspend fun getBySourcePath(sourcePath: String): ImportedFolderEntity? = folders.value.firstOrNull { it.sourcePath == sourcePath }
 
     override suspend fun insert(folder: ImportedFolderEntity): Long {
         if (folders.value.any { it.sourcePath == folder.sourcePath || (folder.id != 0L && it.id == folder.id) }) {
@@ -186,81 +183,69 @@ class FakeMediaItemDao(
         items.value = items.value.filterNot { it.folderId == folderId }
     }
 
-    override fun observeAll(): Flow<List<MediaItemEntity>> =
-        items.map { list -> list.filter { !it.isHidden } }
+    override fun observeAll(): Flow<List<MediaItemEntity>> = items.map { list -> list.filter { !it.isHidden } }
 
-    override fun observeByFolder(folderId: Long): Flow<List<MediaItemEntity>> =
-        items.map { list ->
-            list.filter { it.folderId == folderId && !it.isHidden }.sortedBy { it.relativePath }
-        }
+    override fun observeByFolder(folderId: Long): Flow<List<MediaItemEntity>> = items.map { list ->
+        list.filter { it.folderId == folderId && !it.isHidden }.sortedBy { it.relativePath }
+    }
 
-    override fun observeHistory(): Flow<List<MediaItemEntity>> =
-        items.map { list ->
-            list.filter { (it.lastPlayedAt ?: 0L) > 0L && !it.isHidden }
-                .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
-        }
-
-    override suspend fun getHistoryIncludingHidden(): List<MediaItemEntity> =
-        items.value
-            .filter { (it.lastPlayedAt ?: 0L) > 0L }
+    override fun observeHistory(): Flow<List<MediaItemEntity>> = items.map { list ->
+        list.filter { (it.lastPlayedAt ?: 0L) > 0L && !it.isHidden }
             .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
+    }
 
-    override fun observeRecentHistory(limit: Int): Flow<List<MediaItemEntity>> =
-        items.map { list ->
-            list.filter { (it.lastPlayedAt ?: 0L) > 0L && !it.isHidden }
-                .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
-                .take(limit.coerceAtLeast(0))
-        }
+    override suspend fun getHistoryIncludingHidden(): List<MediaItemEntity> = items.value
+        .filter { (it.lastPlayedAt ?: 0L) > 0L }
+        .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
 
-    override suspend fun getRecentHistory(limit: Int): List<MediaItemEntity> =
-        items.value
-            .filter { (it.lastPlayedAt ?: 0L) > 0L && !it.isHidden }
+    override fun observeRecentHistory(limit: Int): Flow<List<MediaItemEntity>> = items.map { list ->
+        list.filter { (it.lastPlayedAt ?: 0L) > 0L && !it.isHidden }
             .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
             .take(limit.coerceAtLeast(0))
+    }
 
-    override fun observeFavorites(): Flow<List<MediaItemEntity>> =
-        items.map { list ->
-            list.filter { it.isFavorite && !it.isHidden }
-                .sortedWith(compareByDescending<MediaItemEntity> { it.addedAt }.thenByDescending { it.id })
-        }
+    override suspend fun getRecentHistory(limit: Int): List<MediaItemEntity> = items.value
+        .filter { (it.lastPlayedAt ?: 0L) > 0L && !it.isHidden }
+        .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
+        .take(limit.coerceAtLeast(0))
 
-    override fun observeHidden(): Flow<List<MediaItemEntity>> =
-        items.map { list ->
-            list.filter { it.isHidden }
-                .sortedWith(compareByDescending<MediaItemEntity> { it.addedAt }.thenByDescending { it.id })
-        }
+    override fun observeFavorites(): Flow<List<MediaItemEntity>> = items.map { list ->
+        list.filter { it.isFavorite && !it.isHidden }
+            .sortedWith(compareByDescending<MediaItemEntity> { it.addedAt }.thenByDescending { it.id })
+    }
 
-    override fun observeHiddenCount(): Flow<Int> =
-        items.map { list -> list.count { it.isHidden } }
+    override fun observeHidden(): Flow<List<MediaItemEntity>> = items.map { list ->
+        list.filter { it.isHidden }
+            .sortedWith(compareByDescending<MediaItemEntity> { it.addedAt }.thenByDescending { it.id })
+    }
 
-    override fun observeVisibleTotals(): Flow<MediaLibraryTotals> =
-        items.map { list ->
-            val visible = list.filter { !it.isHidden }
-            MediaLibraryTotals(
-                totalCount = visible.size,
-                videoCount = visible.count { it.mediaType == MediaType.VIDEO },
-                audioCount = visible.count { it.mediaType == MediaType.AUDIO },
-                totalSizeBytes = visible.sumOf { it.sizeBytes.coerceAtLeast(0L) },
-            )
-        }
+    override fun observeHiddenCount(): Flow<Int> = items.map { list -> list.count { it.isHidden } }
 
-    override fun observeVisibleFolderSummaries(): Flow<List<FolderMediaSummary>> =
-        items.map { list ->
-            list.filter { !it.isHidden }
-                .groupBy { it.folderId }
-                .map { (folderId, folderItems) ->
-                    FolderMediaSummary(
-                        folderId = folderId,
-                        itemCount = folderItems.size,
-                        totalSizeBytes = folderItems.sumOf { it.sizeBytes.coerceAtLeast(0L) },
-                    )
-                }
-        }
+    override fun observeVisibleTotals(): Flow<MediaLibraryTotals> = items.map { list ->
+        val visible = list.filter { !it.isHidden }
+        MediaLibraryTotals(
+            totalCount = visible.size,
+            videoCount = visible.count { it.mediaType == MediaType.VIDEO },
+            audioCount = visible.count { it.mediaType == MediaType.AUDIO },
+            totalSizeBytes = visible.sumOf { it.sizeBytes.coerceAtLeast(0L) },
+        )
+    }
+
+    override fun observeVisibleFolderSummaries(): Flow<List<FolderMediaSummary>> = items.map { list ->
+        list.filter { !it.isHidden }
+            .groupBy { it.folderId }
+            .map { (folderId, folderItems) ->
+                FolderMediaSummary(
+                    folderId = folderId,
+                    itemCount = folderItems.size,
+                    totalSizeBytes = folderItems.sumOf { it.sizeBytes.coerceAtLeast(0L) },
+                )
+            }
+    }
 
     override suspend fun getById(id: Long): MediaItemEntity? = items.value.firstOrNull { it.id == id }
 
-    override suspend fun getByFolder(folderId: Long): List<MediaItemEntity> =
-        items.value.filter { it.folderId == folderId }.sortedBy { it.id }
+    override suspend fun getByFolder(folderId: Long): List<MediaItemEntity> = items.value.filter { it.folderId == folderId }.sortedBy { it.id }
 
     override suspend fun moveToFolder(id: Long, folderId: Long, relativePath: String, parentPath: String) {
         update(id) { it.copy(folderId = folderId, relativePath = relativePath, parentPath = parentPath) }
@@ -283,8 +268,7 @@ class FakeMediaItemDao(
         }
     }
 
-    override suspend fun getByIds(ids: List<Long>): List<MediaItemEntity> =
-        items.value.filter { it.id in ids }
+    override suspend fun getByIds(ids: List<Long>): List<MediaItemEntity> = items.value.filter { it.id in ids }
 
     override suspend fun deleteByIds(ids: List<Long>): Int {
         deleteFailure?.let { throw it }
@@ -311,10 +295,11 @@ class FakeMediaItemDao(
             .map(::patternToNeedle)
         return items.value
             .filter { item ->
-                !item.isHidden && needles.all { needle ->
-                    item.title.contains(needle, ignoreCase = true) ||
-                        item.fileName.contains(needle, ignoreCase = true)
-                }
+                !item.isHidden &&
+                    needles.all { needle ->
+                        item.title.contains(needle, ignoreCase = true) ||
+                            item.fileName.contains(needle, ignoreCase = true)
+                    }
             }
             .sortedWith(compareByDescending<MediaItemEntity> { it.addedAt }.thenByDescending { it.id })
     }
@@ -326,10 +311,9 @@ class FakeMediaItemDao(
         .replace("\\_", "_")
         .replace("\\\\", "\\")
 
-    override suspend fun getSiblings(folderId: Long, parentPath: String, mediaType: MediaType): List<MediaItemEntity> =
-        items.value.filter {
-            it.folderId == folderId && it.parentPath == parentPath && it.mediaType == mediaType && !it.isHidden
-        }.sortedBy { it.id }
+    override suspend fun getSiblings(folderId: Long, parentPath: String, mediaType: MediaType): List<MediaItemEntity> = items.value.filter {
+        it.folderId == folderId && it.parentPath == parentPath && it.mediaType == mediaType && !it.isHidden
+    }.sortedBy { it.id }
 
     override suspend fun insertAll(items: List<MediaItemEntity>): List<Long> {
         beforeInsertAll?.invoke(items)
@@ -370,21 +354,18 @@ class FakeMediaItemDao(
         update(id) { if (it.positionMs == positionMs) it else it.copy(positionMs = positionMs, lastPlayedAt = playedAt) }
     }
 
-    override suspend fun resetWatchedBatch(ids: List<Long>): Int =
-        updateMany(ids) { it.copy(positionMs = 0L, lastPlayedAt = null) }
+    override suspend fun resetWatchedBatch(ids: List<Long>): Int = updateMany(ids) { it.copy(positionMs = 0L, lastPlayedAt = null) }
 
-    override suspend fun setWatchedBatch(ids: List<Long>): Int =
-        updateMany(ids.filter { id -> items.value.firstOrNull { it.id == id }?.durationMs?.let { it > 0 } == true }) {
-            it.copy(positionMs = it.durationMs)
-        }
+    override suspend fun setWatchedBatch(ids: List<Long>): Int = updateMany(ids.filter { id -> items.value.firstOrNull { it.id == id }?.durationMs?.let { it > 0 } == true }) {
+        it.copy(positionMs = it.durationMs)
+    }
 
     override suspend fun updatePosition(id: Long, positionMs: Long): Int {
         updatePositionFailure?.let { throw it }
         return update(id) { it.copy(positionMs = positionMs) }
     }
 
-    override suspend fun resetPlaybackProgress(id: Long): Int =
-        update(id) { it.copy(positionMs = 0L, lastPlayedAt = null) }
+    override suspend fun resetPlaybackProgress(id: Long): Int = update(id) { it.copy(positionMs = 0L, lastPlayedAt = null) }
 
     override suspend fun updateTitle(id: Long, title: String): Int = update(id) { it.copy(title = title) }
 
@@ -398,8 +379,7 @@ class FakeMediaItemDao(
         return update(id) { it.copy(isHidden = hidden) }
     }
 
-    override suspend fun setHiddenBatch(ids: List<Long>, hidden: Boolean): Int =
-        updateMany(ids) { it.copy(isHidden = hidden) }
+    override suspend fun setHiddenBatch(ids: List<Long>, hidden: Boolean): Int = updateMany(ids) { it.copy(isHidden = hidden) }
 
     override suspend fun setFavoriteBatch(ids: List<Long>, favorite: Boolean) {
         favoriteFailure?.let { throw it }
@@ -410,11 +390,9 @@ class FakeMediaItemDao(
         items.value = items.value.map { if (it.lastPlayedAt != null) it.copy(lastPlayedAt = null) else it }
     }
 
-    override suspend fun clearLastPlayedAt(id: Long): Int =
-        update(id) { if (it.lastPlayedAt == null) it else it.copy(lastPlayedAt = null) }
+    override suspend fun clearLastPlayedAt(id: Long): Int = update(id) { if (it.lastPlayedAt == null) it else it.copy(lastPlayedAt = null) }
 
-    override suspend fun restoreLastPlayedAt(id: Long, lastPlayedAt: Long): Int =
-        update(id) { it.copy(lastPlayedAt = lastPlayedAt) }
+    override suspend fun restoreLastPlayedAt(id: Long, lastPlayedAt: Long): Int = update(id) { it.copy(lastPlayedAt = lastPlayedAt) }
 
     override suspend fun applyBackupEntry(
         uri: String,
@@ -460,13 +438,11 @@ class FakeTagDao(
         )
     }
 
-    override fun observeSummaries(): Flow<List<TagSummary>> =
-        combine(tags, refs) { _, _ -> summaries() }
+    override fun observeSummaries(): Flow<List<TagSummary>> = combine(tags, refs) { _, _ -> summaries() }
 
     override suspend fun getSummaries(): List<TagSummary> = summaries()
 
-    override fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>> =
-        refs.map { list -> list.map { MediaTagPair(mediaId = it.mediaId, tagId = it.tagId) } }
+    override fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>> = refs.map { list -> list.map { MediaTagPair(mediaId = it.mediaId, tagId = it.tagId) } }
 
     override suspend fun getAllMediaTagNames(): List<MediaTagName> {
         val nameById = tags.value.associate { it.id to it.name }
@@ -477,8 +453,7 @@ class FakeTagDao(
 
     override suspend fun getByName(name: String): TagEntity? = tags.value.firstOrNull { it.name == name }
 
-    override suspend fun getByNames(names: List<String>): List<TagEntity> =
-        tags.value.filter { it.name in names }
+    override suspend fun getByNames(names: List<String>): List<TagEntity> = tags.value.filter { it.name in names }
 
     override suspend fun getById(tagId: Long): TagEntity? = tags.value.firstOrNull { it.id == tagId }
 
@@ -507,8 +482,7 @@ class FakeTagDao(
         return 1
     }
 
-    override suspend fun getCrossRefsForMedia(mediaIds: List<Long>): List<MediaTagPair> =
-        refs.value.filter { it.mediaId in mediaIds }.map { MediaTagPair(it.mediaId, it.tagId) }
+    override suspend fun getCrossRefsForMedia(mediaIds: List<Long>): List<MediaTagPair> = refs.value.filter { it.mediaId in mediaIds }.map { MediaTagPair(it.mediaId, it.tagId) }
 
     override suspend fun insertCrossRefs(refs: List<MediaTagCrossRef>): List<Long> {
         val result = ArrayList<Long>()

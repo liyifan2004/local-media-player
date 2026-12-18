@@ -67,28 +67,27 @@ class FavoritesPlayOrderTest {
         assertEquals(listOf(1L, 2L, 3L, 4L).toSet(), order.toSet())
     }
 
-    private fun group(label: String, vararg ids: Long): FavoriteGroup =
-        FavoriteGroup(
-            key = label,
-            locationLabel = label,
-            entries = ids.map { id ->
-                FavoriteEntry(
-                    item = MediaItemEntity(
-                        id = id,
-                        folderId = 1L,
-                        uri = "content://media/$id",
-                        title = "媒体 $id",
-                        fileName = "media-$id.mp4",
-                        mediaType = MediaType.VIDEO,
-                        durationMs = 1_000L,
-                        sizeBytes = 1_000L,
-                        relativePath = "media-$id.mp4",
-                        parentPath = "",
-                        addedAt = id,
-                        isFavorite = true,
-                    ),
-                    locationLabel = label,
-                )
-            },
-        )
+    private fun group(label: String, vararg ids: Long): FavoriteGroup = FavoriteGroup(
+        key = label,
+        locationLabel = label,
+        entries = ids.map { id ->
+            FavoriteEntry(
+                item = MediaItemEntity(
+                    id = id,
+                    folderId = 1L,
+                    uri = "content://media/$id",
+                    title = "媒体 $id",
+                    fileName = "media-$id.mp4",
+                    mediaType = MediaType.VIDEO,
+                    durationMs = 1_000L,
+                    sizeBytes = 1_000L,
+                    relativePath = "media-$id.mp4",
+                    parentPath = "",
+                    addedAt = id,
+                    isFavorite = true,
+                ),
+                locationLabel = label,
+            )
+        },
+    )
 }

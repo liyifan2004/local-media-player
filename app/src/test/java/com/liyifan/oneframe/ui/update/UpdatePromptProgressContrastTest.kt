@@ -19,8 +19,7 @@ class UpdatePromptProgressContrastTest {
         KotlinSourceScanner.resolveMainJavaDir(workingDir)
     }
 
-    private fun syntaxOnly(file: File): String =
-        KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    private fun syntaxOnly(file: File): String = KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
 
     private fun appLinearProgressCalls(source: String): List<String> {
         val calls = mutableListOf<String>()

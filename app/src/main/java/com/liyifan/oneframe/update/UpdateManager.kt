@@ -16,8 +16,6 @@ import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.domain.AppVersion
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.util.AppLog
-import java.io.File
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +32,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 
 class UpdateManager private constructor(context: Context) {
     private val appContext = context.applicationContext
@@ -126,8 +126,7 @@ class UpdateManager private constructor(context: Context) {
     @Volatile
     private var cachedDismissedAtMs: Long = 0L
 
-    private fun consumeUserInitiatedDownload(): Boolean =
-        userInitiatedDownload.also { userInitiatedDownload = false }
+    private fun consumeUserInitiatedDownload(): Boolean = userInitiatedDownload.also { userInitiatedDownload = false }
 
     /** 初始状态加载与网络回调注册在 IO 协程完成；检查与宿主恢复等待其完成后再读取持久化状态。 */
     private val initialization = CompletableDeferred<Unit>()
@@ -209,8 +208,7 @@ class UpdateManager private constructor(context: Context) {
         }
     }
 
-    private fun connectivityManager(): ConnectivityManager? =
-        appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private fun connectivityManager(): ConnectivityManager? = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
     private fun registerNetworkCallback() {
         val manager = connectivityManager() ?: return
@@ -296,8 +294,13 @@ class UpdateManager private constructor(context: Context) {
             UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, storedReadyFile) &&
             storedReadyFile.exists() &&
             AppVersion.isNewer(storedReadyVersion, currentVersion)
-        if (!validReady && (storedReadyVersion != null || storedReadyPath != null ||
-                storedDismissedVersion != null || storedSkippedVersion != null)
+        if (!validReady &&
+            (
+                storedReadyVersion != null ||
+                    storedReadyPath != null ||
+                    storedDismissedVersion != null ||
+                    storedSkippedVersion != null
+                )
         ) {
             if (storedReadyFile != null &&
                 UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, storedReadyFile)
@@ -1223,10 +1226,9 @@ class UpdateManager private constructor(context: Context) {
         @Volatile
         private var instance: UpdateManager? = null
 
-        fun getInstance(context: Context): UpdateManager =
-            instance ?: synchronized(this) {
-                instance ?: UpdateManager(context.applicationContext).also { instance = it }
-            }
+        fun getInstance(context: Context): UpdateManager = instance ?: synchronized(this) {
+            instance ?: UpdateManager(context.applicationContext).also { instance = it }
+        }
 
         /** 释放并清空进程内单例；供 Application.onTerminate 与测试宿主收口资源。 */
         fun releaseInstance() {

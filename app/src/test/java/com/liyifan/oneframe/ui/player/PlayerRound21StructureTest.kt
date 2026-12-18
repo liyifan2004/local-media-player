@@ -10,11 +10,11 @@ package com.liyifan.oneframe.ui.player
 import com.liyifan.oneframe.buildStartupContentState
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerRound21StructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -26,8 +26,7 @@ class PlayerRound21StructureTest {
         return file.readText(Charsets.UTF_8)
     }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun source(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     private fun resolveResDir(): File {
         val candidates = listOf(
@@ -38,8 +37,7 @@ class PlayerRound21StructureTest {
             ?: throw AssertionError("找不到 res 目录：${workingDir.absolutePath}")
     }
 
-    private fun strings(localeDir: String): String =
-        File(resolveResDir(), "$localeDir/strings_player.xml").readText(Charsets.UTF_8)
+    private fun strings(localeDir: String): String = File(resolveResDir(), "$localeDir/strings_player.xml").readText(Charsets.UTF_8)
 
     @Test
     fun remove_current_media_dialog_has_removing_state_and_dedupes_submission() {

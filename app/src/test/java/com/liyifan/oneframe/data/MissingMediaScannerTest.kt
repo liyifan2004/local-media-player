@@ -12,7 +12,6 @@ import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogWriter
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 class MissingMediaScannerTest {
     private class FakeChecker(
@@ -180,9 +180,7 @@ class MissingMediaScannerTest {
     @Test
     fun scan_rethrows_cancellation_from_checker() = runBlocking {
         val checker = object : MediaAccessChecker {
-            override suspend fun check(item: MediaItemEntity): MediaAccessState {
-                throw CancellationException("cancelled")
-            }
+            override suspend fun check(item: MediaItemEntity): MediaAccessState = throw CancellationException("cancelled")
         }
         var thrown: Throwable? = null
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

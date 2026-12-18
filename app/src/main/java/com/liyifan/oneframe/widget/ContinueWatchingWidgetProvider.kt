@@ -284,18 +284,17 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private suspend fun isTargetAccessible(context: Context, target: MediaItemEntity): Boolean =
-        try {
-            val state = withContext(Dispatchers.IO) {
-                ContentResolverMediaAccessChecker(context).check(target)
-            }
-            state != MediaAccessState.MISSING
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            AppLog.w(TAG, "检查挂件目标可访问性失败 mediaId=${target.id}", error)
-            true
+    private suspend fun isTargetAccessible(context: Context, target: MediaItemEntity): Boolean = try {
+        val state = withContext(Dispatchers.IO) {
+            ContentResolverMediaAccessChecker(context).check(target)
         }
+        state != MediaAccessState.MISSING
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        AppLog.w(TAG, "检查挂件目标可访问性失败 mediaId=${target.id}", error)
+        true
+    }
 
     private fun performPlayerAction(
         context: Context,
@@ -469,10 +468,9 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         return resumableTarget(history)
     }
 
-    private fun resumableTarget(history: List<MediaItemEntity>): MediaItemEntity? =
-        history.firstOrNull { item ->
-            WidgetPolicy.isResumable(positionMs = item.positionMs, durationMs = item.durationMs)
-        }
+    private fun resumableTarget(history: List<MediaItemEntity>): MediaItemEntity? = history.firstOrNull { item ->
+        WidgetPolicy.isResumable(positionMs = item.positionMs, durationMs = item.durationMs)
+    }
 
     private fun emptySnapshot(
         context: Context,
@@ -659,7 +657,8 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                 context.getString(R.string.widget_toggle_pause)
             }
             WidgetPlaybackAction.PLAY_CURRENT,
-            WidgetPlaybackAction.PLAY_TARGET -> if (mediaTitle != null) {
+            WidgetPlaybackAction.PLAY_TARGET,
+            -> if (mediaTitle != null) {
                 context.getString(R.string.widget_toggle_play_named, mediaTitle)
             } else {
                 context.getString(R.string.widget_toggle_play)

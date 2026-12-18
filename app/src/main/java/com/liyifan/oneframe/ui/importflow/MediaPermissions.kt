@@ -31,42 +31,35 @@ object MediaPermissions {
     }
 
     /** 视频或音频任一类别可读即可进入导入页；未授权类别由 MediaStoreScanner 跳过。 */
-    fun hasPermission(context: Context): Boolean =
-        hasVisualAccess(context) || hasAudioAccess(context)
+    fun hasPermission(context: Context): Boolean = hasVisualAccess(context) || hasAudioAccess(context)
 
     /** 按媒体类型判断读取权限：Android 13+ 视频与音频权限独立授予。 */
-    fun hasAccessForMediaType(context: Context, mediaType: MediaType): Boolean =
-        MediaAccessPermissionPolicy.hasMediaTypeReadAccess(Build.VERSION.SDK_INT, mediaType) { permission ->
-            isGranted(context, permission)
-        }
+    fun hasAccessForMediaType(context: Context, mediaType: MediaType): Boolean = MediaAccessPermissionPolicy.hasMediaTypeReadAccess(Build.VERSION.SDK_INT, mediaType) { permission ->
+        isGranted(context, permission)
+    }
 
     /** 视频读取权限：Android 14+ 全量视频或部分视频授权均视为可读。 */
-    fun hasVisualAccess(context: Context): Boolean =
-        MediaAccessPermissionPolicy.hasVisualReadAccess(Build.VERSION.SDK_INT) { permission ->
-            isGranted(context, permission)
-        }
+    fun hasVisualAccess(context: Context): Boolean = MediaAccessPermissionPolicy.hasVisualReadAccess(Build.VERSION.SDK_INT) { permission ->
+        isGranted(context, permission)
+    }
 
     /** 音频读取权限：Android 13+ 独立于视频权限判断。 */
-    fun hasAudioAccess(context: Context): Boolean =
-        MediaAccessPermissionPolicy.hasAudioReadAccess(Build.VERSION.SDK_INT) { permission ->
-            isGranted(context, permission)
-        }
+    fun hasAudioAccess(context: Context): Boolean = MediaAccessPermissionPolicy.hasAudioReadAccess(Build.VERSION.SDK_INT) { permission ->
+        isGranted(context, permission)
+    }
 
     /** 视频与音频均获完整授权；Android 14+ 仅部分视频授权不算完整授权。 */
-    fun hasFullAccess(context: Context): Boolean =
-        MediaAccessPermissionPolicy.hasFullMediaReadAccess(Build.VERSION.SDK_INT) { permission ->
-            isGranted(context, permission)
-        }
+    fun hasFullAccess(context: Context): Boolean = MediaAccessPermissionPolicy.hasFullMediaReadAccess(Build.VERSION.SDK_INT) { permission ->
+        isGranted(context, permission)
+    }
 
     /** 存在部分授权或未授权媒体类别，需在导入页展示限制访问提示。 */
     fun hasLimitedAccess(context: Context): Boolean = !hasFullAccess(context)
 
     /** Android 14+ 用户只授予了部分照片/视频访问权限。 */
-    fun hasLimitedVisualAccess(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-            !isGranted(context, MediaAccessPermissionPolicy.READ_MEDIA_VIDEO) &&
-            isGranted(context, MediaAccessPermissionPolicy.READ_MEDIA_VISUAL_USER_SELECTED)
+    fun hasLimitedVisualAccess(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+        !isGranted(context, MediaAccessPermissionPolicy.READ_MEDIA_VIDEO) &&
+        isGranted(context, MediaAccessPermissionPolicy.READ_MEDIA_VISUAL_USER_SELECTED)
 
-    private fun isGranted(context: Context, permission: String): Boolean =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    private fun isGranted(context: Context, permission: String): Boolean = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 }

@@ -153,8 +153,7 @@ object ScreenRecordingPolicy {
 
     fun usesMediaStore(sdkInt: Int): Boolean = sdkInt >= MEDIASTORE_MIN_SDK
 
-    fun shouldRecordAudio(requested: Boolean, permissionGranted: Boolean): Boolean =
-        requested && permissionGranted
+    fun shouldRecordAudio(requested: Boolean, permissionGranted: Boolean): Boolean = requested && permissionGranted
 
     /**
      * 暂停后继续录制时修正通知计时起点：把暂停时长从起点后移，使 chronometer 显示的已录时长不含暂停时间。

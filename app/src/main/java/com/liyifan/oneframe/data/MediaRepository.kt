@@ -8,21 +8,20 @@
 package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.domain.FolderAliasPolicy
-import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.FolderInput
 import com.liyifan.oneframe.domain.FolderTotalsInput
+import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.LibraryStats
 import com.liyifan.oneframe.domain.LibraryStatsPolicy
 import com.liyifan.oneframe.domain.LibraryTotalsInput
 import com.liyifan.oneframe.domain.MediaFolderTree
-import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaTitleError
 import com.liyifan.oneframe.domain.MediaTitlePolicy
-import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlannedImportFolder
 import com.liyifan.oneframe.domain.SubtitleAssociation
+import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -155,12 +154,10 @@ class MediaRepository(
      * 在应用级作用域启动批量导入，离开页面后仍继续执行；重复提交或空计划返回 false。
      * 完成或失败写入 importTaskState，导入页观察状态并在重新进入时消费终态。
      */
-    fun startImportFolders(plans: List<PlannedImportFolder>): Boolean =
-        importTaskRunner.start(plans)
+    fun startImportFolders(plans: List<PlannedImportFolder>): Boolean = importTaskRunner.start(plans)
 
     /** 仅当状态仍等于 expected 时把终态清回 Idle，返回是否消费成功。 */
-    fun consumeImportTaskState(expected: ImportTaskState): Boolean =
-        importTaskRunner.consume(expected)
+    fun consumeImportTaskState(expected: ImportTaskState): Boolean = importTaskRunner.consume(expected)
 
     /**
      * 扫描媒体库中无法访问的条目（含隐藏媒体），只读不写库。
@@ -192,24 +189,20 @@ class MediaRepository(
     fun observeHistory(): Flow<List<MediaItemEntity>> = mediaItemDao.observeHistory()
 
     /** 最近播放历史的有界 Flow（默认前 20 条，上限 50 条），供动态快捷方式在 SQL 层限定行数。 */
-    fun observeRecentHistory(limit: Int = DEFAULT_RECENT_HISTORY_LIMIT): Flow<List<MediaItemEntity>> =
-        mediaItemDao.observeRecentHistory(limit.coerceIn(1, MAX_RECENT_HISTORY_LIMIT))
+    fun observeRecentHistory(limit: Int = DEFAULT_RECENT_HISTORY_LIMIT): Flow<List<MediaItemEntity>> = mediaItemDao.observeRecentHistory(limit.coerceIn(1, MAX_RECENT_HISTORY_LIMIT))
 
     /**
      * 最近播放历史的有界快照（默认前 20 条，上限 50 条），供桌面挂件与快捷方式只取所需条目，
      * 避免把整张播放历史表反序列化到内存。
      */
-    suspend fun getRecentHistory(limit: Int = DEFAULT_RECENT_HISTORY_LIMIT): List<MediaItemEntity> =
-        mediaItemDao.getRecentHistory(limit.coerceIn(1, MAX_RECENT_HISTORY_LIMIT))
+    suspend fun getRecentHistory(limit: Int = DEFAULT_RECENT_HISTORY_LIMIT): List<MediaItemEntity> = mediaItemDao.getRecentHistory(limit.coerceIn(1, MAX_RECENT_HISTORY_LIMIT))
 
     /** 播放历史完整快照（含隐藏条目），供清空最近播放前快照以完整撤销隐藏条目的播放时间戳。 */
-    suspend fun getHistoryIncludingHidden(): List<MediaItemEntity> =
-        mediaItemDao.getHistoryIncludingHidden()
+    suspend fun getHistoryIncludingHidden(): List<MediaItemEntity> = mediaItemDao.getHistoryIncludingHidden()
 
     fun observeFolderById(folderId: Long): Flow<ImportedFolderEntity?> = folderDao.observeById(folderId)
 
-    fun observeItemsByFolder(folderId: Long): Flow<List<MediaItemEntity>> =
-        mediaItemDao.observeByFolder(folderId)
+    fun observeItemsByFolder(folderId: Long): Flow<List<MediaItemEntity>> = mediaItemDao.observeByFolder(folderId)
 
     fun observeFavorites(): Flow<List<MediaItemEntity>> = mediaItemDao.observeFavorites()
 
@@ -297,12 +290,11 @@ class MediaRepository(
         )
     }
 
-    suspend fun getSiblings(item: MediaItemEntity): List<MediaItemEntity> =
-        mediaItemDao.getSiblings(
-            folderId = item.folderId,
-            parentPath = item.parentPath,
-            mediaType = item.mediaType,
-        )
+    suspend fun getSiblings(item: MediaItemEntity): List<MediaItemEntity> = mediaItemDao.getSiblings(
+        folderId = item.folderId,
+        parentPath = item.parentPath,
+        mediaType = item.mediaType,
+    )
 
     suspend fun importFolders(
         plans: List<PlannedImportFolder>,
@@ -356,7 +348,7 @@ class MediaRepository(
                     val rowId = rowIds.getOrNull(index) ?: -1L
                     if (rowId == -1L) return@forEachIndexed
                     val state = restoredStates[
-                        ImportedFolderOrganizationPolicy.pathKey(plan.sourcePath, entity.relativePath)
+                        ImportedFolderOrganizationPolicy.pathKey(plan.sourcePath, entity.relativePath),
                     ] ?: return@forEachIndexed
                     try {
                         mediaItemDao.applyResumeState(
@@ -504,12 +496,11 @@ class MediaRepository(
         }
     }
 
-    private suspend fun writePosition(mediaId: Long, positionMs: Long): PlaybackProgressResult =
-        if (mediaItemDao.updatePosition(id = mediaId, positionMs = positionMs) > 0) {
-            PlaybackProgressResult.Success
-        } else {
-            PlaybackProgressResult.Failure
-        }
+    private suspend fun writePosition(mediaId: Long, positionMs: Long): PlaybackProgressResult = if (mediaItemDao.updatePosition(id = mediaId, positionMs = positionMs) > 0) {
+        PlaybackProgressResult.Success
+    } else {
+        PlaybackProgressResult.Failure
+    }
 
     suspend fun setFavorite(id: Long, favorite: Boolean) {
         mediaItemDao.setFavorite(id = id, favorite = favorite)
@@ -664,51 +655,49 @@ class MediaRepository(
      * 按快照撤销文件夹移除：在单次事务内恢复目录记录、媒体条目（保留原 id、进度、收藏与隐藏）与标签关联，
      * 随后写回外挂字幕/歌词关联。目标路径被其他文件夹占用或写库异常记录 AppLog 并返回 false；可安全重试。
      */
-    suspend fun restoreRemovedFolder(snapshot: RemovedFolderSnapshot): Boolean {
-        return try {
-            folderDao.runImportTransaction {
-                val existingById = folderDao.getById(snapshot.folder.id)
-                val restoredFolderId = if (existingById != null) {
-                    existingById.id
-                } else {
-                    val conflicting = folderDao.getBySourcePath(snapshot.folder.sourcePath)
-                    if (conflicting != null) {
-                        error("目标路径已被其他文件夹占用 sourcePath=${snapshot.folder.sourcePath}")
-                    }
-                    val insertedId = folderDao.insert(snapshot.folder)
-                    if (insertedId == -1L) {
-                        error("恢复文件夹记录失败 folderId=${snapshot.folder.id}")
-                    }
-                    insertedId
+    suspend fun restoreRemovedFolder(snapshot: RemovedFolderSnapshot): Boolean = try {
+        folderDao.runImportTransaction {
+            val existingById = folderDao.getById(snapshot.folder.id)
+            val restoredFolderId = if (existingById != null) {
+                existingById.id
+            } else {
+                val conflicting = folderDao.getBySourcePath(snapshot.folder.sourcePath)
+                if (conflicting != null) {
+                    error("目标路径已被其他文件夹占用 sourcePath=${snapshot.folder.sourcePath}")
                 }
-                mediaItemDao.restoreAll(
-                    snapshot.items.map { item ->
-                        if (item.folderId == restoredFolderId) item else item.copy(folderId = restoredFolderId)
-                    },
-                )
-                snapshot.tagIdsByMedia.forEach { (mediaId, tagIds) ->
-                    if (tagIds.isNotEmpty()) {
-                        tags.setTagsForMedia(listOf(mediaId), tagIds)
-                    }
+                val insertedId = folderDao.insert(snapshot.folder)
+                if (insertedId == -1L) {
+                    error("恢复文件夹记录失败 folderId=${snapshot.folder.id}")
                 }
-                ImportSummary(
-                    foldersImported = if (existingById == null) 1 else 0,
-                    foldersReused = if (existingById == null) 0 else 1,
-                    filesImported = snapshot.items.size,
-                    filesSkipped = 0,
-                )
+                insertedId
             }
-            val associationsRestored = restoreMediaAssociations(snapshot.associations)
-            if (!associationsRestored) {
-                AppLog.w(TAG, "恢复文件夹外挂关联部分失败 folderId=${snapshot.folder.id}")
+            mediaItemDao.restoreAll(
+                snapshot.items.map { item ->
+                    if (item.folderId == restoredFolderId) item else item.copy(folderId = restoredFolderId)
+                },
+            )
+            snapshot.tagIdsByMedia.forEach { (mediaId, tagIds) ->
+                if (tagIds.isNotEmpty()) {
+                    tags.setTagsForMedia(listOf(mediaId), tagIds)
+                }
             }
-            true
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            AppLog.e(TAG, "恢复已移除文件夹失败 folderId=${snapshot.folder.id}", error)
-            false
+            ImportSummary(
+                foldersImported = if (existingById == null) 1 else 0,
+                foldersReused = if (existingById == null) 0 else 1,
+                filesImported = snapshot.items.size,
+                filesSkipped = 0,
+            )
         }
+        val associationsRestored = restoreMediaAssociations(snapshot.associations)
+        if (!associationsRestored) {
+            AppLog.w(TAG, "恢复文件夹外挂关联部分失败 folderId=${snapshot.folder.id}")
+        }
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        AppLog.e(TAG, "恢复已移除文件夹失败 folderId=${snapshot.folder.id}", error)
+        false
     }
 
     /**
@@ -864,8 +853,11 @@ class MediaRepository(
         return try {
             val existing = folderDao.getById(folderId) ?: return FolderRenameResult.NotFound
             if (existing.name == normalized) return FolderRenameResult.Success
-            if (folderDao.updateName(folderId, normalized) > 0) FolderRenameResult.Success
-            else FolderRenameResult.Failure
+            if (folderDao.updateName(folderId, normalized) > 0) {
+                FolderRenameResult.Success
+            } else {
+                FolderRenameResult.Failure
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -886,8 +878,11 @@ class MediaRepository(
         return try {
             val existing = mediaItemDao.getById(mediaId) ?: return MediaTitleRenameResult.NotFound
             if (existing.title == normalized) return MediaTitleRenameResult.Success
-            if (mediaItemDao.updateTitle(mediaId, normalized) > 0) MediaTitleRenameResult.Success
-            else MediaTitleRenameResult.Failure
+            if (mediaItemDao.updateTitle(mediaId, normalized) > 0) {
+                MediaTitleRenameResult.Success
+            } else {
+                MediaTitleRenameResult.Failure
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

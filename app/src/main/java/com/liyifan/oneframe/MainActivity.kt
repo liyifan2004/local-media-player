@@ -26,8 +26,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
@@ -43,22 +44,18 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.AutoPipPolicy
 import com.liyifan.oneframe.domain.DeepLinkPolicy
 import com.liyifan.oneframe.domain.DynamicShortcutEntry
 import com.liyifan.oneframe.domain.DynamicShortcutPolicy
 import com.liyifan.oneframe.domain.ExternalFilePolicy
-import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.StartupThemePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngineProvider
 import com.liyifan.oneframe.playback.PipPlaybackToggle
 import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.playback.resolvePipPlaybackToggle
-import com.liyifan.oneframe.update.ACTION_INSTALL_READY_UPDATE
-import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
-import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
-import androidx.compose.ui.Modifier
 import com.liyifan.oneframe.ui.navigation.AppNavHost
 import com.liyifan.oneframe.ui.navigation.AppShortcut
 import com.liyifan.oneframe.ui.navigation.DynamicShortcutUpdater
@@ -67,14 +64,17 @@ import com.liyifan.oneframe.ui.navigation.PendingExternalMedia
 import com.liyifan.oneframe.ui.player.BackgroundPlaybackNotificationPromptEffect
 import com.liyifan.oneframe.ui.player.MAX_EXTERNAL_MEDIA_ITEMS
 import com.liyifan.oneframe.ui.player.PipModeState
+import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
+import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.toPalette
-import com.liyifan.oneframe.util.withAppLocale
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateLifecycleEffect
 import com.liyifan.oneframe.ui.update.UpdatePromptHost
 import com.liyifan.oneframe.ui.update.UpdateStatusBannerHost
+import com.liyifan.oneframe.update.ACTION_INSTALL_READY_UPDATE
 import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.withAppLocale
 import com.liyifan.oneframe.widget.ContinueWatchingWidgetProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -144,8 +144,7 @@ internal const val API_26_LIGHT_NAVIGATION_BAR_SCRIM: Int = -1_728_053_248
 private const val API_LEVEL_26 = 26
 
 /** API 26 导航栏不支持浅色主题深色图标：浅色主题下改用深色半透明 scrim 兼容，API 27+ 使用透明浅色样式。 */
-internal fun shouldUseDarkScrimForLightNavigationBar(isLightTheme: Boolean, sdkInt: Int): Boolean =
-    isLightTheme && sdkInt <= API_LEVEL_26
+internal fun shouldUseDarkScrimForLightNavigationBar(isLightTheme: Boolean, sdkInt: Int): Boolean = isLightTheme && sdkInt <= API_LEVEL_26
 
 /** 外部媒体待消费载荷写入 SavedState Bundle 前的上限校验：超限整体丢弃，避免旋转时 Binder 事务超限崩溃。 */
 internal fun boundPendingExternalMediaForState(pending: PendingExternalMedia?): PendingExternalMedia? {
@@ -470,21 +469,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun extractParcelableUri(intent: Intent): Uri? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(Intent.EXTRA_STREAM)
-        }
+    private fun extractParcelableUri(intent: Intent): Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+    } else {
+        @Suppress("DEPRECATION")
+        intent.getParcelableExtra(Intent.EXTRA_STREAM)
+    }
 
-    private fun extractParcelableUriList(intent: Intent): List<Uri> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
-        }
+    private fun extractParcelableUriList(intent: Intent): List<Uri> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+    } else {
+        @Suppress("DEPRECATION")
+        intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+    }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -768,8 +765,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** 安装 SplashScreen 前按系统深浅设置默认启动样式（仅读配置无磁盘 I/O），待异步预读后再切换为持久主题。 */
-    private fun defaultStartupThemeStyle(systemDark: Boolean): Int =
-        if (systemDark) R.style.Theme_OneFrame_Splash_ZincDark else R.style.Theme_OneFrame_Splash_ZincLight
+    private fun defaultStartupThemeStyle(systemDark: Boolean): Int = if (systemDark) R.style.Theme_OneFrame_Splash_ZincDark else R.style.Theme_OneFrame_Splash_ZincLight
 
     private fun AppThemeId.startupThemeStyle(): Int = when (this) {
         AppThemeId.ZINC_LIGHT -> R.style.Theme_OneFrame_Splash_ZincLight
@@ -784,8 +780,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val startupSystemDark = (resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val startupSystemDark = (
+            resources.configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK
+            ) == Configuration.UI_MODE_NIGHT_YES
         setTheme(defaultStartupThemeStyle(startupSystemDark))
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -866,32 +864,34 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (cachedStartup == null) lifecycleScope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                val loadedState = try {
-                    val settings = container.settingsRepository.settings.value
-                    buildStartupContentState(
-                        themeId = settings.themeId,
-                        followSystemTheme = settings.followSystemTheme,
-                        fontScale = settings.fontScale,
-                        systemDark = startupSystemDark,
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    AppLog.w(TAG, "异步预读启动主题失败，回退默认主题", error)
-                    StartupContentState(
-                        themeId = AppThemeId.ZINC_LIGHT,
-                        followSystemTheme = false,
-                        fontScale = 1f,
-                        resolvedThemeId = AppThemeId.ZINC_LIGHT,
-                    )
+        if (cachedStartup == null) {
+            lifecycleScope.launch {
+                val loaded = withContext(Dispatchers.IO) {
+                    val loadedState = try {
+                        val settings = container.settingsRepository.settings.value
+                        buildStartupContentState(
+                            themeId = settings.themeId,
+                            followSystemTheme = settings.followSystemTheme,
+                            fontScale = settings.fontScale,
+                            systemDark = startupSystemDark,
+                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        AppLog.w(TAG, "异步预读启动主题失败，回退默认主题", error)
+                        StartupContentState(
+                            themeId = AppThemeId.ZINC_LIGHT,
+                            followSystemTheme = false,
+                            fontScale = 1f,
+                            resolvedThemeId = AppThemeId.ZINC_LIGHT,
+                        )
+                    }
+                    repositoryWarmUp.await()
+                    loadedState
                 }
-                repositoryWarmUp.await()
-                loadedState
+                if (isDestroyed) return@launch
+                applyLoadedStartupContent(loaded)
             }
-            if (isDestroyed) return@launch
-            applyLoadedStartupContent(loaded)
         }
         lifecycleScope.launch {
             startupLoaded.await()
@@ -990,6 +990,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
+
         @Volatile private var cachedStartupContent: StartupContentState? = null
         val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         const val STATE_PENDING_SHORTCUT = "main_pending_shortcut"

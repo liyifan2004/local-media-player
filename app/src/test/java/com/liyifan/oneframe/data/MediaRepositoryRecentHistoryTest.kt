@@ -18,12 +18,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MediaRepositoryRecentHistoryTest {
-    private fun repositoryWith(items: List<com.liyifan.oneframe.data.MediaItemEntity>): MediaRepository =
-        MediaRepository(
-            folderDao = FakeImportedFolderDao(),
-            mediaItemDao = FakeMediaItemDao(items),
-            externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-        )
+    private fun repositoryWith(items: List<com.liyifan.oneframe.data.MediaItemEntity>): MediaRepository = MediaRepository(
+        folderDao = FakeImportedFolderDao(),
+        mediaItemDao = FakeMediaItemDao(items),
+        externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+    )
 
     @Test
     fun getRecentHistory_orders_by_last_played_then_id_and_excludes_hidden_or_unplayed() = runBlocking {

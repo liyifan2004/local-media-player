@@ -13,7 +13,6 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,15 +25,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class SettingsRound21GateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawSource(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .readText(Charsets.UTF_8)
+    private fun rawSource(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .readText(Charsets.UTF_8)
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
 
@@ -46,8 +45,7 @@ class SettingsRound21GateTest {
         return candidates.first { it.isFile }.readText(Charsets.UTF_8)
     }
 
-    private fun stringValue(xml: String, name: String): String =
-        Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
+    private fun stringValue(xml: String, name: String): String = Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
 
     private fun designSystemDoc(): String {
         val candidates = buildList {
@@ -202,8 +200,7 @@ class SettingsRound21GateTest {
         var flowThread: String? = null
         val baseFolderDao = FakeImportedFolderDao()
         val recordingFolderDao = object : ImportedFolderDao by baseFolderDao {
-            override fun observeAll(): Flow<List<ImportedFolderEntity>> =
-                baseFolderDao.observeAll().onStart { flowThread = Thread.currentThread().name }
+            override fun observeAll(): Flow<List<ImportedFolderEntity>> = baseFolderDao.observeAll().onStart { flowThread = Thread.currentThread().name }
         }
         val mediaRepository = MediaRepository(
             folderDao = recordingFolderDao,

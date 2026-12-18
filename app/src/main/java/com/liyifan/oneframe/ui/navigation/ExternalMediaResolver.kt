@@ -18,9 +18,9 @@ import com.liyifan.oneframe.ui.player.EXTERNAL_MEDIA_ID
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
 import com.liyifan.oneframe.ui.player.ExternalMediaItem
 import com.liyifan.oneframe.ui.player.ExternalMediaRequest
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 /** 解析外部媒体意图：后台按顺序查询每个 URI 的 displayName 与 MIME，整队列写入一次性交接后重建播放页消费。 */
 internal suspend fun openIncomingExternalMedia(

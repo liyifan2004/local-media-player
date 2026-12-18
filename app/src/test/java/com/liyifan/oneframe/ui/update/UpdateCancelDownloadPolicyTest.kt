@@ -8,10 +8,10 @@
 package com.liyifan.oneframe.ui.update
 
 import com.liyifan.oneframe.update.UpdateUiState
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class UpdateCancelDownloadPolicyTest {
     private fun resolvePromptFile(): File {
@@ -84,5 +84,4 @@ class UpdateCancelDownloadPolicyTest {
             ),
         )
     }
-
 }

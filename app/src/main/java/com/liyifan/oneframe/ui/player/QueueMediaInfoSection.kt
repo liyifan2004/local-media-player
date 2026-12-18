@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FileNameEllipsisPolicy
@@ -37,6 +36,7 @@ import com.liyifan.oneframe.domain.MediaInfoPolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TrackFormatSelection
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -66,52 +66,52 @@ internal fun MediaInfoSection(
         modifier = Modifier.fillMaxWidth(),
     ) {
         if (showTitle || showActions) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showTitle) {
-            Text(
-                text = stringResource(R.string.player_media_info_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = appColors.textPrimary,
-                modifier = Modifier.semantics { heading() },
-            )
-            }
-            Spacer(Modifier.weight(1f))
-            if (showActions) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (onToggleScreenRecording != null) {
-                    ScreenRecordingAction(
-                        isRecording = isRecording,
-                        onClick = onToggleScreenRecording,
+                if (showTitle) {
+                    Text(
+                        text = stringResource(R.string.player_media_info_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = appColors.textPrimary,
+                        modifier = Modifier.semantics { heading() },
                     )
                 }
-                if (item.mediaType == MediaType.VIDEO && onCaptureFrame != null) {
-                    CaptureFrameAction(
-                        isCapturing = isCapturing,
-                        onClick = onCaptureFrame,
-                    )
-                }
-                if (item.mediaType == MediaType.VIDEO && onStepFrame != null) {
-                    FrameStepAction(forward = false, onClick = { onStepFrame(-1) })
-                    FrameStepAction(forward = true, onClick = { onStepFrame(1) })
-                }
-                if (onSharePlaybackPosition != null) {
-                    SharePositionAction(onClick = onSharePlaybackPosition)
-                }
-                if (onShareMediaFile != null) {
-                    ShareFileAction(networkMedia = networkMedia, onClick = onShareMediaFile)
-                }
-                if (onOpenMediaExternally != null) {
-                    OpenExternallyAction(networkMedia = networkMedia, onClick = onOpenMediaExternally)
+                Spacer(Modifier.weight(1f))
+                if (showActions) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                    ) {
+                        if (onToggleScreenRecording != null) {
+                            ScreenRecordingAction(
+                                isRecording = isRecording,
+                                onClick = onToggleScreenRecording,
+                            )
+                        }
+                        if (item.mediaType == MediaType.VIDEO && onCaptureFrame != null) {
+                            CaptureFrameAction(
+                                isCapturing = isCapturing,
+                                onClick = onCaptureFrame,
+                            )
+                        }
+                        if (item.mediaType == MediaType.VIDEO && onStepFrame != null) {
+                            FrameStepAction(forward = false, onClick = { onStepFrame(-1) })
+                            FrameStepAction(forward = true, onClick = { onStepFrame(1) })
+                        }
+                        if (onSharePlaybackPosition != null) {
+                            SharePositionAction(onClick = onSharePlaybackPosition)
+                        }
+                        if (onShareMediaFile != null) {
+                            ShareFileAction(networkMedia = networkMedia, onClick = onShareMediaFile)
+                        }
+                        if (onOpenMediaExternally != null) {
+                            OpenExternallyAction(networkMedia = networkMedia, onClick = onOpenMediaExternally)
+                        }
+                    }
                 }
             }
-            }
-        }
         }
         Spacer(Modifier.height(AppSpacing.tightGap))
         MediaInfoRow(
@@ -131,7 +131,7 @@ internal fun MediaInfoSection(
                 MediaInfoField(
                     label = stringResource(R.string.player_media_info_duration),
                     value = formatDurationVerboseLocalized(
-                        if (durationMs > 0L) durationMs else item.durationMs
+                        if (durationMs > 0L) durationMs else item.durationMs,
                     ),
                 ),
                 MediaInfoField(
@@ -315,8 +315,7 @@ internal object MediaInfoGridPolicy {
     val twoColumnMinWidth: Dp = Spacing.s176 + Spacing.s128
     const val largeFontScaleThreshold: Float = 1.3f
 
-    fun shouldUseSingleColumn(availableWidthDp: Float, fontScale: Float): Boolean =
-        availableWidthDp < twoColumnMinWidth.value || fontScale >= largeFontScaleThreshold
+    fun shouldUseSingleColumn(availableWidthDp: Float, fontScale: Float): Boolean = availableWidthDp < twoColumnMinWidth.value || fontScale >= largeFontScaleThreshold
 }
 
 private data class MediaInfoField(
@@ -403,8 +402,7 @@ private fun MediaInfoRow(label: String, value: String) {
     }
 }
 
-private fun localizeUnknown(value: String, unknownLabel: String): String =
-    if (value == MediaInfoPolicy.UNKNOWN_LABEL) unknownLabel else value
+private fun localizeUnknown(value: String, unknownLabel: String): String = if (value == MediaInfoPolicy.UNKNOWN_LABEL) unknownLabel else value
 
 @Composable
 private fun localizedAudioTechLine(audio: TrackFormatSelection?): String? {

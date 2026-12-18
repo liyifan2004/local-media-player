@@ -16,14 +16,12 @@ import androidx.core.content.FileProvider
 import java.io.File
 
 internal class UpdateInstaller(private val appContext: Context) {
-    fun canRequestInstall(): Boolean =
-        appContext.packageManager.canRequestPackageInstalls()
+    fun canRequestInstall(): Boolean = appContext.packageManager.canRequestPackageInstalls()
 
-    fun buildPermissionSettingsIntent(): Intent =
-        Intent(
-            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${appContext.packageName}"),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun buildPermissionSettingsIntent(): Intent = Intent(
+        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+        Uri.parse("package:${appContext.packageName}"),
+    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun buildInstallIntent(apkFile: File): Result<Intent> = runCatching {
         val uri = FileProvider.getUriForFile(

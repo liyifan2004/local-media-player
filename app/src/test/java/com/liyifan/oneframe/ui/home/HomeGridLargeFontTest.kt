@@ -8,9 +8,9 @@
 package com.liyifan.oneframe.ui.home
 
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.AppHomeLayout
 import com.liyifan.oneframe.ui.theme.AppLayout
-import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,10 +21,9 @@ class HomeGridLargeFontTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
 
     private fun functionBlock(code: String, startMarker: String, endMarker: String): String {
         val start = code.indexOf(startMarker)
@@ -50,8 +49,10 @@ class HomeGridLargeFontTest {
         // 宽屏大字号降列后每列仍满足放大后的最小瓦片宽度（360dp）。
         val columns = ScreenLayoutPolicy.gridColumns(1280f, 180f, fontScale = 2.0f)
         assertEquals(3, columns)
-        val usable = (1280f - ScreenLayoutPolicy.GRID_HORIZONTAL_PADDING_DP -
-            (columns - 1) * ScreenLayoutPolicy.GRID_SPACING_DP) / columns
+        val usable = (
+            1280f - ScreenLayoutPolicy.GRID_HORIZONTAL_PADDING_DP -
+                (columns - 1) * ScreenLayoutPolicy.GRID_SPACING_DP
+            ) / columns
         assertTrue("大字号每列宽度不得低于放大后的最小瓦片宽度", usable >= 360f)
         // 非法最小宽度与极小宽度按字体倍率选择保底列数。
         assertEquals(1, ScreenLayoutPolicy.gridColumns(400f, 0f, fontScale = 2.0f))

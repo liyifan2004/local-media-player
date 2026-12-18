@@ -7,26 +7,24 @@
 
 package com.liyifan.oneframe.ui.folder
 
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -60,20 +58,16 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liyifan.oneframe.data.ImportedFolderEntity
-import com.liyifan.oneframe.domain.AppThemeId
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.Breadcrumb
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.M3uEntry
@@ -85,16 +79,17 @@ import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenu
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenuItem
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSortMenu
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.AppUndoSnackbarHost
 import com.liyifan.oneframe.ui.components.BreadcrumbBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
-import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
@@ -103,14 +98,17 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
+import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
 import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 fun FolderRoute(
@@ -1413,7 +1411,6 @@ private fun folderPreviewActions(): FolderUiActions = FolderUiActions(
     onBack = {},
 )
 
-
 /** 业务 key（如 currentPath）变化时重新请求首项焦点；同一 key 返回页面时保留焦点记忆。 */
 @Composable
 private fun rememberFirstEntryFocusRequester(
@@ -1442,8 +1439,7 @@ private fun rememberFirstEntryFocusRequester(
 }
 
 /** 仅当目录路径实际变化时收起搜索栏；配置重建与从播放页返回保持搜索展开与输入。 */
-internal fun shouldCollapseFolderSearch(previousPath: String, currentPath: String): Boolean =
-    previousPath != currentPath
+internal fun shouldCollapseFolderSearch(previousPath: String, currentPath: String): Boolean = previousPath != currentPath
 
 private fun buildBreadcrumbs(rootLabel: String, currentPath: String): List<Breadcrumb> {
     val result = mutableListOf(Breadcrumb(path = "", label = rootLabel))
@@ -1481,8 +1477,7 @@ internal class FolderScrollMemory(initial: Map<String, List<Any>> = emptyMap()) 
             restore = { FolderScrollMemory(it) },
         )
 
-        private fun encode(entry: FolderScrollEntry): List<Any> =
-            listOf(entry.layout, entry.index, entry.offset, entry.anchorMediaId ?: NO_ANCHOR)
+        private fun encode(entry: FolderScrollEntry): List<Any> = listOf(entry.layout, entry.index, entry.offset, entry.anchorMediaId ?: NO_ANCHOR)
 
         private fun decode(raw: List<Any>): FolderScrollEntry? {
             val layout = raw.getOrNull(0) as? String ?: return null

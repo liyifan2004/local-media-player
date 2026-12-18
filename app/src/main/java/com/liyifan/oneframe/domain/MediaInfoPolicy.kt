@@ -34,7 +34,7 @@ object MediaInfoPolicy {
         "audio/eac3" to "E-AC-3",
         "audio/raw" to "PCM",
         "audio/amr-wb" to "AMR-WB",
-        "audio/amr-nb" to "AMR-NB"
+        "audio/amr-nb" to "AMR-NB",
     )
 
     /** 编码 MIME 转友好名称；未知 MIME 返回最后一段大写名称，空串返回「未知」。 */
@@ -195,17 +195,16 @@ object MediaInfoPolicy {
         )
     }
 
-    private fun TrackFormatCandidate.hasUsableFormat(kind: MediaTrackKind): Boolean =
-        when (kind) {
-            MediaTrackKind.VIDEO -> (width > 0 && height > 0) ||
-                !mimeType.isNullOrBlank() ||
-                bitrateBps > 0L
+    private fun TrackFormatCandidate.hasUsableFormat(kind: MediaTrackKind): Boolean = when (kind) {
+        MediaTrackKind.VIDEO -> (width > 0 && height > 0) ||
+            !mimeType.isNullOrBlank() ||
+            bitrateBps > 0L
 
-            MediaTrackKind.AUDIO -> !mimeType.isNullOrBlank() ||
-                sampleRateHz > 0 ||
-                channelCount > 0 ||
-                bitrateBps > 0L
-        }
+        MediaTrackKind.AUDIO -> !mimeType.isNullOrBlank() ||
+            sampleRateHz > 0 ||
+            channelCount > 0 ||
+            bitrateBps > 0L
+    }
 
     private fun infoSeparator(): String = UserFacingText.string(DomainStringKey.MEDIA_INFO_SEPARATOR)
 

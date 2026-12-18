@@ -38,5 +38,4 @@ data class MissingMediaScanResult(
 }
 
 /** 无法判断的条目超过总数一半时判定为异常（常见于权限被撤销），必须安全中止扫描。 */
-internal fun shouldAbortForUnknownRatio(totalCount: Int, unknownCount: Int): Boolean =
-    totalCount > 0 && unknownCount.toLong() * 2L > totalCount.toLong()
+internal fun shouldAbortForUnknownRatio(totalCount: Int, unknownCount: Int): Boolean = totalCount > 0 && unknownCount.toLong() * 2L > totalCount.toLong()

@@ -55,5 +55,4 @@ data class MediaItemEntity(
 )
 
 /** 续播进度比例（0..1），委托 [HistoryPolicy.progressFraction]，页面与组件不再内联进度公式。 */
-fun MediaItemEntity.progressFraction(): Float =
-    HistoryPolicy.progressFraction(positionMs = positionMs, durationMs = durationMs)
+fun MediaItemEntity.progressFraction(): Float = HistoryPolicy.progressFraction(positionMs = positionMs, durationMs = durationMs)

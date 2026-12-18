@@ -20,10 +20,9 @@ class HomeVisualModernizationTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
 
     private fun functionBlock(code: String, startMarker: String, endMarker: String): String {
         val start = code.indexOf(startMarker)
@@ -232,16 +231,9 @@ class HomeVisualModernizationTest {
             "HomeSkeletonPlaceholder 支持列数参数并由 HomeScreen 按网格列数计算传入",
             skeleton.contains("fun HomeSkeletonPlaceholder(\n    modifier: Modifier = Modifier,\n    columns: Int = DefaultFolderPlaceholderColumns,\n)") &&
                 skeleton.contains("repeat(skeletonColumns)") &&
-                home.contains(
-                    "HomeSkeletonPlaceholder(\n" +
-                        "                        modifier = Modifier.fillMaxSize(),\n" +
-                        "                        columns = ScreenLayoutPolicy.gridColumns(\n" +
-                        "                            contentWidthDp,\n" +
-                        "                            if (televisionDevice) 280f else 180f,\n" +
-                        "                            fontScale = LocalDensity.current.fontScale,\n" +
-                        "                        ),\n" +
-                        "                    )",
-                ),
+                Regex(
+                    """HomeSkeletonPlaceholder\(\s*modifier = Modifier\.fillMaxSize\(\),\s*columns = ScreenLayoutPolicy\.gridColumns\(\s*contentWidthDp,\s*if \(televisionDevice\) 280f else 180f,\s*fontScale = LocalDensity\.current\.fontScale,\s*\),\s*\)""",
+                ).containsMatchIn(home),
         )
     }
 

@@ -25,9 +25,7 @@ import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
-import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -40,6 +38,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FavoritesViewModelTest {
@@ -69,31 +68,28 @@ class FavoritesViewModelTest {
         private val delegate: ImportedFolderDao,
         private val toggle: FailureToggle,
     ) : ImportedFolderDao by delegate {
-        override fun observeAll(): Flow<List<ImportedFolderEntity>> =
-            if (toggle.fail) {
-                flow { throw IllegalStateException("db closed") }
-            } else {
-                delegate.observeAll()
-            }
+        override fun observeAll(): Flow<List<ImportedFolderEntity>> = if (toggle.fail) {
+            flow { throw IllegalStateException("db closed") }
+        } else {
+            delegate.observeAll()
+        }
     }
 
     private class FailingTagDao(
         private val delegate: TagDao,
         private val toggle: FailureToggle,
     ) : TagDao by delegate {
-        override fun observeSummaries(): Flow<List<TagSummary>> =
-            if (toggle.fail) {
-                flow { throw IllegalStateException("db closed") }
-            } else {
-                delegate.observeSummaries()
-            }
+        override fun observeSummaries(): Flow<List<TagSummary>> = if (toggle.fail) {
+            flow { throw IllegalStateException("db closed") }
+        } else {
+            delegate.observeSummaries()
+        }
 
-        override fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>> =
-            if (toggle.fail) {
-                flow { throw IllegalStateException("db closed") }
-            } else {
-                delegate.observeAllMediaTagPairs()
-            }
+        override fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>> = if (toggle.fail) {
+            flow { throw IllegalStateException("db closed") }
+        } else {
+            delegate.observeAllMediaTagPairs()
+        }
     }
 
     private fun createFixture(
@@ -178,8 +174,7 @@ class FavoritesViewModelTest {
         )
     }
 
-    private fun FavoritesUiState.Ready.entryIds(): List<Long> =
-        groups.flatMap { group -> group.entries.map { it.item.id } }
+    private fun FavoritesUiState.Ready.entryIds(): List<Long> = groups.flatMap { group -> group.entries.map { it.item.id } }
 
     @Test
     fun derived_state_uses_injected_computation_dispatcher() = runTest(mainDispatcherRule.testDispatcher) {
@@ -418,7 +413,6 @@ class FavoritesViewModelTest {
         assertEquals(0, filtered.stats.totalCount)
         assertTrue(filtered.groups.isEmpty())
     }
-
 
     @Test
     fun saved_state_restores_and_persists_filter_tag_and_sort_options() = runTest(mainDispatcherRule.testDispatcher) {

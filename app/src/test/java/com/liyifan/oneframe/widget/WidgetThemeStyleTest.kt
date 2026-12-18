@@ -12,10 +12,10 @@ import androidx.compose.ui.graphics.toArgb
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.theme.toPalette
-import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.pow
 
 class WidgetThemeStyleTest {
     private fun expectedBackgroundDrawable(themeId: AppThemeId): Int = when (themeId) {

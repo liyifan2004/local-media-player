@@ -34,8 +34,7 @@ object SleepTimerPolicy {
     const val CUSTOM_MAX_MINUTES: Int = 180
     const val CUSTOM_DEFAULT_MINUTES: Int = 30
 
-    fun clampCustomMinutes(minutes: Int): Int =
-        minutes.coerceIn(CUSTOM_MIN_MINUTES, CUSTOM_MAX_MINUTES)
+    fun clampCustomMinutes(minutes: Int): Int = minutes.coerceIn(CUSTOM_MIN_MINUTES, CUSTOM_MAX_MINUTES)
 
     /** 渐弱进度因子：0ms 为 1f，随耗时线性降到 0f，超出与负值分别夹取到 0f 与 1f。 */
     fun fadeVolumeFactor(elapsedInFadeMs: Long): Float {
@@ -44,8 +43,7 @@ object SleepTimerPolicy {
         return 1f - elapsedInFadeMs.toFloat() / FADE_DURATION_MS.toFloat()
     }
 
-    fun shouldPauseAfterFade(elapsedInFadeMs: Long): Boolean =
-        elapsedInFadeMs >= FADE_DURATION_MS
+    fun shouldPauseAfterFade(elapsedInFadeMs: Long): Boolean = elapsedInFadeMs >= FADE_DURATION_MS
 
     fun start(option: SleepTimerOption, nowElapsedRealtimeMs: Long): SleepTimerState {
         val durationMinutes = option.durationMinutes

@@ -44,12 +44,12 @@ class KotlinSourceScannerTest {
     @Test
     fun nested_string_templates_do_not_break_balance_or_masking() {
         val dollar = '$'
-        val source = "val marker = \"${dollar}{if (true) \")\" else \"(\"}\"\nval c = Color(0xFFFF0000)"
+        val source = "val marker = \"$dollar{if (true) \")\" else \"(\"}\"\nval c = Color(0xFFFF0000)"
         val masked = KotlinSourceScanner.maskNonCode(source)
         assertTrue(masked.contains("Color(0xFFFF0000)"))
         assertFalse(masked.substringBefore("\n").contains(')'))
         val calls = KotlinSourceScanner.callBlocks(
-            "foo(\"${dollar}{if (true) \")\" else \"(\"}\", bar(1)) + tail",
+            "foo(\"$dollar{if (true) \")\" else \"(\"}\", bar(1)) + tail",
             "foo",
         )
         assertEquals(1, calls.size)

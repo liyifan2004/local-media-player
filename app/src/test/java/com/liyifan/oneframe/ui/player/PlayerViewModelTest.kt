@@ -7,12 +7,12 @@
 
 package com.liyifan.oneframe.ui.player
 
-import com.liyifan.oneframe.data.ImportedFolderEntity
-import com.liyifan.oneframe.data.MediaItemEntity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemDao
+import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
@@ -37,8 +37,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -162,8 +162,7 @@ class PlayerViewModelTest {
         }
     }
 
-    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState =
-        withTimeout(5_000L) { uiState.first { !it.isLoading } }
+    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState = withTimeout(5_000L) { uiState.first { !it.isLoading } }
 
     @Test
     fun fallback_loads_natural_sorted_sibling_queue_and_switches_with_repeat_modes() = withPlayer(
@@ -600,8 +599,7 @@ class PlayerViewModelTest {
             fun newStoreViewModel(store: ViewModelStore): PlayerViewModel {
                 val factory = object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
-                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                        PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T = PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
                 }
                 return ViewModelProvider(store, factory)[PlayerViewModel::class.java]
             }
@@ -667,139 +665,136 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun kept_background_session_retains_queue_commands_until_session_end_or_foreground_restore() =
-        withPlayer(mediaId = 1L) { fixture ->
+    fun kept_background_session_retains_queue_commands_until_session_end_or_foreground_restore() = withPlayer(mediaId = 1L) { fixture ->
+        PlaybackQueueCommands.clearForTest()
+        PlaybackSessionHolder.resetForTest()
+        try {
+            fun newStoreViewModel(store: ViewModelStore): PlayerViewModel {
+                val factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T = PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
+                }
+                return ViewModelProvider(store, factory)[PlayerViewModel::class.java]
+            }
+
+            val reclaimStore = ViewModelStore()
+            val reclaimed = newStoreViewModel(reclaimStore)
+            reclaimed.awaitLoaded()
+            assertTrue(PlaybackQueueCommands.canGoNext())
+            reclaimed.recordHostActivityDestroyState(
+                isChangingConfigurations = false,
+                isFinishing = false,
+            )
+            reclaimStore.clear()
+            assertTrue(
+                "系统回收后台 Activity 后保留队列命令处理器，MediaSession 上一首/下一首仍可切集",
+                PlaybackQueueCommands.canGoNext(),
+            )
+            assertTrue(PlaybackQueueCommands.goNext())
+            assertEquals(2L, reclaimed.uiState.value.item?.id)
+
+            PlaybackSessionLifecycle.notifySessionStopped()
+            assertFalse(
+                "播放会话真正结束广播后必须注销保留的队列命令处理器",
+                PlaybackQueueCommands.canGoNext(),
+            )
+
+            val secondStore = ViewModelStore()
+            val second = newStoreViewModel(secondStore)
+            second.awaitLoaded()
+            assertTrue(PlaybackQueueCommands.canGoNext())
+            second.recordHostActivityDestroyState(
+                isChangingConfigurations = false,
+                isFinishing = false,
+            )
+            secondStore.clear()
+            assertTrue(PlaybackQueueCommands.canGoNext())
+
+            val foregroundStore = ViewModelStore()
+            val foreground = newStoreViewModel(foregroundStore)
+            foreground.awaitLoaded()
+            assertTrue(
+                "恢复前台的新 ViewModel 注册处理器并注销保留旧处理器，队列命令仍可用",
+                PlaybackQueueCommands.canGoNext(),
+            )
+            foreground.recordHostActivityDestroyState(
+                isChangingConfigurations = false,
+                isFinishing = true,
+            )
+            foregroundStore.clear()
+            assertFalse(
+                "前台 ViewModel 真正 finish 清理会话后不得残留重复注册的队列处理器",
+                PlaybackQueueCommands.canGoNext(),
+            )
+        } finally {
             PlaybackQueueCommands.clearForTest()
             PlaybackSessionHolder.resetForTest()
-            try {
-                fun newStoreViewModel(store: ViewModelStore): PlayerViewModel {
-                    val factory = object : ViewModelProvider.Factory {
-                        @Suppress("UNCHECKED_CAST")
-                        override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                            PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
-                    }
-                    return ViewModelProvider(store, factory)[PlayerViewModel::class.java]
-                }
-
-                val reclaimStore = ViewModelStore()
-                val reclaimed = newStoreViewModel(reclaimStore)
-                reclaimed.awaitLoaded()
-                assertTrue(PlaybackQueueCommands.canGoNext())
-                reclaimed.recordHostActivityDestroyState(
-                    isChangingConfigurations = false,
-                    isFinishing = false,
-                )
-                reclaimStore.clear()
-                assertTrue(
-                    "系统回收后台 Activity 后保留队列命令处理器，MediaSession 上一首/下一首仍可切集",
-                    PlaybackQueueCommands.canGoNext(),
-                )
-                assertTrue(PlaybackQueueCommands.goNext())
-                assertEquals(2L, reclaimed.uiState.value.item?.id)
-
-                PlaybackSessionLifecycle.notifySessionStopped()
-                assertFalse(
-                    "播放会话真正结束广播后必须注销保留的队列命令处理器",
-                    PlaybackQueueCommands.canGoNext(),
-                )
-
-                val secondStore = ViewModelStore()
-                val second = newStoreViewModel(secondStore)
-                second.awaitLoaded()
-                assertTrue(PlaybackQueueCommands.canGoNext())
-                second.recordHostActivityDestroyState(
-                    isChangingConfigurations = false,
-                    isFinishing = false,
-                )
-                secondStore.clear()
-                assertTrue(PlaybackQueueCommands.canGoNext())
-
-                val foregroundStore = ViewModelStore()
-                val foreground = newStoreViewModel(foregroundStore)
-                foreground.awaitLoaded()
-                assertTrue(
-                    "恢复前台的新 ViewModel 注册处理器并注销保留旧处理器，队列命令仍可用",
-                    PlaybackQueueCommands.canGoNext(),
-                )
-                foreground.recordHostActivityDestroyState(
-                    isChangingConfigurations = false,
-                    isFinishing = true,
-                )
-                foregroundStore.clear()
-                assertFalse(
-                    "前台 ViewModel 真正 finish 清理会话后不得残留重复注册的队列处理器",
-                    PlaybackQueueCommands.canGoNext(),
-                )
-            } finally {
-                PlaybackQueueCommands.clearForTest()
-                PlaybackSessionHolder.resetForTest()
-            }
         }
+    }
 
     @Test
-    fun remove_current_media_from_library_dedupes_inflight_same_media_and_releases_after_completion() =
-        runBlocking {
-            val mediaDao = FakeMediaItemDao(initial = baseItems())
-            val blockingDao = object : MediaItemDao by mediaDao {
-                val deleteStarted = CompletableDeferred<Unit>()
-                val releaseDelete = CompletableDeferred<Unit>()
-                var deleteCalls = 0
-                override suspend fun deleteByIds(ids: List<Long>): Int {
-                    deleteCalls++
-                    deleteStarted.complete(Unit)
-                    releaseDelete.await()
-                    return mediaDao.deleteByIds(ids)
-                }
-            }
-            val folderDao = FakeImportedFolderDao(
-                initial = listOf(
-                    ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
-                ),
-                mediaDao = mediaDao,
-            )
-            val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val repository = MediaRepository(
-                folderDao = folderDao,
-                mediaItemDao = blockingDao,
-                externalScope = externalScope,
-                tagDao = FakeTagDao(),
-            )
-            val viewModel = PlayerViewModel(repository = repository, mediaId = 1L)
-            try {
-                viewModel.awaitLoaded()
-                val firstResult = CompletableDeferred<Boolean>()
-                val duplicateResult = CompletableDeferred<Boolean>()
-                viewModel.removeCurrentMediaFromLibrary { firstResult.complete(it) }
-                withTimeout(5_000L) { blockingDao.deleteStarted.await() }
-                assertEquals(
-                    "在途移除状态由 ViewModel 持有供旋转恢复",
-                    1L,
-                    viewModel.mediaRemovalState.value.removingMediaId,
-                )
-                viewModel.removeCurrentMediaFromLibrary { duplicateResult.complete(it) }
-                assertFalse(
-                    "同一媒体在途移除期间重复调用等待同一结果而非立即回调",
-                    duplicateResult.isCompleted,
-                )
-                assertEquals("同一媒体在途移除只允许一次 delete", 1, blockingDao.deleteCalls)
-
-                blockingDao.releaseDelete.complete(Unit)
-                assertTrue(withTimeout(5_000L) { firstResult.await() })
-                assertTrue(
-                    "重复调用在在途请求完成后收到同一结果且只回调一次",
-                    withTimeout(5_000L) { duplicateResult.await() },
-                )
-                assertNull(mediaDao.currentItems().firstOrNull { it.id == 1L })
-                assertEquals(1, blockingDao.deleteCalls)
-                assertEquals(null, viewModel.mediaRemovalState.value.removingMediaId)
-                assertEquals(1L, viewModel.mediaRemovalState.value.removedMediaId)
-                viewModel.consumeMediaRemovalResult()
-                assertNull(viewModel.mediaRemovalState.value.removedMediaId)
-            } finally {
-                blockingDao.releaseDelete.complete(Unit)
-                externalScope.cancel()
+    fun remove_current_media_from_library_dedupes_inflight_same_media_and_releases_after_completion() = runBlocking {
+        val mediaDao = FakeMediaItemDao(initial = baseItems())
+        val blockingDao = object : MediaItemDao by mediaDao {
+            val deleteStarted = CompletableDeferred<Unit>()
+            val releaseDelete = CompletableDeferred<Unit>()
+            var deleteCalls = 0
+            override suspend fun deleteByIds(ids: List<Long>): Int {
+                deleteCalls++
+                deleteStarted.complete(Unit)
+                releaseDelete.await()
+                return mediaDao.deleteByIds(ids)
             }
         }
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(
+                ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
+            ),
+            mediaDao = mediaDao,
+        )
+        val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val repository = MediaRepository(
+            folderDao = folderDao,
+            mediaItemDao = blockingDao,
+            externalScope = externalScope,
+            tagDao = FakeTagDao(),
+        )
+        val viewModel = PlayerViewModel(repository = repository, mediaId = 1L)
+        try {
+            viewModel.awaitLoaded()
+            val firstResult = CompletableDeferred<Boolean>()
+            val duplicateResult = CompletableDeferred<Boolean>()
+            viewModel.removeCurrentMediaFromLibrary { firstResult.complete(it) }
+            withTimeout(5_000L) { blockingDao.deleteStarted.await() }
+            assertEquals(
+                "在途移除状态由 ViewModel 持有供旋转恢复",
+                1L,
+                viewModel.mediaRemovalState.value.removingMediaId,
+            )
+            viewModel.removeCurrentMediaFromLibrary { duplicateResult.complete(it) }
+            assertFalse(
+                "同一媒体在途移除期间重复调用等待同一结果而非立即回调",
+                duplicateResult.isCompleted,
+            )
+            assertEquals("同一媒体在途移除只允许一次 delete", 1, blockingDao.deleteCalls)
+
+            blockingDao.releaseDelete.complete(Unit)
+            assertTrue(withTimeout(5_000L) { firstResult.await() })
+            assertTrue(
+                "重复调用在在途请求完成后收到同一结果且只回调一次",
+                withTimeout(5_000L) { duplicateResult.await() },
+            )
+            assertNull(mediaDao.currentItems().firstOrNull { it.id == 1L })
+            assertEquals(1, blockingDao.deleteCalls)
+            assertEquals(null, viewModel.mediaRemovalState.value.removingMediaId)
+            assertEquals(1L, viewModel.mediaRemovalState.value.removedMediaId)
+            viewModel.consumeMediaRemovalResult()
+            assertNull(viewModel.mediaRemovalState.value.removedMediaId)
+        } finally {
+            blockingDao.releaseDelete.complete(Unit)
+            externalScope.cancel()
+        }
+    }
 
     @Test
     fun remove_current_media_from_library_failure_restores_retry_after_inflight_cleared() = withPlayer(
@@ -855,8 +850,7 @@ class PlayerViewModelTest {
             val store = ViewModelStore()
             val factory = object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
             }
             val viewModel = ViewModelProvider(store, factory)[PlayerViewModel::class.java]
             viewModel.awaitLoaded()

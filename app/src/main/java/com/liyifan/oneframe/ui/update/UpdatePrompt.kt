@@ -5,7 +5,6 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.update
 
 import android.Manifest
@@ -15,12 +14,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.ContextCompat
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppCardContainer
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -31,19 +24,20 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,79 +49,82 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppCardContainer
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppLinearProgress
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.components.appTopBarHeight
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
-import com.liyifan.oneframe.ui.components.AppSecondaryButton
-import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction
 import com.liyifan.oneframe.ui.navigation.CurrentAppRoute
 import com.liyifan.oneframe.ui.navigation.Routes
 import com.liyifan.oneframe.ui.player.PipModeState
-import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
-import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.update.UpdateManager
-import com.liyifan.oneframe.update.UpdateUiState
 import com.liyifan.oneframe.update.UpdateGlobalBannerKind
+import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.update.UpdateRetryNetworkAction
+import com.liyifan.oneframe.update.UpdateUiState
 import com.liyifan.oneframe.update.canCancelAutoDownload
-import com.liyifan.oneframe.update.resolveUpdateRetryNetworkAction
 import com.liyifan.oneframe.update.isSkippedUpdate
 import com.liyifan.oneframe.update.readyUpdateNeedsInstallPermission
 import com.liyifan.oneframe.update.resolveGlobalUpdateBanner
+import com.liyifan.oneframe.update.resolveUpdateRetryNetworkAction
 import com.liyifan.oneframe.update.shouldAnnounceUpdateStatusInCard
 import com.liyifan.oneframe.update.shouldShowPrompt
 import com.liyifan.oneframe.update.shouldShowUpdateNotificationPermissionGuide
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import kotlin.math.roundToInt
 
 val LocalUpdateManager = staticCompositionLocalOf<UpdateManager?> { null }
 
@@ -384,7 +381,8 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     val showNotificationPermissionHint = shouldShowUpdateNotificationPermissionGuide(
         sdkInt = Build.VERSION.SDK_INT,
         hasPermission = notificationPermissionGranted,
-    ) && (kind == UpdateGlobalBannerKind.DOWNLOADING || kind == UpdateGlobalBannerKind.WAITING_WIFI)
+    ) &&
+        (kind == UpdateGlobalBannerKind.DOWNLOADING || kind == UpdateGlobalBannerKind.WAITING_WIFI)
     val focusManager = LocalFocusManager.current
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val bannerActionFocusRequester = remember { FocusRequester() }
@@ -395,7 +393,8 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     }
     val bannerKind = kind
     val visible = resolveGlobalBannerVisible(currentRoute, bannerKind) &&
-        currentKey != null && dismissedKey != currentKey
+        currentKey != null &&
+        dismissedKey != currentKey
     var confirmMobileDownload by rememberSaveable { mutableStateOf(false) }
     var confirmMobileRetry by rememberSaveable { mutableStateOf(false) }
     if (confirmMobileDownload) {
@@ -523,8 +522,7 @@ internal fun updateBannerSearchInputHeight(
 }
 
 /** 目录页第二操作行高度：图标按钮触达尺寸加底部 s4 内边距。 */
-internal fun updateBannerFolderActionRowHeight(iconButtonSize: Dp, bottomGap: Dp): Dp =
-    iconButtonSize + bottomGap
+internal fun updateBannerFolderActionRowHeight(iconButtonSize: Dp, bottomGap: Dp): Dp = iconButtonSize + bottomGap
 
 /**
  * 横幅相对状态栏安全区顶部的偏移：按当前路由顶栏实际结构叠加。
@@ -595,10 +593,9 @@ internal fun rememberUpdateUiState(updateManager: UpdateManager?): UpdateUiState
     return stateFlow.collectAsStateWithLifecycle(initialValue = null).value
 }
 
-private fun hasUpdateNotificationPermission(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
+private fun hasUpdateNotificationPermission(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+    PackageManager.PERMISSION_GRANTED
 
 /** 观察 Android 13+ 通知权限授权状态并在宿主回到前台时刷新。 */
 @Composable
@@ -978,9 +975,9 @@ fun UpdateSettingsCard(
                 }
             },
     ) {
-    AppCardContainer(padding = AppSpacing.cardPadding) {
-        Text(
-            text = stringResource(R.string.update_current_version, state.currentVersionName),
+        AppCardContainer(padding = AppSpacing.cardPadding) {
+            Text(
+                text = stringResource(R.string.update_current_version, state.currentVersionName),
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
             )
@@ -1065,116 +1062,116 @@ fun UpdateSettingsCard(
                     .fillMaxWidth()
                     .initialFocusGroup(actionFocusRequester),
             ) {
-            if (skippedCurrent) {
-                AppSecondaryButton(
-                    text = stringResource(R.string.update_unskip_version),
-                    onClick = updateManager::manualCheck,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else if (readyVersion != null) {
-                val needsPermission = readyUpdateNeedsInstallPermission(state)
-                AppPrimaryButton(
-                    text = if (needsPermission) {
-                        stringResource(R.string.update_open_install_permission)
-                    } else {
-                        stringResource(R.string.update_now_to_version, readyVersion)
-                    },
-                    onClick = updateManager::startInstall,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (needsPermission) {
-                                Modifier.semantics {
-                                    stateDescription = installPermissionDescription
-                                }
-                            } else {
-                                Modifier
-                            },
-                        ),
-                )
-            } else if (state.offlineMode) {
-                Text(
-                    text = stringResource(R.string.update_offline_mode_effect),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textSecondary,
-                )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                AppSecondaryButton(
-                    text = stringResource(R.string.update_disable_offline_mode),
-                    onClick = {
-                        settingsRepository.setOfflineMode(false)
-                        updateManager.setOfflineMode(false)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else if (state.hasError && state.availableVersionName != null) {
-                AppPrimaryButton(
-                    text = stringResource(R.string.update_retry_download),
-                    onClick = requestRetry,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(retryTriggerRequester),
-                )
-            } else if (state.waitingForWifi) {
-                Text(
-                    text = stringResource(R.string.update_waiting_for_wifi_status),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textSecondary,
-                )
-                Spacer(Modifier.height(AppSpacing.controlGap))
-                AppSecondaryButton(
-                    text = stringResource(R.string.update_download_on_mobile),
-                    onClick = { confirmMobileDownload = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(mobileDownloadTriggerRequester),
-                )
-                Spacer(Modifier.height(AppSpacing.controlGap))
-                AppSecondaryButton(
-                    text = stringResource(R.string.update_cancel_download),
-                    onClick = cancelAutoDownload,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else if (canCancelAutoDownload(state)) {
-                AppSecondaryButton(
-                    text = stringResource(R.string.update_cancel_download),
-                    onClick = cancelAutoDownload,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else if (isCancelledDownloadOffer(state)) {
-                AppPrimaryButton(
-                    text = stringResource(R.string.update_redownload),
-                    onClick = requestRetry,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(retryTriggerRequester),
-                )
-            } else {
-                val busy = state.checking || state.downloading || state.waitingForWifi
-                val buttonText = stringResource(R.string.update_check_for_updates)
-                val busyLabel = when {
-                    state.checking -> stringResource(R.string.update_checking)
-                    state.downloading -> stringResource(R.string.update_downloading)
-                    state.waitingForWifi -> stringResource(R.string.update_waiting_for_wifi)
-                    else -> buttonText
-                }
-                val busyStateDescription = stringResource(R.string.update_busy_state_description, busyLabel)
-                val buttonModifier = if (busy) {
-                    Modifier
-                        .fillMaxWidth()
-                        .semantics { stateDescription = busyStateDescription }
+                if (skippedCurrent) {
+                    AppSecondaryButton(
+                        text = stringResource(R.string.update_unskip_version),
+                        onClick = updateManager::manualCheck,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else if (readyVersion != null) {
+                    val needsPermission = readyUpdateNeedsInstallPermission(state)
+                    AppPrimaryButton(
+                        text = if (needsPermission) {
+                            stringResource(R.string.update_open_install_permission)
+                        } else {
+                            stringResource(R.string.update_now_to_version, readyVersion)
+                        },
+                        onClick = updateManager::startInstall,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (needsPermission) {
+                                    Modifier.semantics {
+                                        stateDescription = installPermissionDescription
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                } else if (state.offlineMode) {
+                    Text(
+                        text = stringResource(R.string.update_offline_mode_effect),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textSecondary,
+                    )
+                    Spacer(Modifier.height(AppSpacing.tightGap))
+                    AppSecondaryButton(
+                        text = stringResource(R.string.update_disable_offline_mode),
+                        onClick = {
+                            settingsRepository.setOfflineMode(false)
+                            updateManager.setOfflineMode(false)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else if (state.hasError && state.availableVersionName != null) {
+                    AppPrimaryButton(
+                        text = stringResource(R.string.update_retry_download),
+                        onClick = requestRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(retryTriggerRequester),
+                    )
+                } else if (state.waitingForWifi) {
+                    Text(
+                        text = stringResource(R.string.update_waiting_for_wifi_status),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textSecondary,
+                    )
+                    Spacer(Modifier.height(AppSpacing.controlGap))
+                    AppSecondaryButton(
+                        text = stringResource(R.string.update_download_on_mobile),
+                        onClick = { confirmMobileDownload = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(mobileDownloadTriggerRequester),
+                    )
+                    Spacer(Modifier.height(AppSpacing.controlGap))
+                    AppSecondaryButton(
+                        text = stringResource(R.string.update_cancel_download),
+                        onClick = cancelAutoDownload,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else if (canCancelAutoDownload(state)) {
+                    AppSecondaryButton(
+                        text = stringResource(R.string.update_cancel_download),
+                        onClick = cancelAutoDownload,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else if (isCancelledDownloadOffer(state)) {
+                    AppPrimaryButton(
+                        text = stringResource(R.string.update_redownload),
+                        onClick = requestRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(retryTriggerRequester),
+                    )
                 } else {
-                    Modifier.fillMaxWidth()
+                    val busy = state.checking || state.downloading || state.waitingForWifi
+                    val buttonText = stringResource(R.string.update_check_for_updates)
+                    val busyLabel = when {
+                        state.checking -> stringResource(R.string.update_checking)
+                        state.downloading -> stringResource(R.string.update_downloading)
+                        state.waitingForWifi -> stringResource(R.string.update_waiting_for_wifi)
+                        else -> buttonText
+                    }
+                    val busyStateDescription = stringResource(R.string.update_busy_state_description, busyLabel)
+                    val buttonModifier = if (busy) {
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics { stateDescription = busyStateDescription }
+                    } else {
+                        Modifier.fillMaxWidth()
+                    }
+                    AppSecondaryButton(
+                        text = buttonText,
+                        onClick = updateManager::manualCheck,
+                        enabled = !busy,
+                        modifier = buttonModifier,
+                    )
                 }
-                AppSecondaryButton(
-                    text = buttonText,
-                    onClick = updateManager::manualCheck,
-                    enabled = !busy,
-                    modifier = buttonModifier,
-                )
             }
-            }
-    }
+        }
     }
 }
 

@@ -9,11 +9,11 @@ package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerUiRefinementTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile

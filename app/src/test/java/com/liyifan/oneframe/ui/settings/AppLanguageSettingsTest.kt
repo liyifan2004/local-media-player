@@ -8,20 +8,19 @@
 package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class AppLanguageSettingsTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawSource(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .readText(Charsets.UTF_8)
+    private fun rawSource(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .readText(Charsets.UTF_8)
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
 
@@ -33,8 +32,7 @@ class AppLanguageSettingsTest {
         return candidates.first { it.isFile }.readText(Charsets.UTF_8)
     }
 
-    private fun stringValue(xml: String, name: String): String =
-        Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
+    private fun stringValue(xml: String, name: String): String = Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
 
     @Test
     fun settings_advanced_shows_app_language_choices_separate_from_track_languages() {
@@ -129,7 +127,13 @@ class AppLanguageSettingsTest {
         val headingStart = components.indexOf("internal fun SettingsGroupHeading(")
         val headingEnd = components.indexOf("@Composable", headingStart + 1).let {
             val next = components.indexOf("@OptIn", headingStart + 1)
-            if (it < 0) next else if (next < 0) it else minOf(it, next)
+            if (it < 0) {
+                next
+            } else if (next < 0) {
+                it
+            } else {
+                minOf(it, next)
+            }
         }
         assertTrue("找不到 SettingsGroupHeading 实现", headingStart >= 0 && headingEnd > headingStart)
         val heading = components.substring(headingStart, headingEnd)

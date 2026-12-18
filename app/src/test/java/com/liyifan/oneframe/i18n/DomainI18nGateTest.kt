@@ -8,13 +8,13 @@
 package com.liyifan.oneframe.i18n
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 class DomainI18nGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -159,10 +159,9 @@ class DomainI18nGateTest {
         }
     }
 
-    private fun readMainSource(relativePath: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
-            .readText(Charsets.UTF_8)
+    private fun readMainSource(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
+        .readText(Charsets.UTF_8)
 
     private fun parseDomainKeys(source: String): Pair<List<DomainKey>, List<DomainKey>> {
         val stringStart = source.indexOf("enum class DomainStringKey")
@@ -224,12 +223,11 @@ class DomainI18nGateTest {
         } ?: throw AssertionError("找不到资源目录：${workingDir.absolutePath}")
     }
 
-    private fun internalDiagnosticCallRanges(strippedSource: String): List<IntRange> =
-        INTERNAL_DIAGNOSTIC_CALLS.flatMap { callName ->
-            KotlinSourceScanner.callBlocks(strippedSource, callName).map { block ->
-                block.start until (block.start + block.text.length)
-            }
+    private fun internalDiagnosticCallRanges(strippedSource: String): List<IntRange> = INTERNAL_DIAGNOSTIC_CALLS.flatMap { callName ->
+        KotlinSourceScanner.callBlocks(strippedSource, callName).map { block ->
+            block.start until (block.start + block.text.length)
         }
+    }
 
     private fun legacyLanguageMapRange(strippedSource: String): IntRange? {
         val start = strippedSource.indexOf("LEGACY_LANGUAGE_NAMES")

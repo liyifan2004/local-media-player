@@ -36,48 +36,46 @@ object MediaStoreScanner {
     suspend fun scan(
         contentResolver: ContentResolver,
         onProgress: (MediaScanProgress) -> Unit = {},
-    ): List<MediaCandidate> =
-        scanWithPermissions(contentResolver, onProgress).candidates
+    ): List<MediaCandidate> = scanWithPermissions(contentResolver, onProgress).candidates
 
     suspend fun scanWithPermissions(
         contentResolver: ContentResolver,
         onProgress: (MediaScanProgress) -> Unit = {},
-    ): MediaStoreScanResult =
-        withContext(Dispatchers.IO) {
-            onProgress(MediaScanProgressPolicy.initial())
-            val videos = queryCollection(
-                contentResolver = contentResolver,
-                collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                mediaType = MediaType.VIDEO,
-                onProgress = { scannedCount ->
-                    onProgress(MediaScanProgressPolicy.video(scannedCount))
-                },
-            )
-            val videoCount = videos.candidates.size
-            onProgress(MediaScanProgressPolicy.audio(videoCount = videoCount, audioScannedCount = 0))
-            val audios = queryCollection(
-                contentResolver = contentResolver,
-                collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                mediaType = MediaType.AUDIO,
-                onProgress = { scannedCount ->
-                    onProgress(
-                        MediaScanProgressPolicy.audio(
-                            videoCount = videoCount,
-                            audioScannedCount = scannedCount,
-                        ),
-                    )
-                },
-            )
-            val denied = buildSet {
-                if (videos.denied) add(MediaType.VIDEO)
-                if (audios.denied) add(MediaType.AUDIO)
-            }
-            MediaStoreScanResult(
-                candidates = (videos.candidates + audios.candidates)
-                    .sortedByDescending { it.dateModifiedMs },
-                deniedMediaTypes = denied,
-            )
+    ): MediaStoreScanResult = withContext(Dispatchers.IO) {
+        onProgress(MediaScanProgressPolicy.initial())
+        val videos = queryCollection(
+            contentResolver = contentResolver,
+            collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            mediaType = MediaType.VIDEO,
+            onProgress = { scannedCount ->
+                onProgress(MediaScanProgressPolicy.video(scannedCount))
+            },
+        )
+        val videoCount = videos.candidates.size
+        onProgress(MediaScanProgressPolicy.audio(videoCount = videoCount, audioScannedCount = 0))
+        val audios = queryCollection(
+            contentResolver = contentResolver,
+            collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            mediaType = MediaType.AUDIO,
+            onProgress = { scannedCount ->
+                onProgress(
+                    MediaScanProgressPolicy.audio(
+                        videoCount = videoCount,
+                        audioScannedCount = scannedCount,
+                    ),
+                )
+            },
+        )
+        val denied = buildSet {
+            if (videos.denied) add(MediaType.VIDEO)
+            if (audios.denied) add(MediaType.AUDIO)
         }
+        MediaStoreScanResult(
+            candidates = (videos.candidates + audios.candidates)
+                .sortedByDescending { it.dateModifiedMs },
+            deniedMediaTypes = denied,
+        )
+    }
 
     private data class CollectionQueryResult(
         val candidates: List<MediaCandidate>,

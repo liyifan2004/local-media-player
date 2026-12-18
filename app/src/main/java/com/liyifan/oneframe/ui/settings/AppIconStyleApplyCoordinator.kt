@@ -139,13 +139,12 @@ internal object AppIconStyleApply {
     fun get(
         context: Context,
         onRollback: (AppIconStyle) -> Unit,
-    ): AppIconStyleApplyCoordinator =
-        coordinator ?: synchronized(this) {
-            coordinator ?: AppIconStyleApplyCoordinator(
-                storage = SharedPreferencesAppIconStyleApplyStorage(context.applicationContext),
-                applyStyle = { style -> applyAppIconStyleOnIo(context.applicationContext, style) },
-                scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-                onRollback = onRollback,
-            ).also { coordinator = it }
-        }
+    ): AppIconStyleApplyCoordinator = coordinator ?: synchronized(this) {
+        coordinator ?: AppIconStyleApplyCoordinator(
+            storage = SharedPreferencesAppIconStyleApplyStorage(context.applicationContext),
+            applyStyle = { style -> applyAppIconStyleOnIo(context.applicationContext, style) },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            onRollback = onRollback,
+        ).also { coordinator = it }
+    }
 }

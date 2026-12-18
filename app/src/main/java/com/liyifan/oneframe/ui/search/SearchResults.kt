@@ -7,14 +7,6 @@
 
 package com.liyifan.oneframe.ui.search
 
-import com.liyifan.oneframe.ui.components.AppDropdownMenu
-import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.HighlightedText
-import com.liyifan.oneframe.ui.components.MediaListRow
-import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
-import com.liyifan.oneframe.ui.components.MediaTagChips
-import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +44,14 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.progressFraction
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.HighlightedText
+import com.liyifan.oneframe.ui.components.MediaListRow
+import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
+import com.liyifan.oneframe.ui.components.MediaTagChips
+import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons

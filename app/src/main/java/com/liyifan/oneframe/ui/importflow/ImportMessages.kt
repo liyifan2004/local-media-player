@@ -67,7 +67,8 @@ internal fun formatImportSummary(context: Context, summary: ImportSummary): Stri
 /** 把后台导入任务终态映射为一次性通知；进行中或空闲返回 null。 */
 internal fun importTaskStateNotice(state: ImportTaskState): ImportNotice? = when (state) {
     ImportTaskState.Idle,
-    ImportTaskState.Running -> null
+    ImportTaskState.Running,
+    -> null
     is ImportTaskState.Succeeded -> ImportNotice.Succeeded(state.summary)
     is ImportTaskState.Failed -> ImportNotice.Failed(state.detail)
 }

@@ -33,7 +33,6 @@ import com.liyifan.oneframe.playback.PlaybackQueueCommandHandler
 import com.liyifan.oneframe.playback.PlaybackQueueCommands
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +40,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** 播放页媒体加载失败类别；UI 层经字符串资源映射为当前语言的提示文案。 */
@@ -59,8 +59,7 @@ internal object PlayerExternalMediaProvenance {
         if (uri.isNotBlank()) lastExternalUri = uri
     }
 
-    fun lastKnownUri(savedUri: String?): String? =
-        savedUri?.takeIf { it.isNotBlank() } ?: lastExternalUri
+    fun lastKnownUri(savedUri: String?): String? = savedUri?.takeIf { it.isNotBlank() } ?: lastExternalUri
 
     internal fun clearForTest() {
         lastExternalUri = null
@@ -153,8 +152,7 @@ class PlayerViewModel(
         baseVolumeLevel = { currentVolumeLevel() },
     )
 
-    private fun currentVolumeLevel(): Float =
-        settingsRepository?.settings?.value?.appVolumeLevel ?: 1f
+    private fun currentVolumeLevel(): Float = settingsRepository?.settings?.value?.appVolumeLevel ?: 1f
 
     /** 实时续播回退毫秒：优先读取设置仓库当前值，设置仓库缺失时回退构造期值。 */
     private fun currentResumeRewindMs(): Long = resolveLiveResumeRewindMs(
@@ -580,8 +578,7 @@ class PlayerViewModel(
         }
     }
 
-    private fun loadSavedSession(): PlayerSessionSnapshot? =
-        savedStateHandle?.get<String>(KEY_SESSION_SNAPSHOT)?.let(PlayerSessionSnapshotCodec::decode)
+    private fun loadSavedSession(): PlayerSessionSnapshot? = savedStateHandle?.get<String>(KEY_SESSION_SNAPSHOT)?.let(PlayerSessionSnapshotCodec::decode)
 
     private fun clearSavedSession() {
         savedStateHandle?.remove<String>(KEY_SESSION_SNAPSHOT)
@@ -729,8 +726,7 @@ class PlayerViewModel(
         handle.set(KEY_SESSION_SNAPSHOT, encoded)
     }
 
-    private fun snapshotPositionMs(itemId: Long): Long =
-        (latestPositions[itemId] ?: _uiState.value.startPositionMs).coerceAtLeast(0L)
+    private fun snapshotPositionMs(itemId: Long): Long = (latestPositions[itemId] ?: _uiState.value.startPositionMs).coerceAtLeast(0L)
 
     /** 按交接队列顺序加载条目；缺失条目跳过，当前媒体不在队列或未成功加载时返回 null 以回退兄弟队列。 */
     private suspend fun loadHandoffQueue(
@@ -760,11 +756,13 @@ class PlayerViewModel(
             return
         }
         val rawSiblings = runCatching { repository.getSiblings(item) }.getOrDefault(emptyList())
-        val siblings = (if (rawSiblings.any { it.id == item.id } || rawSiblings.isEmpty()) {
-            rawSiblings
-        } else {
-            rawSiblings + item
-        }).sortedWith { first, second ->
+        val siblings = (
+            if (rawSiblings.any { it.id == item.id } || rawSiblings.isEmpty()) {
+                rawSiblings
+            } else {
+                rawSiblings + item
+            }
+            ).sortedWith { first, second ->
             val nameComparison = NaturalOrder.compare(first.fileName, second.fileName)
             if (nameComparison != 0) nameComparison else first.id.compareTo(second.id)
         }

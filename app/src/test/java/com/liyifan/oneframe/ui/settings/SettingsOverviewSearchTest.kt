@@ -8,12 +8,12 @@
 package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.util.Locale
 
 class SettingsOverviewSearchTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -217,8 +217,10 @@ class SettingsOverviewSearchTest {
         assertTrue(
             "概览构造搜索入口时必须注入 overviewSearchKeywordsRes 关键词",
             overviewContent.contains("overviewSearchKeywordsRes(SettingsPage.APPEARANCE)") &&
-                (overviewContent.contains("keywords = category.keywords") ||
-                    settingsScreen.contains("keywords = category.keywords")),
+                (
+                    overviewContent.contains("keywords = category.keywords") ||
+                        settingsScreen.contains("keywords = category.keywords")
+                    ),
         )
     }
 
@@ -281,10 +283,9 @@ class SettingsOverviewSearchTest {
         assertTrue(en.contains("%1\$d setting found") && en.contains("%1\$d settings found"))
     }
 
-    private fun stringResources(xml: String): Map<String, String> =
-        Regex("""<string name="([^"]+)">([^<]*)</string>""")
-            .findAll(xml)
-            .associate { it.groupValues[1] to it.groupValues[2] }
+    private fun stringResources(xml: String): Map<String, String> = Regex("""<string name="([^"]+)">([^<]*)</string>""")
+        .findAll(xml)
+        .associate { it.groupValues[1] to it.groupValues[2] }
 
     private fun resource(relativePath: String): String {
         val candidates = listOf(

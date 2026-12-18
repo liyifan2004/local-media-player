@@ -7,11 +7,6 @@
 
 package com.liyifan.oneframe.ui.home
 
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppOutlinedTextField
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -19,9 +14,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,9 +48,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,9 +59,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -80,26 +75,30 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.NetworkUrlError
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
-import com.liyifan.oneframe.ui.components.AppSnackbarHost
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppStatusMessage
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.controlBorder
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -116,15 +115,13 @@ internal fun shouldAutoFocusNetworkMediaInput(
 ): Boolean = televisionOrKeyboardInput || entriesEmptyAtOpen
 
 /** 行宽低于阈值或大字号时把网络媒体行的编辑/收藏/删除按钮移至信息下方。 */
-internal fun shouldStackNetworkMediaRowActions(availableWidthDp: Float, fontScale: Float): Boolean =
-    availableWidthDp < CompactNetworkRowWidthThreshold.value || fontScale >= LargeFontScaleThreshold
+internal fun shouldStackNetworkMediaRowActions(availableWidthDp: Float, fontScale: Float): Boolean = availableWidthDp < CompactNetworkRowWidthThreshold.value || fontScale >= LargeFontScaleThreshold
 
 private val CompactNetworkRowWidthThreshold: Dp = Spacing.s176 + Spacing.s128 + Spacing.s4
 private const val LargeFontScaleThreshold = 1.3f
 
 @Composable
-internal fun networkUrlErrorMessage(error: NetworkUrlError): String =
-    stringResource(networkUrlErrorMessageRes(error))
+internal fun networkUrlErrorMessage(error: NetworkUrlError): String = stringResource(networkUrlErrorMessageRes(error))
 
 @StringRes
 internal fun networkUrlErrorMessageRes(error: NetworkUrlError): Int = when (error) {
@@ -384,216 +381,216 @@ internal fun NetworkMediaDialog(
             }
         }
         Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppSpacing.sheetHorizontal)
-                .padding(bottom = AppSpacing.sheetBottom),
-        ) {
-            Text(
-                text = stringResource(R.string.home_network_dialog_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = appColors.textPrimary,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(Modifier.height(AppSpacing.sheetTitleGap))
-            AppOutlinedTextField(
-                value = url,
-                onValueChange = {
-                    url = it
-                    showUrlError = false
-                },
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (errorMessage != null) {
-                            Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .onFocusChanged { state ->
-                        if (state.isFocused) {
-                            urlTouched = true
-                        } else if (urlTouched) {
-                            showUrlError = true
-                        }
-                    }
-                    .focusRequester(focusRequester),
-                singleLine = true,
-                isError = errorMessage != null,
-                errorMessage = errorMessage,
-                label = stringResource(R.string.home_network_url_accessibility),
-                placeholder = stringResource(R.string.home_network_dialog_placeholder),
-                textStyle = MaterialTheme.typography.bodyMedium,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        if (NetworkMediaPolicy.validateNetworkUrl(url) == null) {
-                            if (entriesLoaded && !submitting) {
-                                submit()
-                                focusManager.clearFocus()
-                            }
-                        } else {
-                            showUrlError = true
-                            requestFocusOrFallback(focusRequester)
-                        }
-                    },
-                ),
-            )
-            Spacer(Modifier.height(Spacing.s8))
-            Text(
-                text = stringResource(R.string.home_network_dialog_helper),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-            )
-            Spacer(Modifier.height(Spacing.s12))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = AppSpacing.sheetHorizontal)
+                    .padding(bottom = AppSpacing.sheetBottom),
             ) {
-                AppTextButton(
-                    onClick = {
-                        playJob?.cancel()
-                        onDismiss()
-                    },
-                    modifier = Modifier.heightIn(min = Spacing.s48),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_cancel),
-                        color = appColors.textSecondary,
-                    )
-                }
-                AppPrimaryButton(
-                    text = stringResource(R.string.home_play_action),
-                    onClick = submit,
-                    enabled = entriesLoaded && !submitting,
-                    loading = submitting,
+                Text(
+                    text = stringResource(R.string.home_network_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = appColors.textPrimary,
+                    modifier = Modifier.semantics { heading() },
                 )
-            }
-            Spacer(Modifier.height(Spacing.s12))
-            when {
-                !entriesLoaded -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = Spacing.s96),
-                        contentAlignment = Alignment.Center,
+                Spacer(Modifier.height(AppSpacing.sheetTitleGap))
+                AppOutlinedTextField(
+                    value = url,
+                    onValueChange = {
+                        url = it
+                        showUrlError = false
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (errorMessage != null) {
+                                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .onFocusChanged { state ->
+                            if (state.isFocused) {
+                                urlTouched = true
+                            } else if (urlTouched) {
+                                showUrlError = true
+                            }
+                        }
+                        .focusRequester(focusRequester),
+                    singleLine = true,
+                    isError = errorMessage != null,
+                    errorMessage = errorMessage,
+                    label = stringResource(R.string.home_network_url_accessibility),
+                    placeholder = stringResource(R.string.home_network_dialog_placeholder),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (NetworkMediaPolicy.validateNetworkUrl(url) == null) {
+                                if (entriesLoaded && !submitting) {
+                                    submit()
+                                    focusManager.clearFocus()
+                                }
+                            } else {
+                                showUrlError = true
+                                requestFocusOrFallback(focusRequester)
+                            }
+                        },
+                    ),
+                )
+                Spacer(Modifier.height(Spacing.s8))
+                Text(
+                    text = stringResource(R.string.home_network_dialog_helper),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                )
+                Spacer(Modifier.height(Spacing.s12))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                ) {
+                    AppTextButton(
+                        onClick = {
+                            playJob?.cancel()
+                            onDismiss()
+                        },
+                        modifier = Modifier.heightIn(min = Spacing.s48),
                     ) {
-                        DelayedLoadingIndicator()
+                        Text(
+                            text = stringResource(R.string.home_cancel),
+                            color = appColors.textSecondary,
+                        )
                     }
-                }
-                entries.isEmpty() -> {
-                    Text(
-                        text = stringResource(R.string.home_network_empty_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textTertiary,
+                    AppPrimaryButton(
+                        text = stringResource(R.string.home_play_action),
+                        onClick = submit,
+                        enabled = entriesLoaded && !submitting,
+                        loading = submitting,
                     )
                 }
-                else -> {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(Spacing.s12))
+                when {
+                    !entriesLoaded -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = Spacing.s96),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            DelayedLoadingIndicator()
+                        }
+                    }
+                    entries.isEmpty() -> {
                         Text(
-                            text = stringResource(R.string.home_network_history_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = appColors.textPrimary,
-                            modifier = Modifier.semantics { heading() },
+                            text = stringResource(R.string.home_network_empty_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.textTertiary,
                         )
-                        if (hasRecent) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                            ) {
-                                AppTextButton(
-                                    onClick = { showClearRecentConfirm = true },
-                                    modifier = Modifier
-                                        .heightIn(min = Spacing.s48)
-                                        .focusRequester(clearRecentTriggerRequester),
+                    }
+                    else -> {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = stringResource(R.string.home_network_history_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = appColors.textPrimary,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            if (hasRecent) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.home_network_clear_recent),
-                                        color = appColors.textSecondary,
+                                    AppTextButton(
+                                        onClick = { showClearRecentConfirm = true },
+                                        modifier = Modifier
+                                            .heightIn(min = Spacing.s48)
+                                            .focusRequester(clearRecentTriggerRequester),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.home_network_clear_recent),
+                                            color = appColors.textSecondary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.home_network_history_limit_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.textTertiary,
+                            modifier = Modifier.padding(bottom = Spacing.s4),
+                        )
+                        if (limitNotice != null) {
+                            AppStatusMessage(
+                                text = limitNotice.orEmpty(),
+                                severity = AppMessageSeverity.WARNING,
+                                modifier = Modifier.padding(bottom = Spacing.s4),
+                            )
+                        }
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val stackActions = shouldStackNetworkMediaRowActions(
+                                availableWidthDp = maxWidth.value,
+                                fontScale = LocalDensity.current.fontScale,
+                            )
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                entries.forEach { entry ->
+                                    NetworkMediaHistoryRow(
+                                        entry = entry,
+                                        stackActions = stackActions,
+                                        playEnabled = !submitting,
+                                        onPlay = { playUrl(entry.url, entry.title, entry.mediaType) },
+                                        onToggleFavorite = {
+                                            snackbarScope.launch {
+                                                historyPersistMutex.withLock {
+                                                    val entryKey = NetworkMediaHistoryPolicy.urlKey(entry.url)
+                                                    val wasFavorite = entries.firstOrNull {
+                                                        NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey
+                                                    }?.isFavorite == true
+                                                    val updated = NetworkMediaHistoryPolicy.toggleFavorite(
+                                                        entries,
+                                                        entry.url,
+                                                        fallbackTitle = networkFallbackTitle,
+                                                    )
+                                                    if (persistHistory(updated, true).saved) {
+                                                        val nowFavorite = updated.any {
+                                                            NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey &&
+                                                                it.isFavorite
+                                                        }
+                                                        limitNotice = if (!wasFavorite && !nowFavorite) {
+                                                            favoriteLimitNotice
+                                                        } else {
+                                                            null
+                                                        }
+                                                    } else {
+                                                        limitNotice = null
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        onEdit = { requester ->
+                                            editingTriggerRequester = requester
+                                            editingEntryUrl = entry.url
+                                        },
+                                        onRemove = { removeEntry(entry) },
                                     )
                                 }
                             }
                         }
                     }
-                    Text(
-                        text = stringResource(R.string.home_network_history_limit_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textTertiary,
-                        modifier = Modifier.padding(bottom = Spacing.s4),
-                    )
-                    if (limitNotice != null) {
-                        AppStatusMessage(
-                            text = limitNotice.orEmpty(),
-                            severity = AppMessageSeverity.WARNING,
-                            modifier = Modifier.padding(bottom = Spacing.s4),
-                        )
-                    }
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val stackActions = shouldStackNetworkMediaRowActions(
-                            availableWidthDp = maxWidth.value,
-                            fontScale = LocalDensity.current.fontScale,
-                        )
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            entries.forEach { entry ->
-                                NetworkMediaHistoryRow(
-                                    entry = entry,
-                                    stackActions = stackActions,
-                                    playEnabled = !submitting,
-                                    onPlay = { playUrl(entry.url, entry.title, entry.mediaType) },
-                                    onToggleFavorite = {
-                                        snackbarScope.launch {
-                                            historyPersistMutex.withLock {
-                                                val entryKey = NetworkMediaHistoryPolicy.urlKey(entry.url)
-                                                val wasFavorite = entries.firstOrNull {
-                                                    NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey
-                                                }?.isFavorite == true
-                                                val updated = NetworkMediaHistoryPolicy.toggleFavorite(
-                                                    entries,
-                                                    entry.url,
-                                                    fallbackTitle = networkFallbackTitle,
-                                                )
-                                                if (persistHistory(updated, true).saved) {
-                                                    val nowFavorite = updated.any {
-                                                        NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey &&
-                                                            it.isFavorite
-                                                    }
-                                                    limitNotice = if (!wasFavorite && !nowFavorite) {
-                                                        favoriteLimitNotice
-                                                    } else {
-                                                        null
-                                                    }
-                                                } else {
-                                                    limitNotice = null
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onEdit = { requester ->
-                                        editingTriggerRequester = requester
-                                        editingEntryUrl = entry.url
-                                    },
-                                    onRemove = { removeEntry(entry) },
-                                )
-                            }
-                        }
-                    }
                 }
             }
-        }
-        AppSnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = AppSpacing.screenHorizontal, vertical = Spacing.s12),
-        )
+            AppSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = AppSpacing.screenHorizontal, vertical = Spacing.s12),
+            )
         }
     }
     if (showClearRecentConfirm) {

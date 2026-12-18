@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -38,14 +38,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.liyifan.oneframe.AppDependencies
-import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
 import com.liyifan.oneframe.domain.DeepLinkPolicy
 import com.liyifan.oneframe.domain.DynamicShortcutEntry
 import com.liyifan.oneframe.domain.DynamicShortcutPolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.RelativeFolderTree
-import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
-import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.ui.about.AboutRoute
 import com.liyifan.oneframe.ui.components.LocalAppOverscanInsetsConsumed
@@ -76,6 +74,7 @@ import com.liyifan.oneframe.ui.tags.TagsRoute
 import com.liyifan.oneframe.ui.tags.TagsViewModel
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
@@ -84,7 +83,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import com.liyifan.oneframe.util.AppLog
 
 /** 静态 App Shortcuts 使用的自定义 action 常量，与 shortcuts.xml 及 AndroidManifest.xml 保持一致。 */
 object ShortcutActions {
@@ -97,11 +95,11 @@ object ShortcutActions {
 enum class AppShortcut(val action: String, val route: String?) {
     SEARCH(ShortcutActions.SEARCH, Routes.SEARCH),
     IMPORT(ShortcutActions.IMPORT, Routes.IMPORT),
-    CONTINUE_WATCHING(ShortcutActions.CONTINUE_WATCHING, null);
+    CONTINUE_WATCHING(ShortcutActions.CONTINUE_WATCHING, null),
+    ;
 
     companion object {
-        fun fromAction(action: String?): AppShortcut? =
-            entries.firstOrNull { it.action == action }
+        fun fromAction(action: String?): AppShortcut? = entries.firstOrNull { it.action == action }
     }
 }
 
@@ -123,8 +121,7 @@ object Routes {
     const val ARG_PATH = "path"
     const val ARG_MEDIA_ID = "mediaId"
 
-    fun folder(folderId: Long, path: String): String =
-        "folder/$folderId?path=${DeepLinkPolicy.encodeFolderPath(path)}"
+    fun folder(folderId: Long, path: String): String = "folder/$folderId?path=${DeepLinkPolicy.encodeFolderPath(path)}"
 
     fun player(mediaId: Long): String = "player/$mediaId"
 }
@@ -159,12 +156,11 @@ internal enum class ImportCompletionBackAction {
     RETURN_TO_HOME,
 }
 
-internal fun resolveImportCompletionBackAction(previousRoute: String?): ImportCompletionBackAction =
-    if (previousRoute == Routes.HOME) {
-        ImportCompletionBackAction.REUSE_PREVIOUS_HOME
-    } else {
-        ImportCompletionBackAction.RETURN_TO_HOME
-    }
+internal fun resolveImportCompletionBackAction(previousRoute: String?): ImportCompletionBackAction = if (previousRoute == Routes.HOME) {
+    ImportCompletionBackAction.REUSE_PREVIOUS_HOME
+} else {
+    ImportCompletionBackAction.RETURN_TO_HOME
+}
 
 private fun openFolderFromPlayer(
     navController: NavHostController,
@@ -322,263 +318,263 @@ fun AppNavHost(
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
 
     CompositionLocalProvider(LocalAppOverscanInsetsConsumed provides true) {
-    NavHost(
-        navController = navController,
-        startDestination = Routes.HOME,
-        modifier = Modifier
-            .fillMaxSize()
-            .then(
-                if (isPlayerRoute) {
-                    Modifier
-                } else {
-                    Modifier.padding(horizontal = tvOverscanHorizontal, vertical = tvOverscanVertical)
-                },
-            ),
-        enterTransition = {
-            fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
-                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)) { rtlSign * it / 12 }
-        },
-        exitTransition = {
-            fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)) +
-                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) { -rtlSign * it / 24 }
-        },
-        popEnterTransition = {
-            fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
-                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)) { -rtlSign * it / 12 }
-        },
-        popExitTransition = {
-            fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)) +
-                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) { rtlSign * it / 24 }
-        },
-    ) {
-        composable(Routes.HOME) { backStackEntry ->
-            val importResultMessage by backStackEntry.savedStateHandle
-                .getStateFlow<String?>(Routes.KEY_IMPORT_RESULT, null)
-                .collectAsStateWithLifecycle()
-            val importResultSources by backStackEntry.savedStateHandle
-                .getStateFlow<ArrayList<String>?>(Routes.KEY_IMPORT_SOURCES, null)
-                .collectAsStateWithLifecycle()
-            HomeRoute(
-                viewModel = viewModel(
-                    factory = HomeViewModel.factory(dependencies.repository),
+        NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (isPlayerRoute) {
+                        Modifier
+                    } else {
+                        Modifier.padding(horizontal = tvOverscanHorizontal, vertical = tvOverscanVertical)
+                    },
                 ),
-                importResultMessage = importResultMessage,
-                importResultSourcePaths = importResultSources.orEmpty(),
-                onImportResultMessageShown = {
-                    backStackEntry.savedStateHandle[Routes.KEY_IMPORT_RESULT] = null
-                    backStackEntry.savedStateHandle[Routes.KEY_IMPORT_SOURCES] = null
-                },
-                onImportClick = { navController.navigate(Routes.IMPORT) },
-                onSettingsClick = { navController.navigate(Routes.SETTINGS) },
-                onSearchClick = { navController.navigate(Routes.SEARCH) },
-                onHistoryClick = { navController.navigate(Routes.HISTORY) },
-                onFavoritesClick = { navController.navigate(Routes.FAVORITES) },
-                onFolderClick = { folderId, path ->
-                    navController.navigate(Routes.folder(folderId, path))
-                },
-                onPlayItem = { mediaId ->
-                    navController.navigate(Routes.player(mediaId))
-                },
-                onOpenNetworkMedia = {
-                    navController.navigate(Routes.player(EXTERNAL_MEDIA_ID))
-                },
-            )
-        }
-
-        composable(Routes.SEARCH) {
-            SearchRoute(
-                viewModel = viewModel(
-                    factory = SearchViewModel.factory(dependencies.repository, application),
-                ),
-                onBack = { navController.popBackStack() },
-                onPlayItem = { mediaId ->
-                    navController.navigate(Routes.player(mediaId))
-                },
-                onImportClick = { navController.navigate(Routes.IMPORT) },
-                onOpenHidden = { navController.navigate(Routes.HIDDEN) },
-            )
-        }
-
-        composable(Routes.HISTORY) {
-            HistoryRoute(
-                viewModel = viewModel(
-                    factory = HistoryViewModel.factory(dependencies.repository),
-                ),
-                onBack = { navController.popBackStack() },
-                onPlayItem = { mediaId ->
-                    navController.navigate(Routes.player(mediaId))
-                },
-                onBrowseLibrary = {
-                    if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
-                        navController.navigate(Routes.HOME) {
-                            launchSingleTop = true
-                        }
-                    }
-                },
-                onOpenHidden = { navController.navigate(Routes.HIDDEN) },
-            )
-        }
-
-        composable(Routes.FAVORITES) {
-            FavoritesRoute(
-                viewModel = viewModel(
-                    factory = FavoritesViewModel.factory(dependencies.repository),
-                ),
-                onBack = { navController.popBackStack() },
-                onPlayItem = { mediaId ->
-                    navController.navigate(Routes.player(mediaId))
-                },
-                onBrowseLibrary = {
-                    if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
-                        navController.navigate(Routes.HOME) {
-                            launchSingleTop = true
-                        }
-                    }
-                },
-                onHiddenClick = { navController.navigate(Routes.HIDDEN) },
-            )
-        }
-
-        composable(Routes.SETTINGS) {
-            SettingsRoute(
-                onBack = { navController.popBackStack() },
-                onAboutClick = { navController.navigate(Routes.ABOUT) },
-                onTagsClick = { navController.navigate(Routes.TAGS) },
-                onHiddenClick = { navController.navigate(Routes.HIDDEN) },
-            )
-        }
-
-        composable(Routes.HIDDEN) {
-            HiddenMediaRoute(onBack = { navController.popBackStack() })
-        }
-
-        composable(Routes.TAGS) {
-            TagsRoute(
-                viewModel = viewModel(
-                    factory = TagsViewModel.factory(dependencies.repository),
-                ),
-                onBack = { navController.popBackStack() },
-            )
-        }
-
-        composable(Routes.ABOUT) {
-            AboutRoute(onBack = { navController.popBackStack() })
-        }
-
-        composable(Routes.IMPORT) { backStackEntry ->
-            ImportRoute(
-                viewModel = viewModel(
-                    factory = ImportViewModel.factory(
-                        application = application,
-                        repository = dependencies.repository,
-                        savedStateHandle = backStackEntry.savedStateHandle,
-                    ),
-                ),
-                onBack = { navController.popBackStack() },
-                onImported = { summary, sourcePaths ->
-                    deliverImportResultAndReturnHome(
-                        navController = navController,
-                        resultMessage = formatImportSummary(context, summary),
-                        sourcePaths = sourcePaths,
-                    )
-                },
-            )
-        }
-
-        composable(
-            route = Routes.FOLDER,
-            arguments = listOf(
-                navArgument(Routes.ARG_FOLDER_ID) { type = NavType.LongType },
-                navArgument(Routes.ARG_PATH) {
-                    type = NavType.StringType
-                    defaultValue = ""
-                },
-            ),
-        ) { backStackEntry ->
-            val folderId = backStackEntry.arguments?.getLong(Routes.ARG_FOLDER_ID) ?: 0L
-            val initialPath = backStackEntry.arguments?.getString(Routes.ARG_PATH).orEmpty()
-            FolderRoute(
-                viewModel = viewModel(
-                    factory = FolderViewModel.factory(
-                        repository = dependencies.repository,
-                        folderId = folderId,
-                        initialPath = initialPath,
-                        savedStateHandle = backStackEntry.savedStateHandle,
-                    ),
-                ),
-                onBack = { navController.popBackStack() },
-                onItemClick = { mediaId ->
-                    openPlayerFromFolder(navController, mediaId)
-                },
-                onOpenHidden = { navController.navigate(Routes.HIDDEN) },
-            )
-        }
-
-        composable(
-            route = Routes.PLAYER,
-            arguments = listOf(navArgument(Routes.ARG_MEDIA_ID) { type = NavType.LongType }),
             enterTransition = {
                 fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
-                    scaleIn(
-                        tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
-                        initialScale = 0.92f,
-                    )
+                    slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)) { rtlSign * it / 12 }
             },
             exitTransition = {
-                fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
-                    scaleOut(
-                        tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
-                        targetScale = 0.96f,
-                    )
+                fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)) +
+                    slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) { -rtlSign * it / 24 }
             },
             popEnterTransition = {
                 fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
-                    scaleIn(
-                        tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
-                        initialScale = 0.96f,
-                    )
+                    slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)) { -rtlSign * it / 12 }
             },
             popExitTransition = {
-                fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
-                    scaleOut(
-                        tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedAccelerate),
-                        targetScale = 0.92f,
-                    )
+                fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)) +
+                    slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) { rtlSign * it / 24 }
             },
-        ) { backStackEntry ->
-            val mediaId = backStackEntry.arguments?.getLong(Routes.ARG_MEDIA_ID) ?: 0L
-            val settingsRepository = dependencies.settingsRepository
-            val sleepTimerStorage = remember(context) {
-                SharedPreferencesSleepTimerStorage(context.applicationContext)
-            }
-            val initialResumeRewindSeconds = remember(settingsRepository) {
-                settingsRepository.snapshot().resumeRewindSeconds
-            }
-            val resumeRewindSeconds by remember(settingsRepository) {
-                settingsRepository.settings
-                    .map { it.resumeRewindSeconds }
-                    .distinctUntilChanged()
-            }.collectAsStateWithLifecycle(initialValue = initialResumeRewindSeconds)
-            PlayerRoute(
-                viewModel = viewModel(
-                    key = "player-$mediaId",
-                    factory = PlayerViewModel.factory(
-                        repository = dependencies.repository,
-                        mediaId = mediaId,
-                        resumeRewindMs = resumeRewindSeconds * 1000L,
-                        playbackEngine = dependencies.playbackEngine,
-                        settingsRepository = settingsRepository,
-                        sleepTimerStorage = sleepTimerStorage,
+        ) {
+            composable(Routes.HOME) { backStackEntry ->
+                val importResultMessage by backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(Routes.KEY_IMPORT_RESULT, null)
+                    .collectAsStateWithLifecycle()
+                val importResultSources by backStackEntry.savedStateHandle
+                    .getStateFlow<ArrayList<String>?>(Routes.KEY_IMPORT_SOURCES, null)
+                    .collectAsStateWithLifecycle()
+                HomeRoute(
+                    viewModel = viewModel(
+                        factory = HomeViewModel.factory(dependencies.repository),
                     ),
+                    importResultMessage = importResultMessage,
+                    importResultSourcePaths = importResultSources.orEmpty(),
+                    onImportResultMessageShown = {
+                        backStackEntry.savedStateHandle[Routes.KEY_IMPORT_RESULT] = null
+                        backStackEntry.savedStateHandle[Routes.KEY_IMPORT_SOURCES] = null
+                    },
+                    onImportClick = { navController.navigate(Routes.IMPORT) },
+                    onSettingsClick = { navController.navigate(Routes.SETTINGS) },
+                    onSearchClick = { navController.navigate(Routes.SEARCH) },
+                    onHistoryClick = { navController.navigate(Routes.HISTORY) },
+                    onFavoritesClick = { navController.navigate(Routes.FAVORITES) },
+                    onFolderClick = { folderId, path ->
+                        navController.navigate(Routes.folder(folderId, path))
+                    },
+                    onPlayItem = { mediaId ->
+                        navController.navigate(Routes.player(mediaId))
+                    },
+                    onOpenNetworkMedia = {
+                        navController.navigate(Routes.player(EXTERNAL_MEDIA_ID))
+                    },
+                )
+            }
+
+            composable(Routes.SEARCH) {
+                SearchRoute(
+                    viewModel = viewModel(
+                        factory = SearchViewModel.factory(dependencies.repository, application),
+                    ),
+                    onBack = { navController.popBackStack() },
+                    onPlayItem = { mediaId ->
+                        navController.navigate(Routes.player(mediaId))
+                    },
+                    onImportClick = { navController.navigate(Routes.IMPORT) },
+                    onOpenHidden = { navController.navigate(Routes.HIDDEN) },
+                )
+            }
+
+            composable(Routes.HISTORY) {
+                HistoryRoute(
+                    viewModel = viewModel(
+                        factory = HistoryViewModel.factory(dependencies.repository),
+                    ),
+                    onBack = { navController.popBackStack() },
+                    onPlayItem = { mediaId ->
+                        navController.navigate(Routes.player(mediaId))
+                    },
+                    onBrowseLibrary = {
+                        if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+                            navController.navigate(Routes.HOME) {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onOpenHidden = { navController.navigate(Routes.HIDDEN) },
+                )
+            }
+
+            composable(Routes.FAVORITES) {
+                FavoritesRoute(
+                    viewModel = viewModel(
+                        factory = FavoritesViewModel.factory(dependencies.repository),
+                    ),
+                    onBack = { navController.popBackStack() },
+                    onPlayItem = { mediaId ->
+                        navController.navigate(Routes.player(mediaId))
+                    },
+                    onBrowseLibrary = {
+                        if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+                            navController.navigate(Routes.HOME) {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                    onHiddenClick = { navController.navigate(Routes.HIDDEN) },
+                )
+            }
+
+            composable(Routes.SETTINGS) {
+                SettingsRoute(
+                    onBack = { navController.popBackStack() },
+                    onAboutClick = { navController.navigate(Routes.ABOUT) },
+                    onTagsClick = { navController.navigate(Routes.TAGS) },
+                    onHiddenClick = { navController.navigate(Routes.HIDDEN) },
+                )
+            }
+
+            composable(Routes.HIDDEN) {
+                HiddenMediaRoute(onBack = { navController.popBackStack() })
+            }
+
+            composable(Routes.TAGS) {
+                TagsRoute(
+                    viewModel = viewModel(
+                        factory = TagsViewModel.factory(dependencies.repository),
+                    ),
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(Routes.ABOUT) {
+                AboutRoute(onBack = { navController.popBackStack() })
+            }
+
+            composable(Routes.IMPORT) { backStackEntry ->
+                ImportRoute(
+                    viewModel = viewModel(
+                        factory = ImportViewModel.factory(
+                            application = application,
+                            repository = dependencies.repository,
+                            savedStateHandle = backStackEntry.savedStateHandle,
+                        ),
+                    ),
+                    onBack = { navController.popBackStack() },
+                    onImported = { summary, sourcePaths ->
+                        deliverImportResultAndReturnHome(
+                            navController = navController,
+                            resultMessage = formatImportSummary(context, summary),
+                            sourcePaths = sourcePaths,
+                        )
+                    },
+                )
+            }
+
+            composable(
+                route = Routes.FOLDER,
+                arguments = listOf(
+                    navArgument(Routes.ARG_FOLDER_ID) { type = NavType.LongType },
+                    navArgument(Routes.ARG_PATH) {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
                 ),
-                onBack = { navController.popBackStack() },
-                onOpenDirectory = { folderId, path ->
-                    openFolderFromPlayer(navController, folderId, path)
+            ) { backStackEntry ->
+                val folderId = backStackEntry.arguments?.getLong(Routes.ARG_FOLDER_ID) ?: 0L
+                val initialPath = backStackEntry.arguments?.getString(Routes.ARG_PATH).orEmpty()
+                FolderRoute(
+                    viewModel = viewModel(
+                        factory = FolderViewModel.factory(
+                            repository = dependencies.repository,
+                            folderId = folderId,
+                            initialPath = initialPath,
+                            savedStateHandle = backStackEntry.savedStateHandle,
+                        ),
+                    ),
+                    onBack = { navController.popBackStack() },
+                    onItemClick = { mediaId ->
+                        openPlayerFromFolder(navController, mediaId)
+                    },
+                    onOpenHidden = { navController.navigate(Routes.HIDDEN) },
+                )
+            }
+
+            composable(
+                route = Routes.PLAYER,
+                arguments = listOf(navArgument(Routes.ARG_MEDIA_ID) { type = NavType.LongType }),
+                enterTransition = {
+                    fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
+                        scaleIn(
+                            tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
+                            initialScale = 0.92f,
+                        )
                 },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-            )
+                exitTransition = {
+                    fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
+                        scaleOut(
+                            tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
+                            targetScale = 0.96f,
+                        )
+                },
+                popEnterTransition = {
+                    fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
+                        scaleIn(
+                            tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
+                            initialScale = 0.96f,
+                        )
+                },
+                popExitTransition = {
+                    fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
+                        scaleOut(
+                            tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedAccelerate),
+                            targetScale = 0.92f,
+                        )
+                },
+            ) { backStackEntry ->
+                val mediaId = backStackEntry.arguments?.getLong(Routes.ARG_MEDIA_ID) ?: 0L
+                val settingsRepository = dependencies.settingsRepository
+                val sleepTimerStorage = remember(context) {
+                    SharedPreferencesSleepTimerStorage(context.applicationContext)
+                }
+                val initialResumeRewindSeconds = remember(settingsRepository) {
+                    settingsRepository.snapshot().resumeRewindSeconds
+                }
+                val resumeRewindSeconds by remember(settingsRepository) {
+                    settingsRepository.settings
+                        .map { it.resumeRewindSeconds }
+                        .distinctUntilChanged()
+                }.collectAsStateWithLifecycle(initialValue = initialResumeRewindSeconds)
+                PlayerRoute(
+                    viewModel = viewModel(
+                        key = "player-$mediaId",
+                        factory = PlayerViewModel.factory(
+                            repository = dependencies.repository,
+                            mediaId = mediaId,
+                            resumeRewindMs = resumeRewindSeconds * 1000L,
+                            playbackEngine = dependencies.playbackEngine,
+                            settingsRepository = settingsRepository,
+                            sleepTimerStorage = sleepTimerStorage,
+                        ),
+                    ),
+                    onBack = { navController.popBackStack() },
+                    onOpenDirectory = { folderId, path ->
+                        openFolderFromPlayer(navController, folderId, path)
+                    },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                )
+            }
         }
-    }
     }
 
     LaunchedEffect(pendingShortcut) {

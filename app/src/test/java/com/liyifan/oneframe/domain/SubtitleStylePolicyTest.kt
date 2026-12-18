@@ -7,10 +7,10 @@
 
 package com.liyifan.oneframe.domain
 
-import org.junit.Rule
 import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class SubtitleStylePolicyTest {
@@ -247,6 +247,7 @@ class SubtitleStylePolicyTest {
         assertEquals("实底", SubtitleStylePolicy.displayLabel(SubtitleBackground.SOLID))
         assertTrue(SubtitleStylePolicy.CAPTION_BACKGROUNDS.containsAll(SubtitleBackground.entries))
     }
+
     @Test
     fun every_text_color_and_backing_background_combo_meets_contrast_on_video_frames() {
         val frames = listOf(

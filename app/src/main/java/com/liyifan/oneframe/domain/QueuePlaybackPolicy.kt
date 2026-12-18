@@ -48,6 +48,5 @@ object QueuePlaybackPolicy {
     }
 
     /** 返回媒体 id 在播放顺序中的下标；不存在返回 -1。 */
-    fun initialIndexOf(playOrder: List<Long>, mediaId: Long): Int =
-        playOrder.indexOf(mediaId)
+    fun initialIndexOf(playOrder: List<Long>, mediaId: Long): Int = playOrder.indexOf(mediaId)
 }

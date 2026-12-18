@@ -74,9 +74,7 @@ class MediaRepositoryWritesTest {
         AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
         try {
             val failingDao = object : MediaItemDao by FakeMediaItemDao() {
-                override suspend fun updateProgress(id: Long, positionMs: Long, playedAt: Long) {
-                    throw IllegalStateException("progress boom")
-                }
+                override suspend fun updateProgress(id: Long, positionMs: Long, playedAt: Long): Unit = throw IllegalStateException("progress boom")
             }
             repository(failingDao).saveProgressInBackground(1L, 3_000L)
             assertTrue(logged.any { it.contains("后台保存播放进度失败 mediaId=1 positionMs=3000") })
@@ -172,9 +170,7 @@ class MediaRepositoryWritesTest {
         AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
         try {
             val failingDao = object : MediaItemDao by FakeMediaItemDao(listOf(makeMediaItem(id = 1L))) {
-                override suspend fun setHidden(id: Long, hidden: Boolean): Int {
-                    throw IllegalStateException("hide boom")
-                }
+                override suspend fun setHidden(id: Long, hidden: Boolean): Int = throw IllegalStateException("hide boom")
             }
             assertFalse(repository(failingDao).setHidden(1L, true))
             assertTrue(logged.any { it.contains("设置隐藏失败 mediaId=1 hidden=true") })
@@ -297,14 +293,11 @@ class MediaRepositoryWritesTest {
         AppLog.installWriterForTest(AppLogWriter { _, _, message, _ -> logged += message })
         try {
             val failingDao = object : MediaItemDao by FakeMediaItemDao() {
-                override suspend fun resetWatchedBatch(ids: List<Long>): Int =
-                    throw IllegalStateException("reset boom")
+                override suspend fun resetWatchedBatch(ids: List<Long>): Int = throw IllegalStateException("reset boom")
 
-                override suspend fun setWatchedBatch(ids: List<Long>): Int =
-                    throw IllegalStateException("watched boom")
+                override suspend fun setWatchedBatch(ids: List<Long>): Int = throw IllegalStateException("watched boom")
 
-                override suspend fun setHiddenBatch(ids: List<Long>, hidden: Boolean): Int =
-                    throw IllegalStateException("hidden boom")
+                override suspend fun setHiddenBatch(ids: List<Long>, hidden: Boolean): Int = throw IllegalStateException("hidden boom")
             }
             val repository = repository(failingDao)
             assertEquals(0, repository.resetWatchedBatch(listOf(1L, 2L)))

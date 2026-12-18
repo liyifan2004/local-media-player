@@ -9,7 +9,6 @@ package com.liyifan.oneframe.ui.components
 
 import android.content.Context
 import androidx.annotation.AnyRes
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,13 +47,11 @@ data class AppUiUndoAction(
             targetText = text,
         )
 
-        fun ofIds(kind: String = DEFAULT_KIND, ids: List<Long> = emptyList()): AppUiUndoAction =
-            AppUiUndoAction(kind = kind, targets = ids)
+        fun ofIds(kind: String = DEFAULT_KIND, ids: List<Long> = emptyList()): AppUiUndoAction = AppUiUndoAction(kind = kind, targets = ids)
     }
 }
 
-fun appUiText(text: String, undoAction: AppUiUndoAction? = null): AppUiMessage =
-    AppUiMessage(text = text, undoAction = undoAction)
+fun appUiText(text: String, undoAction: AppUiUndoAction? = null): AppUiMessage = AppUiMessage(text = text, undoAction = undoAction)
 
 fun appUiResource(
     @AnyRes resId: Int,

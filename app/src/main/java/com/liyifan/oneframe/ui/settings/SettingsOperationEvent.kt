@@ -13,5 +13,4 @@ internal data class SettingsOperationEvent(
 )
 
 /** 页面离开组合时仅在非配置变更（真正离页）清空一次性事件；旋转保留未消费事件以便新界面继续展示。 */
-internal fun shouldClearSettingsEventsOnDispose(activityChangingConfigurations: Boolean?): Boolean =
-    activityChangingConfigurations != true
+internal fun shouldClearSettingsEventsOnDispose(activityChangingConfigurations: Boolean?): Boolean = activityChangingConfigurations != true

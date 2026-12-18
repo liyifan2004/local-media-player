@@ -24,8 +24,7 @@ object ImportedFolderOrganizationPolicy {
         }
     }
 
-    fun parentGroupKey(sourcePath: String): String =
-        MediaFolderTree.parentDirectory(sourcePath)
+    fun parentGroupKey(sourcePath: String): String = MediaFolderTree.parentDirectory(sourcePath)
 
     fun mergeTargetName(
         parentPath: String,

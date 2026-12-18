@@ -52,8 +52,7 @@ class ImportTaskTracker {
     }
 
     /** 仅当当前状态仍等于 expected 时清回 Idle，避免并发消费覆盖新任务。 */
-    fun consume(expected: ImportTaskState): Boolean =
-        _state.compareAndSet(expected, ImportTaskState.Idle)
+    fun consume(expected: ImportTaskState): Boolean = _state.compareAndSet(expected, ImportTaskState.Idle)
 }
 
 class ImportTaskRunner(

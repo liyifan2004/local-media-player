@@ -19,14 +19,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,16 +41,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.LyricsAssociationStore
 import com.liyifan.oneframe.data.SubtitleCandidateScanner
 import com.liyifan.oneframe.domain.LrcLine
 import com.liyifan.oneframe.domain.LyricsPolicy
 import com.liyifan.oneframe.domain.SubtitleAutoMatchPolicy
-import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -272,7 +272,8 @@ internal class PlayerLyricsController internal constructor(
 
                     LyricsReadResult.TooLarge,
                     LyricsReadResult.EmptyOrUnsupported,
-                    LyricsReadResult.Unreadable -> LyricsRestoreOutcome.Unavailable
+                    LyricsReadResult.Unreadable,
+                    -> LyricsRestoreOutcome.Unavailable
                 }
             }
         }
@@ -353,7 +354,8 @@ internal class PlayerLyricsController internal constructor(
 
             LyricsReadResult.TooLarge,
             LyricsReadResult.EmptyOrUnsupported,
-            LyricsReadResult.Unreadable -> {
+            LyricsReadResult.Unreadable,
+            -> {
                 AppLog.w(TAG, "自动匹配歌词不可读或内容无效 uri=${candidate.uri}")
                 LyricsRestoreOutcome.Missing
             }
@@ -362,8 +364,7 @@ internal class PlayerLyricsController internal constructor(
 }
 
 /** 自动匹配歌词 HUD 去重键：媒体 URI 与匹配到的歌词显示名共同确定一次自动附加。 */
-internal fun autoMatchedLyricsHudKey(mediaUri: String, lyricsFileName: String): String =
-    "$mediaUri\u0000$lyricsFileName"
+internal fun autoMatchedLyricsHudKey(mediaUri: String, lyricsFileName: String): String = "$mediaUri\u0000$lyricsFileName"
 
 private data class RestoredLyrics(
     val lines: List<LrcLine>,

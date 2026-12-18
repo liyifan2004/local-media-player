@@ -18,8 +18,7 @@ class AccessibilityGateTest {
 
     private fun kotlinSources(): List<File> = KotlinSourceScanner.kotlinSources(mainJavaDir)
 
-    private fun relativePath(file: File): String =
-        KotlinSourceScanner.relativePath(file, mainJavaDir)
+    private fun relativePath(file: File): String = KotlinSourceScanner.relativePath(file, mainJavaDir)
 
     @Test
     fun every_icon_call_declares_content_description() {

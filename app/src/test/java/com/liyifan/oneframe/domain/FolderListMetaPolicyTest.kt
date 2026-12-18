@@ -7,12 +7,12 @@
 
 package com.liyifan.oneframe.domain
 
-import org.junit.Rule
 import com.liyifan.oneframe.testing.DomainStringsTestRule
-import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Rule
 import org.junit.Test
+import java.util.TimeZone
 
 class FolderListMetaPolicyTest {
     @get:Rule

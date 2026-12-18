@@ -89,7 +89,6 @@ class PlaybackResumePolicyTest {
         assertEquals(42_000L, PlaybackResumePolicy.persistablePositionMs(42_000L, 120_000L))
     }
 
-
     @Test
     fun shouldPersist_throttles_to_five_seconds_while_playing() {
         assertEquals(false, PlaybackResumePolicy.shouldPersist(4_999L, 0L, isPlaying = true))

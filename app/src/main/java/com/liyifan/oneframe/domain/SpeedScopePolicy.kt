@@ -18,6 +18,5 @@ object SpeedScopePolicy {
         SpeedApplyScope.REMEMBER_GLOBALLY -> PlaybackSpeedPolicy.clamp(rememberedSpeed)
     }
 
-    fun shouldPersistSelectedSpeed(scope: SpeedApplyScope): Boolean =
-        scope == SpeedApplyScope.REMEMBER_GLOBALLY
+    fun shouldPersistSelectedSpeed(scope: SpeedApplyScope): Boolean = scope == SpeedApplyScope.REMEMBER_GLOBALLY
 }

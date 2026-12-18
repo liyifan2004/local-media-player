@@ -19,13 +19,13 @@ import com.liyifan.oneframe.intentFingerprintForState
 import com.liyifan.oneframe.restorePendingDeepLinkFromState
 import com.liyifan.oneframe.restorePendingExternalMediaFromState
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class MainActivitySavedPayloadPolicyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile

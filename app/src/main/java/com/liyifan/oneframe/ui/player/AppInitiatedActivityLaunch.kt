@@ -9,31 +9,25 @@ package com.liyifan.oneframe.ui.player
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 
 internal object AppInitiatedOpenDocumentContract : ActivityResultContracts.OpenDocument() {
-    override fun createIntent(context: Context, input: Array<String>): Intent =
-        super.createIntent(context, input).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+    override fun createIntent(context: Context, input: Array<String>): Intent = super.createIntent(context, input).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
 }
 
 internal object AppInitiatedRequestPermissionContract : ActivityResultContract<String, Boolean>() {
     private val delegate = ActivityResultContracts.RequestPermission()
 
-    override fun createIntent(context: Context, input: String): Intent =
-        delegate.createIntent(context, input).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+    override fun createIntent(context: Context, input: String): Intent = delegate.createIntent(context, input).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
 
-    override fun parseResult(resultCode: Int, intent: Intent?): Boolean =
-        delegate.parseResult(resultCode, intent)
+    override fun parseResult(resultCode: Int, intent: Intent?): Boolean = delegate.parseResult(resultCode, intent)
 }
 
-internal fun markAppInitiatedExternalIntent(intent: Intent): Intent =
-    intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+internal fun markAppInitiatedExternalIntent(intent: Intent): Intent = intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
 
 /** 标记应用内主动启动并执行外部 Activity 启动；默认抑制自动画中画与短窗口内后台暂停，同步失败立即清除标记。 */
-internal fun launchAppInitiatedExternalActivity(launch: () -> Unit): Boolean =
-    launchAppInitiatedExternalActivity(suppressPause = true, launch = launch)
+internal fun launchAppInitiatedExternalActivity(launch: () -> Unit): Boolean = launchAppInitiatedExternalActivity(suppressPause = true, launch = launch)
 
 /**
  * 标记应用内主动启动并执行外部 Activity 启动：suppressPause=false 用于分享/外部打开/浏览器/系统设置等

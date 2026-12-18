@@ -105,12 +105,11 @@ private fun mixColors(base: Color, overlay: Color, ratio: Float): Color = Color(
 )
 
 /** 挂件播放/暂停图标色：优先 accent；若对挂件表面不足 3:1 非文本对比则回退 textPrimary。 */
-private fun highContrastIconColor(palette: AppColors): Color =
-    if (contrastRatio(palette.accent, palette.surface) >= MIN_ICON_CONTRAST) {
-        palette.accent
-    } else {
-        palette.textPrimary
-    }
+private fun highContrastIconColor(palette: AppColors): Color = if (contrastRatio(palette.accent, palette.surface) >= MIN_ICON_CONTRAST) {
+    palette.accent
+} else {
+    palette.textPrimary
+}
 
 private fun relativeLuminance(color: Color): Double {
     fun channel(value: Float): Double {

@@ -80,13 +80,13 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.delay
-import com.liyifan.oneframe.ui.theme.AppLayout
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 
 @Composable
 private fun PlayerOverlayScaffold(

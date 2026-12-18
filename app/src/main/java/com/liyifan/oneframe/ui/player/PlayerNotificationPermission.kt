@@ -40,17 +40,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.liyifan.oneframe.data.AppPreferences
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.AppPreferences
 import com.liyifan.oneframe.recording.ScreenRecordingService
 import com.liyifan.oneframe.recording.ScreenRecordingState
 import com.liyifan.oneframe.recording.areRecordingNotificationsVisible
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,8 +60,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.util.AppLog
 import java.util.concurrent.atomic.AtomicBoolean
 
 const val POST_NOTIFICATIONS_MIN_SDK: Int = 33
@@ -171,8 +171,7 @@ internal class BackgroundPlaybackPromptStore internal constructor(
         ),
     )
 
-    fun isPending(): Boolean =
-        preferences.getBoolean(KEY_PENDING_BACKGROUND_PROMPT, false)
+    fun isPending(): Boolean = preferences.getBoolean(KEY_PENDING_BACKGROUND_PROMPT, false)
 
     fun setPending(pending: Boolean) {
         val editor = preferences.edit("写入后台播放通知引导标记失败")
@@ -214,8 +213,7 @@ class SharedPreferencesNotificationPermissionStore internal constructor(
         AppPreferences(context, PREFERENCES_NAME, PLAYER_NOTIFICATION_PERMISSION_TAG),
     )
 
-    override fun isPrompted(): Boolean =
-        preferences.getBoolean(KEY_NOTIFICATION_PERMISSION_PROMPTED, false)
+    override fun isPrompted(): Boolean = preferences.getBoolean(KEY_NOTIFICATION_PERMISSION_PROMPTED, false)
 
     override fun markPrompted() {
         preferences.putBoolean(
@@ -231,10 +229,9 @@ class SharedPreferencesNotificationPermissionStore internal constructor(
     }
 }
 
-private fun hasNotificationPermission(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
+private fun hasNotificationPermission(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+    PackageManager.PERMISSION_GRANTED
 
 @Composable
 fun PlayerNotificationPermissionEffect(
@@ -302,11 +299,14 @@ fun PlayerNotificationPermissionEffect(
     }
     LaunchedEffect(isInPip, hasPermission, prompted, promptedLoaded, playbackStarted) {
         // 仅在用户产生真实播放意图且首选项读取完成后才展示通知权限说明，避免首次打开播放页即打断。
-        val shouldShow = promptedLoaded && !isInPip && playbackStarted && shouldShowRationale(
-            hasPermission = hasPermission,
-            sdkInt = Build.VERSION.SDK_INT,
-            alreadyExplained = prompted,
-        )
+        val shouldShow = promptedLoaded &&
+            !isInPip &&
+            playbackStarted &&
+            shouldShowRationale(
+                hasPermission = hasPermission,
+                sdkInt = Build.VERSION.SDK_INT,
+                alreadyExplained = prompted,
+            )
         if (shouldShow) {
             if (!rationaleVisible && NotificationPermissionRationaleClaim.tryClaim()) {
                 ownsRationaleClaim = true

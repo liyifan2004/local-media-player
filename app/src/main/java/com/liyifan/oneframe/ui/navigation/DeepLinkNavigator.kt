@@ -61,11 +61,9 @@ internal fun resolvePlayerTargetNavigation(
 }
 
 /** 播放器导航 popUpTo 目标：返回栈含目录时保留目录条目，否则回到首页。 */
-internal fun resolvePlayerNavigationPopUpTo(backStackRoutes: List<String>): String =
-    if (backStackRoutes.any { it == Routes.FOLDER }) Routes.FOLDER else Routes.HOME
+internal fun resolvePlayerNavigationPopUpTo(backStackRoutes: List<String>): String = if (backStackRoutes.any { it == Routes.FOLDER }) Routes.FOLDER else Routes.HOME
 
-internal fun resolveBackStackRoutes(navController: NavHostController): List<String> =
-    navController.visibleEntries.value.mapNotNull { entry -> entry.destination.route }
+internal fun resolveBackStackRoutes(navController: NavHostController): List<String> = navController.visibleEntries.value.mapNotNull { entry -> entry.destination.route }
 
 internal fun navigateToPlayerPreservingFolder(
     navController: NavHostController,
@@ -89,12 +87,14 @@ internal fun navigateToPlayerTarget(
     } else {
         null
     }
-    when (resolvePlayerTargetNavigation(
-        currentRoute = currentRoute,
-        currentRouteMediaId = currentRouteMediaId,
-        currentEngineMediaId = currentEngineMediaId,
-        targetMediaId = targetMediaId,
-    )) {
+    when (
+        resolvePlayerTargetNavigation(
+            currentRoute = currentRoute,
+            currentRouteMediaId = currentRouteMediaId,
+            currentEngineMediaId = currentEngineMediaId,
+            targetMediaId = targetMediaId,
+        )
+    ) {
         PlayerTargetNavigationAction.IGNORE -> return
         PlayerTargetNavigationAction.POP_TO_EXISTING_PLAYER -> {
             // 返回栈已有播放页且引擎正在播放目标媒体时只回退到该页，保留队列/随机/循环状态。

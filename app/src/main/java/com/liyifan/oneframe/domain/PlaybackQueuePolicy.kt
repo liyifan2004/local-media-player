@@ -10,7 +10,8 @@ package com.liyifan.oneframe.domain
 enum class RepeatMode {
     OFF,
     ALL,
-    ONE;
+    ONE,
+    ;
 
     /** 循环模式展示标签，按当前应用语言读取 player_repeat_* 资源。 */
     val label: String

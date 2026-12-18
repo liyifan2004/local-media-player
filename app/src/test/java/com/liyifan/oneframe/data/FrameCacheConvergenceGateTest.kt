@@ -8,20 +8,18 @@
 package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class FrameCacheConvergenceGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawSource(relativePath: String): String =
-        File(mainJavaDir, "com/liyifan/oneframe/$relativePath").readText(Charsets.UTF_8)
+    private fun rawSource(relativePath: String): String = File(mainJavaDir, "com/liyifan/oneframe/$relativePath").readText(Charsets.UTF_8)
 
-    private fun code(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun code(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     @Test
     fun thumbnail_and_seek_preview_share_frame_extraction_and_memory_cache() {

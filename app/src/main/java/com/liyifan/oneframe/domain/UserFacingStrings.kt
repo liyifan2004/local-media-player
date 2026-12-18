@@ -234,14 +234,11 @@ interface UserFacingStrings {
 /** 全局轻量注入点；只保存常量引用，不依赖 Android，可由 data 层或测试安全替换。 */
 object UserFacingText {
     private val UNINSTALLED = object : UserFacingStrings {
-        override fun string(key: DomainStringKey, vararg args: Any): String =
-            placeholder(key.name, args)
+        override fun string(key: DomainStringKey, vararg args: Any): String = placeholder(key.name, args)
 
-        override fun plural(key: DomainPluralKey, quantity: Int, vararg args: Any): String =
-            placeholder("${key.name}[$quantity]", args)
+        override fun plural(key: DomainPluralKey, quantity: Int, vararg args: Any): String = placeholder("${key.name}[$quantity]", args)
 
-        private fun placeholder(name: String, args: Array<out Any>): String =
-            if (args.isEmpty()) name else "$name(${args.joinToString(",")})"
+        private fun placeholder(name: String, args: Array<out Any>): String = if (args.isEmpty()) name else "$name(${args.joinToString(",")})"
     }
 
     @Volatile
@@ -259,6 +256,5 @@ object UserFacingText {
 
     fun string(key: DomainStringKey, vararg args: Any): String = provider.string(key, *args)
 
-    fun plural(key: DomainPluralKey, quantity: Int, vararg args: Any): String =
-        provider.plural(key, quantity, *args)
+    fun plural(key: DomainPluralKey, quantity: Int, vararg args: Any): String = provider.plural(key, quantity, *args)
 }

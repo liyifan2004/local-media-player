@@ -8,13 +8,13 @@
 package com.liyifan.oneframe.flow
 
 import android.Manifest
-import androidx.activity.ComponentActivity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
@@ -45,12 +45,6 @@ import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.navigation.AppNavHost
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,6 +58,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.PI
+import kotlin.math.sin
 
 class AppPlayerFlowTest {
     @get:Rule
@@ -276,13 +276,11 @@ class AppPlayerFlowTest {
         return result.get() as T
     }
 
-    private fun hasNodeWithText(text: String): Boolean =
-        composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun hasNodeWithText(text: String): Boolean = composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-    private fun hasNodeWithContentDescription(description: String): Boolean =
-        composeRule.onAllNodesWithContentDescription(description)
-            .fetchSemanticsNodes()
-            .isNotEmpty()
+    private fun hasNodeWithContentDescription(description: String): Boolean = composeRule.onAllNodesWithContentDescription(description)
+        .fetchSemanticsNodes()
+        .isNotEmpty()
 
     private fun grantNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
@@ -325,8 +323,7 @@ class AppPlayerFlowTest {
     private class TestSettingsContext(base: Context) : ContextWrapper(base) {
         override fun getApplicationContext(): Context = this
 
-        override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
-            super.getSharedPreferences("${TEST_PREFERENCES_NAME_PREFIX}$name", mode)
+        override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = super.getSharedPreferences("${TEST_PREFERENCES_NAME_PREFIX}$name", mode)
     }
 
     private companion object {

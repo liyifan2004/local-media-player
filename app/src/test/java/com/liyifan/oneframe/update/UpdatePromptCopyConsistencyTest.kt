@@ -8,10 +8,10 @@
 package com.liyifan.oneframe.update
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class UpdatePromptCopyConsistencyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -25,8 +25,7 @@ class UpdatePromptCopyConsistencyTest {
             ?: error("找不到 strings_update.xml，当前目录：${workingDir.absolutePath}")
     }
 
-    private fun read(relativePath: String): String =
-        File(resolveResDir(), relativePath).readText(Charsets.UTF_8)
+    private fun read(relativePath: String): String = File(resolveResDir(), relativePath).readText(Charsets.UTF_8)
 
     @Test
     fun needs_permission_prompt_matches_button_label_in_chinese_and_english() {
@@ -78,9 +77,9 @@ class UpdatePromptCopyConsistencyTest {
                     .find(xml)?.groupValues?.get(1).orEmpty()
                 assertTrue("${language}缺少 $key 资源", value.isNotBlank())
                 placeholders.forEach { placeholder ->
-                    assertTrue("${language} $key 缺少占位符 $placeholder", value.contains(placeholder))
+                    assertTrue("$language $key 缺少占位符 $placeholder", value.contains(placeholder))
                 }
-                assertTrue("${language} $key 需包含段落换行格式", value.contains("\\n"))
+                assertTrue("$language $key 需包含段落换行格式", value.contains("\\n"))
             }
         }
     }

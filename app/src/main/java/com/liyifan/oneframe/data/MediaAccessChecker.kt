@@ -13,11 +13,11 @@ import android.net.Uri
 import android.os.Build
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 interface MediaAccessChecker {
     /**
@@ -35,10 +35,9 @@ class ContentResolverMediaAccessChecker(context: Context) : MediaAccessChecker {
     private val appContext = context.applicationContext
     private val contentResolver = appContext.contentResolver
 
-    override fun hasRequiredAccess(): Boolean =
-        MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(Build.VERSION.SDK_INT) { permission ->
-            isGranted(appContext, permission)
-        }
+    override fun hasRequiredAccess(): Boolean = MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(Build.VERSION.SDK_INT) { permission ->
+        isGranted(appContext, permission)
+    }
 
     override suspend fun check(item: MediaItemEntity): MediaAccessState {
         if (!hasReadAccessFor(item.mediaType)) return MediaAccessState.ACCESSIBLE
@@ -58,12 +57,11 @@ class ContentResolverMediaAccessChecker(context: Context) : MediaAccessChecker {
         }
     }
 
-    private fun hasReadAccessFor(mediaType: MediaType): Boolean =
-        MediaAccessPermissionPolicy.hasMediaTypeReadAccess(
-            sdkInt = Build.VERSION.SDK_INT,
-            mediaType = mediaType,
-            isGranted = { permission -> isGranted(appContext, permission) },
-        )
+    private fun hasReadAccessFor(mediaType: MediaType): Boolean = MediaAccessPermissionPolicy.hasMediaTypeReadAccess(
+        sdkInt = Build.VERSION.SDK_INT,
+        mediaType = mediaType,
+        isGranted = { permission -> isGranted(appContext, permission) },
+    )
 
     private fun checkFileUri(uri: Uri): MediaAccessState {
         val path = uri.path ?: return MediaAccessState.UNKNOWN
@@ -78,31 +76,28 @@ class ContentResolverMediaAccessChecker(context: Context) : MediaAccessChecker {
         }
     }
 
-    private fun checkContentUri(uri: Uri): MediaAccessState {
-        return try {
-            val descriptor = contentResolver.openAssetFileDescriptor(uri, "r")
-            if (descriptor == null) {
-                MediaAccessState.UNKNOWN
-            } else {
-                descriptor.use { MediaAccessState.ACCESSIBLE }
-            }
-        } catch (_: FileNotFoundException) {
-            MediaAccessState.MISSING
-        } catch (error: SecurityException) {
-            // 权限被撤销或条目受保护：无法判断，不计入失效。
-            AppLog.w(TAG, "检查 content URI 权限失败 uri=$uri", error)
+    private fun checkContentUri(uri: Uri): MediaAccessState = try {
+        val descriptor = contentResolver.openAssetFileDescriptor(uri, "r")
+        if (descriptor == null) {
             MediaAccessState.UNKNOWN
-        } catch (error: Exception) {
-            // IllegalArgumentException、IllegalStateException、IOException 等保守跳过。
-            AppLog.w(TAG, "检查 content URI 失败 uri=$uri", error)
-            MediaAccessState.UNKNOWN
+        } else {
+            descriptor.use { MediaAccessState.ACCESSIBLE }
         }
+    } catch (_: FileNotFoundException) {
+        MediaAccessState.MISSING
+    } catch (error: SecurityException) {
+        // 权限被撤销或条目受保护：无法判断，不计入失效。
+        AppLog.w(TAG, "检查 content URI 权限失败 uri=$uri", error)
+        MediaAccessState.UNKNOWN
+    } catch (error: Exception) {
+        // IllegalArgumentException、IllegalStateException、IOException 等保守跳过。
+        AppLog.w(TAG, "检查 content URI 失败 uri=$uri", error)
+        MediaAccessState.UNKNOWN
     }
 
     private companion object {
         const val TAG = "MediaAccessChecker"
 
-        fun isGranted(context: Context, permission: String): Boolean =
-            context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        fun isGranted(context: Context, permission: String): Boolean = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     }
 }

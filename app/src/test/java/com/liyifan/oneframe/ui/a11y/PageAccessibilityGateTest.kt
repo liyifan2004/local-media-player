@@ -8,10 +8,10 @@
 package com.liyifan.oneframe.ui.a11y
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PageAccessibilityGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -21,10 +21,9 @@ class PageAccessibilityGateTest {
 
     private fun relativePath(file: File): String = KotlinSourceScanner.relativePath(file, mainJavaDir)
 
-    private fun codeOf(path: String): String =
-        kotlinSources().first { relativePath(it) == path }.let {
-            KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8))
-        }
+    private fun codeOf(path: String): String = kotlinSources().first { relativePath(it) == path }.let {
+        KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8))
+    }
 
     private fun resDir(): File {
         val candidates = listOf(
@@ -92,10 +91,11 @@ class PageAccessibilityGateTest {
                     }
                     if (insideText) return@mapNotNull null
                     val semantics = enclosingSemanticsBlock(masked, index)
-                    val allowedBySemantics = semantics != null && (
-                        semantics.second.contains("mergeDescendants = true") ||
-                            Regex("""\bcontentDescription\s*=""").containsMatchIn(semantics.second)
-                        )
+                    val allowedBySemantics = semantics != null &&
+                        (
+                            semantics.second.contains("mergeDescendants = true") ||
+                                Regex("""\bcontentDescription\s*=""").containsMatchIn(semantics.second)
+                            )
                     if (allowedBySemantics) {
                         null
                     } else {

@@ -20,14 +20,11 @@ object AppHaptics {
     }
 
     /** 轻点反馈：进度条拖动、步进微调。 */
-    fun light(haptic: HapticFeedback, enabled: Boolean = true) =
-        perform(haptic, enabled, HapticFeedbackType.TextHandleMove)
+    fun light(haptic: HapticFeedback, enabled: Boolean = true) = perform(haptic, enabled, HapticFeedbackType.TextHandleMove)
 
     /** 确认反馈：播放暂停、长按倍速起止等状态切换。 */
-    fun confirm(haptic: HapticFeedback, enabled: Boolean = true) =
-        perform(haptic, enabled, HapticFeedbackType.LongPress)
+    fun confirm(haptic: HapticFeedback, enabled: Boolean = true) = perform(haptic, enabled, HapticFeedbackType.LongPress)
 
     /** 警告/边界反馈：到达端点、无效操作提示。 */
-    fun warning(haptic: HapticFeedback, enabled: Boolean = true) =
-        perform(haptic, enabled, HapticFeedbackType.LongPress)
+    fun warning(haptic: HapticFeedback, enabled: Boolean = true) = perform(haptic, enabled, HapticFeedbackType.LongPress)
 }

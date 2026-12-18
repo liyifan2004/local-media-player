@@ -16,11 +16,10 @@ internal data class TrackFingerprint(
     val language: String?,
     val displayName: String?,
 ) {
-    fun matches(descriptor: TrackDescriptor): Boolean =
-        descriptor.groupIndex == groupIndex &&
-            descriptor.trackIndex == trackIndex &&
-            normalizeLanguage(descriptor.language) == normalizeLanguage(language) &&
-            descriptor.displayName?.trim().orEmpty() == displayName?.trim().orEmpty()
+    fun matches(descriptor: TrackDescriptor): Boolean = descriptor.groupIndex == groupIndex &&
+        descriptor.trackIndex == trackIndex &&
+        normalizeLanguage(descriptor.language) == normalizeLanguage(language) &&
+        descriptor.displayName?.trim().orEmpty() == displayName?.trim().orEmpty()
 
     companion object {
         fun from(descriptor: TrackDescriptor): TrackFingerprint = TrackFingerprint(
@@ -30,10 +29,9 @@ internal data class TrackFingerprint(
             displayName = descriptor.displayName?.trim()?.takeIf { it.isNotEmpty() },
         )
 
-        private fun normalizeLanguage(language: String?): String? =
-            language?.trim()?.lowercase(Locale.ROOT)?.takeIf {
-                it.isNotEmpty() && it != "und" && it != "unknown"
-            }
+        private fun normalizeLanguage(language: String?): String? = language?.trim()?.lowercase(Locale.ROOT)?.takeIf {
+            it.isNotEmpty() && it != "und" && it != "unknown"
+        }
     }
 }
 

@@ -43,9 +43,11 @@ class AppLogTest {
     fun setUp() {
         originalDebugEnabled = AppLog.isDebugEnabled
         entries.clear()
-        AppLog.installWriterForTest(AppLogWriter { level, tag, message, throwable ->
-            entries += LogEntry(level, tag, message, throwable)
-        })
+        AppLog.installWriterForTest(
+            AppLogWriter { level, tag, message, throwable ->
+                entries += LogEntry(level, tag, message, throwable)
+            },
+        )
     }
 
     @After

@@ -182,15 +182,14 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             .build()
     }
 
-    private fun serviceActionIntent(requestCode: Int, action: String): PendingIntent =
-        PendingIntent.getService(
-            context,
-            requestCode,
-            Intent(context, ScreenRecordingService::class.java).apply {
-                this.action = action
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun serviceActionIntent(requestCode: Int, action: String): PendingIntent = PendingIntent.getService(
+        context,
+        requestCode,
+        Intent(context, ScreenRecordingService::class.java).apply {
+            this.action = action
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private companion object {
         private const val REQUEST_OPEN: Int = 3

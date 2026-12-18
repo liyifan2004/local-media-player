@@ -9,9 +9,9 @@ package com.liyifan.oneframe.data
 
 import android.content.Context
 import com.liyifan.oneframe.domain.AppIconStyle
+import com.liyifan.oneframe.domain.AppIconStylePolicy
 import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppLanguagePolicy
-import com.liyifan.oneframe.domain.AppIconStylePolicy
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
@@ -135,57 +135,43 @@ class AppSettingsRepository private constructor(
 
     fun setTheme(themeId: AppThemeId) = update { it.copy(themeId = themeId) }
 
-    fun setFollowSystemTheme(enabled: Boolean) =
-        update { it.copy(followSystemTheme = enabled) }
+    fun setFollowSystemTheme(enabled: Boolean) = update { it.copy(followSystemTheme = enabled) }
 
-    fun setLongPressSpeed(speed: Float) =
-        update { it.copy(longPressSpeed = SettingsCodec.parseLongPressSpeed(speed)) }
+    fun setLongPressSpeed(speed: Float) = update { it.copy(longPressSpeed = SettingsCodec.parseLongPressSpeed(speed)) }
 
     fun setSpeedScope(speedScope: SpeedApplyScope) = update { it.copy(speedScope = speedScope) }
 
-    fun setRememberedSpeed(speed: Float) =
-        update { it.copy(rememberedSpeed = SettingsCodec.sanitizeSpeed(speed)) }
+    fun setRememberedSpeed(speed: Float) = update { it.copy(rememberedSpeed = SettingsCodec.sanitizeSpeed(speed)) }
 
-    fun setDoubleTapStepMs(stepMs: Long) =
-        update { it.copy(doubleTapSeekStepMs = SettingsCodec.parseDoubleTapStep(stepMs)) }
+    fun setDoubleTapStepMs(stepMs: Long) = update { it.copy(doubleTapSeekStepMs = SettingsCodec.parseDoubleTapStep(stepMs)) }
 
-    fun setGestureHorizontalSeekEnabled(enabled: Boolean) =
-        update { it.copy(gestureHorizontalSeekEnabled = enabled) }
+    fun setGestureHorizontalSeekEnabled(enabled: Boolean) = update { it.copy(gestureHorizontalSeekEnabled = enabled) }
 
-    fun setGestureDoubleTapSeekEnabled(enabled: Boolean) =
-        update { it.copy(gestureDoubleTapSeekEnabled = enabled) }
+    fun setGestureDoubleTapSeekEnabled(enabled: Boolean) = update { it.copy(gestureDoubleTapSeekEnabled = enabled) }
 
-    fun setGestureLongPressSpeedEnabled(enabled: Boolean) =
-        update { it.copy(gestureLongPressSpeedEnabled = enabled) }
+    fun setGestureLongPressSpeedEnabled(enabled: Boolean) = update { it.copy(gestureLongPressSpeedEnabled = enabled) }
 
-    fun setHapticsEnabled(enabled: Boolean) =
-        update { it.copy(hapticsEnabled = enabled) }
+    fun setHapticsEnabled(enabled: Boolean) = update { it.copy(hapticsEnabled = enabled) }
 
-    fun setKeepScreenOnVideo(enabled: Boolean) =
-        update { it.copy(keepScreenOnVideo = enabled) }
+    fun setKeepScreenOnVideo(enabled: Boolean) = update { it.copy(keepScreenOnVideo = enabled) }
 
-    fun setBackgroundPlayback(enabled: Boolean) =
-        update { it.copy(backgroundPlayback = enabled) }
+    fun setBackgroundPlayback(enabled: Boolean) = update { it.copy(backgroundPlayback = enabled) }
 
-    fun setAppVolumeLevel(level: Float) =
-        update { it.copy(appVolumeLevel = SettingsCodec.parseAppVolumeLevel(level)) }
+    fun setAppVolumeLevel(level: Float) = update { it.copy(appVolumeLevel = SettingsCodec.parseAppVolumeLevel(level)) }
 
-    fun setPreferredAudioLanguage(languageCode: String) =
-        update {
-            it.copy(
-                preferredAudioLanguage = SettingsCodec.parseLanguagePreference(languageCode),
-            )
-        }
+    fun setPreferredAudioLanguage(languageCode: String) = update {
+        it.copy(
+            preferredAudioLanguage = SettingsCodec.parseLanguagePreference(languageCode),
+        )
+    }
 
-    fun setPreferredSubtitleLanguage(languageCode: String) =
-        update {
-            it.copy(
-                preferredSubtitleLanguage = SettingsCodec.parseLanguagePreference(languageCode),
-            )
-        }
+    fun setPreferredSubtitleLanguage(languageCode: String) = update {
+        it.copy(
+            preferredSubtitleLanguage = SettingsCodec.parseLanguagePreference(languageCode),
+        )
+    }
 
-    fun setResumeRewindSeconds(seconds: Int) =
-        update { it.copy(resumeRewindSeconds = SettingsCodec.parseResumeRewindSeconds(seconds)) }
+    fun setResumeRewindSeconds(seconds: Int) = update { it.copy(resumeRewindSeconds = SettingsCodec.parseResumeRewindSeconds(seconds)) }
 
     fun setOfflineMode(enabled: Boolean) = update { it.copy(offlineMode = enabled) }
 
@@ -195,53 +181,41 @@ class AppSettingsRepository private constructor(
 
     fun setAutoPlayNext(enabled: Boolean) = update { it.copy(autoPlayNext = enabled) }
 
-    fun setPersistentPlayerChrome(enabled: Boolean) =
-        update { it.copy(persistentPlayerChrome = enabled) }
+    fun setPersistentPlayerChrome(enabled: Boolean) = update { it.copy(persistentPlayerChrome = enabled) }
 
-    fun setAbRepeatEnabled(enabled: Boolean) =
-        update { it.copy(abRepeatEnabled = enabled) }
+    fun setAbRepeatEnabled(enabled: Boolean) = update { it.copy(abRepeatEnabled = enabled) }
 
-    fun setAppIconStyle(style: AppIconStyle) =
-        update { it.copy(appIconStyle = style) }
+    fun setAppIconStyle(style: AppIconStyle) = update { it.copy(appIconStyle = style) }
 
     fun setSubtitleSize(size: SubtitleSize) = update { it.copy(subtitleSize = size) }
 
-    fun setSubtitlePosition(position: SubtitlePosition) =
-        update { it.copy(subtitlePosition = position) }
+    fun setSubtitlePosition(position: SubtitlePosition) = update { it.copy(subtitlePosition = position) }
 
-    fun setSubtitleBackground(background: SubtitleBackground) =
-        update { it.copy(subtitleBackground = background) }
+    fun setSubtitleBackground(background: SubtitleBackground) = update { it.copy(subtitleBackground = background) }
 
-    fun setSubtitleTextColor(textColor: SubtitleTextColor) =
-        update { it.copy(subtitleTextColor = textColor) }
+    fun setSubtitleTextColor(textColor: SubtitleTextColor) = update { it.copy(subtitleTextColor = textColor) }
 
-    fun setFontScale(scale: Float) =
-        update { it.copy(fontScale = SettingsCodec.parseFontScale(scale)) }
+    fun setFontScale(scale: Float) = update { it.copy(fontScale = SettingsCodec.parseFontScale(scale)) }
 
-    fun setEqualizerEnabled(enabled: Boolean) =
-        update { it.copy(equalizerEnabled = enabled) }
+    fun setEqualizerEnabled(enabled: Boolean) = update { it.copy(equalizerEnabled = enabled) }
 
-    fun setEqualizerPreset(preset: EqualizerPreset) =
-        update { it.copy(equalizerPreset = preset) }
+    fun setEqualizerPreset(preset: EqualizerPreset) = update { it.copy(equalizerPreset = preset) }
 
-    fun setEqualizerBandValues(values: List<Int>) =
-        update { it.copy(equalizerBandValues = AudioEqualizerPolicy.normalizeBandValues(values)) }
+    fun setEqualizerBandValues(values: List<Int>) = update { it.copy(equalizerBandValues = AudioEqualizerPolicy.normalizeBandValues(values)) }
 
-    fun setPlayerOrientation(option: PlayerOrientationOption) =
-        update {
-            it.copy(
-                playerOrientation = PlayerOrientationPolicy.parse(
-                    PlayerOrientationPolicy.storageKey(option),
-                ),
-            )
-        }
+    fun setPlayerOrientation(option: PlayerOrientationOption) = update {
+        it.copy(
+            playerOrientation = PlayerOrientationPolicy.parse(
+                PlayerOrientationPolicy.storageKey(option),
+            ),
+        )
+    }
 
-    fun setAppLanguage(language: AppLanguage) =
-        update {
-            it.copy(
-                appLanguage = AppLanguagePolicy.parse(AppLanguagePolicy.storageKey(language)),
-            )
-        }
+    fun setAppLanguage(language: AppLanguage) = update {
+        it.copy(
+            appLanguage = AppLanguagePolicy.parse(AppLanguagePolicy.storageKey(language)),
+        )
+    }
 
     /** 一次性持久化均衡器启用状态、预设与 5 段增益，减少多次 SharedPreferences 写入。 */
     fun saveEqualizerState(
@@ -530,12 +504,11 @@ class AppSettingsRepository private constructor(
          * app_language 单键文件（缺失时一次性回退 app_settings），避免主线程解析整个 app_settings；
          * 读取异常记录 AppLog 并回退 SYSTEM。
          */
-        fun readPersistedAppLanguage(context: Context): AppLanguage =
-            try {
-                AppLanguageStore.current(context)
-            } catch (error: Exception) {
-                AppLog.w(TAG, "读取应用语言设置失败", error)
-                AppLanguagePolicy.DEFAULT_OPTION
-            }
+        fun readPersistedAppLanguage(context: Context): AppLanguage = try {
+            AppLanguageStore.current(context)
+        } catch (error: Exception) {
+            AppLog.w(TAG, "读取应用语言设置失败", error)
+            AppLanguagePolicy.DEFAULT_OPTION
+        }
     }
 }

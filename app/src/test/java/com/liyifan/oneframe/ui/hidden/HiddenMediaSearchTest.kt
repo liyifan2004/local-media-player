@@ -10,11 +10,11 @@ package com.liyifan.oneframe.ui.hidden
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.testing.makeMediaItem
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class HiddenMediaSearchTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -65,10 +65,9 @@ class HiddenMediaSearchTest {
         assertEquals(3, items.size)
     }
 
-    private fun rawScreen(): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/hidden/HiddenMediaScreen.kt" }
-            .readText(Charsets.UTF_8)
+    private fun rawScreen(): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/hidden/HiddenMediaScreen.kt" }
+        .readText(Charsets.UTF_8)
 
     private fun codeScreen(): String = KotlinSourceScanner.maskNonCode(rawScreen())
 

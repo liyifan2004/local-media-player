@@ -45,8 +45,7 @@ class FolderTreeSearchPolicyTest {
     // 延迟到用例内构建：规则注入中文领域文案后根名才是资源值。
     private val root: ImportFolderTreeNode by lazy { MediaFolderTree.build(samples) }
 
-    private fun List<FolderTreeSearchRow>.triples(): List<Triple<String, Int, Boolean>> =
-        map { Triple(it.node.path, it.depth, it.matched) }
+    private fun List<FolderTreeSearchRow>.triples(): List<Triple<String, Int, Boolean>> = map { Triple(it.node.path, it.depth, it.matched) }
 
     @Test
     fun blank_query_returns_full_tree_preorder_with_matched_false() {

@@ -30,12 +30,10 @@ class ErrorHandlingGateTest {
         )
     }
 
-    private fun kotlinSources(): List<File> =
-        resolveMainJavaDir().walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+    private fun kotlinSources(): List<File> = resolveMainJavaDir().walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
 
-    private fun relativePath(file: File): String =
-        file.relativeTo(resolveMainJavaDir()).invariantSeparatorsPath
-            .removePrefix("com/liyifan/oneframe/")
+    private fun relativePath(file: File): String = file.relativeTo(resolveMainJavaDir()).invariantSeparatorsPath
+        .removePrefix("com/liyifan/oneframe/")
 
     private fun stripComments(source: String): String {
         val withoutBlock = source.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
@@ -120,8 +118,11 @@ class ErrorHandlingGateTest {
             catchBlocks(content).mapNotNull { block ->
                 if (block.caughtType !in BROAD_EXCEPTION_TYPES) return@mapNotNull null
                 val handled = "AppLog." in block.body || "throw " in block.body
-                if (handled) null
-                else "$path:${block.line}: catch (${block.caughtType}) 未记录日志也未重新抛出"
+                if (handled) {
+                    null
+                } else {
+                    "$path:${block.line}: catch (${block.caughtType}) 未记录日志也未重新抛出"
+                }
             }
         }
         assertTrue(

@@ -266,12 +266,11 @@ class TagsViewModelTest {
         private val delegate: FakeTagDao,
         var failSummaries: Boolean,
     ) : TagDao by delegate {
-        override fun observeSummaries(): Flow<List<TagSummary>> =
-            if (failSummaries) {
-                flow { throw IllegalStateException("db closed") }
-            } else {
-                delegate.observeSummaries()
-            }
+        override fun observeSummaries(): Flow<List<TagSummary>> = if (failSummaries) {
+            flow { throw IllegalStateException("db closed") }
+        } else {
+            delegate.observeSummaries()
+        }
     }
 
     @Test

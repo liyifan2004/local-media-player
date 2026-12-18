@@ -247,17 +247,16 @@ class MigrationInstrumentedTest {
         addedAt = 300L,
     )
 
-    private suspend fun MediaItemDao.searchSinglePattern(query: String): List<MediaItemEntity> =
-        searchByPatterns(
-            pattern1 = MediaSearchPolicy.buildLikePattern(query) ?: "%",
-            pattern2 = "%",
-            pattern3 = "%",
-            pattern4 = "%",
-            pattern5 = "%",
-            pattern6 = "%",
-            pattern7 = "%",
-            pattern8 = "%",
-        )
+    private suspend fun MediaItemDao.searchSinglePattern(query: String): List<MediaItemEntity> = searchByPatterns(
+        pattern1 = MediaSearchPolicy.buildLikePattern(query) ?: "%",
+        pattern2 = "%",
+        pattern3 = "%",
+        pattern4 = "%",
+        pattern5 = "%",
+        pattern6 = "%",
+        pattern7 = "%",
+        pattern8 = "%",
+    )
 
     @Test
     fun migrating_from_v1_to_v8_preserves_rows_defaults_resume_state_and_has_no_fts() = runBlocking {

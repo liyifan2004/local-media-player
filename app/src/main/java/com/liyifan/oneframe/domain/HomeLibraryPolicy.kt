@@ -193,12 +193,11 @@ object HomeLibraryPolicy {
     }
 
     /** 收藏项是否匹配筛选维度。 */
-    fun favoriteMatchesFilter(mediaType: MediaType, filter: FavoritesFilter): Boolean =
-        when (filter) {
-            FavoritesFilter.ALL -> true
-            FavoritesFilter.VIDEO -> mediaType == MediaType.VIDEO
-            FavoritesFilter.AUDIO -> mediaType == MediaType.AUDIO
-        }
+    fun favoriteMatchesFilter(mediaType: MediaType, filter: FavoritesFilter): Boolean = when (filter) {
+        FavoritesFilter.ALL -> true
+        FavoritesFilter.VIDEO -> mediaType == MediaType.VIDEO
+        FavoritesFilter.AUDIO -> mediaType == MediaType.AUDIO
+    }
 
     /** 收藏计数不受筛选影响。 */
     fun favoritesStats(favorites: List<FavoritesKey>): FavoritesStats = FavoritesStats(
@@ -208,8 +207,7 @@ object HomeLibraryPolicy {
     )
 
     /** 标签筛选允许的媒体 id 集合；tagId 为 null 返回 null 表示不按标签筛选。 */
-    fun favoritesForTag(pairs: List<MediaTagPair>, tagId: Long?): Set<Long>? =
-        MediaBrowsePolicy.mediaIdsForTag(tagId, pairs)
+    fun favoritesForTag(pairs: List<MediaTagPair>, tagId: Long?): Set<Long>? = MediaBrowsePolicy.mediaIdsForTag(tagId, pairs)
 
     /**
      * 收藏稳定排序：先按文件夹名自然序、再按 parentPath 自然序固定位置分组顺序；

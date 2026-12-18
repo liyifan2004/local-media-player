@@ -8,17 +8,16 @@
 package com.liyifan.oneframe.ui.components
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ComponentRound15GateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun relativePath(file: File): String =
-        KotlinSourceScanner.relativePath(file, mainJavaDir)
+    private fun relativePath(file: File): String = KotlinSourceScanner.relativePath(file, mainJavaDir)
 
     private fun codeOf(path: String): String {
         val file = KotlinSourceScanner.kotlinSources(mainJavaDir).first { relativePath(it) == path }

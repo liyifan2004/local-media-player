@@ -542,18 +542,17 @@ class PlayerSheetsTest {
             .assertIsDisplayed()
     }
 
-    private fun queueItem(id: Long, title: String, durationMs: Long): MediaItemEntity =
-        MediaItemEntity(
-            id = id,
-            folderId = 1L,
-            uri = "file:///test/$id.mp3",
-            title = title,
-            fileName = "$title.mp3",
-            mediaType = MediaType.AUDIO,
-            durationMs = durationMs,
-            sizeBytes = 1024L,
-            relativePath = "$title.mp3",
-            parentPath = "",
-            addedAt = 0L,
-        )
+    private fun queueItem(id: Long, title: String, durationMs: Long): MediaItemEntity = MediaItemEntity(
+        id = id,
+        folderId = 1L,
+        uri = "file:///test/$id.mp3",
+        title = title,
+        fileName = "$title.mp3",
+        mediaType = MediaType.AUDIO,
+        durationMs = durationMs,
+        sizeBytes = 1024L,
+        relativePath = "$title.mp3",
+        parentPath = "",
+        addedAt = 0L,
+    )
 }

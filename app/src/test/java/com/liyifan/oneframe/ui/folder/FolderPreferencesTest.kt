@@ -8,13 +8,13 @@
 package com.liyifan.oneframe.ui.folder
 
 import com.liyifan.oneframe.domain.MediaSortField
-import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class FolderPreferencesTest {
     @Test

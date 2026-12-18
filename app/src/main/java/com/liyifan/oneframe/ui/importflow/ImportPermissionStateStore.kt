@@ -18,14 +18,13 @@ interface ImportPermissionStateStore {
 }
 
 /** 安全读取永久拒绝标记：读盘失败回退 false，取消原样重抛。 */
-internal fun loadPermanentlyDeniedSafely(store: ImportPermissionStateStore): Boolean =
-    try {
-        store.loadPermanentlyDenied()
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Exception) {
-        false
-    }
+internal fun loadPermanentlyDeniedSafely(store: ImportPermissionStateStore): Boolean = try {
+    store.loadPermanentlyDenied()
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (_: Exception) {
+    false
+}
 
 /** 基于 SharedPreferences 的实现；SharedPreferences 句柄按需懒获取，须在 IO 线程调用。 */
 class SharedPreferencesImportPermissionStateStore(context: Context) : ImportPermissionStateStore {
@@ -34,8 +33,7 @@ class SharedPreferencesImportPermissionStateStore(context: Context) : ImportPerm
         appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     }
 
-    override fun loadPermanentlyDenied(): Boolean =
-        preferences.getBoolean(KEY_PERMANENTLY_DENIED, false)
+    override fun loadPermanentlyDenied(): Boolean = preferences.getBoolean(KEY_PERMANENTLY_DENIED, false)
 
     override fun savePermanentlyDenied(denied: Boolean) {
         preferences.edit().putBoolean(KEY_PERMANENTLY_DENIED, denied).apply()

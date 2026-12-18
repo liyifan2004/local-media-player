@@ -244,7 +244,7 @@ class ChipFocusGateTest {
             for ((path, symbols) in expectedSharedChipUsage) {
                 val code = codeOnly(path)
                 for (symbol in symbols) {
-                    if (!code.contains(symbol)) add("${path} 缺少 ${symbol}")
+                    if (!code.contains(symbol)) add("$path 缺少 $symbol")
                 }
             }
         }

@@ -49,12 +49,10 @@ class MediaTagRepository(
     private val tagDao: TagDao? = null,
 ) {
     /** 观察全部标签摘要并按名称自然序排序；未注入标签 DAO 时返回空列表流。 */
-    fun observeSummaries(): Flow<List<TagSummary>> =
-        tagDao?.observeSummaries()?.map(TagPolicy::sortSummaries) ?: flowOf(emptyList<TagSummary>())
+    fun observeSummaries(): Flow<List<TagSummary>> = tagDao?.observeSummaries()?.map(TagPolicy::sortSummaries) ?: flowOf(emptyList<TagSummary>())
 
     /** 观察全部媒体-标签关联对，供目录页按标签响应式过滤；未注入标签 DAO 时返回空列表流。 */
-    fun observeMediaTagPairs(): Flow<List<MediaTagPair>> =
-        tagDao?.observeAllMediaTagPairs() ?: flowOf(emptyList<MediaTagPair>())
+    fun observeMediaTagPairs(): Flow<List<MediaTagPair>> = tagDao?.observeAllMediaTagPairs() ?: flowOf(emptyList<MediaTagPair>())
 
     /** 查询每个媒体已关联的标签 id 集合；空集合早返回，不访问数据库。 */
     suspend fun getTagIdsForMedia(mediaIds: Collection<Long>): Map<Long, Set<Long>> {
@@ -161,8 +159,7 @@ class MediaTagRepository(
         }
     }
 
-    private fun requireTagDao(): TagDao =
-        tagDao ?: error("MediaRepository 未注入 TagDao")
+    private fun requireTagDao(): TagDao = tagDao ?: error("MediaRepository 未注入 TagDao")
 
     private fun TagNameError.toTagWriteResult(): TagWriteResult = when (this) {
         TagNameError.EMPTY -> TagWriteResult.EmptyName

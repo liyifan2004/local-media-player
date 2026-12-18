@@ -7,9 +7,8 @@
 
 package com.liyifan.oneframe.ui.home
 
-import org.junit.Rule
-import com.liyifan.oneframe.testing.DomainStringsTestRule
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -18,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class NetworkMediaHistoryTest {

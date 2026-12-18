@@ -8,22 +8,20 @@
 package com.liyifan.oneframe.ui.a11y
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class EmptyStateErrorTokenGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawOf(relativePath: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath
-        }.readText(Charsets.UTF_8)
+    private fun rawOf(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+        KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath
+    }.readText(Charsets.UTF_8)
 
-    private fun codeOf(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawOf(relativePath))
+    private fun codeOf(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawOf(relativePath))
 
     @Test
     fun page_error_empty_states_use_neutral_default_style() {

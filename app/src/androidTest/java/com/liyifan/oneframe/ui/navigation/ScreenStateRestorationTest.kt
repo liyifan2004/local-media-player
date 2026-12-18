@@ -91,6 +91,5 @@ class ScreenStateRestorationTest {
         composeRule.onNode(hasSetTextAction()).assertTextContains("字幕")
     }
 
-    private fun hasNodeWithText(text: String): Boolean =
-        composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun hasNodeWithText(text: String): Boolean = composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 }

@@ -101,20 +101,15 @@ class AppSettingsRepositoryTest {
             return block()
         }
 
-        override fun getString(key: String, defaultValue: String?): String? =
-            throwingAware { values[key] as? String ?: defaultValue }
+        override fun getString(key: String, defaultValue: String?): String? = throwingAware { values[key] as? String ?: defaultValue }
 
-        override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
-            throwingAware { values[key] as? Boolean ?: defaultValue }
+        override fun getBoolean(key: String, defaultValue: Boolean): Boolean = throwingAware { values[key] as? Boolean ?: defaultValue }
 
-        override fun getLong(key: String, defaultValue: Long): Long =
-            throwingAware { values[key] as? Long ?: defaultValue }
+        override fun getLong(key: String, defaultValue: Long): Long = throwingAware { values[key] as? Long ?: defaultValue }
 
-        override fun getInt(key: String, defaultValue: Int): Int =
-            throwingAware { values[key] as? Int ?: defaultValue }
+        override fun getInt(key: String, defaultValue: Int): Int = throwingAware { values[key] as? Int ?: defaultValue }
 
-        override fun getFloat(key: String, defaultValue: Float): Float =
-            throwingAware { values[key] as? Float ?: defaultValue }
+        override fun getFloat(key: String, defaultValue: Float): Float = throwingAware { values[key] as? Float ?: defaultValue }
 
         override fun contains(key: String): Boolean = throwingAware { values.containsKey(key) }
 

@@ -8,10 +8,10 @@
 package com.liyifan.oneframe.ui.tags
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class TagsScreenStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -153,6 +153,7 @@ class TagsScreenStructureTest {
             code.contains("LifecycleResumeEffect(televisionOrKeyboardInput"),
         )
     }
+
     @Test
     fun dialogs_return_focus_to_persistent_anchor_when_rotation_lost_trigger_requester() {
         assertTrue(
@@ -192,7 +193,7 @@ class TagsScreenStructureTest {
 
     @Test
     fun create_tag_row_aligns_top_with_default_48dp_button_height() {
-        val rowStart = code.indexOf("AppOutlinedTextField(\n                    value = newTagName")
+        val rowStart = Regex("""AppOutlinedTextField\(\s*value = newTagName""").find(code)?.range?.first ?: -1
         assertTrue("应找到新建标签输入框", rowStart >= 0)
         val rowContainerStart = code.lastIndexOf("Row(", rowStart)
         assertTrue(
@@ -201,7 +202,7 @@ class TagsScreenStructureTest {
                 code.substring(rowContainerStart, rowStart).contains("verticalAlignment = Alignment.Top"),
         )
         val buttonStart = code.indexOf("AppPrimaryButton(", rowStart)
-        val buttonEnd = code.indexOf("\n                )", buttonStart)
+        val buttonEnd = Regex("""\n\s*\)""").find(code, buttonStart)?.range?.first ?: -1
         assertTrue("应找到新建标签按钮", buttonStart > rowStart && buttonEnd > buttonStart)
         assertFalse(
             "新建标签按钮不得覆写固定 56dp 高度，沿用组件默认 48dp 最小高度",

@@ -8,21 +8,19 @@
 package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PreferencesConvergenceGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawSource(relativePath: String): String =
-        File(mainJavaDir, "com/liyifan/oneframe/$relativePath").readText(Charsets.UTF_8)
+    private fun rawSource(relativePath: String): String = File(mainJavaDir, "com/liyifan/oneframe/$relativePath").readText(Charsets.UTF_8)
 
-    private fun code(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun code(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     @Test
     fun app_preferences_is_lazy_exception_logged_and_test_replaceable() {

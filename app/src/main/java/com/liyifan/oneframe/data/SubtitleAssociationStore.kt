@@ -99,10 +99,9 @@ class SubtitleAssociationStore internal constructor(
         preferences.removeAll(keys, "批量删除字幕关联失败 count=${keys.size}")
     }
 
-    private fun dismissalKey(mediaUri: String): String? =
-        SubtitleFilePolicy.associationKey(mediaUri)?.let { key ->
-            DISMISSAL_KEY_PREFIX + key
-        }
+    private fun dismissalKey(mediaUri: String): String? = SubtitleFilePolicy.associationKey(mediaUri)?.let { key ->
+        DISMISSAL_KEY_PREFIX + key
+    }
 
     private companion object {
         const val TAG = "SubtitleAssociationStore"

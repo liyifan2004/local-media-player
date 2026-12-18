@@ -239,7 +239,9 @@ object SubtitleFilePolicy {
     fun decodeContent(bytes: ByteArray): DecodedSubtitleContent? {
         if (bytes.isEmpty()) return null
         if (bytes.size >= 3 &&
-            bytes[0] == UTF8_BOM_0 && bytes[1] == UTF8_BOM_1 && bytes[2] == UTF8_BOM_2
+            bytes[0] == UTF8_BOM_0 &&
+            bytes[1] == UTF8_BOM_1 &&
+            bytes[2] == UTF8_BOM_2
         ) {
             val text = decodeStrict(bytes, 3, bytes.size - 3, Charsets.UTF_8) ?: return null
             return DecodedSubtitleContent(text, SubtitleTextEncoding.UTF_8)
@@ -357,9 +359,8 @@ object SubtitleFilePolicy {
         return if (isGenericLanguageCode(token)) token else null
     }
 
-    private fun isGenericLanguageCode(token: String): Boolean =
-        token.length in 2..3 &&
-            token.all { it in 'a'..'z' } &&
-            token !in NON_LANGUAGE_CODES &&
-            token !in QUALIFIER_TOKENS
+    private fun isGenericLanguageCode(token: String): Boolean = token.length in 2..3 &&
+        token.all { it in 'a'..'z' } &&
+        token !in NON_LANGUAGE_CODES &&
+        token !in QUALIFIER_TOKENS
 }

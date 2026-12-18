@@ -8,20 +8,19 @@
 package com.liyifan.oneframe.ui.search
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class SearchFocusGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawCode(): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/search/SearchScreen.kt" }
-            .readText(Charsets.UTF_8)
+    private fun rawCode(): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/search/SearchScreen.kt" }
+        .readText(Charsets.UTF_8)
 
     @Test
     fun search_uses_last_requested_key_actual_focus_state_retry_and_move_focus_fallback() {
@@ -144,6 +143,7 @@ class SearchFocusGateTest {
             code.contains("LifecycleResumeEffect(televisionOrKeyboardInput)"),
         )
     }
+
     @Test
     fun search_route_clears_session_on_back_and_snackbar_job_is_not_snapshot_state() {
         val source = rawCode()

@@ -11,20 +11,19 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.components.AppUndoSnackbarMessage
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class FavoritesBatchSelectionTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun source(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .readText(Charsets.UTF_8)
+    private fun source(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .readText(Charsets.UTF_8)
 
     private fun resource(relativePath: String): String {
         val candidates = listOf(
@@ -34,30 +33,29 @@ class FavoritesBatchSelectionTest {
         return candidates.first { it.isFile }.readText(Charsets.UTF_8)
     }
 
-    private fun group(label: String, vararg ids: Long): FavoriteGroup =
-        FavoriteGroup(
-            key = label,
-            locationLabel = label,
-            entries = ids.map { id ->
-                FavoriteEntry(
-                    item = MediaItemEntity(
-                        id = id,
-                        folderId = 1L,
-                        uri = "content://media/$id",
-                        title = "媒体 $id",
-                        fileName = "media-$id.mp4",
-                        mediaType = MediaType.VIDEO,
-                        durationMs = 1_000L,
-                        sizeBytes = 1_000L,
-                        relativePath = "media-$id.mp4",
-                        parentPath = "",
-                        addedAt = id,
-                        isFavorite = true,
-                    ),
-                    locationLabel = label,
-                )
-            },
-        )
+    private fun group(label: String, vararg ids: Long): FavoriteGroup = FavoriteGroup(
+        key = label,
+        locationLabel = label,
+        entries = ids.map { id ->
+            FavoriteEntry(
+                item = MediaItemEntity(
+                    id = id,
+                    folderId = 1L,
+                    uri = "content://media/$id",
+                    title = "媒体 $id",
+                    fileName = "media-$id.mp4",
+                    mediaType = MediaType.VIDEO,
+                    durationMs = 1_000L,
+                    sizeBytes = 1_000L,
+                    relativePath = "media-$id.mp4",
+                    parentPath = "",
+                    addedAt = id,
+                    isFavorite = true,
+                ),
+                locationLabel = label,
+            )
+        },
+    )
 
     @Test
     fun toggle_selection_adds_and_removes_ids_preserving_order() {

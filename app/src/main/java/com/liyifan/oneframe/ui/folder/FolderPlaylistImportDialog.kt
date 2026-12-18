@@ -7,9 +7,6 @@
 
 package com.liyifan.oneframe.ui.folder
 
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -20,26 +17,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import androidx.compose.ui.text.style.TextOverflow
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
 /** 超大字号下折叠未匹配标题预览，保留前 2 条并把其余计入「还有 N 条」。 */
-internal fun unmatchedPreviewTitles(unmatchedTitles: List<String>, largeFont: Boolean): List<String> =
-    if (largeFont) unmatchedTitles.take(2) else unmatchedTitles
+internal fun unmatchedPreviewTitles(unmatchedTitles: List<String>, largeFont: Boolean): List<String> = if (largeFont) unmatchedTitles.take(2) else unmatchedTitles
 
 @Composable
 internal fun PlaylistImportConfirmDialog(

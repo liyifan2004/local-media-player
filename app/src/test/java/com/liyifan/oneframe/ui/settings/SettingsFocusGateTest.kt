@@ -8,24 +8,22 @@
 package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class SettingsFocusGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawCodeOf(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .readText(Charsets.UTF_8)
+    private fun rawCodeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .readText(Charsets.UTF_8)
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(path))
 
-    private fun strippedCodeOf(path: String): String =
-        KotlinSourceScanner.stripComments(rawCodeOf(path))
+    private fun strippedCodeOf(path: String): String = KotlinSourceScanner.stripComments(rawCodeOf(path))
 
     @Test
     fun settings_subpages_use_real_focus_state_and_retry_update_card_recovery() {

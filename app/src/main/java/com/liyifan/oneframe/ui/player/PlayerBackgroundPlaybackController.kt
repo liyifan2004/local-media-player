@@ -182,7 +182,6 @@ internal class PlayerBackgroundPlaybackController(
         )
         autoAdvance.onPlaybackEnded(endedBySleepTimer = false)
     }
-
 }
 
 private const val TAG = "PlayerBackgroundPlaybackController"

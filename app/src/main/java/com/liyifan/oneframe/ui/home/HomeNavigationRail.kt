@@ -43,26 +43,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FontScaleOption
+import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tvFocusScale
 
 /** 字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）时导航标签允许两行，避免 200% 字号裁切。 */
-internal fun shouldWrapNavigationLabel(fontScale: Float): Boolean =
-    fontScale >= FontScaleOption.XLARGE.scale
+internal fun shouldWrapNavigationLabel(fontScale: Float): Boolean = fontScale >= FontScaleOption.XLARGE.scale
 
 /** 导航标签最大行数：常规字号单行，大字号两行。 */
-internal fun navigationLabelMaxLines(fontScale: Float): Int =
-    if (shouldWrapNavigationLabel(fontScale)) 2 else 1
+internal fun navigationLabelMaxLines(fontScale: Float): Int = if (shouldWrapNavigationLabel(fontScale)) 2 else 1
 
 /** 导航标签是否允许软换行：仅大字号允许。 */
-internal fun navigationLabelSoftWrap(fontScale: Float): Boolean =
-    shouldWrapNavigationLabel(fontScale)
+internal fun navigationLabelSoftWrap(fontScale: Float): Boolean = shouldWrapNavigationLabel(fontScale)
 
 @Composable
 internal fun HomeNavigationRail(

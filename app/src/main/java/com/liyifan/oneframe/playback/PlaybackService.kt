@@ -83,7 +83,8 @@ class PlaybackService : MediaSessionService() {
         ): Int = when (playerCommand) {
             Player.COMMAND_SEEK_TO_NEXT,
             Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-            Player.COMMAND_SEEK_TO_NEXT_WINDOW -> if (PlaybackQueueCommands.canGoNext()) {
+            Player.COMMAND_SEEK_TO_NEXT_WINDOW,
+            -> if (PlaybackQueueCommands.canGoNext()) {
                 SessionResult.RESULT_SUCCESS
             } else {
                 SessionResult.RESULT_ERROR_NOT_SUPPORTED
@@ -91,7 +92,8 @@ class PlaybackService : MediaSessionService() {
 
             Player.COMMAND_SEEK_TO_PREVIOUS,
             Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-            Player.COMMAND_SEEK_TO_PREVIOUS_WINDOW -> if (PlaybackQueueCommands.canGoPrevious()) {
+            Player.COMMAND_SEEK_TO_PREVIOUS_WINDOW,
+            -> if (PlaybackQueueCommands.canGoPrevious()) {
                 SessionResult.RESULT_SUCCESS
             } else {
                 SessionResult.RESULT_ERROR_NOT_SUPPORTED
@@ -211,9 +213,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** 当前播放媒体正 id；外部媒体（负值 id）或空媒体返回 null，由会话深链回退到播放页栈顶。 */
-    private fun currentMediaId(): Long? =
-        (application as? OneFrameApplication)?.container?.playbackEngine?.player
-            ?.currentMediaItem?.mediaId?.toLongOrNull()?.takeIf { it > 0L }
+    private fun currentMediaId(): Long? = (application as? OneFrameApplication)?.container?.playbackEngine?.player
+        ?.currentMediaItem?.mediaId?.toLongOrNull()?.takeIf { it > 0L }
 
     /**
      * 通知/锁屏点击目标：正 id 媒体走 oneframe://player/{id} 深链；
@@ -502,10 +503,12 @@ class PlaybackService : MediaSessionService() {
             ?: KeyEvent.KEYCODE_UNKNOWN
         when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-                    KeyEvent.KEYCODE_HEADSETHOOK -> togglePlaybackFromPip()
+            KeyEvent.KEYCODE_HEADSETHOOK,
+            -> togglePlaybackFromPip()
             KeyEvent.KEYCODE_MEDIA_PLAY -> playFromCommand(source = "媒体按键")
             KeyEvent.KEYCODE_MEDIA_PAUSE,
-            KeyEvent.KEYCODE_MEDIA_STOP -> runCatching { engine.player.pause() }
+            KeyEvent.KEYCODE_MEDIA_STOP,
+            -> runCatching { engine.player.pause() }
                 .onFailure { AppLog.w(TAG, "媒体按键暂停失败", it) }
             KeyEvent.KEYCODE_MEDIA_NEXT -> if (!PlaybackQueueCommands.goNext()) {
                 AppLog.d(TAG, "媒体按键下一首无可用队列处理器")
@@ -611,17 +614,15 @@ class PlaybackService : MediaSessionService() {
          * 应用内启动服务的唯一 Intent 构造入口：附带进程私有命令令牌，
          * 供播放页、挂件、磁贴与画中画 PendingIntent 使用；[action] 为 null 时为同步启动。
          */
-        internal fun createCommandIntent(context: Context, action: String?): Intent =
-            Intent(context, PlaybackService::class.java).apply {
-                if (action != null) setAction(action)
-                putExtra(EXTRA_COMMAND_TOKEN, processCommandToken)
-            }
+        internal fun createCommandIntent(context: Context, action: String?): Intent = Intent(context, PlaybackService::class.java).apply {
+            if (action != null) setAction(action)
+            putExtra(EXTRA_COMMAND_TOKEN, processCommandToken)
+        }
 
         /** 系统媒体按键受控转发 Intent：复用私有命令令牌并附带按键码。 */
-        internal fun createMediaButtonIntent(context: Context, keyCode: Int): Intent =
-            createCommandIntent(context, ACTION_MEDIA_KEY).apply {
-                putExtra(EXTRA_MEDIA_KEY_CODE, keyCode)
-            }
+        internal fun createMediaButtonIntent(context: Context, keyCode: Int): Intent = createCommandIntent(context, ACTION_MEDIA_KEY).apply {
+            putExtra(EXTRA_MEDIA_KEY_CODE, keyCode)
+        }
 
         /**
          * 供前台播放页同步启动服务：应用处于前台时允许 startService；
@@ -845,12 +846,13 @@ internal fun shouldServicePersistOnTick(
     isPlaying: Boolean,
     isScreenProgressObserverActive: Boolean,
     isIncognito: Boolean,
-): Boolean = isPlaying && shouldServicePersistProgress(
-    mediaId = mediaId,
-    durationMs = durationMs,
-    isScreenProgressObserverActive = isScreenProgressObserverActive,
-    isIncognito = isIncognito,
-)
+): Boolean = isPlaying &&
+    shouldServicePersistProgress(
+        mediaId = mediaId,
+        durationMs = durationMs,
+        isScreenProgressObserverActive = isScreenProgressObserverActive,
+        isIncognito = isIncognito,
+    )
 
 /**
  * MediaSession 控制器信任规则：仅接受 Media3 经系统 MediaSessionManager 判定受信任的控制者

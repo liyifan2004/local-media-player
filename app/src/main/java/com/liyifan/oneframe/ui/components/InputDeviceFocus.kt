@@ -132,13 +132,11 @@ fun Modifier.interactivePointerIcon(): Modifier = pointerHoverIcon(PointerIcon.H
 
 /** TV 过扫描横向边距；手机返回 0dp。 */
 @Composable
-fun rememberTelevisionOverscanHorizontal(): Dp =
-    if (rememberTelevisionDevice()) TelevisionOverscanHorizontal else Spacing.none
+fun rememberTelevisionOverscanHorizontal(): Dp = if (rememberTelevisionDevice()) TelevisionOverscanHorizontal else Spacing.none
 
 /** TV 过扫描纵向边距；手机返回 0dp。 */
 @Composable
-fun rememberTelevisionOverscanVertical(): Dp =
-    if (rememberTelevisionDevice()) TelevisionOverscanVertical else Spacing.none
+fun rememberTelevisionOverscanVertical(): Dp = if (rememberTelevisionDevice()) TelevisionOverscanVertical else Spacing.none
 
 /**
  * 在 TV/键盘输入下拦截 Back/Escape：KeyDown 先消费，KeyUp 释放输入焦点与软键盘并消费，

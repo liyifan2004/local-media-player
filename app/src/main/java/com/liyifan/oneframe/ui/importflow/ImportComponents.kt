@@ -10,11 +10,11 @@ package com.liyifan.oneframe.ui.importflow
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -41,13 +41,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -58,8 +57,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
@@ -72,15 +69,17 @@ import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appCheckboxColors
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.appCheckboxColors
 
 /**
  * 导入页中性状态提示：瞬时扫描/导入异常与权限说明均以中性 textSecondary 图标与文字呈现，
@@ -308,8 +307,7 @@ internal fun importedFolderStatus(
     return ImportedFolderStatus.NONE
 }
 
-internal fun normalizeImportedFolderPaths(importedSourcePaths: Set<String>): Set<String> =
-    ImportedFolderMarkerPolicy.normalizeImportedPaths(importedSourcePaths)
+internal fun normalizeImportedFolderPaths(importedSourcePaths: Set<String>): Set<String> = ImportedFolderMarkerPolicy.normalizeImportedPaths(importedSourcePaths)
 
 /** 已选文件夹在清单弹窗与移除读屏描述中的相对根路径，例如 Movies/2024 -> Movies / 2024（分隔符由界面传入资源值）。 */
 internal fun selectedFolderRelativeLabel(
@@ -318,8 +316,11 @@ internal fun selectedFolderRelativeLabel(
     pathSeparator: String,
 ): String {
     val normalized = MediaFolderTree.normalizePath(path)
-    return if (normalized.isEmpty()) rootName
-    else normalized.split('/').joinToString(pathSeparator)
+    return if (normalized.isEmpty()) {
+        rootName
+    } else {
+        normalized.split('/').joinToString(pathSeparator)
+    }
 }
 
 internal fun folderSelectionStateDescription(
@@ -328,12 +329,11 @@ internal fun folderSelectionStateDescription(
     coveredByAncestorDescription: String = "已包含在上级文件夹中",
     selectedDescription: String = "已选中",
     unselectedDescription: String = "未选中",
-): String =
-    when {
-        coveredByAncestor -> coveredByAncestorDescription
-        selected -> selectedDescription
-        else -> unselectedDescription
-    }
+): String = when {
+    coveredByAncestor -> coveredByAncestorDescription
+    selected -> selectedDescription
+    else -> unselectedDescription
+}
 
 @Composable
 private fun folderSelectionStateDescriptionText(
@@ -347,19 +347,18 @@ private fun folderSelectionStateDescriptionText(
     unselectedDescription = stringResource(R.string.import_state_unselected),
 )
 
-private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape =
-    when {
-        isFirst && isLast -> RoundedCornerShape(GroupedCornerRadius)
-        isFirst -> RoundedCornerShape(
-            topStart = GroupedCornerRadius,
-            topEnd = GroupedCornerRadius,
-        )
-        isLast -> RoundedCornerShape(
-            bottomStart = GroupedCornerRadius,
-            bottomEnd = GroupedCornerRadius,
-        )
-        else -> RectangleShape
-    }
+private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape = when {
+    isFirst && isLast -> RoundedCornerShape(GroupedCornerRadius)
+    isFirst -> RoundedCornerShape(
+        topStart = GroupedCornerRadius,
+        topEnd = GroupedCornerRadius,
+    )
+    isLast -> RoundedCornerShape(
+        bottomStart = GroupedCornerRadius,
+        bottomEnd = GroupedCornerRadius,
+    )
+    else -> RectangleShape
+}
 
 /**
  * 分组行容器：整组以 surface 底色与圆角分层，不描边，行间保留单一缩进分隔线。

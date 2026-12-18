@@ -12,7 +12,6 @@ import android.content.ComponentCallbacks
 import android.content.ContentResolver
 import android.content.Context
 import android.content.res.Configuration
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -24,7 +23,6 @@ import com.liyifan.oneframe.data.ImportTaskState
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
-import com.liyifan.oneframe.data.FolderOrganizationResult
 import com.liyifan.oneframe.data.MediaStoreScanResult
 import com.liyifan.oneframe.data.MediaStoreScanner
 import com.liyifan.oneframe.data.RemovedFolderSnapshot
@@ -38,12 +36,12 @@ import com.liyifan.oneframe.domain.FolderRescanPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomePlayedKey
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.MediaScanProgress
 import com.liyifan.oneframe.domain.MediaScanProgressPolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NaturalOrder
-import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import com.liyifan.oneframe.ui.components.AppUiMessage
 import com.liyifan.oneframe.ui.components.AppUiUndoAction
@@ -53,13 +51,11 @@ import com.liyifan.oneframe.ui.components.runUiAction
 import com.liyifan.oneframe.ui.importflow.MediaPermissions
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
-import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -71,6 +67,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 
 data class FolderSummary(
     val folder: ImportedFolderEntity,
@@ -158,8 +156,7 @@ internal fun HomeMessage.toUiMessage(): AppUiMessage {
 }
 
 /** 按当前 Context 语言解析 HomeMessage 文案。 */
-internal fun HomeMessage.resolveText(context: Context): String =
-    toUiMessage().resolveText(context)
+internal fun HomeMessage.resolveText(context: Context): String = toUiMessage().resolveText(context)
 
 /** 重新扫描状态：scanningFolderId 非空时表示正在扫描该文件夹；scanProgress 为实时扫描进度；message 为待展示一次的结果消息。 */
 data class RescanUiState(
@@ -231,8 +228,7 @@ class HomeViewModel(
     val importTaskState: StateFlow<ImportTaskState> = repository.importTaskState
 
     /** 仅当状态仍等于 expected 时消费后台导入终态，返回是否消费成功。 */
-    fun consumeImportTaskState(expected: ImportTaskState): Boolean =
-        repository.consumeImportTaskState(expected)
+    fun consumeImportTaskState(expected: ImportTaskState): Boolean = repository.consumeImportTaskState(expected)
 
     /** 复用首页一次性提示消息通道展示已格式化的跨模块通知。 */
     fun showHomeMessage(message: HomeMessage) {
@@ -826,7 +822,8 @@ internal fun folderRenameResultMessage(result: FolderRenameResult): HomeMessage?
         args = when (result.error) {
             FolderAliasError.TOO_LONG -> listOf(FolderAliasPolicy.MAX_ALIAS_CODE_POINTS)
             FolderAliasError.EMPTY,
-            FolderAliasError.INVALID_CHARACTER -> emptyList()
+            FolderAliasError.INVALID_CHARACTER,
+            -> emptyList()
         },
     )
     FolderRenameResult.NotFound -> HomeMessage(R.string.home_rename_folder_missing)

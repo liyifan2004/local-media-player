@@ -21,8 +21,7 @@ internal enum class SubtitleEncodingOption(val storageKey: String) {
     ;
 
     companion object {
-        fun parse(raw: String?): SubtitleEncodingOption =
-            entries.firstOrNull { it.storageKey == raw } ?: AUTO
+        fun parse(raw: String?): SubtitleEncodingOption = entries.firstOrNull { it.storageKey == raw } ?: AUTO
     }
 }
 
@@ -74,12 +73,11 @@ internal object SubtitleTransformCodec {
     private const val VERSION = "v1"
     private const val SEPARATOR = '|'
 
-    fun encode(preference: SubtitleTransformPreference): String =
-        listOf(
-            VERSION,
-            preference.encoding.storageKey,
-            ExternalSubtitleTransform.coerceOffset(preference.offsetMs).toString(),
-        ).joinToString(SEPARATOR.toString())
+    fun encode(preference: SubtitleTransformPreference): String = listOf(
+        VERSION,
+        preference.encoding.storageKey,
+        ExternalSubtitleTransform.coerceOffset(preference.offsetMs).toString(),
+    ).joinToString(SEPARATOR.toString())
 
     fun decode(raw: String?): SubtitleTransformPreference? {
         if (raw.isNullOrEmpty()) return null
@@ -164,112 +162,108 @@ internal object ExternalSubtitleTransform {
         }.getOrNull()
     }
 
-    private fun shiftSrt(text: String, offsetMs: Long): String =
-        text.split('\n').joinToString("\n") { line ->
-            if (!line.contains("-->")) {
-                line
-            } else {
-                SRT_TIMESTAMP_REGEX.replace(line) { match ->
-                    val hours = match.groupValues[1].toInt()
-                    val minutes = match.groupValues[2].toInt()
-                    val seconds = match.groupValues[3].toInt()
-                    val separator = match.groupValues[4]
-                    val millis = fractionToMillis(match.groupValues[5])
-                    val total = shiftTotalMs(hours, minutes, seconds, millis, offsetMs)
-                    formatTimestamp(total, separator, includeHoursAlways = true)
+    private fun shiftSrt(text: String, offsetMs: Long): String = text.split('\n').joinToString("\n") { line ->
+        if (!line.contains("-->")) {
+            line
+        } else {
+            SRT_TIMESTAMP_REGEX.replace(line) { match ->
+                val hours = match.groupValues[1].toInt()
+                val minutes = match.groupValues[2].toInt()
+                val seconds = match.groupValues[3].toInt()
+                val separator = match.groupValues[4]
+                val millis = fractionToMillis(match.groupValues[5])
+                val total = shiftTotalMs(hours, minutes, seconds, millis, offsetMs)
+                formatTimestamp(total, separator, includeHoursAlways = true)
+            }
+        }
+    }
+
+    private fun shiftVtt(text: String, offsetMs: Long): String = text.split('\n').joinToString("\n") { line ->
+        if (!line.contains("-->")) {
+            line
+        } else {
+            VTT_TIMESTAMP_REGEX.replace(line) { match ->
+                val hours = match.groupValues[1].toIntOrNull()
+                val minutes = match.groupValues[2].toInt()
+                val seconds = match.groupValues[3].toInt()
+                val millis = match.groupValues[4].toInt()
+                val total = shiftTotalMs(hours ?: 0, minutes, seconds, millis, offsetMs)
+                val totalHours = total / 3_600_000L
+                val totalMinutes = (total / 60_000L) % 60L
+                val totalSeconds = (total / 1_000L) % 60L
+                val remainingMillis = total % 1_000L
+                if (hours != null || totalHours > 0L) {
+                    String.format(
+                        Locale.US,
+                        "%02d:%02d:%02d.%03d",
+                        totalHours,
+                        totalMinutes,
+                        totalSeconds,
+                        remainingMillis,
+                    )
+                } else {
+                    String.format(
+                        Locale.US,
+                        "%02d:%02d.%03d",
+                        total / 60_000L,
+                        totalSeconds,
+                        remainingMillis,
+                    )
                 }
             }
         }
+    }
 
-    private fun shiftVtt(text: String, offsetMs: Long): String =
-        text.split('\n').joinToString("\n") { line ->
-            if (!line.contains("-->")) {
-                line
-            } else {
-                VTT_TIMESTAMP_REGEX.replace(line) { match ->
-                    val hours = match.groupValues[1].toIntOrNull()
-                    val minutes = match.groupValues[2].toInt()
-                    val seconds = match.groupValues[3].toInt()
-                    val millis = match.groupValues[4].toInt()
-                    val total = shiftTotalMs(hours ?: 0, minutes, seconds, millis, offsetMs)
-                    val totalHours = total / 3_600_000L
-                    val totalMinutes = (total / 60_000L) % 60L
-                    val totalSeconds = (total / 1_000L) % 60L
-                    val remainingMillis = total % 1_000L
-                    if (hours != null || totalHours > 0L) {
-                        String.format(
-                            Locale.US,
-                            "%02d:%02d:%02d.%03d",
-                            totalHours,
-                            totalMinutes,
-                            totalSeconds,
-                            remainingMillis,
-                        )
-                    } else {
-                        String.format(
-                            Locale.US,
-                            "%02d:%02d.%03d",
-                            total / 60_000L,
-                            totalSeconds,
-                            remainingMillis,
-                        )
-                    }
-                }
-            }
-        }
+    private fun shiftAss(text: String, offsetMs: Long): String = text.split('\n').joinToString("\n") { line ->
+        val match = ASS_DIALOGUE_REGEX.matchEntire(line.removeSuffix("\r"))
+            ?: return@joinToString line
+        val suffix = if (line.endsWith("\r")) "\r" else ""
+        val startTotal = shiftTotalMs(
+            match.groupValues[2].toInt(),
+            match.groupValues[3].toInt(),
+            match.groupValues[4].toInt(),
+            match.groupValues[5].toInt() * 10,
+            offsetMs,
+        )
+        val endTotal = shiftTotalMs(
+            match.groupValues[7].toInt(),
+            match.groupValues[8].toInt(),
+            match.groupValues[9].toInt(),
+            match.groupValues[10].toInt() * 10,
+            offsetMs,
+        )
+        match.groupValues[1] +
+            formatAssTimestamp(startTotal) +
+            match.groupValues[6] +
+            formatAssTimestamp(endTotal) +
+            match.groupValues[11] +
+            suffix
+    }
 
-    private fun shiftAss(text: String, offsetMs: Long): String =
-        text.split('\n').joinToString("\n") { line ->
-            val match = ASS_DIALOGUE_REGEX.matchEntire(line.removeSuffix("\r"))
-                ?: return@joinToString line
-            val suffix = if (line.endsWith("\r")) "\r" else ""
-            val startTotal = shiftTotalMs(
-                match.groupValues[2].toInt(),
-                match.groupValues[3].toInt(),
-                match.groupValues[4].toInt(),
-                match.groupValues[5].toInt() * 10,
-                offsetMs,
-            )
-            val endTotal = shiftTotalMs(
-                match.groupValues[7].toInt(),
-                match.groupValues[8].toInt(),
-                match.groupValues[9].toInt(),
-                match.groupValues[10].toInt() * 10,
-                offsetMs,
-            )
-            match.groupValues[1] +
-                formatAssTimestamp(startTotal) +
-                match.groupValues[6] +
-                formatAssTimestamp(endTotal) +
-                match.groupValues[11] +
-                suffix
-        }
-
-    private fun shiftTtml(text: String, offsetMs: Long): String =
-        TTML_TIME_ATTRIBUTE_REGEX.replace(text) { match ->
-            val attribute = match.groupValues[1]
-            val value = match.groupValues[2]
-            val clock = TTML_CLOCK_REGEX.matchEntire(value)
-                ?: return@replace match.value
-            val hours = clock.groupValues[1].toInt()
-            val minutes = clock.groupValues[2].toInt()
-            val seconds = clock.groupValues[3].toInt()
-            val millis = fractionToMillis(clock.groupValues[4].ifEmpty { "0" })
-            val total = shiftTotalMs(hours, minutes, seconds, millis, offsetMs)
-            val totalHours = total / 3_600_000L
-            val totalMinutes = (total / 60_000L) % 60L
-            val totalSeconds = (total / 1_000L) % 60L
-            val remainingMillis = total % 1_000L
-            val shifted = String.format(
-                Locale.US,
-                "%02d:%02d:%02d.%03d",
-                totalHours,
-                totalMinutes,
-                totalSeconds,
-                remainingMillis,
-            )
-            "$attribute=\"$shifted\""
-        }
+    private fun shiftTtml(text: String, offsetMs: Long): String = TTML_TIME_ATTRIBUTE_REGEX.replace(text) { match ->
+        val attribute = match.groupValues[1]
+        val value = match.groupValues[2]
+        val clock = TTML_CLOCK_REGEX.matchEntire(value)
+            ?: return@replace match.value
+        val hours = clock.groupValues[1].toInt()
+        val minutes = clock.groupValues[2].toInt()
+        val seconds = clock.groupValues[3].toInt()
+        val millis = fractionToMillis(clock.groupValues[4].ifEmpty { "0" })
+        val total = shiftTotalMs(hours, minutes, seconds, millis, offsetMs)
+        val totalHours = total / 3_600_000L
+        val totalMinutes = (total / 60_000L) % 60L
+        val totalSeconds = (total / 1_000L) % 60L
+        val remainingMillis = total % 1_000L
+        val shifted = String.format(
+            Locale.US,
+            "%02d:%02d:%02d.%03d",
+            totalHours,
+            totalMinutes,
+            totalSeconds,
+            remainingMillis,
+        )
+        "$attribute=\"$shifted\""
+    }
 
     private fun fractionToMillis(raw: String): Int = when (raw.length) {
         1 -> raw.toInt() * 100

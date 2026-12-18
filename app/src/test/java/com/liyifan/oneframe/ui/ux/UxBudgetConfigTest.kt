@@ -30,14 +30,11 @@ class UxBudgetConfigTest {
         error("找不到仓库文件：$relativePath")
     }
 
-    private fun asObject(value: BackupJsonValue?, context: String): Map<String, BackupJsonValue> =
-        (value as? BackupJsonObject)?.entries ?: error("$context 必须是 JSON 对象")
+    private fun asObject(value: BackupJsonValue?, context: String): Map<String, BackupJsonValue> = (value as? BackupJsonObject)?.entries ?: error("$context 必须是 JSON 对象")
 
-    private fun asArray(value: BackupJsonValue?, context: String): List<BackupJsonValue> =
-        (value as? BackupJsonArray)?.items ?: error("$context 必须是 JSON 数组")
+    private fun asArray(value: BackupJsonValue?, context: String): List<BackupJsonValue> = (value as? BackupJsonArray)?.items ?: error("$context 必须是 JSON 数组")
 
-    private fun asString(value: BackupJsonValue?, context: String): String =
-        (value as? BackupJsonString)?.value ?: error("$context 必须是字符串")
+    private fun asString(value: BackupJsonValue?, context: String): String = (value as? BackupJsonString)?.value ?: error("$context 必须是字符串")
 
     private fun asInt(value: BackupJsonValue?, context: String): Int {
         val number = (value as? BackupJsonNumber)?.value ?: error("$context 必须是数字")
@@ -45,10 +42,9 @@ class UxBudgetConfigTest {
         return number.toInt()
     }
 
-    private fun loadBudget(): Map<String, BackupJsonValue> =
-        BackupJson.parseObject(
-            resolveRepoFile("docs/backlog/audits/ux-static-budget.json").readText(Charsets.UTF_8),
-        )
+    private fun loadBudget(): Map<String, BackupJsonValue> = BackupJson.parseObject(
+        resolveRepoFile("docs/backlog/audits/ux-static-budget.json").readText(Charsets.UTF_8),
+    )
 
     @Test
     fun budget_config_has_valid_schema_and_ratchet_rules() {

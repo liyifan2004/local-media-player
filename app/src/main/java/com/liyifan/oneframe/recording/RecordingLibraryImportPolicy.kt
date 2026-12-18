@@ -63,14 +63,11 @@ object RecordingLibraryImportPolicy {
         )
     }
 
-    fun titleFromFileName(fileName: String): String =
-        fileName.substringBeforeLast('.').ifBlank { fileName }
+    fun titleFromFileName(fileName: String): String = fileName.substringBeforeLast('.').ifBlank { fileName }
 
-    fun encodeSegments(segments: List<RecordingSavedSegment>): List<String> =
-        segments.map(::encodeSegment)
+    fun encodeSegments(segments: List<RecordingSavedSegment>): List<String> = segments.map(::encodeSegment)
 
-    fun decodeSegments(encoded: List<String>): List<RecordingSavedSegment> =
-        encoded.mapNotNull(::decodeSegment)
+    fun decodeSegments(encoded: List<String>): List<RecordingSavedSegment> = encoded.mapNotNull(::decodeSegment)
 
     /** 长度前缀编码五个字段，任意字符（含分隔符与换行）均可安全往返。 */
     fun encodeSegment(segment: RecordingSavedSegment): String = buildString {
@@ -114,9 +111,8 @@ object RecordingLibraryImportPolicy {
         append(value)
     }
 
-    private fun isImportableUri(uri: String): Boolean =
-        uri.length > CONTENT_SCHEME.length &&
-            uri.startsWith(CONTENT_SCHEME, ignoreCase = true)
+    private fun isImportableUri(uri: String): Boolean = uri.length > CONTENT_SCHEME.length &&
+        uri.startsWith(CONTENT_SCHEME, ignoreCase = true)
 
     private const val CONTENT_SCHEME: String = "content://"
     private const val SEGMENT_FIELD_COUNT = 5

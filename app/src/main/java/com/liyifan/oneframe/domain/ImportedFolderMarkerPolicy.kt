@@ -17,8 +17,7 @@ object ImportedFolderMarkerPolicy {
     val LABEL_EXACT: String get() = UserFacingText.string(DomainStringKey.IMPORT_MARKER_EXACT)
     val LABEL_ANCESTOR: String get() = UserFacingText.string(DomainStringKey.IMPORT_MARKER_ANCESTOR)
 
-    fun normalizeImportedPaths(importedPaths: Set<String>): Set<String> =
-        importedPaths.mapTo(mutableSetOf<String>()) { MediaFolderTree.normalizePath(it) }
+    fun normalizeImportedPaths(importedPaths: Set<String>): Set<String> = importedPaths.mapTo(mutableSetOf<String>()) { MediaFolderTree.normalizePath(it) }
 
     /**
      * 判定文件夹相对已导入路径集合的标记状态：

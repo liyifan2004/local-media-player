@@ -7,11 +7,11 @@
 
 package com.liyifan.oneframe.domain
 
-import org.junit.Rule
 import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class AppSettingsBackupTest {
@@ -23,11 +23,10 @@ class AppSettingsBackupTest {
         is AppSettingsBackup.DecodeResult.Failure -> throw AssertionError("解码失败：${result.message}")
     }
 
-    private fun decodeFailure(raw: String): AppSettingsBackup.DecodeResult.Failure =
-        when (val result = AppSettingsBackup.decode(raw)) {
-            is AppSettingsBackup.DecodeResult.Failure -> result
-            is AppSettingsBackup.DecodeResult.Success -> throw AssertionError("预期解码失败，却得到 $result")
-        }
+    private fun decodeFailure(raw: String): AppSettingsBackup.DecodeResult.Failure = when (val result = AppSettingsBackup.decode(raw)) {
+        is AppSettingsBackup.DecodeResult.Failure -> result
+        is AppSettingsBackup.DecodeResult.Success -> throw AssertionError("预期解码失败，却得到 $result")
+    }
 
     @Test
     fun encode_then_decode_round_trips_all_non_default_settings() {

@@ -15,15 +15,13 @@ import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.TagSummary
 
 /** 当前生效的标签筛选 id：选中标签已不在摘要列表时回落 null。 */
-internal fun effectiveHistoryTagId(selectedTagId: Long?, tags: List<TagSummary>): Long? =
-    selectedTagId?.takeIf { id -> tags.any { tag -> tag.id == id } }
+internal fun effectiveHistoryTagId(selectedTagId: Long?, tags: List<TagSummary>): Long? = selectedTagId?.takeIf { id -> tags.any { tag -> tag.id == id } }
 
 /** 按标签允许集合过滤历史记录并保持原有顺序；允许集合为 null 不筛选，空集全不匹配。 */
 internal fun filterHistoryByTag(
     records: List<HistoryRecord>,
     allowedMediaIds: Set<Long>?,
-): List<HistoryRecord> =
-    records.filter { record -> MediaBrowsePolicy.matchesTag(record.id, allowedMediaIds) }
+): List<HistoryRecord> = records.filter { record -> MediaBrowsePolicy.matchesTag(record.id, allowedMediaIds) }
 
 /** 先按 HistoryFilter 筛选，再按选中标签的关联媒体集合过滤；标签 id 为 null 不筛选。 */
 internal fun filterHistoryRecords(

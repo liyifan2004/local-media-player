@@ -16,7 +16,6 @@ import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.ui.player.SeekPreviewDiskCache
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 internal data class ThumbnailCacheUiState(
     val usage: ThumbnailCacheUsage? = null,

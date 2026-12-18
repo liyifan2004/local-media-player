@@ -42,8 +42,7 @@ object MediaAccessPermissionPolicy {
     }
 
     /** 失效媒体扫描预检：视频或音频任一类可读即允许按已授权类型扫描，无任何读取权限才失败。 */
-    fun hasRequiredMediaReadAccess(sdkInt: Int, isGranted: (String) -> Boolean): Boolean =
-        hasVisualReadAccess(sdkInt, isGranted) || hasAudioReadAccess(sdkInt, isGranted)
+    fun hasRequiredMediaReadAccess(sdkInt: Int, isGranted: (String) -> Boolean): Boolean = hasVisualReadAccess(sdkInt, isGranted) || hasAudioReadAccess(sdkInt, isGranted)
 
     /** 完整媒体授权判定：Android 14+ 仅部分视频授权不算完整授权。 */
     fun hasFullMediaReadAccess(sdkInt: Int, isGranted: (String) -> Boolean): Boolean = when {

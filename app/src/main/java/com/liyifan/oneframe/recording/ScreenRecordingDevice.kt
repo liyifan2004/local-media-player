@@ -86,12 +86,11 @@ internal class ScreenRecordingDevice(private val context: Context) {
         return null
     }
 
-    fun prepareOutput(fileName: String): ScreenRecordingOutputTarget? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            createMediaStoreOutput(fileName)
-        } else {
-            createAppStorageOutput(fileName)
-        }
+    fun prepareOutput(fileName: String): ScreenRecordingOutputTarget? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        createMediaStoreOutput(fileName)
+    } else {
+        createAppStorageOutput(fileName)
+    }
 
     fun commitOutput(target: ScreenRecordingOutputTarget): Boolean {
         if (target.savedToMediaStore && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -188,7 +187,8 @@ internal class ScreenRecordingDevice(private val context: Context) {
                 return@use PendingQueryResult(entryFound = false, isPending = false)
             }
             val pendingIndex = cursor.getColumnIndex(MediaStore.Video.Media.IS_PENDING)
-            val isPending = pendingIndex >= 0 && !cursor.isNull(pendingIndex) &&
+            val isPending = pendingIndex >= 0 &&
+                !cursor.isNull(pendingIndex) &&
                 cursor.getInt(pendingIndex) != 0
             PendingQueryResult(entryFound = true, isPending = isPending)
         } ?: PendingQueryResult(entryFound = false, isPending = false)
@@ -232,12 +232,11 @@ internal class ScreenRecordingDevice(private val context: Context) {
     }
 
     @Suppress("DEPRECATION")
-    fun createRecorder(): MediaRecorder =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            MediaRecorder(context)
-        } else {
-            MediaRecorder()
-        }
+    fun createRecorder(): MediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        MediaRecorder(context)
+    } else {
+        MediaRecorder()
+    }
 
     fun configureRecorder(
         recorder: MediaRecorder,
@@ -325,11 +324,9 @@ internal class ScreenRecordingDevice(private val context: Context) {
         )
     }
 
-    private fun pendingPreferences() =
-        context.applicationContext.getSharedPreferences(PENDING_PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private fun pendingPreferences() = context.applicationContext.getSharedPreferences(PENDING_PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    private fun pendingUris(): Set<String> =
-        pendingPreferences().getStringSet(KEY_PENDING_URIS, emptySet())?.toSet().orEmpty()
+    private fun pendingUris(): Set<String> = pendingPreferences().getStringSet(KEY_PENDING_URIS, emptySet())?.toSet().orEmpty()
 
     private fun recordPendingUri(uri: Uri) {
         synchronized(pendingLock) {

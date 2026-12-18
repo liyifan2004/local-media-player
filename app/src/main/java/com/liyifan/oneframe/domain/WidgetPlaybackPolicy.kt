@@ -42,24 +42,21 @@ object WidgetPlaybackPolicy {
     }
 
     /** 只有无媒体且无历史目标的回退态隐藏按钮。 */
-    fun isButtonVisible(action: WidgetPlaybackAction): Boolean =
-        action != WidgetPlaybackAction.OPEN_APP
+    fun isButtonVisible(action: WidgetPlaybackAction): Boolean = action != WidgetPlaybackAction.OPEN_APP
 
     fun icon(action: WidgetPlaybackAction): WidgetPlaybackIcon = when (action) {
         WidgetPlaybackAction.PAUSE -> WidgetPlaybackIcon.PAUSE
         WidgetPlaybackAction.PLAY_CURRENT,
-        WidgetPlaybackAction.PLAY_TARGET -> WidgetPlaybackIcon.PLAY
+        WidgetPlaybackAction.PLAY_TARGET,
+        -> WidgetPlaybackIcon.PLAY
 
         WidgetPlaybackAction.OPEN_APP -> WidgetPlaybackIcon.NONE
     }
 
-    fun isPlayAction(action: WidgetPlaybackAction): Boolean =
-        action == WidgetPlaybackAction.PLAY_CURRENT ||
-            action == WidgetPlaybackAction.PLAY_TARGET
+    fun isPlayAction(action: WidgetPlaybackAction): Boolean = action == WidgetPlaybackAction.PLAY_CURRENT ||
+        action == WidgetPlaybackAction.PLAY_TARGET
 
-    fun isPauseAction(action: WidgetPlaybackAction): Boolean =
-        action == WidgetPlaybackAction.PAUSE
+    fun isPauseAction(action: WidgetPlaybackAction): Boolean = action == WidgetPlaybackAction.PAUSE
 
-    fun opensApp(action: WidgetPlaybackAction): Boolean =
-        action == WidgetPlaybackAction.OPEN_APP
+    fun opensApp(action: WidgetPlaybackAction): Boolean = action == WidgetPlaybackAction.OPEN_APP
 }

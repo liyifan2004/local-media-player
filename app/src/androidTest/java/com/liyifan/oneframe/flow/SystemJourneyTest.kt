@@ -33,7 +33,6 @@ import com.liyifan.oneframe.ui.navigation.PendingDeepLink
 import com.liyifan.oneframe.ui.navigation.PendingExternalMedia
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
@@ -41,6 +40,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicBoolean
 
 class SystemJourneyTest {
     @get:Rule
@@ -256,14 +256,11 @@ class SystemJourneyTest {
         }
     }
 
-    private fun hasNodeWithText(text: String): Boolean =
-        composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun hasNodeWithText(text: String): Boolean = composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-    private fun hasNode(matcher: SemanticsMatcher): Boolean =
-        composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+    private fun hasNode(matcher: SemanticsMatcher): Boolean = composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
-    private fun hasNodeWithContentDescription(description: String): Boolean =
-        composeRule.onAllNodesWithContentDescription(description)
-            .fetchSemanticsNodes()
-            .isNotEmpty()
+    private fun hasNodeWithContentDescription(description: String): Boolean = composeRule.onAllNodesWithContentDescription(description)
+        .fetchSemanticsNodes()
+        .isNotEmpty()
 }

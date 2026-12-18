@@ -8,27 +8,24 @@
 package com.liyifan.oneframe.ui.player
 
 import android.app.Activity
-import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Rational
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.media3.common.Player
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.data.MediaItemEntity
-import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatError
+import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.FrameStepPolicy
 import com.liyifan.oneframe.domain.IncognitoPolicy
 import com.liyifan.oneframe.domain.PipAspectPolicy
-import com.liyifan.oneframe.domain.PlaybackEndAction
-import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.domain.SleepTimerOption
@@ -38,12 +35,13 @@ import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.ui.components.appWindowSize
 import com.liyifan.oneframe.ui.components.isTelevisionUi
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.util.AppLog
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 internal const val AB_LOOP_SEEK_THROTTLE_MS: Long = 250L
 private const val TAG = "PlayerScreenActions"
@@ -218,8 +216,7 @@ internal class PlayerScreenActions(
         }
     }
 
-    private fun supportsPictureInPicture(): Boolean =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    private fun supportsPictureInPicture(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
     val enterPip: () -> Unit = enterPip@{
         if (isVideo && !isInPip) {

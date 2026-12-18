@@ -14,10 +14,10 @@ import android.os.Looper
 import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.util.AppLog
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal class UpdateInstallCoordinator(
     private val appContext: Context,
@@ -78,23 +78,22 @@ internal class UpdateInstallCoordinator(
     }
 
     /** 授权返回后继续用户尚未完成的安装：仍在则启动并返回 true，更新包缺失返回 false 交回常规检查。 */
-    fun continuePendingInstall(apkPath: String?): Boolean =
-        when (val validation = UpdateInstallPolicy.validateApk(updatesDirectory(), apkPath)) {
-            ApkValidation.MissingPackage -> false
-            ApkValidation.InvalidPath -> {
-                onClearReady(
-                    UpdateErrorKind.INVALID_PACKAGE_PATH,
-                    "更新包路径不合法，请重新检查更新",
-                    null,
-                    null,
-                )
-                true
-            }
-            is ApkValidation.Ready -> {
-                launchInstaller(validation.apkFile)
-                true
-            }
+    fun continuePendingInstall(apkPath: String?): Boolean = when (val validation = UpdateInstallPolicy.validateApk(updatesDirectory(), apkPath)) {
+        ApkValidation.MissingPackage -> false
+        ApkValidation.InvalidPath -> {
+            onClearReady(
+                UpdateErrorKind.INVALID_PACKAGE_PATH,
+                "更新包路径不合法，请重新检查更新",
+                null,
+                null,
+            )
+            true
         }
+        is ApkValidation.Ready -> {
+            launchInstaller(validation.apkFile)
+            true
+        }
+    }
 
     fun launchInstaller(apkFile: File) {
         scope.launch { launchInstallerOnIo(apkFile) }

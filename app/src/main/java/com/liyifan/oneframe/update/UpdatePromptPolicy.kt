@@ -72,20 +72,16 @@ fun isSkippedUpdate(state: UpdateUiState): Boolean {
 }
 
 /** 就绪版本是否必须先在系统设置开启安装权限。 */
-fun readyUpdateNeedsInstallPermission(state: UpdateUiState): Boolean =
-    state.readyVersionName != null && state.needsInstallPermission
+fun readyUpdateNeedsInstallPermission(state: UpdateUiState): Boolean = state.readyVersionName != null && state.needsInstallPermission
 
 /** 当前是否可取消进行中的自动下载（离线模式下载已停止，不提供取消入口）。 */
-fun canCancelAutoDownload(state: UpdateUiState): Boolean =
-    state.downloading && !state.offlineMode
+fun canCancelAutoDownload(state: UpdateUiState): Boolean = state.downloading && !state.offlineMode
 
 /** 离线模式仅在内存状态或持久化设置与目标不一致时才需要同步，避免进入设置页重复调用重置前台检查节流。 */
-fun shouldApplyOfflineMode(current: Boolean, stored: Boolean, requested: Boolean): Boolean =
-    current != requested || stored != requested
+fun shouldApplyOfflineMode(current: Boolean, stored: Boolean, requested: Boolean): Boolean = current != requested || stored != requested
 
 /** 重试下载在要求不计费网络且当前为计费网络时进入等待 Wi-Fi，而非直接使用移动网络。 */
-fun shouldWaitForWifiOnRetry(requireUnmetered: Boolean, onUnmeteredNetwork: Boolean): Boolean =
-    requireUnmetered && !onUnmeteredNetwork
+fun shouldWaitForWifiOnRetry(requireUnmetered: Boolean, onUnmeteredNetwork: Boolean): Boolean = requireUnmetered && !onUnmeteredNetwork
 
 /** 重试下载前的网络判定：无连接直接报网络错误，不计费网络直接重试，计费网络先经移动数据确认。 */
 enum class UpdateRetryNetworkAction {
@@ -139,12 +135,10 @@ fun resolveGlobalUpdateBanner(state: UpdateUiState): UpdateGlobalBannerKind? {
 }
 
 /** 设置页更新状态行是否启用 polite liveRegion：全局更新横幅已播报同一状态时卡片保持静默。 */
-fun shouldAnnounceUpdateStatusInCard(state: UpdateUiState): Boolean =
-    resolveGlobalUpdateBanner(state) == null
+fun shouldAnnounceUpdateStatusInCard(state: UpdateUiState): Boolean = resolveGlobalUpdateBanner(state) == null
 
 /** Android 13+ 未授予通知权限时，更新设置卡与下载横幅展示通知权限引导入口。 */
-fun shouldShowUpdateNotificationPermissionGuide(sdkInt: Int, hasPermission: Boolean): Boolean =
-    sdkInt >= UPDATE_NOTIFICATION_PERMISSION_MIN_SDK && !hasPermission
+fun shouldShowUpdateNotificationPermissionGuide(sdkInt: Int, hasPermission: Boolean): Boolean = sdkInt >= UPDATE_NOTIFICATION_PERMISSION_MIN_SDK && !hasPermission
 
 /** 下载任务取消后的状态复位结果：结束进行中状态与旧进度，并按场景决定是否回到等待 Wi-Fi。 */
 data class DownloadCancellationReset(

@@ -8,11 +8,11 @@
 package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerEighthRoundStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -41,8 +41,7 @@ class PlayerEighthRoundStructureTest {
         } ?: throw AssertionError("找不到中英 strings_player.xml，当前目录：${workingDir.absolutePath}")
     }
 
-    private fun strings(localeDir: String): String =
-        File(resolveResDir(), "$localeDir/strings_player.xml").readText(Charsets.UTF_8)
+    private fun strings(localeDir: String): String = File(resolveResDir(), "$localeDir/strings_player.xml").readText(Charsets.UTF_8)
 
     @Test
     fun playerRootPaneTitleAndItemChangesAnnounceNowPlayingTitle() {

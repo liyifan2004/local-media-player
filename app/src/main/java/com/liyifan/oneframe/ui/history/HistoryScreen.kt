@@ -5,29 +5,18 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.history
-import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import com.liyifan.oneframe.domain.MediaType
-import com.liyifan.oneframe.domain.AppThemeId
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.consumeWindowInsets
-
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,10 +24,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -64,46 +53,55 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.HistoryDateLabel
 import com.liyifan.oneframe.domain.HistoryFilter
 import com.liyifan.oneframe.domain.HistoryGroupKey
 import com.liyifan.oneframe.domain.HistoryGroupingPolicy
 import com.liyifan.oneframe.domain.HistoryStats
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.ui.components.AppUndoSnackbarHost
-import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
-import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppCardContainer
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.AppUndoSnackbarHost
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusVerified
-import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
+import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.tabular
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 @Composable
 fun HistoryRoute(
@@ -339,196 +337,196 @@ private fun HistoryScreen(
                         },
                     ),
             ) {
-        when (val state = uiState) {
-            HistoryUiState.Loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center,
-            ) {
-                DelayedLoadingIndicator()
-            }
-
-            HistoryUiState.Error -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .consumeWindowInsets(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        start = safeStart + AppSpacing.screenHorizontal,
-                        end = safeEnd + AppSpacing.screenHorizontal,
-                        top = padding.calculateTopPadding(),
-                        bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                EmptyState(
-                    icon = AppIcons.ErrorOutline,
-                    title = stringResource(R.string.history_load_failed_title),
-                    description = stringResource(R.string.history_load_failed_description),
-                    action = {
-                        AppPrimaryButton(
-                            text = stringResource(R.string.history_retry),
-                            onClick = onRetryLoad,
-                            modifier = Modifier.focusRequester(initialFocusRequester),
-                        )
-                    },
-                )
-            }
-
-            is HistoryUiState.Ready -> if (state.allEntryCount == 0) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .consumeWindowInsets(padding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            start = safeStart,
-                            end = safeEnd,
-                            top = padding.calculateTopPadding(),
-                            bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (state.hiddenCount > 0) {
-                        EmptyState(
-                            icon = AppIcons.VisibilityOff,
-                            title = stringResource(R.string.history_hidden_empty_title),
-                            description = pluralStringResource(
-                                R.plurals.history_hidden_empty_description,
-                                state.hiddenCount,
-                                state.hiddenCount,
-                            ),
-                            action = {
-                                AppPrimaryButton(
-                                    text = stringResource(R.string.history_hidden_empty_open_hidden),
-                                    onClick = onOpenHidden,
-                                    modifier = Modifier.focusRequester(initialFocusRequester),
-                                )
-                            },
-                        )
-                    } else {
-                        EmptyState(
-                            icon = AppIcons.History,
-                            title = stringResource(R.string.history_empty_title),
-                            description = stringResource(R.string.history_empty_description),
-                            action = {
-                                AppPrimaryButton(
-                                    text = stringResource(R.string.history_back_to_library),
-                                    onClick = onBrowseLibrary,
-                                    modifier = Modifier.focusRequester(initialFocusRequester),
-                                )
-                            },
-                        )
+                when (val state = uiState) {
+                    HistoryUiState.Loading -> Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        DelayedLoadingIndicator()
                     }
-                }
-            } else {
-                val isFiltered = state.filter != HistoryFilter.ALL ||
-                    state.selectedTagId != null
-                val headerContent: @Composable () -> Unit = {
-                    Column {
-                        HistorySummaryCard(
-                            stats = state.stats,
-                            isFiltered = isFiltered,
-                            modifier = Modifier.padding(top = AppSpacing.screenTop),
-                        )
-                        HistoryFilterChips(
-                            selected = state.filter,
-                            tags = state.tags,
-                            selectedTagId = state.selectedTagId,
-                            onSelect = onFilterSelect,
-                            onTagFilterChange = onTagFilterChange,
-                            modifier = Modifier.padding(
-                                top = Spacing.s8,
-                                bottom = Spacing.s4,
-                            ),
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .consumeWindowInsets(padding),
-                ) {
-                    if (state.entries.isEmpty()) {
-                        val filterLabel = historyFilterLabel(state.filter)
-                        val selectedTagName = state.tags
-                            .firstOrNull { tag -> tag.id == state.selectedTagId }
-                            ?.name
-                        val emptyDescription = when {
-                            selectedTagName != null && state.filter != HistoryFilter.ALL ->
-                                stringResource(
-                                    R.string.history_filtered_empty_by_filter_and_tag,
-                                    filterLabel,
-                                    selectedTagName,
-                                )
 
-                            selectedTagName != null ->
-                                stringResource(
-                                    R.string.history_filtered_empty_by_tag,
-                                    selectedTagName,
-                                )
-
-                            else -> stringResource(
-                                R.string.history_filtered_empty_description,
-                                filterLabel,
-                            )
-                        }
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
+                    HistoryUiState.Error -> Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .consumeWindowInsets(padding)
+                            .verticalScroll(rememberScrollState())
+                            .padding(
                                 start = safeStart + AppSpacing.screenHorizontal,
                                 end = safeEnd + AppSpacing.screenHorizontal,
                                 top = padding.calculateTopPadding(),
                                 bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
                             ),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyState(
+                            icon = AppIcons.ErrorOutline,
+                            title = stringResource(R.string.history_load_failed_title),
+                            description = stringResource(R.string.history_load_failed_description),
+                            action = {
+                                AppPrimaryButton(
+                                    text = stringResource(R.string.history_retry),
+                                    onClick = onRetryLoad,
+                                    modifier = Modifier.focusRequester(initialFocusRequester),
+                                )
+                            },
+                        )
+                    }
+
+                    is HistoryUiState.Ready -> if (state.allEntryCount == 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .consumeWindowInsets(padding)
+                                .verticalScroll(rememberScrollState())
+                                .padding(
+                                    start = safeStart,
+                                    end = safeEnd,
+                                    top = padding.calculateTopPadding(),
+                                    bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
+                                ),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            item(key = "history-header", contentType = "history-header") {
-                                headerContent()
-                            }
-                            item(key = "history-filtered-empty", contentType = "history-state") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = Spacing.s24),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    EmptyState(
-                                        icon = AppIcons.History,
-                                        title = stringResource(R.string.history_filtered_empty_title),
-                                        description = emptyDescription,
-                                        action = {
-                                            AppPrimaryButton(
-                                                text = stringResource(R.string.history_view_all),
-                                                onClick = onClearFilters,
-                                                modifier = Modifier.focusRequester(initialFocusRequester),
-                                            )
-                                        },
-                                    )
-                                }
+                            if (state.hiddenCount > 0) {
+                                EmptyState(
+                                    icon = AppIcons.VisibilityOff,
+                                    title = stringResource(R.string.history_hidden_empty_title),
+                                    description = pluralStringResource(
+                                        R.plurals.history_hidden_empty_description,
+                                        state.hiddenCount,
+                                        state.hiddenCount,
+                                    ),
+                                    action = {
+                                        AppPrimaryButton(
+                                            text = stringResource(R.string.history_hidden_empty_open_hidden),
+                                            onClick = onOpenHidden,
+                                            modifier = Modifier.focusRequester(initialFocusRequester),
+                                        )
+                                    },
+                                )
+                            } else {
+                                EmptyState(
+                                    icon = AppIcons.History,
+                                    title = stringResource(R.string.history_empty_title),
+                                    description = stringResource(R.string.history_empty_description),
+                                    action = {
+                                        AppPrimaryButton(
+                                            text = stringResource(R.string.history_back_to_library),
+                                            onClick = onBrowseLibrary,
+                                            modifier = Modifier.focusRequester(initialFocusRequester),
+                                        )
+                                    },
+                                )
                             }
                         }
                     } else {
-                        HistoryList(
-                            entries = state.entries,
-                            onPlayItem = onPlayItem,
-                            onToggleFavorite = onToggleFavorite,
-                            onMarkWatched = onMarkWatched,
-                            onResetProgress = onResetProgress,
-                            onRemoveEntry = onRemoveEntry,
-                            onHideEntry = onHideEntry,
-                            firstEntryFocusModifier = Modifier.focusRequester(initialFocusRequester),
-                            startInset = safeStart,
-                            endInset = safeEnd,
-                            topInset = padding.calculateTopPadding(),
-                            bottomInset = padding.calculateBottomPadding(),
-                            header = headerContent,
-                        )
+                        val isFiltered = state.filter != HistoryFilter.ALL ||
+                            state.selectedTagId != null
+                        val headerContent: @Composable () -> Unit = {
+                            Column {
+                                HistorySummaryCard(
+                                    stats = state.stats,
+                                    isFiltered = isFiltered,
+                                    modifier = Modifier.padding(top = AppSpacing.screenTop),
+                                )
+                                HistoryFilterChips(
+                                    selected = state.filter,
+                                    tags = state.tags,
+                                    selectedTagId = state.selectedTagId,
+                                    onSelect = onFilterSelect,
+                                    onTagFilterChange = onTagFilterChange,
+                                    modifier = Modifier.padding(
+                                        top = Spacing.s8,
+                                        bottom = Spacing.s4,
+                                    ),
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .consumeWindowInsets(padding),
+                        ) {
+                            if (state.entries.isEmpty()) {
+                                val filterLabel = historyFilterLabel(state.filter)
+                                val selectedTagName = state.tags
+                                    .firstOrNull { tag -> tag.id == state.selectedTagId }
+                                    ?.name
+                                val emptyDescription = when {
+                                    selectedTagName != null && state.filter != HistoryFilter.ALL ->
+                                        stringResource(
+                                            R.string.history_filtered_empty_by_filter_and_tag,
+                                            filterLabel,
+                                            selectedTagName,
+                                        )
+
+                                    selectedTagName != null ->
+                                        stringResource(
+                                            R.string.history_filtered_empty_by_tag,
+                                            selectedTagName,
+                                        )
+
+                                    else -> stringResource(
+                                        R.string.history_filtered_empty_description,
+                                        filterLabel,
+                                    )
+                                }
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        start = safeStart + AppSpacing.screenHorizontal,
+                                        end = safeEnd + AppSpacing.screenHorizontal,
+                                        top = padding.calculateTopPadding(),
+                                        bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+                                ) {
+                                    item(key = "history-header", contentType = "history-header") {
+                                        headerContent()
+                                    }
+                                    item(key = "history-filtered-empty", contentType = "history-state") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = Spacing.s24),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            EmptyState(
+                                                icon = AppIcons.History,
+                                                title = stringResource(R.string.history_filtered_empty_title),
+                                                description = emptyDescription,
+                                                action = {
+                                                    AppPrimaryButton(
+                                                        text = stringResource(R.string.history_view_all),
+                                                        onClick = onClearFilters,
+                                                        modifier = Modifier.focusRequester(initialFocusRequester),
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                HistoryList(
+                                    entries = state.entries,
+                                    onPlayItem = onPlayItem,
+                                    onToggleFavorite = onToggleFavorite,
+                                    onMarkWatched = onMarkWatched,
+                                    onResetProgress = onResetProgress,
+                                    onRemoveEntry = onRemoveEntry,
+                                    onHideEntry = onHideEntry,
+                                    firstEntryFocusModifier = Modifier.focusRequester(initialFocusRequester),
+                                    startInset = safeStart,
+                                    endInset = safeEnd,
+                                    topInset = padding.calculateTopPadding(),
+                                    bottomInset = padding.calculateBottomPadding(),
+                                    header = headerContent,
+                                )
+                            }
+                        }
                     }
                 }
-            }
-        }
             }
         }
     }
@@ -682,46 +680,46 @@ private fun HistoryList(
                 header()
             }
             groups.forEachIndexed { groupIndex, group ->
-            item(
-                key = "history-date-${group.dateKey}",
-                contentType = "history-date-header",
-            ) {
-                HistoryDateHeader(
-                    label = historyDateLabelText(
-                        HistoryGroupingPolicy.dateLabel(group.dateKey, nowMs),
-                    ),
-                    count = group.count,
-                    modifier = if (groupIndex == 0) {
-                        Modifier
-                    } else {
-                        Modifier.padding(top = Spacing.s8)
-                    },
-                )
+                item(
+                    key = "history-date-${group.dateKey}",
+                    contentType = "history-date-header",
+                ) {
+                    HistoryDateHeader(
+                        label = historyDateLabelText(
+                            HistoryGroupingPolicy.dateLabel(group.dateKey, nowMs),
+                        ),
+                        count = group.count,
+                        modifier = if (groupIndex == 0) {
+                            Modifier
+                        } else {
+                            Modifier.padding(top = Spacing.s8)
+                        },
+                    )
+                }
+                val groupEntries = group.entries.mapNotNull { key -> entriesById[key.id] }
+                itemsIndexed(
+                    items = groupEntries,
+                    key = { _, entry -> entry.item.id },
+                    contentType = { _, _ -> "history-row" },
+                ) { entryIndex, entry ->
+                    HistoryRow(
+                        entry = entry,
+                        onClick = { onPlayItem(entry.item.id) },
+                        onToggleFavorite = { onToggleFavorite(entry.item) },
+                        onMarkWatched = { onMarkWatched(entry) },
+                        onResetProgress = { onResetProgress(entry) },
+                        onHide = { onHideEntry(entry) },
+                        onRemove = { onRemoveEntry(entry.item.id) },
+                        modifier = Modifier,
+                        firstEntryFocusModifier = if (groupIndex == 0 && entryIndex == 0) {
+                            firstEntryFocusModifier
+                        } else {
+                            Modifier
+                        },
+                        stackActions = stackActions,
+                    )
+                }
             }
-            val groupEntries = group.entries.mapNotNull { key -> entriesById[key.id] }
-            itemsIndexed(
-                items = groupEntries,
-                key = { _, entry -> entry.item.id },
-                contentType = { _, _ -> "history-row" },
-            ) { entryIndex, entry ->
-                HistoryRow(
-                    entry = entry,
-                    onClick = { onPlayItem(entry.item.id) },
-                    onToggleFavorite = { onToggleFavorite(entry.item) },
-                    onMarkWatched = { onMarkWatched(entry) },
-                    onResetProgress = { onResetProgress(entry) },
-                    onHide = { onHideEntry(entry) },
-                    onRemove = { onRemoveEntry(entry.item.id) },
-                    modifier = Modifier,
-                    firstEntryFocusModifier = if (groupIndex == 0 && entryIndex == 0) {
-                        firstEntryFocusModifier
-                    } else {
-                        Modifier
-                    },
-                    stackActions = stackActions,
-                )
-            }
-        }
         }
     }
 }

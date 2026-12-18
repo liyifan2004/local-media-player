@@ -10,12 +10,12 @@ package com.liyifan.oneframe.ui.player
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.PlaybackErrorCategory
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerThirteenthRoundStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -27,8 +27,7 @@ class PlayerThirteenthRoundStructureTest {
         return file.readText(Charsets.UTF_8)
     }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun source(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     private fun newScreenState(): PlayerScreenState = PlayerScreenState(
         initialDurationMs = 60_000L,
@@ -251,13 +250,15 @@ class PlayerThirteenthRoundStructureTest {
             "AutoHideControlsEffect 签名必须接收 ui 与 isVideo 并在自身组合读取",
             effects.contains(
                 "fun AutoHideControlsEffect(\n    ui: PlayerScreenState,\n    isVideo: Boolean,\n    onAutoHide: () -> Unit,",
-            ) && effects.contains("val chrome = ui.toChromeState(isVideo)"),
+            ) &&
+                effects.contains("val chrome = ui.toChromeState(isVideo)"),
         )
         assertTrue(
             "PlayerSystemBarsEffect 签名必须接收 ui 与 isVideo 并在自身组合读取",
             effects.contains(
                 "fun PlayerSystemBarsEffect(\n    activity: Activity?,\n    view: View,\n    ui: PlayerScreenState,\n    isVideo: Boolean,\n    isInPip: Boolean = false,",
-            ) && effects.contains("val chrome = ui.toChromeState(isVideo)"),
+            ) &&
+                effects.contains("val chrome = ui.toChromeState(isVideo)"),
         )
 
         val state = newScreenState()

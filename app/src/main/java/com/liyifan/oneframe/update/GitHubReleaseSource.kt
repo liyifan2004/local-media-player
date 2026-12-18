@@ -8,12 +8,12 @@
 package com.liyifan.oneframe.update
 
 import com.liyifan.oneframe.domain.AppVersion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 class GitHubReleaseSource(
     private val repository: String = DEFAULT_REPOSITORY,

@@ -32,17 +32,14 @@ data class AppWindowSize(
         get() = minOf(widthDp, heightDp)
 }
 
-internal fun appWindowSize(widthDp: Int, heightDp: Int): AppWindowSize =
-    AppWindowSize(widthDp = widthDp.toFloat(), heightDp = heightDp.toFloat())
+internal fun appWindowSize(widthDp: Int, heightDp: Int): AppWindowSize = AppWindowSize(widthDp = widthDp.toFloat(), heightDp = heightDp.toFloat())
 
-internal fun configurationWindowSize(configuration: Configuration): AppWindowSize =
-    appWindowSize(
-        widthDp = configuration.screenWidthDp,
-        heightDp = configuration.screenHeightDp,
-    )
+internal fun configurationWindowSize(configuration: Configuration): AppWindowSize = appWindowSize(
+    widthDp = configuration.screenWidthDp,
+    heightDp = configuration.screenHeightDp,
+)
 
-internal fun Context.appWindowSize(): AppWindowSize =
-    configurationWindowSize(resources.configuration)
+internal fun Context.appWindowSize(): AppWindowSize = configurationWindowSize(resources.configuration)
 
 @Composable
 internal fun rememberAppWindowSize(): AppWindowSize {
@@ -55,5 +52,4 @@ internal fun rememberAppWindowSize(): AppWindowSize {
 }
 
 @Composable
-internal fun rememberScreenWidthClass(): ScreenWidthClass =
-    rememberAppWindowSize().widthClass
+internal fun rememberScreenWidthClass(): ScreenWidthClass = rememberAppWindowSize().widthClass

@@ -36,21 +36,18 @@ object PlayerLaunchRoutePolicy {
     }
 
     /** 库内媒体深链字符串；非法 id 返回 null。 */
-    fun deepLinkForLibraryMedia(mediaId: Long): String? =
-        DynamicShortcutPolicy.deepLinkFor(mediaId)
+    fun deepLinkForLibraryMedia(mediaId: Long): String? = DynamicShortcutPolicy.deepLinkFor(mediaId)
 
     /**
      * MediaSession 通知点击目标：正库内 id 使用 oneframe://player/{id} 保留续播；
      * null、零或外部媒体（负值 id / 网络媒体）使用 oneframe://player/external 回到栈顶播放页。
      */
-    fun sessionActivityDeepLink(mediaId: Long?): String =
-        if (mediaId != null && mediaId > 0L) {
-            deepLinkForLibraryMedia(mediaId) ?: DeepLinkPolicy.playerSessionDeepLink()
-        } else {
-            DeepLinkPolicy.playerSessionDeepLink()
-        }
+    fun sessionActivityDeepLink(mediaId: Long?): String = if (mediaId != null && mediaId > 0L) {
+        deepLinkForLibraryMedia(mediaId) ?: DeepLinkPolicy.playerSessionDeepLink()
+    } else {
+        DeepLinkPolicy.playerSessionDeepLink()
+    }
 
     /** 从播放器 MediaItem.mediaId 字符串解析库内正 id；负值外部媒体 id、空串与非法值返回 null。 */
-    fun mediaIdFromPlayerString(raw: String?): Long? =
-        raw?.toLongOrNull()?.takeIf { it > 0L }
+    fun mediaIdFromPlayerString(raw: String?): Long? = raw?.toLongOrNull()?.takeIf { it > 0L }
 }

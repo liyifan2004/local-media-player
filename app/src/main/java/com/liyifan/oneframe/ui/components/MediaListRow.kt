@@ -176,26 +176,28 @@ private fun MediaListRowMain(
     val shape = MaterialTheme.shapes.small
     val focusIndication = rememberAppFocusIndicationForShape(shape)
     val interactionModifier = when {
-        onLongClick != null -> Modifier
-            .clip(shape)
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = focusIndication,
-                onClickLabel = onClickLabel,
-                onLongClickLabel = onLongClickLabel,
-                role = Role.Button,
-                onClick = onClick ?: {},
-                onLongClick = onLongClick,
-            )
-        onClick != null -> Modifier
-            .clip(shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = focusIndication,
-                onClickLabel = onClickLabel,
-                role = Role.Button,
-                onClick = onClick,
-            )
+        onLongClick != null ->
+            Modifier
+                .clip(shape)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = focusIndication,
+                    onClickLabel = onClickLabel,
+                    onLongClickLabel = onLongClickLabel,
+                    role = Role.Button,
+                    onClick = onClick ?: {},
+                    onLongClick = onLongClick,
+                )
+        onClick != null ->
+            Modifier
+                .clip(shape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = focusIndication,
+                    onClickLabel = onClickLabel,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
         else -> Modifier.clip(shape)
     }
     Row(

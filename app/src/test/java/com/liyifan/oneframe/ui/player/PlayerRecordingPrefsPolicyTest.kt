@@ -8,11 +8,11 @@
 package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerRecordingPrefsPolicyTest {
     @Test
@@ -149,8 +149,8 @@ class PlayerRecordingPrefsPolicyTest {
         )
         assertTrue(
             "控制器向调用方暴露焦点归还器",
-            source.contains("val dialogReturnFocusRequester: FocusRequester")
-                && source.contains("dialogReturnFocusRequester = dialogReturnFocusRequester"),
+            source.contains("val dialogReturnFocusRequester: FocusRequester") &&
+                source.contains("dialogReturnFocusRequester = dialogReturnFocusRequester"),
         )
         val screen = KotlinSourceScanner.maskNonCode(
             File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerScreen.kt").readText(Charsets.UTF_8),
@@ -172,8 +172,8 @@ class PlayerRecordingPrefsPolicyTest {
         )
         assertTrue(
             "录音偏好在组合期使用 DeferredSharedPreferences 惰性获取",
-            source.contains("DeferredSharedPreferences(appContext, RECORDING_PREFERENCES_NAME)")
-                && source.contains("DeferredSharedPreferences(context.applicationContext, RECORDING_PREFERENCES_NAME)"),
+            source.contains("DeferredSharedPreferences(appContext, RECORDING_PREFERENCES_NAME)") &&
+                source.contains("DeferredSharedPreferences(context.applicationContext, RECORDING_PREFERENCES_NAME)"),
         )
     }
 }

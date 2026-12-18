@@ -7,18 +7,18 @@
 
 package com.liyifan.oneframe.ui.importflow
 
+import com.liyifan.oneframe.data.ImportTaskState
+import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaFolderTree
-import com.liyifan.oneframe.domain.ImportSummary
-import com.liyifan.oneframe.data.ImportTaskState
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ImportViewModelTest {
     private val root = MediaFolderTree.build(

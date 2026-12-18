@@ -72,13 +72,9 @@ class StringResourceParityTest {
                     // 忽略警告，只拦截解析错误
                 }
 
-                override fun error(exception: SAXParseException) {
-                    throw exception
-                }
+                override fun error(exception: SAXParseException): Unit = throw exception
 
-                override fun fatalError(exception: SAXParseException) {
-                    throw exception
-                }
+                override fun fatalError(exception: SAXParseException): Unit = throw exception
             })
             val root = builder.parse(file).documentElement
             if (root == null || root.tagName != "resources") {
@@ -149,14 +145,12 @@ class StringResourceParityTest {
         }
     }
 
-    private fun findDuplicateProblems(entries: List<Pair<String, String>>, locale: String): List<String> {
-        return entries.groupBy({ it.first }, { it.second })
-            .filterValues { files -> files.size > 1 }
-            .map { (key, files) ->
-                "$locale 重复键 $key（出现 ${files.size} 次：${files.joinToString(", ")}）"
-            }
-            .sorted()
-    }
+    private fun findDuplicateProblems(entries: List<Pair<String, String>>, locale: String): List<String> = entries.groupBy({ it.first }, { it.second })
+        .filterValues { files -> files.size > 1 }
+        .map { (key, files) ->
+            "$locale 重复键 $key（出现 ${files.size} 次：${files.joinToString(", ")}）"
+        }
+        .sorted()
 
     private fun addKeySetProblems(
         kind: String,

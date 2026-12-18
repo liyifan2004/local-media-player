@@ -45,9 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -65,14 +66,13 @@ import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
+import com.liyifan.oneframe.ui.components.moveFocusOrClear
+import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import androidx.compose.ui.focus.onFocusChanged
-import com.liyifan.oneframe.ui.components.moveFocusOrClear
-import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 
 /** 播放页网络错误遮罩「修改链接」触发按钮的焦点请求器，由 PlayerRoute 提供、PlayerScreenLayout 透传给 ErrorOverlay。 */
 internal val LocalReenterExternalUrlTriggerFocusRequester = staticCompositionLocalOf<FocusRequester?> { null }
@@ -129,78 +129,78 @@ fun PlayerRoute(
     CompositionLocalProvider(
         LocalReenterExternalUrlTriggerFocusRequester provides overlayReenterFocusRequester,
     ) {
-    AnimatedContent(
-        targetState = stage,
-        transitionSpec = {
-            fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized))
-                .togetherWith(
-                    fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
-                )
-        },
-        contentKey = { target ->
+        AnimatedContent(
+            targetState = stage,
+            transitionSpec = {
+                fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized))
+                    .togetherWith(
+                        fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
+                    )
+            },
+            contentKey = { target ->
+                when (target) {
+                    PlayerRouteStage.Loading -> "loading"
+                    is PlayerRouteStage.Error -> "error:${target.message}"
+                    is PlayerRouteStage.Player -> "player"
+                }
+            },
+            label = "player-route-transition",
+        ) { target ->
             when (target) {
-                PlayerRouteStage.Loading -> "loading"
-                is PlayerRouteStage.Error -> "error:${target.message}"
-                is PlayerRouteStage.Player -> "player"
-            }
-        },
-        label = "player-route-transition",
-    ) { target ->
-        when (target) {
-            PlayerRouteStage.Loading -> PlayerLoadingContent()
+                PlayerRouteStage.Loading -> PlayerLoadingContent()
 
-            is PlayerRouteStage.Error -> {
-                val primaryAction = playerLoadErrorPrimaryAction(loadError)
-                PlayerErrorContent(
-                    message = target.message,
-                    onBack = exitPlayer,
-                    onRetry = if (primaryAction == PlayerLoadErrorPrimaryAction.RETRY) {
-                        { viewModel.retryLoad() }
-                    } else {
-                        null
-                    },
-                    onReenterExternalUrl = if (primaryAction == PlayerLoadErrorPrimaryAction.REENTER_URL) {
-                        {
-                            reenterDialogReturnFocusRequester = errorPageReenterFocusRequester
+                is PlayerRouteStage.Error -> {
+                    val primaryAction = playerLoadErrorPrimaryAction(loadError)
+                    PlayerErrorContent(
+                        message = target.message,
+                        onBack = exitPlayer,
+                        onRetry = if (primaryAction == PlayerLoadErrorPrimaryAction.RETRY) {
+                            { viewModel.retryLoad() }
+                        } else {
+                            null
+                        },
+                        onReenterExternalUrl = if (primaryAction == PlayerLoadErrorPrimaryAction.REENTER_URL) {
+                            {
+                                reenterDialogReturnFocusRequester = errorPageReenterFocusRequester
+                                showReenterUrlDialog = true
+                            }
+                        } else {
+                            null
+                        },
+                        reenterUrlFocusRequester = errorPageReenterFocusRequester,
+                    )
+                }
+
+                is PlayerRouteStage.Player -> {
+                    PlayerScreen(
+                        state = target.state,
+                        viewModel = viewModel,
+                        onBack = exitPlayer,
+                        onOpenDirectory = onOpenDirectory,
+                        onOpenSettings = onOpenSettings,
+                        onReenterExternalUrl = {
+                            reenterDialogReturnFocusRequester = overlayReenterFocusRequester
                             showReenterUrlDialog = true
-                        }
-                    } else {
-                        null
-                    },
-                    reenterUrlFocusRequester = errorPageReenterFocusRequester,
-                )
-            }
-
-            is PlayerRouteStage.Player -> {
-                PlayerScreen(
-                    state = target.state,
-                    viewModel = viewModel,
-                    onBack = exitPlayer,
-                    onOpenDirectory = onOpenDirectory,
-                    onOpenSettings = onOpenSettings,
-                    onReenterExternalUrl = {
-                        reenterDialogReturnFocusRequester = overlayReenterFocusRequester
-                        showReenterUrlDialog = true
-                    },
-                )
+                        },
+                    )
+                }
             }
         }
-    }
-    if (showReenterUrlDialog) {
-        ReenterExternalUrlDialog(
-            initialUrl = state.item?.uri.orEmpty(),
-            returnFocusRequester = reenterDialogReturnFocusRequester,
-            onDismiss = { showReenterUrlDialog = false },
-            onConfirm = { normalizedUrl ->
-                showReenterUrlDialog = false
-                viewModel.loadExternalUrl(
-                    uri = normalizedUrl,
-                    title = NetworkMediaPolicy.titleFromUrl(normalizedUrl, networkFallbackTitle),
-                    mediaType = NetworkMediaPolicy.mediaTypeFromUrl(normalizedUrl),
-                )
-            },
-        )
-    }
+        if (showReenterUrlDialog) {
+            ReenterExternalUrlDialog(
+                initialUrl = state.item?.uri.orEmpty(),
+                returnFocusRequester = reenterDialogReturnFocusRequester,
+                onDismiss = { showReenterUrlDialog = false },
+                onConfirm = { normalizedUrl ->
+                    showReenterUrlDialog = false
+                    viewModel.loadExternalUrl(
+                        uri = normalizedUrl,
+                        title = NetworkMediaPolicy.titleFromUrl(normalizedUrl, networkFallbackTitle),
+                        mediaType = NetworkMediaPolicy.mediaTypeFromUrl(normalizedUrl),
+                    )
+                },
+            )
+        }
     }
 }
 

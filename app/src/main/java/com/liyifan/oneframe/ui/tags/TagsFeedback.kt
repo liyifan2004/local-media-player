@@ -120,5 +120,4 @@ internal fun tagsErrorMessage(error: TagsError): String = when (error) {
 }
 
 @Composable
-internal fun tagsMessageText(message: TagsMessage): String =
-    message.toUiMessage().asComposableText()
+internal fun tagsMessageText(message: TagsMessage): String = message.toUiMessage().asComposableText()

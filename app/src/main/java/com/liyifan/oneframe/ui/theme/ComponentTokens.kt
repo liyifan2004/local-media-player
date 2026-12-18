@@ -203,6 +203,7 @@ object AppPlayerLayout {
     val recordingIndicatorTop: Dp = 72.dp
     val snackbarBottomClearance: Dp = 120.dp
     val bufferingIndicatorSize: Dp = 44.dp
+
     /** 快进/快退步进按钮基准边长与最小宽度（宽度按内容自适应胶囊，不裁剪大字号文字）。 */
     val stepButtonSize: Dp = 52.dp
     val stepButtonCornerRadius: Dp = 26.dp

@@ -7,9 +7,9 @@
 
 package com.liyifan.oneframe.ui.player
 
-import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerTimeLabelResourceTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -31,8 +31,7 @@ class PlayerTimeLabelResourceTest {
         } ?: throw AssertionError("找不到中英 strings_player.xml，当前目录：${workingDir.absolutePath}")
     }
 
-    private fun strings(localeDir: String): String =
-        File(resolveResDir(), "$localeDir/strings_player.xml").readText(Charsets.UTF_8)
+    private fun strings(localeDir: String): String = File(resolveResDir(), "$localeDir/strings_player.xml").readText(Charsets.UTF_8)
 
     @Test
     fun unknown_duration_separator_and_label_exist_in_both_locales() {

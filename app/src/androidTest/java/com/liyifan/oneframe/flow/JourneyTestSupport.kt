@@ -28,16 +28,16 @@ import com.liyifan.oneframe.domain.PlannedImportItem
 import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.sin
 
 data class ImportedJourneyMedia(
     val folderId: Long,
@@ -194,8 +194,7 @@ class JourneyHarness {
     private class TestSettingsContext(base: Context) : ContextWrapper(base) {
         override fun getApplicationContext(): Context = this
 
-        override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
-            super.getSharedPreferences("${TEST_PREFERENCES_NAME_PREFIX}$name", mode)
+        override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = super.getSharedPreferences("${TEST_PREFERENCES_NAME_PREFIX}$name", mode)
     }
 
     private companion object {

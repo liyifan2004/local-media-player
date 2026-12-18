@@ -118,8 +118,7 @@ fun AppLinearProgress(
 }
 
 /** 仅在叠加轨非透明且与底轨不同色时绘制，避免同色半透明轨叠两层形成双重轨道。 */
-internal fun shouldDrawTrackOverlay(trackColor: Color, trackOverlayColor: Color): Boolean =
-    trackOverlayColor != Color.Transparent && trackOverlayColor != trackColor
+internal fun shouldDrawTrackOverlay(trackColor: Color, trackOverlayColor: Color): Boolean = trackOverlayColor != Color.Transparent && trackOverlayColor != trackColor
 
 /** 线性进度条已播段与未激活段的物理边界 x：与 fillMaxWidth 起始边同源，RTL 时镜像到 width * (1 - fraction)。 */
 internal fun resolveProgressBoundaryX(

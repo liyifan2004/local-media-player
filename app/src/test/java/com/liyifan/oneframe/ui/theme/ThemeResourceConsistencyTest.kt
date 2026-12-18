@@ -10,12 +10,12 @@ package com.liyifan.oneframe.ui.theme
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.widget.widgetThemeStyle
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import kotlin.math.pow
 
 class ThemeResourceConsistencyTest {
@@ -160,7 +160,6 @@ class ThemeResourceConsistencyTest {
             )
         }
     }
-
 
     @Test
     fun default_launcher_icon_and_splash_styles_use_black_frame_asset() {

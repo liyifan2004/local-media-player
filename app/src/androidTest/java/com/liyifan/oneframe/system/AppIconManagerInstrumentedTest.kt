@@ -30,8 +30,7 @@ class AppIconManagerInstrumentedTest {
         const val STARTUP_POLL_INTERVAL_MS = 50L
     }
 
-    private fun stateOf(alias: String): Int =
-        context.packageManager.getComponentEnabledSetting(ComponentName(context.packageName, alias))
+    private fun stateOf(alias: String): Int = context.packageManager.getComponentEnabledSetting(ComponentName(context.packageName, alias))
 
     private fun assertDisabled(alias: String) {
         assertNotEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, stateOf(alias))

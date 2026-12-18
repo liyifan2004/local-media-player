@@ -68,8 +68,7 @@ object UpdateScheduler {
         WorkManager.getInstance(context.applicationContext).cancelUniqueWork(DOWNLOAD_NAME)
     }
 
-    private fun isOfflineModeEnabled(context: Context): Boolean =
-        UpdateManager.getInstance(context.applicationContext).isOfflineModeEnabled()
+    private fun isOfflineModeEnabled(context: Context): Boolean = UpdateManager.getInstance(context.applicationContext).isOfflineModeEnabled()
 }
 
 class UpdateCheckWorker(

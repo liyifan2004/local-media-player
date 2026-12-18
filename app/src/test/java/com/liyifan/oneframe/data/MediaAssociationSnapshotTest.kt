@@ -98,7 +98,9 @@ class MediaAssociationSnapshotTest {
         val subtitles = FakeSubtitleStore(mapOf("content://media/1" to subtitle))
         val lyrics = FakeLyricsStore(mapOf("content://media/1" to "content://lyrics/1.lrc"))
         val repository = repository(
-            listOf(makeMediaItem(id = 1)), subtitles, lyrics,
+            listOf(makeMediaItem(id = 1)),
+            subtitles,
+            lyrics,
         )
 
         val snapshot = repository.snapshotMediaAssociations(listOf("content://media/1", "  ", "content://media/1"))
@@ -120,9 +122,11 @@ class MediaAssociationSnapshotTest {
     @Test
     fun snapshot_skips_failing_uri_and_logs_without_leaking_exception() {
         val logged = mutableListOf<Triple<AppLogLevel, String, String>>()
-        AppLog.installWriterForTest(AppLogWriter { level, tag, message, _ ->
-            logged += Triple(level, tag, message)
-        })
+        AppLog.installWriterForTest(
+            AppLogWriter { level, tag, message, _ ->
+                logged += Triple(level, tag, message)
+            },
+        )
         try {
             runBlocking {
                 val subtitles = FakeSubtitleStore(mapOf("content://media/1" to subtitle)).apply {
@@ -169,9 +173,11 @@ class MediaAssociationSnapshotTest {
     @Test
     fun restore_logs_and_returns_false_when_store_rejects_or_missing_without_throwing() {
         val logged = mutableListOf<String>()
-        AppLog.installWriterForTest(AppLogWriter { _, _, message, _ ->
-            logged += message
-        })
+        AppLog.installWriterForTest(
+            AppLogWriter { _, _, message, _ ->
+                logged += message
+            },
+        )
         try {
             runBlocking {
                 val snapshot = MediaAssociationSnapshot(

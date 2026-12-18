@@ -9,11 +9,11 @@ package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
-import kotlin.math.pow
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import kotlin.math.pow
 
 class FocusStabilityAndOverlayTokensTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile

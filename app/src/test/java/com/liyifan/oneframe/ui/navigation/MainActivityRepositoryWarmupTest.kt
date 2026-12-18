@@ -8,20 +8,18 @@
 package com.liyifan.oneframe.ui.navigation
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class MainActivityRepositoryWarmupTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawSource(name: String): String =
-        File(mainJavaDir, "com/liyifan/oneframe/$name").readText(Charsets.UTF_8)
+    private fun rawSource(name: String): String = File(mainJavaDir, "com/liyifan/oneframe/$name").readText(Charsets.UTF_8)
 
-    private fun maskedSource(name: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(name))
+    private fun maskedSource(name: String): String = KotlinSourceScanner.maskNonCode(rawSource(name))
 
     @Test
     fun app_container_keeps_lazy_repository_and_exposes_warmup_contract() {

@@ -8,10 +8,10 @@
 package com.liyifan.oneframe.playback
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlaybackServiceCommandAuthTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -185,16 +185,18 @@ class PlaybackServiceCommandAuthTest {
             "android.intent.action.MEDIA_BUTTON",
             commandToken = null,
             expectedToken = token,
-        ) || isTrustedMediaSessionAction(
-            action = "android.intent.action.MEDIA_BUTTON",
-            sessionUriScheme = scheme,
-            sessionUriFirstPathSegment = sessionId,
-            expectedSessionId = sessionId,
-        ) || isMedia3SelfStartCommand(
-            action = "android.intent.action.MEDIA_BUTTON",
-            commandToken = null,
-            isPlaybackOngoing = false,
-        )
+        ) ||
+            isTrustedMediaSessionAction(
+                action = "android.intent.action.MEDIA_BUTTON",
+                sessionUriScheme = scheme,
+                sessionUriFirstPathSegment = sessionId,
+                expectedSessionId = sessionId,
+            ) ||
+            isMedia3SelfStartCommand(
+                action = "android.intent.action.MEDIA_BUTTON",
+                commandToken = null,
+                isPlaybackOngoing = false,
+            )
         assertTrue("暂停退前台后通知/锁屏媒体键必须可经会话 URI 放行恢复播放", mediaButtonAllowed)
 
         val customNotificationAllowed = isTrustedMediaSessionAction(
@@ -209,16 +211,18 @@ class PlaybackServiceCommandAuthTest {
             null,
             commandToken = null,
             expectedToken = token,
-        ) || isTrustedMediaSessionAction(
-            action = null,
-            sessionUriScheme = scheme,
-            sessionUriFirstPathSegment = sessionId,
-            expectedSessionId = sessionId,
-        ) || isMedia3SelfStartCommand(
-            action = null,
-            commandToken = null,
-            isPlaybackOngoing = false,
-        )
+        ) ||
+            isTrustedMediaSessionAction(
+                action = null,
+                sessionUriScheme = scheme,
+                sessionUriFirstPathSegment = sessionId,
+                expectedSessionId = sessionId,
+            ) ||
+            isMedia3SelfStartCommand(
+                action = null,
+                commandToken = null,
+                isPlaybackOngoing = false,
+            )
         assertFalse("非播放中空 action 无令牌 startService 仍必须拒绝", tokenlessSelfStartAllowed)
     }
 

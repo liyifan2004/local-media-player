@@ -81,14 +81,13 @@ class PaletteContrastTest {
         else -> error("contrast-pairs.txt 出现未知 token：$token")
     }
 
-    private fun pairs(palette: AppColors): List<Triple<String, Color, Color>> =
-        contrastPairs.map { pair ->
-            Triple(
-                pair.label,
-                tokenColor(palette, pair.foregroundToken),
-                tokenColor(palette, pair.backgroundToken),
-            )
-        }
+    private fun pairs(palette: AppColors): List<Triple<String, Color, Color>> = contrastPairs.map { pair ->
+        Triple(
+            pair.label,
+            tokenColor(palette, pair.foregroundToken),
+            tokenColor(palette, pair.backgroundToken),
+        )
+    }
 
     @Test
     fun all_theme_palettes_meet_wcag_aa_for_text_and_semantic_colors() {
@@ -377,8 +376,7 @@ class PaletteContrastTest {
                     .coerceIn(0.0, 1.0)
             }
         }
-        fun distance(a: DoubleArray, b: DoubleArray): Double =
-            kotlin.math.sqrt((0 until 3).sumOf { index -> (a[index] - b[index]) * (a[index] - b[index]) })
+        fun distance(a: DoubleArray, b: DoubleArray): Double = kotlin.math.sqrt((0 until 3).sumOf { index -> (a[index] - b[index]) * (a[index] - b[index]) })
         AppThemeId.entries.forEach { themeId ->
             val palette = themeId.toPalette()
             val semantic = mapOf(
@@ -723,8 +721,7 @@ class PaletteContrastTest {
         // 6 套主题 accent/surface <9:1，数学上不存在同一实色同时与 accent 和 surface ≥3:1；
         // 轨道保证对 surface/background/surfaceElevated ≥3:1，双色分隔带（=surface）对 accent 与轨道均 ≥3:1，
         // 轨道另以亮度差（≥1.5）与低彩度差和 accent 区分；Zinc/Amoled accent 对轨道本身 ≥3:1。
-        fun chroma(color: Color): Float =
-            maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
+        fun chroma(color: Color): Float = maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
         AppThemeId.entries.forEach { themeId ->
             val palette = themeId.toPalette()
             val separator = palette.inactiveTrackSeparator
@@ -903,7 +900,6 @@ class PaletteContrastTest {
             }
         }
     }
-
 
     @Test
     fun color_scheme_roles_map_control_border_and_keep_containers_distinct() {

@@ -9,10 +9,10 @@ package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
-import kotlin.math.pow
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import kotlin.math.pow
 
 class MediaOverlayTokensGateTest {
     private val pendingPlayerIntegrationTokens = emptySet<String>()
@@ -47,7 +47,7 @@ class MediaOverlayTokensGateTest {
             candidateSources.none { reference.containsMatchIn(it) }
         }
         assertTrue(
-            "MediaOverlayTokens 存在在 Color.kt 之外零引用的孤立 token：${orphans.joinToString()}" ,
+            "MediaOverlayTokens 存在在 Color.kt 之外零引用的孤立 token：${orphans.joinToString()}",
             orphans.isEmpty(),
         )
     }

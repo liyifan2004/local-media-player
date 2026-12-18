@@ -7,22 +7,22 @@
 
 package com.liyifan.oneframe.ui.history
 
-import org.junit.Rule
-import com.liyifan.oneframe.testing.DomainStringsTestRule
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.testing.DomainStringsTestRule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.w3c.dom.Element
+import org.w3c.dom.Node
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.TimeZone
 import javax.xml.parsers.DocumentBuilderFactory
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import org.w3c.dom.Element
-import org.w3c.dom.Node
 
 class HistoryPlaylistExportTest {
     @get:Rule
@@ -190,8 +190,7 @@ class HistoryPlaylistExportTest {
         assertEquals("导出播放列表失败，请重试", chinese.getValue("history_export_playlist_failed"))
     }
 
-    private fun placeholders(text: String): List<String> =
-        Regex("%\\d+\\$[a-zA-Z]").findAll(text).map { it.value }.sorted().toList()
+    private fun placeholders(text: String): List<String> = Regex("%\\d+\\$[a-zA-Z]").findAll(text).map { it.value }.sorted().toList()
 
     private fun loadStrings(localeDir: String): Map<String, String> {
         val candidates = listOf(

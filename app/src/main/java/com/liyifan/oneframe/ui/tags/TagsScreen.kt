@@ -5,23 +5,7 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.tags
-import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import com.liyifan.oneframe.domain.AppThemeId
-import androidx.compose.ui.tooling.preview.Preview
-
-import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
-
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateEndPadding
-
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppOutlinedTextField
-import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +14,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,12 +40,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -77,41 +63,48 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
-import com.liyifan.oneframe.ui.components.AppSnackbarHost
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppStatusMessage
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
-import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusVerified
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appRadioButtonColors
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.launch
 
@@ -334,193 +327,193 @@ private fun TagsScreen(
                         end = padding.calculateEndPadding(layoutDirection) + AppSpacing.screenHorizontal,
                     ),
             ) {
-            Spacer(Modifier.height(AppSpacing.screenTop))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalAlignment = Alignment.Top,
-            ) {
-                AppOutlinedTextField(
-                    value = newTagName,
-                    onValueChange = {
-                        newTagName = it
-                        createError = null
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(newTagFocusRequester)
-                        .onFocusChanged { newTagHasFocus = it.hasFocus }
-                        .then(
-                            if (createErrorText != null) {
-                                Modifier.semantics(mergeDescendants = true) {
-                                    liveRegion = LiveRegionMode.Polite
-                                }
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .then(
-                            if (initialFocusKey == "empty") {
-                                Modifier.focusRequester(initialFocusRequester)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                    singleLine = true,
-                    enabled = !busy,
-                    label = stringResource(R.string.tags_new_label),
-                    placeholder = stringResource(R.string.tags_new_placeholder),
-                    supportingText = stringResource(
-                        R.string.tags_name_counter_format,
-                        newTagName.codePointCount(0, newTagName.length),
-                        TagPolicy.MAX_NAME_CODE_POINTS,
-                    ),
-                    errorMessage = createErrorText,
-                    isError = displayedError != null,
-                    shape = MaterialTheme.shapes.small,
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submitNewTag() }),
-                )
-                AppPrimaryButton(
-                    text = stringResource(R.string.tags_create),
-                    onClick = submitNewTag,
-                    loading = busy,
-                    enabled = !busy && newTagName.isNotBlank() && liveValidationError == null,
-                )
-            }
-            when {
-                loadStatus == TagsLoadStatus.LOADING -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        DelayedLoadingIndicator()
-                    }
-                }
-
-                loadStatus == TagsLoadStatus.ERROR -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = bottomInset),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        EmptyState(
-                            icon = AppIcons.ErrorOutline,
-                            title = stringResource(R.string.tags_load_failed_title),
-                            description = stringResource(R.string.tags_load_failed_description),
-                            action = {
-                                AppPrimaryButton(
-                                    text = stringResource(R.string.tags_retry),
-                                    onClick = onRetryLoad,
-                                    modifier = Modifier.focusRequester(initialFocusRequester),
-                                )
-                            },
-                        )
-                    }
-                }
-
-                tags.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = bottomInset),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        EmptyState(
-                            icon = AppIcons.Sell,
-                            title = stringResource(R.string.tags_empty_title),
-                            description = stringResource(R.string.tags_empty_description),
-                        )
-                    }
-                }
-
-                else -> {
-                Spacer(Modifier.height(Spacing.s12))
-                TagsSearchField(
-                    query = searchQuery,
-                    onQueryChange = onSearchQueryChange,
-                    onClearQuery = onClearSearch,
-                )
-                if (isSearchActive && visibleTags.isNotEmpty()) {
-                    Spacer(Modifier.height(Spacing.s8))
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.tags_search_result_count_format,
-                            visibleTags.size,
-                            visibleTags.size,
-                        ),
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = appColors.textSecondary,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                Spacer(Modifier.height(Spacing.s12))
-                if (visibleTags.isEmpty()) {
-                    TagsSearchEmptyState(
-                        query = searchQuery,
-                        onClearSearch = {
-                            clearSearchFocusPending = true
-                            onClearSearch()
+                Spacer(Modifier.height(AppSpacing.screenTop))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    AppOutlinedTextField(
+                        value = newTagName,
+                        onValueChange = {
+                            newTagName = it
+                            createError = null
                         },
                         modifier = Modifier
-                            .fillMaxWidth()
                             .weight(1f)
+                            .focusRequester(newTagFocusRequester)
+                            .onFocusChanged { newTagHasFocus = it.hasFocus }
                             .then(
-                                if (initialFocusKey == "list") {
-                                    Modifier.initialFocusGroup(initialFocusRequester)
+                                if (createErrorText != null) {
+                                    Modifier.semantics(mergeDescendants = true) {
+                                        liveRegion = LiveRegionMode.Polite
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .then(
+                                if (initialFocusKey == "empty") {
+                                    Modifier.focusRequester(initialFocusRequester)
                                 } else {
                                     Modifier
                                 },
                             ),
-                        bottomInset = bottomInset,
+                        singleLine = true,
+                        enabled = !busy,
+                        label = stringResource(R.string.tags_new_label),
+                        placeholder = stringResource(R.string.tags_new_placeholder),
+                        supportingText = stringResource(
+                            R.string.tags_name_counter_format,
+                            newTagName.codePointCount(0, newTagName.length),
+                            TagPolicy.MAX_NAME_CODE_POINTS,
+                        ),
+                        errorMessage = createErrorText,
+                        isError = displayedError != null,
+                        shape = MaterialTheme.shapes.small,
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submitNewTag() }),
                     )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .focusRestorer()
-                            .then(
-                                if (initialFocusKey == "list") {
-                                    Modifier.initialFocusGroup(initialFocusRequester)
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                        contentPadding = PaddingValues(bottom = AppSpacing.screenBottom + bottomInset),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                    ) {
-                        items(
-                            items = visibleTags,
-                            key = { tag -> tag.id },
-                            contentType = { "tag-row" },
-                        ) { tag ->
-                            TagRow(
-                                tag = tag,
-                                enabled = !busy,
-                                onEdit = { requester ->
-                                    editingTriggerRequester = requester
-                                    editingTagId = tag.id
-                                },
-                                onDelete = { requester ->
-                                    deletingTriggerRequester = requester
-                                    deletingTagId = tag.id
+                    AppPrimaryButton(
+                        text = stringResource(R.string.tags_create),
+                        onClick = submitNewTag,
+                        loading = busy,
+                        enabled = !busy && newTagName.isNotBlank() && liveValidationError == null,
+                    )
+                }
+                when {
+                    loadStatus == TagsLoadStatus.LOADING -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            DelayedLoadingIndicator()
+                        }
+                    }
+
+                    loadStatus == TagsLoadStatus.ERROR -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(bottom = bottomInset),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            EmptyState(
+                                icon = AppIcons.ErrorOutline,
+                                title = stringResource(R.string.tags_load_failed_title),
+                                description = stringResource(R.string.tags_load_failed_description),
+                                action = {
+                                    AppPrimaryButton(
+                                        text = stringResource(R.string.tags_retry),
+                                        onClick = onRetryLoad,
+                                        modifier = Modifier.focusRequester(initialFocusRequester),
+                                    )
                                 },
                             )
                         }
                     }
-                }
+
+                    tags.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(bottom = bottomInset),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            EmptyState(
+                                icon = AppIcons.Sell,
+                                title = stringResource(R.string.tags_empty_title),
+                                description = stringResource(R.string.tags_empty_description),
+                            )
+                        }
+                    }
+
+                    else -> {
+                        Spacer(Modifier.height(Spacing.s12))
+                        TagsSearchField(
+                            query = searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            onClearQuery = onClearSearch,
+                        )
+                        if (isSearchActive && visibleTags.isNotEmpty()) {
+                            Spacer(Modifier.height(Spacing.s8))
+                            Text(
+                                text = pluralStringResource(
+                                    R.plurals.tags_search_result_count_format,
+                                    visibleTags.size,
+                                    visibleTags.size,
+                                ),
+                                style = MaterialTheme.typography.bodySmall.tabular(),
+                                color = appColors.textSecondary,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                        Spacer(Modifier.height(Spacing.s12))
+                        if (visibleTags.isEmpty()) {
+                            TagsSearchEmptyState(
+                                query = searchQuery,
+                                onClearSearch = {
+                                    clearSearchFocusPending = true
+                                    onClearSearch()
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .then(
+                                        if (initialFocusKey == "list") {
+                                            Modifier.initialFocusGroup(initialFocusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                bottomInset = bottomInset,
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .focusRestorer()
+                                    .then(
+                                        if (initialFocusKey == "list") {
+                                            Modifier.initialFocusGroup(initialFocusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                contentPadding = PaddingValues(bottom = AppSpacing.screenBottom + bottomInset),
+                                verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                            ) {
+                                items(
+                                    items = visibleTags,
+                                    key = { tag -> tag.id },
+                                    contentType = { "tag-row" },
+                                ) { tag ->
+                                    TagRow(
+                                        tag = tag,
+                                        enabled = !busy,
+                                        onEdit = { requester ->
+                                            editingTriggerRequester = requester
+                                            editingTagId = tag.id
+                                        },
+                                        onDelete = { requester ->
+                                            deletingTriggerRequester = requester
+                                            deletingTagId = tag.id
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        }
         }
     }
 
@@ -563,7 +556,6 @@ private fun TagsScreen(
         )
     }
 }
-
 
 /** 持有编辑弹窗窗口自身的 LocalFocusManager，供弹窗内与异步失败回调定位焦点树。 */
 private class DialogFocusManagerHolder {

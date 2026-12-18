@@ -8,11 +8,11 @@
 package com.liyifan.oneframe
 
 import android.content.Context
-import com.liyifan.oneframe.data.ContentResolverMediaAccessChecker
-import com.liyifan.oneframe.data.MediaLibraryDatabase
 import com.liyifan.oneframe.data.AppSettingsRepository
-import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.ContentResolverMediaAccessChecker
 import com.liyifan.oneframe.data.LyricsAssociationStore
+import com.liyifan.oneframe.data.MediaLibraryDatabase
+import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.playback.PlaybackEngine

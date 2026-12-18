@@ -9,10 +9,10 @@ package com.liyifan.oneframe.ui.navigation
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.graphics.drawable.IconCompat
 import android.net.Uri
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.DynamicShortcutEntry
@@ -28,6 +28,7 @@ object DynamicShortcutUpdater {
 
     private val updateMutex = Mutex()
     private var lastAppliedSignature: String? = null
+
     @Volatile
     private var cachedMaxShortcutCount: Int? = null
 

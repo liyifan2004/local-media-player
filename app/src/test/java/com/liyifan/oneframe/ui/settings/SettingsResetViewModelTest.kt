@@ -38,7 +38,10 @@ class SettingsResetViewModelTest {
     @Test
     fun request_and_dismiss_toggle_confirmation_without_resetting() = runTest(mainDispatcherRule.testDispatcher) {
         var calls = 0
-        val viewModel = createViewModel(reset = { calls++; true })
+        val viewModel = createViewModel(reset = {
+            calls++
+            true
+        })
 
         viewModel.requestReset()
         assertTrue(viewModel.state.value.confirming)

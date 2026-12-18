@@ -26,7 +26,8 @@ enum class TilePlaybackState(
     PAUSE(active = true, icon = TilePlaybackIcon.PAUSE),
 
     /** 无已加载媒体：点击打开应用选择媒体。 */
-    OPEN_APP(active = false, icon = TilePlaybackIcon.APP);
+    OPEN_APP(active = false, icon = TilePlaybackIcon.APP),
+    ;
 
     /** 磁贴默认标签，按当前应用语言读取 tile_state_* 资源。 */
     val defaultLabel: String
@@ -57,8 +58,7 @@ object TileStatePolicy {
     fun opensApp(state: TilePlaybackState): Boolean = state == TilePlaybackState.OPEN_APP
 
     /** 展示标签：优先使用调用方传入的本地化文案，缺失或空白时回退资源化默认标签。 */
-    fun label(state: TilePlaybackState, localizedLabel: String? = null): String =
-        localizedLabel?.takeIf { it.isNotBlank() } ?: state.defaultLabel
+    fun label(state: TilePlaybackState, localizedLabel: String? = null): String = localizedLabel?.takeIf { it.isNotBlank() } ?: state.defaultLabel
 
     /** 资源化默认标签，供无本地化文案时兜底。 */
     fun defaultLabelFor(state: TilePlaybackState): String = state.defaultLabel

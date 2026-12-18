@@ -10,22 +10,20 @@ package com.liyifan.oneframe.ui.folder
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class FolderDualPaneLayoutTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawCodeOf(relativePath: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
-            .readText(Charsets.UTF_8)
+    private fun rawCodeOf(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
+        .readText(Charsets.UTF_8)
 
-    private fun codeOf(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawCodeOf(relativePath))
+    private fun codeOf(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(relativePath))
 
     @Test
     fun dual_pane_rule_enabled_only_at_expanded_width() {
@@ -170,7 +168,8 @@ class FolderDualPaneLayoutTest {
         val selectionGuardEnd = pane.indexOf("if (uiState.subfolders.isNotEmpty())", selectionGuardStart)
         assertTrue(
             "多选态隐藏左栏面包屑与返回上级，与单栏隐藏 listHeader 一致",
-            selectionGuardStart >= 0 && selectionGuardEnd > selectionGuardStart &&
+            selectionGuardStart >= 0 &&
+                selectionGuardEnd > selectionGuardStart &&
                 pane.substring(selectionGuardStart, selectionGuardEnd).let { block ->
                     block.contains("BreadcrumbBar(") &&
                         block.contains("FolderBackToParentRow(") &&

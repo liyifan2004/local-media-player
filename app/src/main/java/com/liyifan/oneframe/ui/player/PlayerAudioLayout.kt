@@ -21,15 +21,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,15 +56,16 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.LrcLine
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIconSize
 
 /** 竖屏音频封面请求上限：控制占位封面体量，同时受宽度减边距与高度预算约束。 */
 internal const val PORTRAIT_AUDIO_MAX_ARTWORK_DP: Int = 256
@@ -104,12 +104,11 @@ internal fun resolveLandscapeAudioContentBudget(
     val chromeReserve = Spacing.s12.value +
         LANDSCAPE_AUDIO_TITLE_LINE_HEIGHT_DP * safeFontScale * LANDSCAPE_AUDIO_TITLE_MAX_LINES +
         if (hasDirectory) Spacing.s4.value + AppComponentTokens.TouchTarget.value else 0f
-    fun lyricsReserve(lines: Int): Float =
-        if (lines <= 0) {
-            0f
-        } else {
-            Spacing.s12.value + lines * LANDSCAPE_AUDIO_LYRICS_LINE_HEIGHT_DP * safeFontScale * 2f
-        }
+    fun lyricsReserve(lines: Int): Float = if (lines <= 0) {
+        0f
+    } else {
+        Spacing.s12.value + lines * LANDSCAPE_AUDIO_LYRICS_LINE_HEIGHT_DP * safeFontScale * 2f
+    }
     fun artworkRoom(lines: Int): Float = availableHeight - chromeReserve - lyricsReserve(lines)
     var lyricsLines = requestedLyricsLines
     var room = artworkRoom(lyricsLines)
@@ -188,8 +187,7 @@ internal fun resolveTabletopAudioContentBudget(
     } else {
         0f
     }
-    fun titleReserve(lines: Int): Float =
-        safeFontScale * TABLETOP_AUDIO_TITLE_LINE_HEIGHT_DP * lines
+    fun titleReserve(lines: Int): Float = safeFontScale * TABLETOP_AUDIO_TITLE_LINE_HEIGHT_DP * lines
     fun lyricsReserve(lines: Int): Float = if (lines <= 0 || !hasLyrics) {
         0f
     } else {
@@ -198,9 +196,8 @@ internal fun resolveTabletopAudioContentBudget(
             lines * safeFontScale *
             (TABLETOP_AUDIO_LYRICS_CURRENT_LINE_HEIGHT_DP + TABLETOP_AUDIO_LYRICS_UPCOMING_LINE_HEIGHT_DP)
     }
-    fun roomFor(titleLines: Int, lyricsLines: Int): Float =
-        availableHeight - TABLETOP_AUDIO_METADATA_GAP_DP - titleReserve(titleLines) -
-            directoryReserve - lyricsReserve(lyricsLines)
+    fun roomFor(titleLines: Int, lyricsLines: Int): Float = availableHeight - TABLETOP_AUDIO_METADATA_GAP_DP - titleReserve(titleLines) -
+        directoryReserve - lyricsReserve(lyricsLines)
 
     var titleLines = TABLETOP_AUDIO_TITLE_MAX_LINES
     var lyricsLines = requestedLyricsLines
@@ -274,9 +271,8 @@ internal fun portraitArtworkRequestDp(
 }
 
 /** 无封面占位 tonal 圆形徽章边长：随封面等比放大并夹在 48–144dp。 */
-internal fun portraitArtworkMedallionSizeDp(artworkSizeDp: Int): Int =
-    (artworkSizeDp.coerceAtLeast(1) * PORTRAIT_AUDIO_MEDALLION_RATIO).toInt()
-        .coerceIn(PORTRAIT_AUDIO_MEDALLION_MIN_DP, PORTRAIT_AUDIO_MEDALLION_MAX_DP)
+internal fun portraitArtworkMedallionSizeDp(artworkSizeDp: Int): Int = (artworkSizeDp.coerceAtLeast(1) * PORTRAIT_AUDIO_MEDALLION_RATIO).toInt()
+    .coerceIn(PORTRAIT_AUDIO_MEDALLION_MIN_DP, PORTRAIT_AUDIO_MEDALLION_MAX_DP)
 
 @Composable
 fun AudioPlayerLayout(

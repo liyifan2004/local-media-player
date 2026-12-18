@@ -26,15 +26,15 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ImportTaskTest {
@@ -45,28 +45,27 @@ class ImportTaskTest {
         filesSkipped = 0,
     )
 
-    private fun plan(sourcePath: String, uri: String): PlannedImportFolder =
-        PlannedImportFolder(
-            sourcePath = sourcePath,
-            name = sourcePath.substringAfterLast('/'),
-            items = listOf(
-                PlannedImportItem(
-                    candidate = MediaCandidate(
-                        uri = uri,
-                        fileName = "ep.mp4",
-                        title = "ep",
-                        directoryPath = sourcePath,
-                        mediaType = MediaType.VIDEO,
-                        durationMs = 1_000L,
-                        sizeBytes = 1_000L,
-                        dateModifiedMs = 0L,
-                    ),
-                    relativePath = "ep.mp4",
-                    parentPath = "",
+    private fun plan(sourcePath: String, uri: String): PlannedImportFolder = PlannedImportFolder(
+        sourcePath = sourcePath,
+        name = sourcePath.substringAfterLast('/'),
+        items = listOf(
+            PlannedImportItem(
+                candidate = MediaCandidate(
+                    uri = uri,
                     fileName = "ep.mp4",
+                    title = "ep",
+                    directoryPath = sourcePath,
+                    mediaType = MediaType.VIDEO,
+                    durationMs = 1_000L,
+                    sizeBytes = 1_000L,
+                    dateModifiedMs = 0L,
                 ),
+                relativePath = "ep.mp4",
+                parentPath = "",
+                fileName = "ep.mp4",
             ),
-        )
+        ),
+    )
 
     @Test
     fun tracker_rejects_duplicate_start_and_consumes_terminal_only() {

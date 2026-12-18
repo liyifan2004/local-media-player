@@ -48,12 +48,10 @@ private val TRANSIENT_UPDATE_ERROR_KINDS = setOf(
     UpdateErrorKind.DOWNLOAD_APK_EMPTY,
 )
 
-internal fun isInstallIncompatibleErrorKind(kind: UpdateErrorKind?): Boolean =
-    kind != null && kind in INSTALL_INCOMPATIBLE_ERROR_KINDS
+internal fun isInstallIncompatibleErrorKind(kind: UpdateErrorKind?): Boolean = kind != null && kind in INSTALL_INCOMPATIBLE_ERROR_KINDS
 
 /** 后台自动下载遇到安装不兼容错误时静默清理；仅手动检查/手动更新给出中性友好提示。 */
-internal fun shouldSilentlyClearDownloadError(kind: UpdateErrorKind?, manual: Boolean): Boolean =
-    !manual && isInstallIncompatibleErrorKind(kind)
+internal fun shouldSilentlyClearDownloadError(kind: UpdateErrorKind?, manual: Boolean): Boolean = !manual && isInstallIncompatibleErrorKind(kind)
 
 /**
  * 后台下载最终失败是否值得交由 WorkManager 重试：临时网络/超时/通用下载失败与可重试 HTTP 状态可重试，
@@ -62,7 +60,8 @@ internal fun shouldSilentlyClearDownloadError(kind: UpdateErrorKind?, manual: Bo
 internal fun shouldRetryBackgroundDownload(error: Exception): Boolean = when (error) {
     is UpdateDownloadException -> when (error.kind) {
         UpdateErrorKind.DOWNLOAD_TIMEOUT,
-        UpdateErrorKind.DOWNLOAD_FAILED -> true
+        UpdateErrorKind.DOWNLOAD_FAILED,
+        -> true
         UpdateErrorKind.DOWNLOAD_HTTP_STATUS ->
             error.detail?.toIntOrNull()?.let { code ->
                 code == 408 || code == 429 || code in 500..599
@@ -73,12 +72,10 @@ internal fun shouldRetryBackgroundDownload(error: Exception): Boolean = when (er
     else -> false
 }
 
-internal fun isTransientUpdateErrorKind(kind: UpdateErrorKind?): Boolean =
-    kind != null && kind in TRANSIENT_UPDATE_ERROR_KINDS
+internal fun isTransientUpdateErrorKind(kind: UpdateErrorKind?): Boolean = kind != null && kind in TRANSIENT_UPDATE_ERROR_KINDS
 
 /** 离开更新界面后自动清除的错误：瞬时网络/下载失败与不兼容提示；安装权限引导类错误保留。 */
-internal fun shouldAutoClearUpdateError(kind: UpdateErrorKind?): Boolean =
-    isTransientUpdateErrorKind(kind) || isInstallIncompatibleErrorKind(kind)
+internal fun shouldAutoClearUpdateError(kind: UpdateErrorKind?): Boolean = isTransientUpdateErrorKind(kind) || isInstallIncompatibleErrorKind(kind)
 
 object UpdateErrorPolicy {
     fun classifyCheckFailure(error: Exception): UpdateCheckFailure = when (error) {

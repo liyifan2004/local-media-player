@@ -20,10 +20,10 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.FolderSearchPolicy
 import com.liyifan.oneframe.domain.MediaBrowsePolicy
-import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaSelectionPolicy
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaSortKey
+import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.RelativeFolderTree
@@ -726,11 +726,10 @@ class FolderViewModel(
     /** 退出多选模式的语义别名，供系统返回键与关闭按钮调用。 */
     fun exitSelection() = clearSelection()
 
-    private fun selectedVisibleIds(state: FolderUiState): Set<Long> =
-        MediaSelectionPolicy.retainSelectable(
-            selectedIds = state.selectedIds,
-            targets = state.items.map { it.toSelectionTarget() },
-        )
+    private fun selectedVisibleIds(state: FolderUiState): Set<Long> = MediaSelectionPolicy.retainSelectable(
+        selectedIds = state.selectedIds,
+        targets = state.items.map { it.toSelectionTarget() },
+    )
 
     /**
      * 统一批量操作守卫：同一时间只运行一个批量任务；取消原样重抛；其他异常记录日志并发送 [failureMessage]。
@@ -960,16 +959,17 @@ class FolderViewModel(
         }
     }
 
-    private fun MediaItemEntity.matchesBrowseOptions(options: BrowseOptions): Boolean =
-        MediaBrowsePolicy.matchesPlaybackFilter(
-            positionMs = positionMs,
-            durationMs = durationMs,
-            filter = options.playbackFilter,
-            lastPlayedAt = lastPlayedAt,
-        ) && MediaBrowsePolicy.matchesMediaTypeFilter(
+    private fun MediaItemEntity.matchesBrowseOptions(options: BrowseOptions): Boolean = MediaBrowsePolicy.matchesPlaybackFilter(
+        positionMs = positionMs,
+        durationMs = durationMs,
+        filter = options.playbackFilter,
+        lastPlayedAt = lastPlayedAt,
+    ) &&
+        MediaBrowsePolicy.matchesMediaTypeFilter(
             mediaType = mediaType,
             filter = options.mediaTypeFilter,
-        ) && MediaBrowsePolicy.matchesFavorite(
+        ) &&
+        MediaBrowsePolicy.matchesFavorite(
             isFavorite = isFavorite,
             onlyFavorites = options.onlyFavorites,
         )
@@ -1043,5 +1043,4 @@ class FolderViewModel(
     }
 }
 
-private fun <T : Enum<T>> parseSavedEnum(raw: String?, entries: List<T>, default: T): T =
-    entries.firstOrNull { entry -> entry.name == raw } ?: default
+private fun <T : Enum<T>> parseSavedEnum(raw: String?, entries: List<T>, default: T): T = entries.firstOrNull { entry -> entry.name == raw } ?: default

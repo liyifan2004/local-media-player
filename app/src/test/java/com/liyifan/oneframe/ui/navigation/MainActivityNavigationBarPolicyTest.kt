@@ -10,11 +10,11 @@ package com.liyifan.oneframe.ui.navigation
 import com.liyifan.oneframe.API_26_LIGHT_NAVIGATION_BAR_SCRIM
 import com.liyifan.oneframe.shouldUseDarkScrimForLightNavigationBar
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class MainActivityNavigationBarPolicyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile

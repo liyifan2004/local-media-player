@@ -42,15 +42,13 @@ object UpdateVerification {
     }
 
     /** 用 canonicalPath 判断 file 严格位于 updatesDir 目录树内。 */
-    fun isPathInsideUpdatesDir(updatesDir: File, file: File): Boolean {
-        return try {
-            val directoryPath = updatesDir.canonicalPath.trimEnd(File.separatorChar)
-            val filePath = file.canonicalPath
-            filePath.startsWith(directoryPath + File.separator)
-        } catch (_: IOException) {
-            false
-        } catch (_: SecurityException) {
-            false
-        }
+    fun isPathInsideUpdatesDir(updatesDir: File, file: File): Boolean = try {
+        val directoryPath = updatesDir.canonicalPath.trimEnd(File.separatorChar)
+        val filePath = file.canonicalPath
+        filePath.startsWith(directoryPath + File.separator)
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
     }
 }

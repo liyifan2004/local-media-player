@@ -137,14 +137,12 @@ object M3uPlaylistPolicy {
         )
     }
 
-    fun durationSeconds(durationMs: Long): Long =
-        if (durationMs <= 0L) UNKNOWN_DURATION_SECONDS else durationMs / 1_000L
+    fun durationSeconds(durationMs: Long): Long = if (durationMs <= 0L) UNKNOWN_DURATION_SECONDS else durationMs / 1_000L
 
     fun sanitizeTitle(
         title: String,
         fallbackTitle: String = UserFacingText.string(DomainStringKey.UNTITLED_MEDIA),
-    ): String =
-        normalizeTitle(title).ifEmpty { fallbackTitle.ifBlank { FALLBACK_TITLE } }
+    ): String = normalizeTitle(title).ifEmpty { fallbackTitle.ifBlank { FALLBACK_TITLE } }
 
     private fun normalizeTitle(title: String): String {
         val builder = StringBuilder(title.length)

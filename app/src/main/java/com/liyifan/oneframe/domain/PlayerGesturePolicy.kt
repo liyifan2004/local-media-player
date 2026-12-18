@@ -19,8 +19,7 @@ object PlayerGesturePolicy {
     }
 
     /** 横向滑动调进度开启且位移为非零有限值时才执行 seek。 */
-    fun shouldSeekHorizontally(enabled: Boolean, deltaX: Float): Boolean =
-        enabled && deltaX.isFinite() && deltaX != 0f
+    fun shouldSeekHorizontally(enabled: Boolean, deltaX: Float): Boolean = enabled && deltaX.isFinite() && deltaX != 0f
 
     /** 长按临时倍速开启时才进入长按倍速。 */
     fun shouldEnterLongPressSpeed(enabled: Boolean): Boolean = enabled

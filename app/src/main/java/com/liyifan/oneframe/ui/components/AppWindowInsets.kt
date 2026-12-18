@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,10 +62,9 @@ internal fun appTopSafeInsets(): WindowInsets {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun appSheetWindowInsets(): WindowInsets =
-    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-        .exclude(WindowInsets.ime)
-        .union(televisionOverscanWindowInsets())
+internal fun appSheetWindowInsets(): WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+    .exclude(WindowInsets.ime)
+    .union(televisionOverscanWindowInsets())
 
 @Composable
 private fun televisionOverscanWindowInsets(): WindowInsets {

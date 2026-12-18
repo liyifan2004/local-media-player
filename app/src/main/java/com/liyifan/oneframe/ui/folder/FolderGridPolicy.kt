@@ -42,5 +42,4 @@ internal fun folderGridColumns(
 }
 
 /** 大字号（≥1.3×）下子文件夹计数允许两行完整显示，避免 2.0× 时单行截断。 */
-internal fun shouldWrapSubfolderMetaText(fontScale: Float): Boolean =
-    fontScale >= MediaRowStackPolicy.largeFontScaleThreshold
+internal fun shouldWrapSubfolderMetaText(fontScale: Float): Boolean = fontScale >= MediaRowStackPolicy.largeFontScaleThreshold

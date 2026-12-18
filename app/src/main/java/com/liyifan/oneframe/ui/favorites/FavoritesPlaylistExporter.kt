@@ -20,21 +20,20 @@ import com.liyifan.oneframe.ui.components.rememberM3uPlaylistExport
 internal const val FAVORITES_PLAYLIST_EXPORT_MIME_TYPE = M3U_PLAYLIST_EXPORT_MIME_TYPE
 
 /** 按当前分组展示顺序把可见收藏映射为 M3uEntry 快照，标题为空回退文件名并跳过空白 URI。 */
-internal fun favoritePlaylistEntries(groups: List<FavoriteGroup>): List<M3uEntry> =
-    groups.flatMap { group ->
-        group.entries.mapNotNull { entry ->
-            val item = entry.item
-            if (M3uPlaylistPolicy.sanitizeUri(item.uri) == null) {
-                null
-            } else {
-                M3uEntry(
-                    title = item.title.ifBlank { item.fileName },
-                    uri = item.uri,
-                    durationMs = item.durationMs,
-                )
-            }
+internal fun favoritePlaylistEntries(groups: List<FavoriteGroup>): List<M3uEntry> = groups.flatMap { group ->
+    group.entries.mapNotNull { entry ->
+        val item = entry.item
+        if (M3uPlaylistPolicy.sanitizeUri(item.uri) == null) {
+            null
+        } else {
+            M3uEntry(
+                title = item.title.ifBlank { item.fileName },
+                uri = item.uri,
+                durationMs = item.durationMs,
+            )
         }
     }
+}
 
 internal class FavoritesPlaylistExport(
     val isExporting: Boolean,

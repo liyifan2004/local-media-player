@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,8 +52,8 @@ import androidx.compose.ui.unit.IntOffset
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.hiddenLabelSlotColor
 import com.liyifan.oneframe.ui.theme.controlBorder
+import com.liyifan.oneframe.ui.theme.hiddenLabelSlotColor
 
 internal enum class AppTextFieldVisualState {
     DISABLED,
@@ -75,19 +74,16 @@ internal fun resolveTextFieldVisualState(
 }
 
 /** 输入框浮动小标签仅在已有输入值时显示，空值态改用 placeholder 避免双行重复。 */
-internal fun shouldShowTextFieldLabel(label: String?, value: String): Boolean =
-    !label.isNullOrBlank() && value.isNotEmpty()
+internal fun shouldShowTextFieldLabel(label: String?, value: String): Boolean = !label.isNullOrBlank() && value.isNotEmpty()
 
 /** 输入框空值提示：优先 placeholder，缺省回退 label，保持字段用途可见。 */
-internal fun textFieldEmptyHint(label: String?, placeholder: String?): String? =
-    placeholder?.takeIf { it.isNotBlank() } ?: label?.takeIf { it.isNotBlank() }
+internal fun textFieldEmptyHint(label: String?, placeholder: String?): String? = placeholder?.takeIf { it.isNotBlank() } ?: label?.takeIf { it.isNotBlank() }
 
 /**
  * 空值输入区垂直校正位移（像素）：空值态透明标签槽仍占位以稳定高度，
  * 将输入区上移标签行高一半即可与前置图标及整行垂直中心对齐；非空值或标签未测量时不偏移。
  */
-internal fun textFieldEmptyInputOffsetPx(labelHeightPx: Int, showFloatingLabel: Boolean): Int =
-    if (showFloatingLabel || labelHeightPx <= 0) 0 else -(labelHeightPx / 2)
+internal fun textFieldEmptyInputOffsetPx(labelHeightPx: Int, showFloatingLabel: Boolean): Int = if (showFloatingLabel || labelHeightPx <= 0) 0 else -(labelHeightPx / 2)
 
 @Composable
 fun AppOutlinedTextField(

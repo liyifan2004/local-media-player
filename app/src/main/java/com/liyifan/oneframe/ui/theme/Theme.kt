@@ -44,12 +44,10 @@ import kotlinx.coroutines.withContext
 private const val HIGH_TEXT_CONTRAST_KEY = "high_text_contrast_enabled"
 
 /** 高对比度文字开关纯规则：Secure 或 Global 任一为 1 即启用。 */
-internal fun isHighTextContrastEnabled(secureValue: Int, globalValue: Int): Boolean =
-    secureValue == 1 || globalValue == 1
+internal fun isHighTextContrastEnabled(secureValue: Int, globalValue: Int): Boolean = secureValue == 1 || globalValue == 1
 
 /** 主题色过渡纯规则：同为浅色或同为深色主题时动画过渡，跨越明暗切换时立即 snap。 */
-internal fun shouldAnimateThemeColors(previous: AppColors, target: AppColors): Boolean =
-    previous.isLight == target.isLight
+internal fun shouldAnimateThemeColors(previous: AppColors, target: AppColors): Boolean = previous.isLight == target.isLight
 
 /** 上一目标色非快照持有器：仅在 SideEffect 写入，避免写快照状态在组合后回写触发主题子树二次重组。 */
 private class PreviousTargetColorsHolder(initial: AppColors) {

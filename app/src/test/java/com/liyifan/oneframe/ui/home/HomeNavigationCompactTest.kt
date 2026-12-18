@@ -18,10 +18,9 @@ class HomeNavigationCompactTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
 
     private fun resDir(): File {
         val candidates = listOf(
@@ -76,16 +75,15 @@ class HomeNavigationCompactTest {
     fun bottom_navigation_is_compact_with_single_line_labels_and_focus_rings() {
         val home = codeOf("ui/home/HomeScreen.kt")
         val rail = codeOf("ui/home/HomeNavigationRail.kt")
-        val navRowStart = home.indexOf(
-            "heightIn(min = Spacing.s64)\n                            .selectableGroup(),",
-        )
+        val navRowStart = Regex("""\.heightIn\(min = Spacing\.s64\)\s*\.selectableGroup\(\),""")
+            .find(home)?.range?.first ?: -1
         val navEnd = home.indexOf("HomeNavigationRail(", navRowStart)
         assertTrue("应找到自定义底部导航 Row 块", navRowStart >= 0 && navEnd > navRowStart)
         val navStart = home.indexOf("HomeNavigationBarItem(", navRowStart)
         val navCode = home.substring(navStart, navEnd)
         assertTrue(
             "底部导航栏必须以 heightIn(min = Spacing.s64) 保持 64dp 最小高度并允许大字号撑高",
-            home.contains(".heightIn(min = Spacing.s64)\n                            .selectableGroup(),") &&
+            Regex("""\.heightIn\(min = Spacing\.s64\)\s*\.selectableGroup\(\),""").containsMatchIn(home) &&
                 !home.contains("Modifier.height(Spacing.s64)"),
         )
         assertTrue(

@@ -195,8 +195,7 @@ private suspend fun resolveShareableMediaUri(context: Context, uri: Uri): Uri? {
     }
 }
 
-private suspend fun resolveFileUriAsContentUri(context: Context, uri: Uri): Uri? =
-    withContext(Dispatchers.IO) { resolveFileUriAsContentUriOnIo(context, uri) }
+private suspend fun resolveFileUriAsContentUri(context: Context, uri: Uri): Uri? = withContext(Dispatchers.IO) { resolveFileUriAsContentUriOnIo(context, uri) }
 
 private fun resolveFileUriAsContentUriOnIo(context: Context, uri: Uri): Uri? {
     val path = uri.path?.takeIf { it.isNotBlank() } ?: return null

@@ -10,11 +10,11 @@ package com.liyifan.oneframe.ui.settings
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.BackupDecodeError
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
-import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.io.IOException
 
 class SettingsBackupReadFailureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -98,9 +98,9 @@ class SettingsBackupReadFailureTest {
                     val code = KotlinSourceScanner.maskNonCode(raw)
                     code.contains("backupDecodeErrorResourceId(") &&
                         Regex("""AppLog\.w\(\s*"SettingsBackupSection"""").findAll(raw).count() >= 2 &&
-                    !code.contains("settings_backup_error_field_type_format") &&
-                    !code.contains("settings_backup_error_settings_version_format") &&
-                    !code.contains("settings_backup_error_entry_missing_uri_format")
+                        !code.contains("settings_backup_error_field_type_format") &&
+                        !code.contains("settings_backup_error_settings_version_format") &&
+                        !code.contains("settings_backup_error_entry_missing_uri_format")
                 },
         )
     }

@@ -11,34 +11,31 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -47,9 +44,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,30 +54,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.FolderAliasPolicy
@@ -93,24 +83,30 @@ import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.MediaScanProgress
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.ui.importflow.formatImportNotice
-import com.liyifan.oneframe.ui.importflow.importTaskStateNotice
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
-import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.HomeSkeletonPlaceholder
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberFocusReturnOnDismiss
-import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
+import com.liyifan.oneframe.ui.importflow.formatImportNotice
+import com.liyifan.oneframe.ui.importflow.importTaskStateNotice
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
 import com.liyifan.oneframe.ui.player.ExternalMediaRequest
 import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -118,10 +114,6 @@ import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import androidx.compose.material3.MaterialTheme
-import com.liyifan.oneframe.ui.components.requestFocusVerified
-import com.liyifan.oneframe.ui.components.moveFocusOrClear
 
 @Composable
 fun HomeRoute(
@@ -422,552 +414,555 @@ internal fun HomeScreen(
     onFolderDialogTrigger: (FocusRequester) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-    val widthDp = maxWidth.value
-    val isLandscape = maxWidth > maxHeight
-    val wideHero = shouldUseWideHeroLayout(widthDp)
-    val televisionDevice = rememberTelevisionDevice()
-    val expandedLayout = ScreenLayoutPolicy.widthClass(widthDp) !=
-        com.liyifan.oneframe.domain.ScreenWidthClass.COMPACT
-    val readyState = uiState as? HomeUiState.Ready
-    val readySections = readyState?.let { state ->
-        HomeLibraryPolicy.visibleSections(
-            hasContinueCard = state.continueCard != null,
-            recentlyPlayedCount = state.recentlyPlayed.size,
-            favoriteCount = state.favorites.size,
-            folderCount = state.folders.size,
-        )
-    }
-    val firstVisibleSection = readySections?.firstOrNull()
-    val initialFocusKey = when {
-        uiState is HomeUiState.Error -> "error"
-        readyState == null -> "loading"
-        firstVisibleSection == null -> "empty"
-        else -> when (firstVisibleSection) {
-            HomeSection.CONTINUE_HERO -> "hero"
-            HomeSection.RECENTLY_PLAYED -> "recent"
-            HomeSection.FAVORITES -> "favorites"
-            HomeSection.FOLDERS -> "folders"
+        val widthDp = maxWidth.value
+        val isLandscape = maxWidth > maxHeight
+        val wideHero = shouldUseWideHeroLayout(widthDp)
+        val televisionDevice = rememberTelevisionDevice()
+        val expandedLayout = ScreenLayoutPolicy.widthClass(widthDp) !=
+            com.liyifan.oneframe.domain.ScreenWidthClass.COMPACT
+        val readyState = uiState as? HomeUiState.Ready
+        val readySections = readyState?.let { state ->
+            HomeLibraryPolicy.visibleSections(
+                hasContinueCard = state.continueCard != null,
+                recentlyPlayedCount = state.recentlyPlayed.size,
+                favoriteCount = state.favorites.size,
+                folderCount = state.folders.size,
+            )
         }
-    }
-    var rootHasFocus by remember { mutableStateOf(false) }
-    val initialFocusRequester = rememberFirstEntryFocusRequester(
-        isReady = readyState != null || uiState is HomeUiState.Error,
-        key = initialFocusKey,
-        hasFocus = { rootHasFocus },
-    )
-    val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
-    val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
-    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
-    val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
-    val resumeFocusScope = rememberCoroutineScope()
-    val resumeFocusManager = LocalFocusManager.current
-    LifecycleResumeEffect(initialFocusKey) {
-        if (currentTelevisionOrKeyboardInput && !currentRootHasFocus) {
-            resumeFocusScope.launch {
-                withFrameNanos { }
-                if (!currentRootHasFocus) {
-                    currentInitialFocusRequester.requestFocusVerified(
-                        focusManager = resumeFocusManager,
-                        hasFocus = { currentRootHasFocus },
-                        tag = "HomeResumeFocus",
-                    )
-                }
+        val firstVisibleSection = readySections?.firstOrNull()
+        val initialFocusKey = when {
+            uiState is HomeUiState.Error -> "error"
+            readyState == null -> "loading"
+            firstVisibleSection == null -> "empty"
+            else -> when (firstVisibleSection) {
+                HomeSection.CONTINUE_HERO -> "hero"
+                HomeSection.RECENTLY_PLAYED -> "recent"
+                HomeSection.FAVORITES -> "favorites"
+                HomeSection.FOLDERS -> "folders"
             }
         }
-        onPauseOrDispose { }
-    }
-    var moreExpanded by remember { mutableStateOf(false) }
-    val moreMenuTriggerRequester = remember { FocusRequester() }
-    val homeTitle = stringResource(R.string.home_title)
-    val importAction = HomeHeaderAction(
-        icon = AppIcons.Add,
-        label = stringResource(R.string.home_import_folder),
-        onClick = onImportClick,
-        emphasized = true,
-    )
-    val networkAction = HomeHeaderAction(
-        icon = AppIcons.Link,
-        label = stringResource(R.string.home_network_media),
-        onClick = onNetworkMediaClick,
-        modifier = if (networkMediaTriggerRequester != null) {
-            Modifier.focusRequester(networkMediaTriggerRequester)
-        } else {
-            Modifier
-        },
-    )
-    val headerActions = listOf(importAction, networkAction)
-    val secondaryHeaderActions = headerActions.filterNot { action -> action.emphasized }
-
-    Scaffold(
-        modifier = Modifier
-            .semantics { paneTitle = homeTitle }
-            .onFocusChanged { rootHasFocus = it.hasFocus },
-        containerColor = appColors.background,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = snackbarHost,
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.home_title),
-                actions = {
-                    if (!expandedLayout) {
-                        AppFocusIconButton(
-                            onClick = onSearchClick,
-                            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
-                            tooltip = stringResource(R.string.home_search_media),
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Search,
-                                contentDescription = stringResource(R.string.home_search_media),
-                                tint = appColors.textSecondary,
-                            )
-                        }
-                    }
-                    AppFocusIconButton(
-                        onClick = importAction.onClick,
-                        modifier = Modifier
-                            .size(AppComponentTokens.IconButtonSize)
-                            .then(
-                                if (folderDialogFallbackFocusRequester != null) {
-                                    Modifier.focusRequester(folderDialogFallbackFocusRequester)
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                        tooltip = importAction.label,
-                    ) {
-                        Icon(
-                            imageVector = importAction.icon,
-                            contentDescription = importAction.label,
-                            tint = appColors.accent,
+        var rootHasFocus by remember { mutableStateOf(false) }
+        val initialFocusRequester = rememberFirstEntryFocusRequester(
+            isReady = readyState != null || uiState is HomeUiState.Error,
+            key = initialFocusKey,
+            hasFocus = { rootHasFocus },
+        )
+        val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
+        val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
+        val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+        val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
+        val resumeFocusScope = rememberCoroutineScope()
+        val resumeFocusManager = LocalFocusManager.current
+        LifecycleResumeEffect(initialFocusKey) {
+            if (currentTelevisionOrKeyboardInput && !currentRootHasFocus) {
+                resumeFocusScope.launch {
+                    withFrameNanos { }
+                    if (!currentRootHasFocus) {
+                        currentInitialFocusRequester.requestFocusVerified(
+                            focusManager = resumeFocusManager,
+                            hasFocus = { currentRootHasFocus },
+                            tag = "HomeResumeFocus",
                         )
                     }
-                    if (expandedLayout) {
-                        secondaryHeaderActions.forEach { action ->
+                }
+            }
+            onPauseOrDispose { }
+        }
+        var moreExpanded by remember { mutableStateOf(false) }
+        val moreMenuTriggerRequester = remember { FocusRequester() }
+        val homeTitle = stringResource(R.string.home_title)
+        val importAction = HomeHeaderAction(
+            icon = AppIcons.Add,
+            label = stringResource(R.string.home_import_folder),
+            onClick = onImportClick,
+            emphasized = true,
+        )
+        val networkAction = HomeHeaderAction(
+            icon = AppIcons.Link,
+            label = stringResource(R.string.home_network_media),
+            onClick = onNetworkMediaClick,
+            modifier = if (networkMediaTriggerRequester != null) {
+                Modifier.focusRequester(networkMediaTriggerRequester)
+            } else {
+                Modifier
+            },
+        )
+        val headerActions = listOf(importAction, networkAction)
+        val secondaryHeaderActions = headerActions.filterNot { action -> action.emphasized }
+
+        Scaffold(
+            modifier = Modifier
+                .semantics { paneTitle = homeTitle }
+                .onFocusChanged { rootHasFocus = it.hasFocus },
+            containerColor = appColors.background,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = snackbarHost,
+            topBar = {
+                AppTopBar(
+                    title = stringResource(R.string.home_title),
+                    actions = {
+                        if (!expandedLayout) {
                             AppFocusIconButton(
-                                onClick = action.onClick,
-                                modifier = Modifier
-                                    .size(AppComponentTokens.IconButtonSize)
-                                    .then(action.modifier),
-                                tooltip = action.label,
+                                onClick = onSearchClick,
+                                modifier = Modifier.size(AppComponentTokens.IconButtonSize),
+                                tooltip = stringResource(R.string.home_search_media),
                             ) {
                                 Icon(
-                                    imageVector = action.icon,
-                                    contentDescription = action.label,
+                                    imageVector = AppIcons.Search,
+                                    contentDescription = stringResource(R.string.home_search_media),
                                     tint = appColors.textSecondary,
                                 )
                             }
                         }
-                    } else {
-                        val compactMenuTriggerRequester = networkMediaTriggerRequester ?: moreMenuTriggerRequester
-                        Box {
-                            AppFocusIconButton(
-                                onClick = { moreExpanded = true },
-                                modifier = Modifier
-                                    .size(AppComponentTokens.IconButtonSize)
-                                    .focusRequester(compactMenuTriggerRequester),
-                                tooltip = stringResource(R.string.home_more_actions),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.MoreVert,
-                                    contentDescription = stringResource(R.string.home_more_actions),
-                                    tint = appColors.textSecondary,
-                                )
-                            }
-                            AppDropdownMenu(
-                                expanded = moreExpanded,
-                                onDismissRequest = { moreExpanded = false },
-                                returnFocusRequester = compactMenuTriggerRequester,
-                            ) {
-                                secondaryHeaderActions.forEach { action ->
-                                    AppDropdownMenuItem(
-                                        text = { Text(action.label) },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = action.icon,
-                                                contentDescription = null,
-                                                tint = appColors.textSecondary,
-                                                modifier = Modifier.size(AppIconSize.s20),
-                                            )
-                                        },
-                                        onClick = {
-                                            moreExpanded = false
-                                            action.onClick()
-                                        },
+                        AppFocusIconButton(
+                            onClick = importAction.onClick,
+                            modifier = Modifier
+                                .size(AppComponentTokens.IconButtonSize)
+                                .then(
+                                    if (folderDialogFallbackFocusRequester != null) {
+                                        Modifier.focusRequester(folderDialogFallbackFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            tooltip = importAction.label,
+                        ) {
+                            Icon(
+                                imageVector = importAction.icon,
+                                contentDescription = importAction.label,
+                                tint = appColors.accent,
+                            )
+                        }
+                        if (expandedLayout) {
+                            secondaryHeaderActions.forEach { action ->
+                                AppFocusIconButton(
+                                    onClick = action.onClick,
+                                    modifier = Modifier
+                                        .size(AppComponentTokens.IconButtonSize)
+                                        .then(action.modifier),
+                                    tooltip = action.label,
+                                ) {
+                                    Icon(
+                                        imageVector = action.icon,
+                                        contentDescription = action.label,
+                                        tint = appColors.textSecondary,
                                     )
                                 }
                             }
+                        } else {
+                            val compactMenuTriggerRequester = networkMediaTriggerRequester ?: moreMenuTriggerRequester
+                            Box {
+                                AppFocusIconButton(
+                                    onClick = { moreExpanded = true },
+                                    modifier = Modifier
+                                        .size(AppComponentTokens.IconButtonSize)
+                                        .focusRequester(compactMenuTriggerRequester),
+                                    tooltip = stringResource(R.string.home_more_actions),
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.MoreVert,
+                                        contentDescription = stringResource(R.string.home_more_actions),
+                                        tint = appColors.textSecondary,
+                                    )
+                                }
+                                AppDropdownMenu(
+                                    expanded = moreExpanded,
+                                    onDismissRequest = { moreExpanded = false },
+                                    returnFocusRequester = compactMenuTriggerRequester,
+                                ) {
+                                    secondaryHeaderActions.forEach { action ->
+                                        AppDropdownMenuItem(
+                                            text = { Text(action.label) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = action.icon,
+                                                    contentDescription = null,
+                                                    tint = appColors.textSecondary,
+                                                    modifier = Modifier.size(AppIconSize.s20),
+                                                )
+                                            },
+                                            onClick = {
+                                                moreExpanded = false
+                                                action.onClick()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            if (!expandedLayout) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(appColors.surface)
-                        .navigationBarsPadding(),
-                ) {
-                    HorizontalDivider(
-                        thickness = AppComponentTokens.CardBorderWidth,
-                        color = appColors.borderSubtle,
-                    )
-                    Row(
+                    },
+                )
+            },
+            bottomBar = {
+                if (!expandedLayout) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = Spacing.s64)
-                            .selectableGroup(),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .background(appColors.surface)
+                            .navigationBarsPadding(),
                     ) {
-                        HomeNavigationBarItem(
-                            selected = true,
-                            onClick = {},
-                            icon = AppIcons.FolderOpen,
-                            label = stringResource(R.string.home_nav_library),
-                            modifier = Modifier.weight(1f),
+                        HorizontalDivider(
+                            thickness = AppComponentTokens.CardBorderWidth,
+                            color = appColors.borderSubtle,
                         )
-                        HomeNavigationBarItem(
-                            selected = false,
-                            onClick = onHistoryClick,
-                            icon = AppIcons.History,
-                            label = stringResource(R.string.home_nav_history),
-                            modifier = Modifier.weight(1f),
-                        )
-                        HomeNavigationBarItem(
-                            selected = false,
-                            onClick = onFavoritesClick,
-                            icon = AppIcons.Star,
-                            label = stringResource(R.string.home_nav_favorites),
-                            modifier = Modifier.weight(1f),
-                        )
-                        HomeNavigationBarItem(
-                            selected = false,
-                            onClick = onSettingsClick,
-                            icon = AppIcons.Settings,
-                            label = stringResource(R.string.home_nav_settings),
-                            modifier = Modifier.weight(1f),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = Spacing.s64)
+                                .selectableGroup(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            HomeNavigationBarItem(
+                                selected = true,
+                                onClick = {},
+                                icon = AppIcons.FolderOpen,
+                                label = stringResource(R.string.home_nav_library),
+                                modifier = Modifier.weight(1f),
+                            )
+                            HomeNavigationBarItem(
+                                selected = false,
+                                onClick = onHistoryClick,
+                                icon = AppIcons.History,
+                                label = stringResource(R.string.home_nav_history),
+                                modifier = Modifier.weight(1f),
+                            )
+                            HomeNavigationBarItem(
+                                selected = false,
+                                onClick = onFavoritesClick,
+                                icon = AppIcons.Star,
+                                label = stringResource(R.string.home_nav_favorites),
+                                modifier = Modifier.weight(1f),
+                            )
+                            HomeNavigationBarItem(
+                                selected = false,
+                                onClick = onSettingsClick,
+                                icon = AppIcons.Settings,
+                                label = stringResource(R.string.home_nav_settings),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
-            }
-        },
-    ) { padding ->
-        Row(modifier = Modifier.fillMaxSize()) {
-            val layoutDirection = LocalLayoutDirection.current
-            val safeStart = padding.calculateStartPadding(layoutDirection)
-            val safeEnd = padding.calculateEndPadding(layoutDirection)
-            val contentStart = if (expandedLayout) Spacing.none else safeStart
-            val contentInsets = PaddingValues(
-                start = contentStart,
-                end = safeEnd,
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding(),
-            )
-            if (expandedLayout) {
-                HomeNavigationRail(
-                    onSearchClick = onSearchClick,
-                    onHistoryClick = onHistoryClick,
-                    onFavoritesClick = onFavoritesClick,
-                    onSettingsClick = onSettingsClick,
-                    modifier = Modifier.padding(
-                        start = safeStart,
-                        top = padding.calculateTopPadding(),
-                        bottom = padding.calculateBottomPadding(),
-                    ),
+            },
+        ) { padding ->
+            Row(modifier = Modifier.fillMaxSize()) {
+                val layoutDirection = LocalLayoutDirection.current
+                val safeStart = padding.calculateStartPadding(layoutDirection)
+                val safeEnd = padding.calculateEndPadding(layoutDirection)
+                val contentStart = if (expandedLayout) Spacing.none else safeStart
+                val contentInsets = PaddingValues(
+                    start = contentStart,
+                    end = safeEnd,
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding(),
                 )
-            }
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            ) {
-                val contentWidthDp = maxWidth.value
-                when (val state = uiState) {
-            HomeUiState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(contentInsets),
-                ) {
-                    HomeSkeletonPlaceholder(
-                        modifier = Modifier.fillMaxSize(),
-                        columns = ScreenLayoutPolicy.gridColumns(
-                            contentWidthDp,
-                            if (televisionDevice) 280f else 180f,
-                            fontScale = LocalDensity.current.fontScale,
+                if (expandedLayout) {
+                    HomeNavigationRail(
+                        onSearchClick = onSearchClick,
+                        onHistoryClick = onHistoryClick,
+                        onFavoritesClick = onFavoritesClick,
+                        onSettingsClick = onSettingsClick,
+                        modifier = Modifier.padding(
+                            start = safeStart,
+                            top = padding.calculateTopPadding(),
+                            bottom = padding.calculateBottomPadding(),
                         ),
                     )
                 }
-            }
-
-            HomeUiState.Error -> {
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(contentInsets)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = AppSpacing.screenHorizontal)
-                        .padding(bottom = AppSpacing.screenBottom),
-                    contentAlignment = Alignment.Center,
+                        .weight(1f)
+                        .fillMaxHeight(),
                 ) {
-                    EmptyState(
-                        icon = AppIcons.ErrorOutline,
-                        title = stringResource(R.string.home_load_failed_title),
-                        description = stringResource(R.string.home_load_failed_description),
-                        action = {
-                            AppPrimaryButton(
-                                text = stringResource(R.string.home_retry),
-                                onClick = onRetryLoad,
-                                modifier = Modifier.focusRequester(initialFocusRequester),
-                            )
-                        },
-                    )
-                }
-            }
-
-            is HomeUiState.Ready -> {
-                val sections = readySections.orEmpty()
-                if (sections.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(contentInsets)
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = AppSpacing.screenBottom),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        EmptyHome(
-                            onImportClick = onImportClick,
-                            onNetworkMediaClick = onNetworkMediaClick,
-                            actionModifier = Modifier.focusRequester(initialFocusRequester),
-                        )
-                    }
-                } else {
-                    val homeColumns = ScreenLayoutPolicy.gridColumns(
-                        contentWidthDp,
-                        if (televisionDevice) 280f else 180f,
-                        fontScale = LocalDensity.current.fontScale,
-                    )
-                    val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
-                    val rootFolderName = stringResource(R.string.home_internal_storage)
-                    val folderNames = remember(state.folders, unnamedFolderFallback, rootFolderName) {
-                        state.folders.associate { summary ->
-                            summary.folder.id to if (
-                                MediaFolderTree.normalizePath(summary.folder.sourcePath).isEmpty()
+                    val contentWidthDp = maxWidth.value
+                    when (val state = uiState) {
+                        HomeUiState.Loading -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(contentInsets),
                             ) {
-                                rootFolderName
-                            } else {
-                                FolderAliasPolicy.displayName(
-                                    summary.folder.name,
-                                    summary.folder.sourcePath,
-                                    unnamedFolderFallback,
+                                HomeSkeletonPlaceholder(
+                                    modifier = Modifier.fillMaxSize(),
+                                    columns = ScreenLayoutPolicy.gridColumns(
+                                        contentWidthDp,
+                                        if (televisionDevice) 280f else 180f,
+                                        fontScale = LocalDensity.current.fontScale,
+                                    ),
                                 )
                             }
                         }
-                    }
-                    val firstFolderId = (state.folderGroups.firstOrNull()?.folders ?: state.folders)
-                        .firstOrNull()
-                        ?.folder
-                        ?.id
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(homeColumns),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .focusRestorer(),
-                        contentPadding = PaddingValues(
-                            start = contentStart + AppSpacing.screenHorizontal,
-                            end = safeEnd + AppSpacing.screenHorizontal,
-                            top = AppSpacing.screenTop + padding.calculateTopPadding(),
-                            bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                    ) {
-                        sections.forEach { section ->
-                            when (section) {
-                                HomeSection.CONTINUE_HERO -> {
-                                    state.continueCard?.let { card ->
-                                        item(
-                                            key = "continue-hero",
-                                            span = { GridItemSpan(maxLineSpan) },
-                                            contentType = "hero",
+
+                        HomeUiState.Error -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(contentInsets)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = AppSpacing.screenHorizontal)
+                                    .padding(bottom = AppSpacing.screenBottom),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                EmptyState(
+                                    icon = AppIcons.ErrorOutline,
+                                    title = stringResource(R.string.home_load_failed_title),
+                                    description = stringResource(R.string.home_load_failed_description),
+                                    action = {
+                                        AppPrimaryButton(
+                                            text = stringResource(R.string.home_retry),
+                                            onClick = onRetryLoad,
+                                            modifier = Modifier.focusRequester(initialFocusRequester),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+
+                        is HomeUiState.Ready -> {
+                            val sections = readySections.orEmpty()
+                            if (sections.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(contentInsets)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(bottom = AppSpacing.screenBottom),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    EmptyHome(
+                                        onImportClick = onImportClick,
+                                        onNetworkMediaClick = onNetworkMediaClick,
+                                        actionModifier = Modifier.focusRequester(initialFocusRequester),
+                                    )
+                                }
+                            } else {
+                                val homeColumns = ScreenLayoutPolicy.gridColumns(
+                                    contentWidthDp,
+                                    if (televisionDevice) 280f else 180f,
+                                    fontScale = LocalDensity.current.fontScale,
+                                )
+                                val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
+                                val rootFolderName = stringResource(R.string.home_internal_storage)
+                                val folderNames = remember(state.folders, unnamedFolderFallback, rootFolderName) {
+                                    state.folders.associate { summary ->
+                                        summary.folder.id to if (
+                                            MediaFolderTree.normalizePath(summary.folder.sourcePath).isEmpty()
                                         ) {
-                                            Box(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                contentAlignment = Alignment.TopCenter,
-                                            ) {
-                                                ContinueHeroCard(
-                                                    card = card,
-                                                    onPlayItem = onPlayItem,
-                                                    isLandscape = isLandscape,
-                                                    wideLayout = wideHero,
-                                                    onOpenDirectory = {
-                                                        onFolderClick(
-                                                            card.primaryItem.folderId,
-                                                            card.primaryItem.parentPath,
-                                                        )
-                                                    },
-                                                    primaryActionModifier = if (initialFocusKey == "hero") {
-                                                        Modifier.focusRequester(initialFocusRequester)
-                                                    } else {
-                                                        Modifier
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                HomeSection.RECENTLY_PLAYED -> {
-                                    item(
-                                        key = "recent-rail",
-                                        span = { GridItemSpan(maxLineSpan) },
-                                        contentType = "recent-rail",
-                                    ) {
-                                        val rail: @Composable () -> Unit = {
-                                            RecentRail(
-                                                items = state.recentlyPlayed,
-                                                onPlayItem = onPlayItem,
-                                                onHistoryClick = onHistoryClick,
-                                                onClearRequest = onClearRecentRequest,
-                                                clearFocusRequester = clearRecentFocusRequester,
+                                            rootFolderName
+                                        } else {
+                                            FolderAliasPolicy.displayName(
+                                                summary.folder.name,
+                                                summary.folder.sourcePath,
+                                                unnamedFolderFallback,
                                             )
                                         }
-                                        if (initialFocusKey == "recent") {
-                                            Box(modifier = Modifier.initialFocusGroup(initialFocusRequester)) {
-                                                rail()
-                                            }
-                                        } else {
-                                            rail()
-                                        }
                                     }
                                 }
-
-                                HomeSection.FAVORITES -> {
-                                    item(
-                                        key = "favorites-rail",
-                                        span = { GridItemSpan(maxLineSpan) },
-                                        contentType = "favorites-rail",
-                                    ) {
-                                        val rail: @Composable () -> Unit = {
-                                            FavoritesRail(
-                                                items = state.favorites,
-                                                folderNames = folderNames,
-                                                onPlayItem = onPlayItem,
-                                                onFavoritesClick = onFavoritesClick,
-                                            )
-                                        }
-                                        if (initialFocusKey == "favorites") {
-                                            Box(modifier = Modifier.initialFocusGroup(initialFocusRequester)) {
-                                                rail()
+                                val firstFolderId = (state.folderGroups.firstOrNull()?.folders ?: state.folders)
+                                    .firstOrNull()
+                                    ?.folder
+                                    ?.id
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(homeColumns),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .focusRestorer(),
+                                    contentPadding = PaddingValues(
+                                        start = contentStart + AppSpacing.screenHorizontal,
+                                        end = safeEnd + AppSpacing.screenHorizontal,
+                                        top = AppSpacing.screenTop + padding.calculateTopPadding(),
+                                        bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
+                                    ),
+                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                                    verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                                ) {
+                                    sections.forEach { section ->
+                                        when (section) {
+                                            HomeSection.CONTINUE_HERO -> {
+                                                state.continueCard?.let { card ->
+                                                    item(
+                                                        key = "continue-hero",
+                                                        span = { GridItemSpan(maxLineSpan) },
+                                                        contentType = "hero",
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            contentAlignment = Alignment.TopCenter,
+                                                        ) {
+                                                            ContinueHeroCard(
+                                                                card = card,
+                                                                onPlayItem = onPlayItem,
+                                                                isLandscape = isLandscape,
+                                                                wideLayout = wideHero,
+                                                                onOpenDirectory = {
+                                                                    onFolderClick(
+                                                                        card.primaryItem.folderId,
+                                                                        card.primaryItem.parentPath,
+                                                                    )
+                                                                },
+                                                                primaryActionModifier = if (initialFocusKey == "hero") {
+                                                                    Modifier.focusRequester(initialFocusRequester)
+                                                                } else {
+                                                                    Modifier
+                                                                },
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
-                                        } else {
-                                            rail()
-                                        }
-                                    }
-                                }
 
-                                HomeSection.FOLDERS -> {
-                                    val singleFolder = state.folders.size == 1
-                                    item(
-                                        key = "folders-header",
-                                        span = { GridItemSpan(maxLineSpan) },
-                                        contentType = "folders-header",
-                                    ) {
-                                        SectionHeader(
-                                            title = stringResource(R.string.home_folders_section_title),
-                                            meta = pluralStringResource(
-                                                R.plurals.home_folders_meta_folders_format,
-                                                state.folders.size,
-                                                state.folders.size,
-                                            ) + stringResource(R.string.home_meta_separator) +
-                                                pluralStringResource(
-                                                    R.plurals.home_folders_meta_media_format,
-                                                    state.totalMediaCount,
-                                                    state.totalMediaCount,
-                                                ),
-                                            modifier = Modifier.padding(top = AppSpacing.controlGap),
-                                        )
-                                    }
-                                    val groups = if (state.folderGroups.isNotEmpty()) {
-                                        state.folderGroups
-                                    } else {
-                                        listOf(
-                                            FolderGroupSummary(
-                                                parentPath = "",
-                                                title = "",
-                                                folders = state.folders,
-                                            ),
-                                        )
-                                    }
-                                    groups.forEach { group ->
-                                        if (group.folders.size > 1) {
-                                            item(
-                                                key = "folder-group-${group.parentPath}",
-                                                span = { GridItemSpan(maxLineSpan) },
-                                                contentType = "folder-group-header",
-                                            ) {
-                                                FolderGroupHeader(
-                                                    title = group.title,
-                                                    folderCount = group.folders.size,
-                                                    mergeTargetName = group.title,
-                                                    onMergeClick = {
-                                                        onMergeGroupRequest(group.parentPath)
-                                                    },
-                                                    modifier = Modifier.padding(top = AppSpacing.controlGap),
-                                                )
-                                            }
-                                        }
-                                        items(
-                                            items = group.folders,
-                                            key = { it.folder.id },
-                                            span = {
-                                                GridItemSpan(
-                                                    if (singleFolder) maxLineSpan else 1,
-                                                )
-                                            },
-                                            contentType = { "folder-tile" },
-                                        ) { summary ->
-                                            val parentPath =
-                                                ImportedFolderOrganizationPolicy.parentGroupKey(
-                                                    summary.folder.sourcePath,
-                                                )
-                                            FolderTile(
-                                                summary = summary,
-                                                wide = singleFolder,
-                                                isScanning = scanningFolderId == summary.folder.id,
-                                                rescanEnabled = scanningFolderId == null,
-                                                scanProgress = if (scanningFolderId == summary.folder.id) {
-                                                    scanProgress
-                                                } else {
-                                                    null
-                                                },
-                                                onClick = { onFolderClick(summary.folder.id, "") },
-                                                onRescanRequest = {
-                                                    onRescanFolderRequest(summary.folder.id)
-                                                },
-                                                onCancelRescan = onCancelRescan,
-                                                onRenameRequest = { onRenameFolderRequest(summary) },
-                                                onDeleteRequest = { onDeleteFolderRequest(summary) },
-                                                onExpandRequest = {
-                                                    onExpandFolderRequest(summary)
-                                                },
-                                                onMergeToParentRequest = if (parentPath.isNotEmpty()) {
-                                                    { onMergeGroupRequest(parentPath) }
-                                                } else {
-                                                    null
-                                                },
-                                                onMenuActionTrigger = onFolderDialogTrigger,
-                                                cardModifier = if (
-                                                    initialFocusKey == "folders" &&
-                                                    summary.folder.id == firstFolderId
+                                            HomeSection.RECENTLY_PLAYED -> {
+                                                item(
+                                                    key = "recent-rail",
+                                                    span = { GridItemSpan(maxLineSpan) },
+                                                    contentType = "recent-rail",
                                                 ) {
-                                                    Modifier.focusRequester(initialFocusRequester)
+                                                    val rail: @Composable () -> Unit = {
+                                                        RecentRail(
+                                                            items = state.recentlyPlayed,
+                                                            onPlayItem = onPlayItem,
+                                                            onHistoryClick = onHistoryClick,
+                                                            onClearRequest = onClearRecentRequest,
+                                                            clearFocusRequester = clearRecentFocusRequester,
+                                                        )
+                                                    }
+                                                    if (initialFocusKey == "recent") {
+                                                        Box(modifier = Modifier.initialFocusGroup(initialFocusRequester)) {
+                                                            rail()
+                                                        }
+                                                    } else {
+                                                        rail()
+                                                    }
+                                                }
+                                            }
+
+                                            HomeSection.FAVORITES -> {
+                                                item(
+                                                    key = "favorites-rail",
+                                                    span = { GridItemSpan(maxLineSpan) },
+                                                    contentType = "favorites-rail",
+                                                ) {
+                                                    val rail: @Composable () -> Unit = {
+                                                        FavoritesRail(
+                                                            items = state.favorites,
+                                                            folderNames = folderNames,
+                                                            onPlayItem = onPlayItem,
+                                                            onFavoritesClick = onFavoritesClick,
+                                                        )
+                                                    }
+                                                    if (initialFocusKey == "favorites") {
+                                                        Box(modifier = Modifier.initialFocusGroup(initialFocusRequester)) {
+                                                            rail()
+                                                        }
+                                                    } else {
+                                                        rail()
+                                                    }
+                                                }
+                                            }
+
+                                            HomeSection.FOLDERS -> {
+                                                val singleFolder = state.folders.size == 1
+                                                item(
+                                                    key = "folders-header",
+                                                    span = { GridItemSpan(maxLineSpan) },
+                                                    contentType = "folders-header",
+                                                ) {
+                                                    SectionHeader(
+                                                        title = stringResource(R.string.home_folders_section_title),
+                                                        meta = pluralStringResource(
+                                                            R.plurals.home_folders_meta_folders_format,
+                                                            state.folders.size,
+                                                            state.folders.size,
+                                                        ) + stringResource(R.string.home_meta_separator) +
+                                                            pluralStringResource(
+                                                                R.plurals.home_folders_meta_media_format,
+                                                                state.totalMediaCount,
+                                                                state.totalMediaCount,
+                                                            ),
+                                                        modifier = Modifier.padding(top = AppSpacing.controlGap),
+                                                    )
+                                                }
+                                                val groups = if (state.folderGroups.isNotEmpty()) {
+                                                    state.folderGroups
                                                 } else {
-                                                    Modifier
-                                                },
-                                            )
+                                                    listOf(
+                                                        FolderGroupSummary(
+                                                            parentPath = "",
+                                                            title = "",
+                                                            folders = state.folders,
+                                                        ),
+                                                    )
+                                                }
+                                                groups.forEach { group ->
+                                                    if (group.folders.size > 1) {
+                                                        item(
+                                                            key = "folder-group-${group.parentPath}",
+                                                            span = { GridItemSpan(maxLineSpan) },
+                                                            contentType = "folder-group-header",
+                                                        ) {
+                                                            FolderGroupHeader(
+                                                                title = group.title,
+                                                                folderCount = group.folders.size,
+                                                                mergeTargetName = group.title,
+                                                                onMergeClick = {
+                                                                    onMergeGroupRequest(group.parentPath)
+                                                                },
+                                                                modifier = Modifier.padding(top = AppSpacing.controlGap),
+                                                            )
+                                                        }
+                                                    }
+                                                    items(
+                                                        items = group.folders,
+                                                        key = { it.folder.id },
+                                                        span = {
+                                                            GridItemSpan(
+                                                                if (singleFolder) maxLineSpan else 1,
+                                                            )
+                                                        },
+                                                        contentType = { "folder-tile" },
+                                                    ) { summary ->
+                                                        val parentPath =
+                                                            ImportedFolderOrganizationPolicy.parentGroupKey(
+                                                                summary.folder.sourcePath,
+                                                            )
+                                                        FolderTile(
+                                                            summary = summary,
+                                                            wide = singleFolder,
+                                                            isScanning = scanningFolderId == summary.folder.id,
+                                                            rescanEnabled = scanningFolderId == null,
+                                                            scanProgress = if (scanningFolderId == summary.folder.id) {
+                                                                scanProgress
+                                                            } else {
+                                                                null
+                                                            },
+                                                            onClick = { onFolderClick(summary.folder.id, "") },
+                                                            onRescanRequest = {
+                                                                onRescanFolderRequest(summary.folder.id)
+                                                            },
+                                                            onCancelRescan = onCancelRescan,
+                                                            onRenameRequest = { onRenameFolderRequest(summary) },
+                                                            onDeleteRequest = { onDeleteFolderRequest(summary) },
+                                                            onExpandRequest = {
+                                                                onExpandFolderRequest(summary)
+                                                            },
+                                                            onMergeToParentRequest = if (parentPath.isNotEmpty()) {
+                                                                { onMergeGroupRequest(parentPath) }
+                                                            } else {
+                                                                null
+                                                            },
+                                                            onMenuActionTrigger = onFolderDialogTrigger,
+                                                            cardModifier = if (
+                                                                initialFocusKey == "folders" &&
+                                                                summary.folder.id == firstFolderId
+                                                            ) {
+                                                                Modifier.focusRequester(initialFocusRequester)
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -976,13 +971,9 @@ internal fun HomeScreen(
                     }
                 }
             }
-            }
         }
     }
-    }
-    }
 }
-
 
 /**
  * 解析导入结果「打开」动作的目标文件夹：归一化来源路径并保留空字符串以匹配内部存储根目录；

@@ -8,18 +8,17 @@
 package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class AppLanguageStoreTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun rawSource(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .readText(Charsets.UTF_8)
+    private fun rawSource(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .readText(Charsets.UTF_8)
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
 
@@ -101,7 +100,8 @@ class AppLanguageStoreTest {
         val migrationIndex = application.indexOf("AppLanguageStore.migrateLegacyIfNeeded(this@OneFrameApplication)")
         assertTrue(
             "旧 app_settings 语言键迁移必须在后台 IO 启动作用域执行一次",
-            startupIndex >= 0 && migrationIndex > startupIndex &&
+            startupIndex >= 0 &&
+                migrationIndex > startupIndex &&
                 application.contains("AppLanguageStore.migrateLegacyIfNeeded("),
         )
     }

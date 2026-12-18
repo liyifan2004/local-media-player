@@ -17,10 +17,9 @@ class NetworkMediaDialogUxGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(path: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
-            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun codeOf(path: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
 
     @Test
     fun auto_focus_only_when_input_is_tv_keyboard_or_initially_empty() {
@@ -140,6 +139,7 @@ class NetworkMediaDialogUxGateTest {
             confirmBlock.contains("color = appColors.accent"),
         )
     }
+
     @Test
     fun edit_dialog_ime_done_saves_and_hides_keyboard() {
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")

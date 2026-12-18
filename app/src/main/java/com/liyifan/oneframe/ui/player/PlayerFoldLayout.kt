@@ -77,20 +77,19 @@ internal fun rememberPlayerFoldPosture(): PlayerFoldPosture {
     }
 }
 
-private fun List<DisplayFeature>.toFoldDisplayFeatures(): List<FoldDisplayFeature> =
-    filterIsInstance<FoldingFeature>().map { feature ->
-        FoldDisplayFeature(
-            state = if (feature.state == FoldingFeature.State.HALF_OPENED) {
-                FoldDisplayState.HALF_OPENED
-            } else {
-                FoldDisplayState.FLAT
-            },
-            orientation = if (feature.orientation == FoldingFeature.Orientation.HORIZONTAL) {
-                FoldDisplayOrientation.HORIZONTAL
-            } else {
-                FoldDisplayOrientation.VERTICAL
-            },
-            boundsStartPx = feature.bounds.top,
-            boundsEndPx = feature.bounds.bottom,
-        )
-    }
+private fun List<DisplayFeature>.toFoldDisplayFeatures(): List<FoldDisplayFeature> = filterIsInstance<FoldingFeature>().map { feature ->
+    FoldDisplayFeature(
+        state = if (feature.state == FoldingFeature.State.HALF_OPENED) {
+            FoldDisplayState.HALF_OPENED
+        } else {
+            FoldDisplayState.FLAT
+        },
+        orientation = if (feature.orientation == FoldingFeature.Orientation.HORIZONTAL) {
+            FoldDisplayOrientation.HORIZONTAL
+        } else {
+            FoldDisplayOrientation.VERTICAL
+        },
+        boundsStartPx = feature.bounds.top,
+        boundsEndPx = feature.bounds.bottom,
+    )
+}

@@ -8,23 +8,21 @@
 package com.liyifan.oneframe.update
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class UpdateRound18GateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
-            .readText(Charsets.UTF_8)
+    private fun source(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
+        .readText(Charsets.UTF_8)
 
-    private fun code(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(source(relativePath))
+    private fun code(relativePath: String): String = KotlinSourceScanner.maskNonCode(source(relativePath))
 
     private fun functionBody(code: String, signature: String, nextSignature: String): String {
         val start = code.indexOf(signature)
@@ -82,7 +80,7 @@ class UpdateRound18GateTest {
         )
         assertTrue(
             "206 续传必须校验 Content-Range 起点与请求偏移一致，不匹配时删除临时文件重新全量下载",
-            rawDownloadToFile.contains("if (code == 206 && existingBytes > 0L &&") &&
+            Regex("""if \(code == 206 &&\s*existingBytes > 0L &&""").containsMatchIn(rawDownloadToFile) &&
                 rawDownloadToFile.contains("!isPartialContentRangeValid(connection.getHeaderField(\"Content-Range\"), existingBytes)") &&
                 rawDownloadToFile.contains("destination.delete()") &&
                 rawDownloadToFile.contains("continue"),

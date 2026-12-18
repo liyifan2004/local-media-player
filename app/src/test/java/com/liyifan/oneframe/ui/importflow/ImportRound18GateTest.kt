@@ -8,23 +8,21 @@
 package com.liyifan.oneframe.ui.importflow
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ImportRound18GateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
-            .readText(Charsets.UTF_8)
+    private fun source(relativePath: String): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
+        .readText(Charsets.UTF_8)
 
-    private fun code(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(source(relativePath))
+    private fun code(relativePath: String): String = KotlinSourceScanner.maskNonCode(source(relativePath))
 
     @Test
     fun should_auto_focus_import_search_only_when_user_expanded_empty_touch_input() {
@@ -149,7 +147,7 @@ class ImportRound18GateTest {
         )
         assertTrue(
             "系统返回必须经 PredictiveBackHandler 消费手势完成后仍按 importBackAction 优先级分派",
-            screen.contains("PredictiveBackHandler(\n        enabled = hasPermission && (") &&
+            screen.contains("PredictiveBackHandler(\n        enabled = hasPermission &&") &&
                 screen.contains("backFlow.collect { }") &&
                 screen.contains("when (importBackAction(searchExpanded, uiState.searchQuery, uiState.currentPath))"),
         )

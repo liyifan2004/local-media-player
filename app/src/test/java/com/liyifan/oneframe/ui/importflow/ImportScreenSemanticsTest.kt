@@ -8,12 +8,12 @@
 package com.liyifan.oneframe.ui.importflow
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ImportScreenSemanticsTest {
     @Test
@@ -156,15 +156,13 @@ class ImportScreenSemanticsTest {
         KotlinSourceScanner.resolveMainJavaDir(workingDir)
     }
 
-    private fun componentsCode(): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportComponents.kt"
-        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+    private fun componentsCode(): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+        KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportComponents.kt"
+    }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
 
-    private fun componentsSource(): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportComponents.kt"
-        }.readText(Charsets.UTF_8)
+    private fun componentsSource(): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+        KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportComponents.kt"
+    }.readText(Charsets.UTF_8)
 
     @Test
     fun scanning_progress_shows_stage_and_read_count_from_viewmodel_callbacks() {
@@ -315,13 +313,11 @@ class ImportScreenSemanticsTest {
         assertTrue(raw.contains("import_selected_folders_format"))
     }
 
-    private fun importScreenSource(): String =
-        KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportScreen.kt"
-        }.readText(Charsets.UTF_8)
+    private fun importScreenSource(): String = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+        KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportScreen.kt"
+    }.readText(Charsets.UTF_8)
 
-    private fun importScreenCode(): String =
-        KotlinSourceScanner.maskNonCode(importScreenSource())
+    private fun importScreenCode(): String = KotlinSourceScanner.maskNonCode(importScreenSource())
 
     @Test
     fun permission_content_scaffold_consumes_safe_drawing_insets() {

@@ -5,12 +5,8 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.settings
 
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppTextButton
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -30,8 +26,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +42,9 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.AppSettingsBackup
 import com.liyifan.oneframe.domain.BackupDecodeError
 import com.liyifan.oneframe.domain.LibraryBackup
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.player.AppInitiatedOpenDocumentContract
 import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
@@ -53,14 +52,13 @@ import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.util.AppLog
-import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
+import java.io.ByteArrayOutputStream
 
 /** 导出备份文件的 CreateDocument 契约：创建 Intent 时经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION。 */
 internal object SettingsBackupCreateDocumentContract :
     ActivityResultContracts.CreateDocument("application/json") {
-    override fun createIntent(context: Context, input: String): Intent =
-        markAppInitiatedExternalIntent(super.createIntent(context, input))
+    override fun createIntent(context: Context, input: String): Intent = markAppInitiatedExternalIntent(super.createIntent(context, input))
 }
 
 internal const val BACKUP_FILE_NAME = "oneframe-settings.json"
@@ -86,31 +84,26 @@ private const val PENDING_SETTINGS_PREFIX = "settings:"
 private const val PENDING_LIBRARY_PREFIX = "library:"
 private const val PENDING_LIBRARY_FIELD_COUNT = 6
 
-private fun escapePendingUri(raw: String): String =
-    raw.replace("%", "%25").replace("\n", "%0A")
+private fun escapePendingUri(raw: String): String = raw.replace("%", "%25").replace("\n", "%0A")
 
-private fun unescapePendingUri(raw: String): String =
-    raw.replace("%0A", "\n").replace("%25", "%")
+private fun unescapePendingUri(raw: String): String = raw.replace("%0A", "\n").replace("%25", "%")
 
 /** 读取备份文件超过上限时抛出的专用异常，供读取失败映射为 FILE_TOO_LARGE 专门文案而非通用读取失败。 */
-internal class BackupFileTooLargeException(val limitLabel: String) :
-    IllegalArgumentException("Backup file exceeds $limitLabel")
+internal class BackupFileTooLargeException(val limitLabel: String) : IllegalArgumentException("Backup file exceeds $limitLabel")
 
 internal enum class BackupReadFailureKind {
     TOO_LARGE,
     READ_FAILED,
 }
 
-internal fun classifyBackupReadFailure(error: Throwable): BackupReadFailureKind =
-    if (error is BackupFileTooLargeException) BackupReadFailureKind.TOO_LARGE else BackupReadFailureKind.READ_FAILED
+internal fun classifyBackupReadFailure(error: Throwable): BackupReadFailureKind = if (error is BackupFileTooLargeException) BackupReadFailureKind.TOO_LARGE else BackupReadFailureKind.READ_FAILED
 
 /** 读取阶段失败文案：超限映射为对应上限的专门提示，其余回退无法读取所选文件。 */
-internal fun backupReadFailureMessage(context: Context, error: Throwable): String =
-    if (error is BackupFileTooLargeException) {
-        context.getString(R.string.settings_backup_error_file_too_large_format, error.limitLabel)
-    } else {
-        context.getString(R.string.settings_backup_error_read_file)
-    }
+internal fun backupReadFailureMessage(context: Context, error: Throwable): String = if (error is BackupFileTooLargeException) {
+    context.getString(R.string.settings_backup_error_file_too_large_format, error.limitLabel)
+} else {
+    context.getString(R.string.settings_backup_error_read_file)
+}
 
 /** 媒体库导出内容是否落在 2MB 导入上限内（同时检查字符数与 UTF-8 字节数，与解码门禁一致）。 */
 internal fun isLibraryBackupWithinLimit(

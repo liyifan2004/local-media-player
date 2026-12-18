@@ -49,14 +49,13 @@ object FolderRescanPolicy {
         .map { item -> item.id }
 
     /** 根据导入汇总生成结果提示；没有新增文件时提示已是最新。 */
-    fun resultMessage(summary: ImportSummary): String =
-        if (summary.filesImported > 0) {
-            UserFacingText.plural(
-                DomainPluralKey.HOME_RESCAN_RESULT,
-                summary.filesImported,
-                summary.filesImported,
-            )
-        } else {
-            MESSAGE_UP_TO_DATE
-        }
+    fun resultMessage(summary: ImportSummary): String = if (summary.filesImported > 0) {
+        UserFacingText.plural(
+            DomainPluralKey.HOME_RESCAN_RESULT,
+            summary.filesImported,
+            summary.filesImported,
+        )
+    } else {
+        MESSAGE_UP_TO_DATE
+    }
 }

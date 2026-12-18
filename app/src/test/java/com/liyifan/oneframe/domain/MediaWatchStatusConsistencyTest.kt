@@ -7,11 +7,11 @@
 
 package com.liyifan.oneframe.domain
 
-import org.junit.Rule
 import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class MediaWatchStatusConsistencyTest {
@@ -91,16 +91,19 @@ class MediaWatchStatusConsistencyTest {
             HistoryProgressKind.PLAYED,
             HistoryPolicy.progressKind(position, duration, lastPlayedAt = 0L),
         )
-        assertEquals("未播放", FolderListMetaPolicy.listMetaText(
-            sortField = MediaSortField.PROGRESS,
-            sizeBytes = 0L,
-            addedAtMs = 0L,
-            positionMs = position,
-            durationMs = duration,
-            relativePath = "a.mp4",
-            fileName = "a.mp4",
-            lastPlayedAt = 0L,
-        ))
+        assertEquals(
+            "未播放",
+            FolderListMetaPolicy.listMetaText(
+                sortField = MediaSortField.PROGRESS,
+                sizeBytes = 0L,
+                addedAtMs = 0L,
+                positionMs = position,
+                durationMs = duration,
+                relativePath = "a.mp4",
+                fileName = "a.mp4",
+                lastPlayedAt = 0L,
+            ),
+        )
     }
 
     @Test

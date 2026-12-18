@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import android.os.SystemClock
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -16,23 +17,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.LyricsAssociationStore
 import com.liyifan.oneframe.data.SubtitleAssociationStore
@@ -42,33 +41,33 @@ import com.liyifan.oneframe.domain.InteractionTiming
 import com.liyifan.oneframe.domain.LockBackAction
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
-import com.liyifan.oneframe.domain.PlaybackTransportPolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
+import com.liyifan.oneframe.domain.PlaybackTransportPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
-import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.SubtitleAutoMatchPolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
 import com.liyifan.oneframe.playback.LocalPlaybackEngineProvider
 import com.liyifan.oneframe.playback.PlaybackService
-import com.liyifan.oneframe.ui.findActivity
-import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
-import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.components.resolveText
+import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.folder.FolderMessage
-import com.liyifan.oneframe.ui.folder.toUiMessage
 import com.liyifan.oneframe.ui.folder.FolderTagController
 import com.liyifan.oneframe.ui.folder.FolderTagDialog
 import com.liyifan.oneframe.ui.folder.FolderTagUiState
+import com.liyifan.oneframe.ui.folder.toUiMessage
+import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
+import com.liyifan.oneframe.ui.settings.LocalMediaRepository
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.update.LocalUpdateManager
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
-import com.liyifan.oneframe.ui.update.LocalUpdateManager
-import com.liyifan.oneframe.util.AppLog
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable

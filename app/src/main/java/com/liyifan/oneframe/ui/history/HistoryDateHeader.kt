@@ -19,8 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
@@ -35,8 +35,7 @@ internal const val HISTORY_DATE_HEADER_MAX_COUNT_LINES = 2
 private const val HISTORY_DATE_HEADER_STACK_FONT_SCALE = 1.3f
 
 /** 字体倍率达到大字号档位（1.3×）时把条数下移到日期下方独占一行，保证 320dp 2.0× 中文日期完整可读。 */
-internal fun shouldStackHistoryDateHeaderCount(fontScale: Float): Boolean =
-    fontScale >= HISTORY_DATE_HEADER_STACK_FONT_SCALE
+internal fun shouldStackHistoryDateHeaderCount(fontScale: Float): Boolean = fontScale >= HISTORY_DATE_HEADER_STACK_FONT_SCALE
 
 /** 把结构化日期标题按调用方提供的文案与格式串渲染；格式串占位符须与对应语言资源一致。 */
 internal fun formatHistoryDateLabel(

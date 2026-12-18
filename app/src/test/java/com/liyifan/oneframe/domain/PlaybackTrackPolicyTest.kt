@@ -7,12 +7,12 @@
 
 package com.liyifan.oneframe.domain
 
-import org.junit.Rule
 import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class PlaybackTrackPolicyTest {
@@ -142,10 +142,14 @@ class PlaybackTrackPolicyTest {
         assertTrue(disabled.first().isSelected)
         assertTrue(disabled.drop(1).none { it.isSelected })
         assertTrue(PlaybackTrackPolicy.hasSubtitles(disabled))
-        assertTrue(PlaybackTrackPolicy.hasAlternativeAudio(listOf(
-            TrackChoice("0:0", "中文", true),
-            TrackChoice("0:1", "英语", false),
-        )))
+        assertTrue(
+            PlaybackTrackPolicy.hasAlternativeAudio(
+                listOf(
+                    TrackChoice("0:0", "中文", true),
+                    TrackChoice("0:1", "英语", false),
+                ),
+            ),
+        )
         assertFalse(PlaybackTrackPolicy.hasAlternativeAudio(listOf(TrackChoice("0:0", "中文", true))))
     }
 

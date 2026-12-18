@@ -7,9 +7,9 @@
 
 package com.liyifan.oneframe.domain
 
-import org.junit.Rule
 import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 
 class MediaInfoPolicyTest {
@@ -83,7 +83,7 @@ class MediaInfoPolicyTest {
     fun formatStreamSummary_skipsUnknownFields() {
         assertEquals(
             "AAC · 立体声 · 48 kHz",
-            MediaInfoPolicy.formatStreamSummary("audio/mp4a-latm", 2, 48_000)
+            MediaInfoPolicy.formatStreamSummary("audio/mp4a-latm", 2, 48_000),
         )
         assertEquals("未知", MediaInfoPolicy.formatStreamSummary(null, 0, 0))
         assertEquals("FLAC", MediaInfoPolicy.formatStreamSummary("audio/flac", -1, 0))

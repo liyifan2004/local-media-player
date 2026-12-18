@@ -8,11 +8,11 @@
 package com.liyifan.oneframe.update
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class UpdateStartupAsyncTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -24,8 +24,7 @@ class UpdateStartupAsyncTest {
         return KotlinSourceScanner.stripComments(file.readText(Charsets.UTF_8))
     }
 
-    private fun codeSource(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun codeSource(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     @Test
     fun updateManagerDefersStateLoadAndNetworkRegistrationToIo() {

@@ -13,15 +13,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
-import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,17 +33,26 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaAccessPermissionPolicy
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MissingMediaAbortReason
 import com.liyifan.oneframe.data.MissingMediaScanResult
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
@@ -377,30 +377,29 @@ internal fun MissingMediaConfirmDialog(
     )
 }
 
-internal fun localizedMissingMediaScanMessage(context: Context, result: MissingMediaScanResult): String =
-    when (result.abortReason) {
-        MissingMediaAbortReason.UNSUPPORTED ->
-            context.getString(R.string.settings_missing_media_unsupported)
-        MissingMediaAbortReason.PERMISSION_DENIED ->
-            context.getString(R.string.settings_missing_media_permission)
-        MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH ->
-            context.getString(R.string.settings_missing_media_unknown_ratio)
-        null -> when {
-            result.missingIds.isNotEmpty() ->
-                context.resources.getQuantityString(
-                    R.plurals.settings_missing_media_found_format,
-                    result.missingIds.size,
-                    result.missingIds.size,
-                )
-            result.unknownCount > 0 ->
-                context.resources.getQuantityString(
-                    R.plurals.settings_missing_media_unknown_none_format,
-                    result.unknownCount,
-                    result.unknownCount,
-                )
-            else -> context.getString(R.string.settings_missing_media_all_accessible)
-        }
+internal fun localizedMissingMediaScanMessage(context: Context, result: MissingMediaScanResult): String = when (result.abortReason) {
+    MissingMediaAbortReason.UNSUPPORTED ->
+        context.getString(R.string.settings_missing_media_unsupported)
+    MissingMediaAbortReason.PERMISSION_DENIED ->
+        context.getString(R.string.settings_missing_media_permission)
+    MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH ->
+        context.getString(R.string.settings_missing_media_unknown_ratio)
+    null -> when {
+        result.missingIds.isNotEmpty() ->
+            context.resources.getQuantityString(
+                R.plurals.settings_missing_media_found_format,
+                result.missingIds.size,
+                result.missingIds.size,
+            )
+        result.unknownCount > 0 ->
+            context.resources.getQuantityString(
+                R.plurals.settings_missing_media_unknown_none_format,
+                result.unknownCount,
+                result.unknownCount,
+            )
+        else -> context.getString(R.string.settings_missing_media_all_accessible)
     }
+}
 
 internal fun localizedMissingMediaRemovalMessage(
     context: Context,
@@ -441,7 +440,8 @@ internal fun localizedMissingMediaRemovalMessage(
 /** 权限不足或无法判断比例过高时，需要引导用户前往系统设置授权。 */
 internal fun missingMediaRequiresSettingsAction(abortReason: MissingMediaAbortReason?): Boolean = when (abortReason) {
     MissingMediaAbortReason.PERMISSION_DENIED,
-    MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH -> true
+    MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH,
+    -> true
     MissingMediaAbortReason.UNSUPPORTED, null -> false
 }
 
@@ -451,7 +451,6 @@ internal fun shouldRescanMissingMediaAfterSettingsReturn(
     permissionNow: Boolean,
 ): Boolean = !permissionBefore && permissionNow
 
-private fun hasRequiredMediaPermission(context: Context): Boolean =
-    MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(Build.VERSION.SDK_INT) { permission ->
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-    }
+private fun hasRequiredMediaPermission(context: Context): Boolean = MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(Build.VERSION.SDK_INT) { permission ->
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+}

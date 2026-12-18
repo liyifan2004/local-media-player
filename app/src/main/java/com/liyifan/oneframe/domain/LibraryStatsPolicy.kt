@@ -56,8 +56,7 @@ data class LibraryStats(
     val folders: List<FolderStats>,
 ) {
     /** 按占用与条目数排序后的前 [limit] 个文件夹；limit 非正时返回空列表。 */
-    fun topFolders(limit: Int = LibraryStatsPolicy.TOP_FOLDERS_LIMIT): List<FolderStats> =
-        if (limit <= 0) emptyList() else folders.take(limit)
+    fun topFolders(limit: Int = LibraryStatsPolicy.TOP_FOLDERS_LIMIT): List<FolderStats> = if (limit <= 0) emptyList() else folders.take(limit)
 }
 
 object LibraryStatsPolicy {

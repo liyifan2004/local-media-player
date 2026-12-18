@@ -8,10 +8,10 @@
 package com.liyifan.oneframe.ui.player
 
 import android.content.Context
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.theme.AppIcons
 
 internal class PlayerAbLoopActions(
     private val context: Context,
@@ -20,8 +20,7 @@ internal class PlayerAbLoopActions(
     private val showHud: (PlayerHud) -> Unit,
     private val touchControls: () -> Unit,
 ) {
-    private fun displayedPositionMs(): Long =
-        if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
+    private fun displayedPositionMs(): Long = if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
 
     private fun knownDurationForAb(): Long? = ui.durationMs.takeIf { it > 0L }
 

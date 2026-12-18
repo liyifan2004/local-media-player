@@ -13,11 +13,9 @@ object SeekPreviewPolicy {
     const val MAX_WIDTH_PX: Int = 640
     const val CACHE_ENTRIES: Int = 32
 
-    fun bucketFor(positionMs: Long): Long =
-        positionMs.coerceAtLeast(0L) / BUCKET_MS
+    fun bucketFor(positionMs: Long): Long = positionMs.coerceAtLeast(0L) / BUCKET_MS
 
-    fun bucketStartMs(bucket: Long): Long =
-        bucket.coerceAtLeast(0L) * BUCKET_MS
+    fun bucketStartMs(bucket: Long): Long = bucket.coerceAtLeast(0L) * BUCKET_MS
 
     /** 按视频时长均匀选取最多 PRELOAD_FRAMES 个时间桶，短时长则覆盖全部桶。 */
     fun timelineBuckets(durationMs: Long, maxFrames: Int = PRELOAD_FRAMES): List<Long> {

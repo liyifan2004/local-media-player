@@ -40,9 +40,9 @@ import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.tabular
 
 @Composable
@@ -50,14 +50,12 @@ fun watchStatusLabel(
     positionMs: Long,
     durationMs: Long,
     lastPlayedAt: Long? = null,
-): String {
-    return when (MediaWatchStatusPolicy.status(positionMs, durationMs, lastPlayedAt)) {
-        MediaWatchStatus.WATCHED -> stringResource(R.string.media_status_watched)
-        MediaWatchStatus.UNWATCHED -> stringResource(R.string.media_status_unwatched)
-        MediaWatchStatus.IN_PROGRESS -> {
-            val percent = MediaWatchStatusPolicy.progressPercent(positionMs, durationMs) ?: 0
-            stringResource(R.string.media_status_in_progress_format, percent)
-        }
+): String = when (MediaWatchStatusPolicy.status(positionMs, durationMs, lastPlayedAt)) {
+    MediaWatchStatus.WATCHED -> stringResource(R.string.media_status_watched)
+    MediaWatchStatus.UNWATCHED -> stringResource(R.string.media_status_unwatched)
+    MediaWatchStatus.IN_PROGRESS -> {
+        val percent = MediaWatchStatusPolicy.progressPercent(positionMs, durationMs) ?: 0
+        stringResource(R.string.media_status_in_progress_format, percent)
     }
 }
 
@@ -106,7 +104,8 @@ fun WatchStatusBadge(
                 imageVector = when (status) {
                     MediaWatchStatus.WATCHED -> AppIcons.Check
                     MediaWatchStatus.IN_PROGRESS,
-                    MediaWatchStatus.UNWATCHED -> AppIcons.PlayArrow
+                    MediaWatchStatus.UNWATCHED,
+                    -> AppIcons.PlayArrow
                 },
                 contentDescription = null,
                 modifier = Modifier.size(AppIconSize.s12),

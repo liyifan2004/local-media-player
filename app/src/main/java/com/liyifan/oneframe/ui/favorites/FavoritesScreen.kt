@@ -5,92 +5,82 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-
 package com.liyifan.oneframe.ui.favorites
-import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import com.liyifan.oneframe.domain.MediaType
-import com.liyifan.oneframe.domain.FavoritesStats
-import com.liyifan.oneframe.domain.AppThemeId
-import androidx.compose.ui.tooling.preview.Preview
-
+import android.content.Context
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.consumeWindowInsets
-
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.content.Context
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalContext
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.FavoritesFilter
+import com.liyifan.oneframe.domain.FavoritesStats
 import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SortDirection
-import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction
-import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenu
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenuItem
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSortMenu
+import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.AppUndoSnackbarHost
 import com.liyifan.oneframe.ui.components.AppUndoSnackbarMessage
-import com.liyifan.oneframe.ui.components.resolveText
-import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.components.AppPrimaryButton
-import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
@@ -98,7 +88,13 @@ import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.components.requestFocusVerified
+import com.liyifan.oneframe.ui.components.resolveText
+import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
+import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction
+import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.channels.Channel
@@ -279,8 +275,7 @@ fun FavoritesRoute(
 }
 
 @Composable
-internal fun favoritesMessageText(message: FavoritesMessage): String =
-    favoritesMessageText(LocalContext.current, message)
+internal fun favoritesMessageText(message: FavoritesMessage): String = favoritesMessageText(LocalContext.current, message)
 
 internal fun FavoritesMessage.toAppUndoSnackbarMessage(
     text: String,
@@ -289,7 +284,8 @@ internal fun FavoritesMessage.toAppUndoSnackbarMessage(
 ): AppUndoSnackbarMessage = when (this) {
     is FavoritesMessage.Removed,
     is FavoritesMessage.RemovedBatch,
-    is FavoritesMessage.Hidden -> AppUndoSnackbarMessage.Undoable(
+    is FavoritesMessage.Hidden,
+    -> AppUndoSnackbarMessage.Undoable(
         text = text,
         undoLabel = undoLabel,
         onUndo = { onUndo(this) },
@@ -309,8 +305,7 @@ internal fun favoritesSnackbarMessage(
     onUndo = onUndo,
 )
 
-internal fun favoritesMessageText(context: Context, message: FavoritesMessage): String =
-    message.toUiMessage().resolveText(context)
+internal fun favoritesMessageText(context: Context, message: FavoritesMessage): String = message.toUiMessage().resolveText(context)
 
 @Composable
 private fun FavoritesScreen(
@@ -605,215 +600,215 @@ private fun FavoritesScreen(
                         },
                     ),
             ) {
-        when (val state = uiState) {
-            FavoritesUiState.Loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center,
-            ) {
-                DelayedLoadingIndicator()
-            }
-
-            FavoritesUiState.Error -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .consumeWindowInsets(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        start = safeStart + AppSpacing.screenHorizontal,
-                        end = safeEnd + AppSpacing.screenHorizontal,
-                        top = padding.calculateTopPadding(),
-                        bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                EmptyState(
-                    icon = AppIcons.ErrorOutline,
-                    title = stringResource(R.string.favorites_load_failed_title),
-                    description = stringResource(R.string.favorites_load_failed_description),
-                    action = {
-                        AppPrimaryButton(
-                            text = stringResource(R.string.favorites_retry),
-                            onClick = onRetryLoad,
-                            modifier = Modifier.focusRequester(initialFocusRequester),
-                        )
-                    },
-                )
-            }
-
-            is FavoritesUiState.Ready -> if (state.allFavoritesCount == 0) {
-                val hiddenFavoritesCount = state.hiddenFavoritesCount
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .consumeWindowInsets(padding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            start = safeStart,
-                            end = safeEnd,
-                            top = padding.calculateTopPadding(),
-                            bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (hiddenFavoritesCount > 0) {
-                        EmptyState(
-                            icon = AppIcons.VisibilityOff,
-                            title = stringResource(R.string.favorites_hidden_empty_title),
-                            description = pluralStringResource(
-                                R.plurals.favorites_hidden_empty_description,
-                                hiddenFavoritesCount,
-                                hiddenFavoritesCount,
-                            ),
-                            action = {
-                                AppPrimaryButton(
-                                    text = stringResource(R.string.favorites_hidden_empty_open_hidden),
-                                    onClick = onHiddenClick,
-                                    modifier = Modifier.focusRequester(initialFocusRequester),
-                                )
-                            },
-                        )
-                    } else {
-                        EmptyState(
-                            icon = AppIcons.StarBorder,
-                            title = stringResource(R.string.favorites_empty_title),
-                            description = stringResource(R.string.favorites_empty_description),
-                            action = {
-                                AppPrimaryButton(
-                                    text = stringResource(R.string.favorites_back_to_library),
-                                    onClick = onBrowseLibrary,
-                                    modifier = Modifier.focusRequester(initialFocusRequester),
-                                )
-                            },
-                        )
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(
-                            start = safeStart,
-                            end = safeEnd,
-                            top = padding.calculateTopPadding(),
-                        ),
-                ) {
-                    if (!selectionMode) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = AppSpacing.screenHorizontal,
-                                    end = AppSpacing.screenHorizontal,
-                                    top = AppSpacing.screenTop,
-                                    bottom = Spacing.s8,
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FavoritesFilterRow(
-                                selected = state.filter,
-                                stats = state.stats,
-                                onSelect = onFilterSelect,
-                                tags = state.tags,
-                                selectedTagId = state.selectedTagId,
-                                onTagFilterChange = onTagFilterChange,
-                                modifier = Modifier.weight(1f),
-                            )
-                            AppSortMenu(
-                                sortField = state.sortField,
-                                sortDirection = state.sortDirection,
-                                onSortFieldChange = onSortFieldChange,
-                                onSortDirectionChange = onSortDirectionChange,
-                            )
-                        }
-                    }
-                    Box(
+                when (val state = uiState) {
+                    FavoritesUiState.Loading -> Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                            .fillMaxSize()
+                            .padding(padding),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        if (state.groups.isEmpty()) {
-                            val selectedTag = state.tags.firstOrNull { tag ->
-                                tag.id == state.selectedTagId
-                            }
-                            val filterLabel = favoritesFilterLabel(state.filter)
-                            val description = when {
-                                selectedTag == null ->
-                                    stringResource(
-                                        R.string.favorites_filtered_empty_by_filter,
-                                        filterLabel,
-                                    )
-                                state.filter == FavoritesFilter.ALL ->
-                                    stringResource(
-                                        R.string.favorites_filtered_empty_by_tag,
-                                        selectedTag.name,
-                                    )
-                                else ->
-                                    stringResource(
-                                        R.string.favorites_filtered_empty_by_filter_and_tag,
-                                        filterLabel,
-                                        selectedTag.name,
-                                    )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                        DelayedLoadingIndicator()
+                    }
+
+                    FavoritesUiState.Error -> Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .consumeWindowInsets(padding)
+                            .verticalScroll(rememberScrollState())
+                            .padding(
+                                start = safeStart + AppSpacing.screenHorizontal,
+                                end = safeEnd + AppSpacing.screenHorizontal,
+                                top = padding.calculateTopPadding(),
+                                bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyState(
+                            icon = AppIcons.ErrorOutline,
+                            title = stringResource(R.string.favorites_load_failed_title),
+                            description = stringResource(R.string.favorites_load_failed_description),
+                            action = {
+                                AppPrimaryButton(
+                                    text = stringResource(R.string.favorites_retry),
+                                    onClick = onRetryLoad,
+                                    modifier = Modifier.focusRequester(initialFocusRequester),
+                                )
+                            },
+                        )
+                    }
+
+                    is FavoritesUiState.Ready -> if (state.allFavoritesCount == 0) {
+                        val hiddenFavoritesCount = state.hiddenFavoritesCount
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .consumeWindowInsets(padding)
+                                .verticalScroll(rememberScrollState())
+                                .padding(
+                                    start = safeStart,
+                                    end = safeEnd,
+                                    top = padding.calculateTopPadding(),
+                                    bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (hiddenFavoritesCount > 0) {
                                 EmptyState(
-                                    icon = AppIcons.StarBorder,
-                                    title = stringResource(R.string.favorites_filtered_empty_title),
-                                    description = description,
+                                    icon = AppIcons.VisibilityOff,
+                                    title = stringResource(R.string.favorites_hidden_empty_title),
+                                    description = pluralStringResource(
+                                        R.plurals.favorites_hidden_empty_description,
+                                        hiddenFavoritesCount,
+                                        hiddenFavoritesCount,
+                                    ),
                                     action = {
                                         AppPrimaryButton(
-                                            text = stringResource(
-                                                if (selectedTag != null) {
-                                                    R.string.favorites_clear_filters
-                                                } else {
-                                                    R.string.favorites_view_all
-                                                },
-                                            ),
-                                            onClick = {
-                                                if (selectedTag != null) {
-                                                    onClearFilters()
-                                                } else {
-                                                    onFilterSelect(FavoritesFilter.ALL)
-                                                }
-                                            },
+                                            text = stringResource(R.string.favorites_hidden_empty_open_hidden),
+                                            onClick = onHiddenClick,
+                                            modifier = Modifier.focusRequester(initialFocusRequester),
+                                        )
+                                    },
+                                )
+                            } else {
+                                EmptyState(
+                                    icon = AppIcons.StarBorder,
+                                    title = stringResource(R.string.favorites_empty_title),
+                                    description = stringResource(R.string.favorites_empty_description),
+                                    action = {
+                                        AppPrimaryButton(
+                                            text = stringResource(R.string.favorites_back_to_library),
+                                            onClick = onBrowseLibrary,
                                             modifier = Modifier.focusRequester(initialFocusRequester),
                                         )
                                     },
                                 )
                             }
-                        } else {
-                            FavoritesGroupList(
-                                groups = state.groups,
-                                onPlayItem = onPlayItem,
-                                onRemoveFavorite = onRemoveFavorite,
-                                onHideItem = onHideItem,
-                                selectionMode = selectionMode,
-                                selectedIds = selectedIdSet,
-                                onToggleSelection = { entry -> toggleSelection(entry.item.id) },
-                                onEnterSelection = { entry -> enterSelection(entry.item.id) },
-                                bottomInset = padding.calculateBottomPadding(),
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = safeStart,
+                                    end = safeEnd,
+                                    top = padding.calculateTopPadding(),
+                                ),
+                        ) {
+                            if (!selectionMode) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = AppSpacing.screenHorizontal,
+                                            end = AppSpacing.screenHorizontal,
+                                            top = AppSpacing.screenTop,
+                                            bottom = Spacing.s8,
+                                        ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    FavoritesFilterRow(
+                                        selected = state.filter,
+                                        stats = state.stats,
+                                        onSelect = onFilterSelect,
+                                        tags = state.tags,
+                                        selectedTagId = state.selectedTagId,
+                                        onTagFilterChange = onTagFilterChange,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    AppSortMenu(
+                                        sortField = state.sortField,
+                                        sortDirection = state.sortDirection,
+                                        onSortFieldChange = onSortFieldChange,
+                                        onSortDirectionChange = onSortDirectionChange,
+                                    )
+                                }
+                            }
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .then(
-                                        if (initialFocusKey == "list") {
-                                            Modifier.initialFocusGroup(initialFocusRequester)
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
-                            )
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                            ) {
+                                if (state.groups.isEmpty()) {
+                                    val selectedTag = state.tags.firstOrNull { tag ->
+                                        tag.id == state.selectedTagId
+                                    }
+                                    val filterLabel = favoritesFilterLabel(state.filter)
+                                    val description = when {
+                                        selectedTag == null ->
+                                            stringResource(
+                                                R.string.favorites_filtered_empty_by_filter,
+                                                filterLabel,
+                                            )
+                                        state.filter == FavoritesFilter.ALL ->
+                                            stringResource(
+                                                R.string.favorites_filtered_empty_by_tag,
+                                                selectedTag.name,
+                                            )
+                                        else ->
+                                            stringResource(
+                                                R.string.favorites_filtered_empty_by_filter_and_tag,
+                                                filterLabel,
+                                                selectedTag.name,
+                                            )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        EmptyState(
+                                            icon = AppIcons.StarBorder,
+                                            title = stringResource(R.string.favorites_filtered_empty_title),
+                                            description = description,
+                                            action = {
+                                                AppPrimaryButton(
+                                                    text = stringResource(
+                                                        if (selectedTag != null) {
+                                                            R.string.favorites_clear_filters
+                                                        } else {
+                                                            R.string.favorites_view_all
+                                                        },
+                                                    ),
+                                                    onClick = {
+                                                        if (selectedTag != null) {
+                                                            onClearFilters()
+                                                        } else {
+                                                            onFilterSelect(FavoritesFilter.ALL)
+                                                        }
+                                                    },
+                                                    modifier = Modifier.focusRequester(initialFocusRequester),
+                                                )
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    FavoritesGroupList(
+                                        groups = state.groups,
+                                        onPlayItem = onPlayItem,
+                                        onRemoveFavorite = onRemoveFavorite,
+                                        onHideItem = onHideItem,
+                                        selectionMode = selectionMode,
+                                        selectedIds = selectedIdSet,
+                                        onToggleSelection = { entry -> toggleSelection(entry.item.id) },
+                                        onEnterSelection = { entry -> enterSelection(entry.item.id) },
+                                        bottomInset = padding.calculateBottomPadding(),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .then(
+                                                if (initialFocusKey == "list") {
+                                                    Modifier.initialFocusGroup(initialFocusRequester)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
             }
         }
     }
@@ -847,7 +842,6 @@ private fun rememberFirstEntryFocusRequester(
     }
     return requester
 }
-
 
 @Composable
 private fun FavoritesScreenPreview(

@@ -9,8 +9,7 @@ package com.liyifan.oneframe.domain
 
 object AppVersion {
     /** 去掉标签前缀 v/V 与首尾空白，返回纯版本号。 */
-    fun normalizeTag(tag: String): String =
-        tag.trim().removePrefix("v").removePrefix("V")
+    fun normalizeTag(tag: String): String = tag.trim().removePrefix("v").removePrefix("V")
 
     /** candidate 是否严格新于 current；任一方无法解析时返回 false。 */
     fun isNewer(candidate: String, current: String): Boolean {

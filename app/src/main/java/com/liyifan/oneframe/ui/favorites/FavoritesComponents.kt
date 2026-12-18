@@ -7,28 +7,16 @@
 
 package com.liyifan.oneframe.ui.favorites
 
-import com.liyifan.oneframe.ui.components.AppDropdownMenu
-import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import com.liyifan.oneframe.ui.components.AppPrimaryButton
-import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.components.ChoiceChip
-import com.liyifan.oneframe.ui.components.MediaListRow
-import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
-import com.liyifan.oneframe.ui.components.MediaTagChips
-import com.liyifan.oneframe.ui.components.SectionHeader
-import com.liyifan.oneframe.ui.components.TagFilterChip
-import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -77,6 +65,18 @@ import com.liyifan.oneframe.domain.FavoritesStats
 import com.liyifan.oneframe.domain.HistoryPolicy
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.MediaListRow
+import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
+import com.liyifan.oneframe.ui.components.MediaTagChips
+import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.components.TagFilterChip
+import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -551,12 +551,11 @@ internal fun FavoritesSelectionActionBar(
 }
 
 @Composable
-private fun favoriteLocationText(rawLabel: String, isLibraryRoot: Boolean): String =
-    if (isLibraryRoot) {
-        stringResource(R.string.favorites_location_library)
-    } else {
-        rawLabel
-    }
+private fun favoriteLocationText(rawLabel: String, isLibraryRoot: Boolean): String = if (isLibraryRoot) {
+    stringResource(R.string.favorites_location_library)
+} else {
+    rawLabel
+}
 
 @Composable
 internal fun favoritesFilterLabel(filter: FavoritesFilter): String = stringResource(
@@ -568,16 +567,14 @@ internal fun favoritesFilterLabel(filter: FavoritesFilter): String = stringResou
 )
 
 /** 按屏幕展示顺序展平当前分组的可见收藏媒体 id。 */
-internal fun flattenVisibleFavoriteIds(groups: List<FavoriteGroup>): List<Long> =
-    groups.flatMap { group -> group.entries.map { entry -> entry.item.id } }
+internal fun flattenVisibleFavoriteIds(groups: List<FavoriteGroup>): List<Long> = groups.flatMap { group -> group.entries.map { entry -> entry.item.id } }
 
 /** 切换收藏多选集合中的单个媒体 id，保持其余选中顺序不变。 */
-internal fun toggleFavoriteSelection(selectedIds: List<Long>, mediaId: Long): List<Long> =
-    if (mediaId in selectedIds) {
-        selectedIds.filterNot { id -> id == mediaId }
-    } else {
-        selectedIds + mediaId
-    }
+internal fun toggleFavoriteSelection(selectedIds: List<Long>, mediaId: Long): List<Long> = if (mediaId in selectedIds) {
+    selectedIds.filterNot { id -> id == mediaId }
+} else {
+    selectedIds + mediaId
+}
 
 /** 按当前可见收藏展示顺序筛选出已选媒体 id 作为播放队列；忽略不在当前可见列表中的选中项。 */
 internal fun buildSelectedFavoritePlayOrder(

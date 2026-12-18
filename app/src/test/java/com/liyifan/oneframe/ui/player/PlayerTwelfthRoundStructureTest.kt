@@ -12,12 +12,12 @@ import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.PlayerGesturePolicy
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlayerTwelfthRoundStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -29,8 +29,7 @@ class PlayerTwelfthRoundStructureTest {
         return file.readText(Charsets.UTF_8)
     }
 
-    private fun source(relativePath: String): String =
-        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+    private fun source(relativePath: String): String = KotlinSourceScanner.maskNonCode(rawSource(relativePath))
 
     private fun resolveResDir(): File {
         val candidates = listOf(
@@ -110,7 +109,8 @@ class PlayerTwelfthRoundStructureTest {
         assertTrue(
             "音频页单击手势不得隐藏控件，仅视频切换控制层显隐",
             gestureHost.contains("if (isVideo) {\n                    ui.toggleControlsVisibility()\n                }") ||
-                gestureHost.contains("if (isVideo) {") && gestureHost.contains("ui.toggleControlsVisibility()"),
+                gestureHost.contains("if (isVideo) {") &&
+                gestureHost.contains("ui.toggleControlsVisibility()"),
         )
     }
 

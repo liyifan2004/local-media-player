@@ -92,40 +92,35 @@ object AppLanguageStore {
         cachedLanguage = null
     }
 
-    private fun readPersisted(context: Context): AppLanguage =
-        try {
-            val small = smallPreferences(context)
-            if (small.contains(KEY_APP_LANGUAGE)) {
-                SettingsCodec.parseAppLanguageKey(small.getString(KEY_APP_LANGUAGE, null))
-            } else {
-                readLegacyPersisted(context)
-            }
-        } catch (error: Exception) {
-            AppLog.w(TAG, "读取应用语言轻量存储失败", error)
+    private fun readPersisted(context: Context): AppLanguage = try {
+        val small = smallPreferences(context)
+        if (small.contains(KEY_APP_LANGUAGE)) {
+            SettingsCodec.parseAppLanguageKey(small.getString(KEY_APP_LANGUAGE, null))
+        } else {
+            readLegacyPersisted(context)
+        }
+    } catch (error: Exception) {
+        AppLog.w(TAG, "读取应用语言轻量存储失败", error)
+        AppLanguagePolicy.DEFAULT_OPTION
+    }
+
+    private fun readLegacyPersisted(context: Context): AppLanguage = try {
+        val preferences = legacyPreferences(context)
+        if (preferences.contains(SettingsCodec.KEY_APP_LANGUAGE)) {
+            SettingsCodec.parseAppLanguageKey(
+                preferences.getString(SettingsCodec.KEY_APP_LANGUAGE, null),
+            )
+        } else {
             AppLanguagePolicy.DEFAULT_OPTION
         }
+    } catch (error: Exception) {
+        AppLog.w(TAG, "读取旧应用语言设置失败", error)
+        AppLanguagePolicy.DEFAULT_OPTION
+    }
 
-    private fun readLegacyPersisted(context: Context): AppLanguage =
-        try {
-            val preferences = legacyPreferences(context)
-            if (preferences.contains(SettingsCodec.KEY_APP_LANGUAGE)) {
-                SettingsCodec.parseAppLanguageKey(
-                    preferences.getString(SettingsCodec.KEY_APP_LANGUAGE, null),
-                )
-            } else {
-                AppLanguagePolicy.DEFAULT_OPTION
-            }
-        } catch (error: Exception) {
-            AppLog.w(TAG, "读取旧应用语言设置失败", error)
-            AppLanguagePolicy.DEFAULT_OPTION
-        }
+    private fun normalize(language: AppLanguage): AppLanguage = AppLanguagePolicy.parse(AppLanguagePolicy.storageKey(language))
 
-    private fun normalize(language: AppLanguage): AppLanguage =
-        AppLanguagePolicy.parse(AppLanguagePolicy.storageKey(language))
+    private fun smallPreferences(context: Context): SharedPreferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    private fun smallPreferences(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-
-    private fun legacyPreferences(context: Context): SharedPreferences =
-        context.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private fun legacyPreferences(context: Context): SharedPreferences = context.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
 }

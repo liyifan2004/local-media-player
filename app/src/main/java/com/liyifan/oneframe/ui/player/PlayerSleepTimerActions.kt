@@ -9,11 +9,11 @@ package com.liyifan.oneframe.ui.player
 
 import android.content.Context
 import android.os.SystemClock
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.ui.theme.AppIcons
 
 internal class PlayerSleepTimerActions(
     private val context: Context,

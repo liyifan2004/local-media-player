@@ -31,8 +31,7 @@ internal const val SECTION_HEADER_MAX_META_LINES = 2
 private const val SECTION_HEADER_META_STACK_FONT_SCALE = 1.3f
 
 /** 字体倍率达到大字号档位（1.3×）时把 meta 下移到标题下一行，避免标题、计数与 trailing 互相挤压。 */
-internal fun shouldStackSectionHeaderMeta(fontScale: Float): Boolean =
-    fontScale >= SECTION_HEADER_META_STACK_FONT_SCALE
+internal fun shouldStackSectionHeaderMeta(fontScale: Float): Boolean = fontScale >= SECTION_HEADER_META_STACK_FONT_SCALE
 
 @Composable
 fun SectionHeader(

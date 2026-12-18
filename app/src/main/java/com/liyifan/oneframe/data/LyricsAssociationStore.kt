@@ -88,11 +88,9 @@ class LyricsAssociationStore internal constructor(
         preferences.removeAll(keys, "批量删除歌词关联失败 count=${keys.size}")
     }
 
-    private fun associationKey(mediaUri: String): String? =
-        encodedMediaKey(mediaUri)?.let { encoded -> KEY_PREFIX + encoded }
+    private fun associationKey(mediaUri: String): String? = encodedMediaKey(mediaUri)?.let { encoded -> KEY_PREFIX + encoded }
 
-    private fun dismissalKey(mediaUri: String): String? =
-        encodedMediaKey(mediaUri)?.let { encoded -> DISMISSAL_KEY_PREFIX + encoded }
+    private fun dismissalKey(mediaUri: String): String? = encodedMediaKey(mediaUri)?.let { encoded -> DISMISSAL_KEY_PREFIX + encoded }
 
     private fun encodedMediaKey(mediaUri: String): String? {
         if (!isValidText(mediaUri)) return null
@@ -105,11 +103,9 @@ class LyricsAssociationStore internal constructor(
         }
     }
 
-    private fun isValidLyricsUri(uri: String): Boolean =
-        isValidText(uri) && uri.none { it == '\n' || it == '\r' || it == '\u0000' }
+    private fun isValidLyricsUri(uri: String): Boolean = isValidText(uri) && uri.none { it == '\n' || it == '\r' || it == '\u0000' }
 
-    private fun isValidText(value: String): Boolean =
-        value.isNotBlank() && value.length <= MAX_VALUE_LENGTH
+    private fun isValidText(value: String): Boolean = value.isNotBlank() && value.length <= MAX_VALUE_LENGTH
 
     private companion object {
         const val TAG = "LyricsAssociationStore"

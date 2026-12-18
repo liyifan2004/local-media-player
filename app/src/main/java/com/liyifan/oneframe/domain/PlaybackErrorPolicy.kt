@@ -131,15 +131,12 @@ object PlaybackErrorPolicy {
     }
 
     /** 文件不可访问与格式不支持属于不可重试错误：隐藏重试入口并提供恢复动作。 */
-    fun isRetryable(category: PlaybackErrorCategory?): Boolean =
-        category != PlaybackErrorCategory.FILE_UNAVAILABLE &&
-            category != PlaybackErrorCategory.UNSUPPORTED_FORMAT
+    fun isRetryable(category: PlaybackErrorCategory?): Boolean = category != PlaybackErrorCategory.FILE_UNAVAILABLE &&
+        category != PlaybackErrorCategory.UNSUPPORTED_FORMAT
 
-    fun friendlyErrorMessage(errorCodeName: String?, message: String?): String =
-        classifyErrorCode(errorCodeName, message).friendlyMessage
+    fun friendlyErrorMessage(errorCodeName: String?, message: String?): String = classifyErrorCode(errorCodeName, message).friendlyMessage
 
-    fun friendlyErrorMessage(rawMessage: String?): String =
-        classifyErrorCode(errorCodeName = null, message = rawMessage).friendlyMessage
+    fun friendlyErrorMessage(rawMessage: String?): String = classifyErrorCode(errorCodeName = null, message = rawMessage).friendlyMessage
 
     /** 折叠连续空白与换行；空白返回 null；超过 120 码点时截取前 119 码点并补省略号。 */
     fun truncateRawDetail(rawMessage: String?): String? {
@@ -170,7 +167,8 @@ object PlaybackErrorPolicy {
         return when (code.uppercase(Locale.ROOT)) {
             "ERROR_CODE_IO_FILE_NOT_FOUND",
             "ERROR_CODE_IO_NO_PERMISSION",
-            "ERROR_CODE_PERMISSION_DENIED" -> PlaybackErrorCategory.FILE_UNAVAILABLE
+            "ERROR_CODE_PERMISSION_DENIED",
+            -> PlaybackErrorCategory.FILE_UNAVAILABLE
 
             "ERROR_CODE_DECODING_FORMAT_UNSUPPORTED",
             "ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES",
@@ -188,20 +186,25 @@ object PlaybackErrorPolicy {
             "ERROR_CODE_AUDIO_TRACK_OFFLOAD_WRITE_FAILED",
             "ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED",
             "ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED",
-            "ERROR_CODE_NOT_SUPPORTED" -> PlaybackErrorCategory.UNSUPPORTED_FORMAT
+            "ERROR_CODE_NOT_SUPPORTED",
+            -> PlaybackErrorCategory.UNSUPPORTED_FORMAT
 
             "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED",
-            "ERROR_CODE_DISCONNECTED" -> PlaybackErrorCategory.NETWORK_CONNECTION_FAILED
+            "ERROR_CODE_DISCONNECTED",
+            -> PlaybackErrorCategory.NETWORK_CONNECTION_FAILED
 
             "ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT",
-            "ERROR_CODE_TIMEOUT" -> PlaybackErrorCategory.NETWORK_TIMEOUT
+            "ERROR_CODE_TIMEOUT",
+            -> PlaybackErrorCategory.NETWORK_TIMEOUT
 
             "ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE",
             "ERROR_CODE_IO_BAD_HTTP_STATUS",
-            "ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED" -> PlaybackErrorCategory.NETWORK_HTTP_ERROR
+            "ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED",
+            -> PlaybackErrorCategory.NETWORK_HTTP_ERROR
 
             "ERROR_CODE_IO_UNSPECIFIED",
-            "ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE" -> PlaybackErrorCategory.READ_FAILED
+            "ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE",
+            -> PlaybackErrorCategory.READ_FAILED
 
             else -> null
         }
@@ -238,11 +241,11 @@ object PlaybackErrorPolicy {
         }
     }
 
-
-private fun PlaybackErrorCategory.isNetworkCategory(): Boolean = when (this) {
-    PlaybackErrorCategory.NETWORK_CONNECTION_FAILED,
-    PlaybackErrorCategory.NETWORK_TIMEOUT,
-    PlaybackErrorCategory.NETWORK_HTTP_ERROR -> true
-    else -> false
-}
+    private fun PlaybackErrorCategory.isNetworkCategory(): Boolean = when (this) {
+        PlaybackErrorCategory.NETWORK_CONNECTION_FAILED,
+        PlaybackErrorCategory.NETWORK_TIMEOUT,
+        PlaybackErrorCategory.NETWORK_HTTP_ERROR,
+        -> true
+        else -> false
+    }
 }

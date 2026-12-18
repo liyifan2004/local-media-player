@@ -233,8 +233,7 @@ internal fun queueSwitchProgressToPersist(
 /** Media3 SubtitleView 默认文字高度比例（0.0533），字幕倍率相对它换算为实际 fraction。 */
 internal const val DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION: Float = 0.0533f
 
-internal fun subtitleViewFractionalTextSize(styleFractionalTextSize: Float): Float =
-    styleFractionalTextSize * DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION
+internal fun subtitleViewFractionalTextSize(styleFractionalTextSize: Float): Float = styleFractionalTextSize * DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION
 
 /**
  * 是否复用引擎已准备的当前媒体：
@@ -311,8 +310,7 @@ internal fun formatPlaybackDurationLabel(
 }
 
 /** 外挂字幕/歌词关联的真实媒体键：同一媒体 id 更换 URI（网络媒体修改链接）也必须视为新条目。 */
-internal fun playerMediaAssociationKey(itemId: Long, mediaUri: String): String =
-    "$itemId|$mediaUri"
+internal fun playerMediaAssociationKey(itemId: Long, mediaUri: String): String = "$itemId|$mediaUri"
 
 /**
  * 是否需要清理引擎待附加外挂字幕：媒体键变化（同 id 换链接）或引擎当前尚未准备该 itemId+uri 时清理。
@@ -344,8 +342,7 @@ internal fun shouldRestoreMediaAssociation(
 internal class MediaAssociationRestoreTracker {
     private var handledKey: String? = null
 
-    fun shouldAttempt(itemId: Long, mediaUri: String): Boolean =
-        shouldRestoreMediaAssociation(handledKey, itemId, mediaUri)
+    fun shouldAttempt(itemId: Long, mediaUri: String): Boolean = shouldRestoreMediaAssociation(handledKey, itemId, mediaUri)
 
     fun markCompleted(itemId: Long, mediaUri: String) {
         handledKey = playerMediaAssociationKey(itemId, mediaUri)
@@ -430,26 +427,24 @@ internal enum class PlayerLoadErrorPrimaryAction {
     BACK,
 }
 
-internal fun playerLoadErrorPrimaryAction(loadError: PlayerLoadError?): PlayerLoadErrorPrimaryAction =
-    when (loadError) {
-        PlayerLoadError.MEDIA_NOT_FOUND,
-        PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING,
-        -> PlayerLoadErrorPrimaryAction.BACK
+internal fun playerLoadErrorPrimaryAction(loadError: PlayerLoadError?): PlayerLoadErrorPrimaryAction = when (loadError) {
+    PlayerLoadError.MEDIA_NOT_FOUND,
+    PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING,
+    -> PlayerLoadErrorPrimaryAction.BACK
 
-        PlayerLoadError.EXTERNAL_MEDIA_MISSING -> PlayerLoadErrorPrimaryAction.REENTER_URL
-        null -> PlayerLoadErrorPrimaryAction.RETRY
-    }
+    PlayerLoadError.EXTERNAL_MEDIA_MISSING -> PlayerLoadErrorPrimaryAction.REENTER_URL
+    null -> PlayerLoadErrorPrimaryAction.RETRY
+}
 
 /** 按最近外部媒体 URI 区分缺失错误：本地文件缺失走文件不可用指引，网络直链缺失保留重输链接。 */
-internal fun resolveExternalMediaMissingLoadError(lastExternalMediaUri: String?): PlayerLoadError =
-    if (lastExternalMediaUri != null &&
-        lastExternalMediaUri.isNotBlank() &&
-        !PlayerMediaSharePolicy.isNetworkMediaUri(lastExternalMediaUri)
-    ) {
-        PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING
-    } else {
-        PlayerLoadError.EXTERNAL_MEDIA_MISSING
-    }
+internal fun resolveExternalMediaMissingLoadError(lastExternalMediaUri: String?): PlayerLoadError = if (lastExternalMediaUri != null &&
+    lastExternalMediaUri.isNotBlank() &&
+    !PlayerMediaSharePolicy.isNetworkMediaUri(lastExternalMediaUri)
+) {
+    PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING
+} else {
+    PlayerLoadError.EXTERNAL_MEDIA_MISSING
+}
 
 /** 无痕徽标布局归属：优先纳入顶栏布局流，其次常驻标题流，其余仅顶部独立兜底位。 */
 internal enum class IncognitoBadgePlacement {
@@ -667,8 +662,7 @@ internal fun shouldStackSpeedScopeChips(
 }
 
 /** 轨道偏好恢复键：同一媒体重播/重试产生新 playRequestId 时也允许重新恢复偏好。 */
-internal fun playerTrackRestoreKey(itemId: Long, mediaUri: String, playRequestId: Int): String =
-    "${playerMediaAssociationKey(itemId, mediaUri)}|$playRequestId"
+internal fun playerTrackRestoreKey(itemId: Long, mediaUri: String, playRequestId: Int): String = "${playerMediaAssociationKey(itemId, mediaUri)}|$playRequestId"
 
 /** 待准备媒体是否与引擎当前持有的媒体为同一 itemId+URI（同一媒体重播/循环）。 */
 internal fun isEngineMediaSameAsItem(

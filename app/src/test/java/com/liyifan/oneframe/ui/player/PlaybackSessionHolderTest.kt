@@ -63,17 +63,16 @@ class PlaybackSessionHolderTest {
         override fun goPrevious(): Boolean = false
     }
 
-    private fun backgroundController(backend: FakePlayerBackend): PlayerBackgroundPlaybackController =
-        PlayerBackgroundPlaybackController(
-            player = backend.player,
-            currentSettings = { AppSettings() },
-            prepareNextItem = { _, _, _ -> true },
-            currentState = { PlayerUiState() },
-            persistEndedProgress = { _, _ -> },
-            playIndex = {},
-            replayCurrent = {},
-            markPlayRequestHandled = {},
-        )
+    private fun backgroundController(backend: FakePlayerBackend): PlayerBackgroundPlaybackController = PlayerBackgroundPlaybackController(
+        player = backend.player,
+        currentSettings = { AppSettings() },
+        prepareNextItem = { _, _, _ -> true },
+        currentState = { PlayerUiState() },
+        persistEndedProgress = { _, _ -> },
+        playIndex = {},
+        replayCurrent = {},
+        markPlayRequestHandled = {},
+    )
 
     @Before
     fun resetBefore() {

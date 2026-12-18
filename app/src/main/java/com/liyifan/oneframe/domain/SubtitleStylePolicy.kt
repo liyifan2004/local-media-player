@@ -21,7 +21,8 @@ enum class SubtitleSize(
     SMALL("small", 0.75f),
     STANDARD("standard", 1.0f),
     LARGE("large", 1.25f),
-    XLARGE("xlarge", 1.5f);
+    XLARGE("xlarge", 1.5f),
+    ;
 
     val displayLabel: String
         get() = UserFacingText.string(
@@ -40,7 +41,8 @@ enum class SubtitlePosition(
 ) {
     LOW("low", 0.02f),
     STANDARD("standard", 0.08f),
-    HIGH("high", 0.18f);
+    HIGH("high", 0.18f),
+    ;
 
     val displayLabel: String
         get() = UserFacingText.string(
@@ -59,7 +61,8 @@ enum class SubtitleTextColor(
     WHITE("white", 0xFFFFFFFF.toInt()),
     YELLOW("yellow", 0xFFFFEB3B.toInt()),
     AMBER("amber", 0xFFFFD54F.toInt()),
-    GREEN("green", 0xFFC8E6C9.toInt());
+    GREEN("green", 0xFFC8E6C9.toInt()),
+    ;
 
     val displayLabel: String
         get() = UserFacingText.string(
@@ -82,7 +85,8 @@ enum class SubtitleBackground(
     NONE("none", SUBTITLE_COLOR_TRANSPARENT, SubtitleEdgeType.NONE),
     OUTLINE("outline", SUBTITLE_COLOR_TRANSPARENT, SubtitleEdgeType.OUTLINE),
     SEMI("semi", SUBTITLE_COLOR_SEMI_BLACK, SubtitleEdgeType.NONE),
-    SOLID("solid", SUBTITLE_COLOR_BLACK, SubtitleEdgeType.NONE);
+    SOLID("solid", SUBTITLE_COLOR_BLACK, SubtitleEdgeType.NONE),
+    ;
 
     val displayLabel: String
         get() = UserFacingText.string(
@@ -126,14 +130,13 @@ object SubtitleStylePolicy {
     fun captionStyle(
         background: SubtitleBackground,
         textColor: SubtitleTextColor = DEFAULT_TEXT_COLOR,
-    ): SubtitleCaptionStyle =
-        SubtitleCaptionStyle(
-            foregroundColor = textColor.argb,
-            backgroundColor = background.backgroundColor,
-            windowColor = SUBTITLE_COLOR_TRANSPARENT,
-            edgeType = background.edgeType,
-            edgeColor = SUBTITLE_COLOR_BLACK,
-        )
+    ): SubtitleCaptionStyle = SubtitleCaptionStyle(
+        foregroundColor = textColor.argb,
+        backgroundColor = background.backgroundColor,
+        windowColor = SUBTITLE_COLOR_TRANSPARENT,
+        edgeType = background.edgeType,
+        edgeColor = SUBTITLE_COLOR_BLACK,
+    )
 
     fun resolve(
         size: SubtitleSize,
@@ -146,14 +149,11 @@ object SubtitleStylePolicy {
         position = position,
     )
 
-    fun parseSize(raw: String?): SubtitleSize =
-        SubtitleSize.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_SIZE
+    fun parseSize(raw: String?): SubtitleSize = SubtitleSize.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_SIZE
 
-    fun parsePosition(raw: String?): SubtitlePosition =
-        SubtitlePosition.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_POSITION
+    fun parsePosition(raw: String?): SubtitlePosition = SubtitlePosition.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_POSITION
 
-    fun parseBackground(raw: String?): SubtitleBackground =
-        SubtitleBackground.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_BACKGROUND
+    fun parseBackground(raw: String?): SubtitleBackground = SubtitleBackground.entries.firstOrNull { it.storageKey == raw } ?: DEFAULT_BACKGROUND
 
     fun parseTextColor(raw: String?): SubtitleTextColor {
         if (raw == LEGACY_SUBTITLE_COLOR_CYAN_STORAGE_KEY) return SubtitleTextColor.AMBER

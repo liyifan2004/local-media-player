@@ -143,10 +143,9 @@ class FolderOrganizationInstrumentedTest {
         assertEquals(listOf(MediaTagPair(mediaId = restored.id, tagId = tagId)), refs)
     }
 
-    private suspend fun insertFolder(sourcePath: String, name: String): Long =
-        database.importedFolderDao().insert(
-            ImportedFolderEntity(name = name, sourcePath = sourcePath, importedAt = 1L),
-        )
+    private suspend fun insertFolder(sourcePath: String, name: String): Long = database.importedFolderDao().insert(
+        ImportedFolderEntity(name = name, sourcePath = sourcePath, importedAt = 1L),
+    )
 
     private suspend fun insertItem(
         folderId: Long,

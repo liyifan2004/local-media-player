@@ -33,8 +33,7 @@ object VolumeGainPolicy {
         return if (kotlin.math.abs(nearest - clamped) <= threshold.coerceAtLeast(0f)) nearest else clamped
     }
 
-    fun adjustByDrag(startLevel: Float, dyFraction: Float): Float =
-        clampLevel(startLevel - dyFraction * DRAG_RANGE)
+    fun adjustByDrag(startLevel: Float, dyFraction: Float): Float = clampLevel(startLevel - dyFraction * DRAG_RANGE)
 
     fun playerVolume(level: Float): Float = clampLevel(level).coerceAtMost(1f)
 
@@ -43,8 +42,7 @@ object VolumeGainPolicy {
         return if (clamped > 1f) clamped else 1f
     }
 
-    fun percentLabel(level: Float): String =
-        "${(clampLevel(level) * 100f).roundToInt()}%"
+    fun percentLabel(level: Float): String = "${(clampLevel(level) * 100f).roundToInt()}%"
 
     /** 软限幅膝点：归一化幅度低于该值时保持线性，超过后经 tanh 平滑压缩到 1 以内。 */
     private const val SOFT_CLIP_KNEE: Float = 0.5f
@@ -61,8 +59,7 @@ object VolumeGainPolicy {
             .toShort()
     }
 
-    fun applyGain(samples: ShortArray, gain: Float): ShortArray =
-        ShortArray(samples.size) { index -> applyGainPcm16(samples[index], gain) }
+    fun applyGain(samples: ShortArray, gain: Float): ShortArray = ShortArray(samples.size) { index -> applyGainPcm16(samples[index], gain) }
 
     /** PCM Float 采样放大并软限幅到 [-1, 1]；非有限采样归零，非有限增益回退为 1，负增益归零，增益 ≤1 时原样直通。 */
     fun applyGainPcmFloat(sample: Float, gain: Float): Float {
@@ -75,7 +72,15 @@ object VolumeGainPolicy {
 
     /** 线性区保持不变，超过膝点后按 tanh 渐近压缩到 [-1, 1]，单调且无硬削波。 */
     fun softLimit(sample: Float): Float {
-        if (!sample.isFinite()) return if (sample > 0f) 1f else if (sample < 0f) -1f else 0f
+        if (!sample.isFinite()) {
+            return if (sample > 0f) {
+                1f
+            } else if (sample < 0f) {
+                -1f
+            } else {
+                0f
+            }
+        }
         val magnitude = abs(sample)
         if (magnitude <= SOFT_CLIP_KNEE) return sample
         val headroom = 1f - SOFT_CLIP_KNEE

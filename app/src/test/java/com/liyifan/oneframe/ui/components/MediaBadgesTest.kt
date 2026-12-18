@@ -10,11 +10,11 @@ package com.liyifan.oneframe.ui.components
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class MediaBadgesTest {
     @Test

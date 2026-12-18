@@ -40,13 +40,13 @@ import com.liyifan.oneframe.domain.SubtitleFilePolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.widget.ContinueWatchingWidgetProvider
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** 将设备均衡器毫贝范围换算为向上向外取整的 dB 区间；范围无效返回空区间。 */
 internal fun equalizerBandRangeFromMb(lowMb: Int, highMb: Int): IntRange {
@@ -103,13 +103,11 @@ class PlaybackEngine(context: Context) {
             context: Context,
             enableFloatOutput: Boolean,
             enableAudioTrackPlaybackParams: Boolean,
-        ): AudioSink {
-            return DefaultAudioSink.Builder(context)
-                .setEnableFloatOutput(enableFloatOutput)
-                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(gainProcessor))
-                .build()
-        }
+        ): AudioSink = DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(gainProcessor))
+            .build()
     }
 
     private val mediaSourceFactory = DefaultMediaSourceFactory(
@@ -269,8 +267,10 @@ class PlaybackEngine(context: Context) {
     /** 供主线程读取的均衡器能力缓存，由 equalizerExecutor 线程写入。 */
     @Volatile
     private var equalizerAvailable: Boolean = false
+
     @Volatile
     private var equalizerBandCountCache: Int = 0
+
     @Volatile
     private var equalizerBandRangeCache: IntRange? = null
 
@@ -549,8 +549,7 @@ class PlaybackEngine(context: Context) {
         return deferred.await()
     }
 
-    private fun isEqualizerEpochCurrent(epoch: Int): Boolean =
-        synchronized(equalizerLock) { epoch == equalizerEpoch }
+    private fun isEqualizerEpochCurrent(epoch: Int): Boolean = synchronized(equalizerLock) { epoch == equalizerEpoch }
 
     private fun performEqualizerSync(): Boolean {
         val snapshot = synchronized(equalizerLock) {
@@ -744,7 +743,9 @@ class PlaybackEngine(context: Context) {
         val resolvedArtist = artist?.takeIf { it.isNotBlank() } ?: runCatching {
             appContext.applicationInfo.loadLabel(appContext.packageManager)?.toString()
         }.getOrNull()?.takeIf { it.isNotBlank() }
-        if (title != null || displayTitle != null || resolvedArtist != null ||
+        if (title != null ||
+            displayTitle != null ||
+            resolvedArtist != null ||
             artworkUri != null
         ) {
             val metadataBuilder = MediaMetadata.Builder()
@@ -933,25 +934,24 @@ class PlaybackEngine(context: Context) {
         val tempFile: File?,
     )
 
-    private suspend fun prepareExternalSubtitle(uri: String, mimeType: String): PreparedSubtitle =
-        withContext(Dispatchers.IO) {
-            val bytes = readSubtitleBytes(uri)
-            val decoded = SubtitleFilePolicy.decodeContent(bytes) ?: run {
-                AppLog.w(TAG, "外挂字幕编码无法识别 uri=$uri")
-                throw IllegalArgumentException("外挂字幕编码无法识别")
-            }
-            if (!SubtitleFilePolicy.isValidContent(mimeType, decoded.text)) {
-                AppLog.w(TAG, "外挂字幕内容无效 uri=$uri mimeType=$mimeType")
-                throw IllegalArgumentException("外挂字幕内容无效")
-            }
-            if (!decoded.requiresUtf8Rewrite) {
-                return@withContext PreparedSubtitle(uri = uri, tempFile = null)
-            }
-            val directory = File(appContext.cacheDir, SUBTITLE_CACHE_DIR).apply { mkdirs() }
-            val file = File(directory, "subtitle-${System.nanoTime()}.txt")
-            file.writeText(decoded.text, Charsets.UTF_8)
-            PreparedSubtitle(uri = Uri.fromFile(file).toString(), tempFile = file)
+    private suspend fun prepareExternalSubtitle(uri: String, mimeType: String): PreparedSubtitle = withContext(Dispatchers.IO) {
+        val bytes = readSubtitleBytes(uri)
+        val decoded = SubtitleFilePolicy.decodeContent(bytes) ?: run {
+            AppLog.w(TAG, "外挂字幕编码无法识别 uri=$uri")
+            throw IllegalArgumentException("外挂字幕编码无法识别")
         }
+        if (!SubtitleFilePolicy.isValidContent(mimeType, decoded.text)) {
+            AppLog.w(TAG, "外挂字幕内容无效 uri=$uri mimeType=$mimeType")
+            throw IllegalArgumentException("外挂字幕内容无效")
+        }
+        if (!decoded.requiresUtf8Rewrite) {
+            return@withContext PreparedSubtitle(uri = uri, tempFile = null)
+        }
+        val directory = File(appContext.cacheDir, SUBTITLE_CACHE_DIR).apply { mkdirs() }
+        val file = File(directory, "subtitle-${System.nanoTime()}.txt")
+        file.writeText(decoded.text, Charsets.UTF_8)
+        PreparedSubtitle(uri = Uri.fromFile(file).toString(), tempFile = file)
+    }
 
     private fun readSubtitleBytes(uri: String): ByteArray {
         val input = appContext.contentResolver.openInputStream(Uri.parse(uri))
@@ -1134,8 +1134,7 @@ class PlaybackEngine(context: Context) {
         player.trackSelectionParameters = builder.build()
     }
 
-    private fun MediaItem.SubtitleConfiguration.matches(other: MediaItem.SubtitleConfiguration): Boolean =
-        uri == other.uri && mimeType == other.mimeType && label == other.label
+    private fun MediaItem.SubtitleConfiguration.matches(other: MediaItem.SubtitleConfiguration): Boolean = uri == other.uri && mimeType == other.mimeType && label == other.label
 
     private companion object {
         const val TAG = "PlaybackEngine"

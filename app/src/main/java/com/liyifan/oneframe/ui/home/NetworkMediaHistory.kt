@@ -159,20 +159,19 @@ object NetworkMediaHistoryPolicy {
     fun sortEntries(
         entries: List<NetworkMediaEntry>,
         fallbackTitle: String = NetworkMediaPolicy.FALLBACK_TITLE,
-    ): List<NetworkMediaEntry> =
-        dedupe(entries, fallbackTitle).sortedWith { first, second ->
-            if (first.isFavorite != second.isFavorite) {
-                if (first.isFavorite) -1 else 1
+    ): List<NetworkMediaEntry> = dedupe(entries, fallbackTitle).sortedWith { first, second ->
+        if (first.isFavorite != second.isFavorite) {
+            if (first.isFavorite) -1 else 1
+        } else {
+            val timeComparison = second.lastUsedAt.compareTo(first.lastUsedAt)
+            if (timeComparison != 0) {
+                timeComparison
             } else {
-                val timeComparison = second.lastUsedAt.compareTo(first.lastUsedAt)
-                if (timeComparison != 0) {
-                    timeComparison
-                } else {
-                    val titleComparison = NaturalOrder.compare(first.title, second.title)
-                    if (titleComparison != 0) titleComparison else first.url.compareTo(second.url)
-                }
+                val titleComparison = NaturalOrder.compare(first.title, second.title)
+                if (titleComparison != 0) titleComparison else first.url.compareTo(second.url)
             }
         }
+    }
 
     /** 写入或置顶一条记录：保留原收藏标记，收藏不计入最近上限，非收藏最多保留 limit 条，总数封顶 MAX_ENTRIES。 */
     fun updateRecent(
@@ -322,8 +321,7 @@ object NetworkMediaHistoryPolicy {
     }
 
     /** 清空非收藏的最近记录，收藏条目保留。 */
-    fun clearRecentKeepFavorites(entries: List<NetworkMediaEntry>): List<NetworkMediaEntry> =
-        prune(entries, limit = 0)
+    fun clearRecentKeepFavorites(entries: List<NetworkMediaEntry>): List<NetworkMediaEntry> = prune(entries, limit = 0)
 
     private fun prune(entries: List<NetworkMediaEntry>, limit: Int): List<NetworkMediaEntry> {
         val sorted = sortEntries(entries)

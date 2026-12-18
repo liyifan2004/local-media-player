@@ -96,16 +96,15 @@ class AppFocusIndication(
         enhancedForTv = { enhancedForTv },
     )
 
-    override fun create(interactionSource: InteractionSource): DelegatableNode =
-        AppFocusIndicationNode(
-            interactionSource = interactionSource,
-            accentColor = accentColor,
-            onAccentColor = onAccentColor,
-            cornerRadius = cornerRadius,
-            strokeWidth = strokeWidth,
-            drawPressOverlay = drawPressOverlay,
-            enhancedForTv = enhancedForTv,
-        )
+    override fun create(interactionSource: InteractionSource): DelegatableNode = AppFocusIndicationNode(
+        interactionSource = interactionSource,
+        accentColor = accentColor,
+        onAccentColor = onAccentColor,
+        cornerRadius = cornerRadius,
+        strokeWidth = strokeWidth,
+        drawPressOverlay = drawPressOverlay,
+        enhancedForTv = enhancedForTv,
+    )
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -174,7 +173,8 @@ private class AppFocusIndicationNode(
     private val strokeWidth: Dp,
     private val drawPressOverlay: Boolean,
     private val enhancedForTv: () -> Boolean,
-) : Modifier.Node(), DrawModifierNode {
+) : Modifier.Node(),
+    DrawModifierNode {
 
     private var focused = false
     private var pressed = false

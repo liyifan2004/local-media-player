@@ -7,17 +7,17 @@
 
 package com.liyifan.oneframe.ui.folder
 
-import org.junit.Rule
-import com.liyifan.oneframe.testing.DomainStringsTestRule
 import com.liyifan.oneframe.data.MediaTitleRenameResult
 import com.liyifan.oneframe.domain.MediaTitleError
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 class FolderTitleRenameFeedbackTest {
     @get:Rule

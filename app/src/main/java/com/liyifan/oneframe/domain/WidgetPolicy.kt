@@ -22,8 +22,7 @@ object WidgetPolicy {
     const val COMPACT_WIDGET_MIN_HEIGHT_DP = 120
 
     /** 挂件最小高度在 1..119dp 内视为紧凑布局并隐藏更新时间；0 表示 options 缺失按常规布局处理。 */
-    fun isCompactWidgetHeight(minHeightDp: Int): Boolean =
-        minHeightDp in 1 until COMPACT_WIDGET_MIN_HEIGHT_DP
+    fun isCompactWidgetHeight(minHeightDp: Int): Boolean = minHeightDp in 1 until COMPACT_WIDGET_MIN_HEIGHT_DP
 
     private const val MILLIS_PER_MINUTE = 60_000L
     private const val MILLIS_PER_HOUR = 3_600_000L
@@ -50,10 +49,9 @@ object WidgetPolicy {
     }
 
     /** 可继续观看：有正进度、时长已知且距片尾超过 3 秒。 */
-    fun isResumable(positionMs: Long, durationMs: Long): Boolean =
-        positionMs > 0L &&
-            durationMs > 0L &&
-            positionMs < durationMs - COMPLETION_THRESHOLD_MS
+    fun isResumable(positionMs: Long, durationMs: Long): Boolean = positionMs > 0L &&
+        durationMs > 0L &&
+        positionMs < durationMs - COMPLETION_THRESHOLD_MS
 
     /** 把毫秒格式化为 m:ss 或 h:mm:ss，负数与零返回 0:00。 */
     fun formatClock(totalMs: Long): String {
