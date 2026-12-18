@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（resolveTextFieldVisualState、AppTextFieldVisualState）；读取 ui/components/AppOutlinedTextField.kt 源码
-[OUTPUT]: 导出 InputFieldVisualGateTest（resolveTextFieldVisualState 禁用优先于错误/聚焦的纯规则，填充式输入框 surfaceElevated/1dp 描边/48dp 高度/error 语义与完整参数兼容源码门禁，2 个用例）
-[POS]: test/ui/components 的输入框视觉与语义门禁。锁定 AppOutlinedTextField 保持填充式外观、紧凑触达与原有错误语义契约，防止回退到 M3 默认描边外观。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（resolveTextFieldVisualState、AppTextFieldVisualState、shouldShowTextFieldLabel、textFieldEmptyHint）；读取 ui/components/AppOutlinedTextField.kt 源码
+[OUTPUT]: 导出 InputFieldVisualGateTest（resolveTextFieldVisualState 禁用优先于错误/聚焦的纯规则、空值仅显示 placeholder 与非空值才显示浮动 label 的纯规则，填充式输入框 surfaceElevated/1dp 描边/48dp 高度/error 语义/空值可访问名称与完整参数兼容源码门禁，3 个用例）
+[POS]: test/ui/components 的输入框视觉与语义门禁。锁定 AppOutlinedTextField 保持填充式外观、紧凑触达、空值单行占位不重复显示 label、非空值浮动小标签与原有错误语义契约，防止回退到 M3 默认描边外观。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,6 +53,20 @@ class InputFieldVisualGateTest {
     }
 
     @Test
+    fun label_shows_only_for_non_empty_value_and_empty_hint_prefers_placeholder() {
+        assertEquals(false, shouldShowTextFieldLabel(label = "网址", value = ""))
+        assertEquals(false, shouldShowTextFieldLabel(label = "  ", value = "abc"))
+        assertEquals(false, shouldShowTextFieldLabel(label = null, value = "abc"))
+        assertEquals(true, shouldShowTextFieldLabel(label = "网址", value = "https://example.com"))
+
+        assertEquals("输入标签名称", textFieldEmptyHint(label = "搜索标签", placeholder = "输入标签名称"))
+        assertEquals("搜索标签", textFieldEmptyHint(label = "搜索标签", placeholder = null))
+        assertEquals("搜索标签", textFieldEmptyHint(label = "搜索标签", placeholder = "   "))
+        assertEquals(null, textFieldEmptyHint(label = null, placeholder = "输入"))
+        assertEquals(null, textFieldEmptyHint(label = " ", placeholder = null))
+    }
+
+    @Test
     fun filled_text_field_keeps_compact_surface_border_and_error_semantics() {
         val code = codeOnly("ui/components/AppOutlinedTextField.kt")
         assertTrue(
@@ -82,6 +96,14 @@ class InputFieldVisualGateTest {
             code.contains("errorMessage?.takeIf { it.isNotBlank() }") &&
                 code.contains("modifier.semantics { error(normalizedError) }") &&
                 code.contains("visibleSupporting"),
+        )
+        assertTrue(
+            "空值只渲染 placeholder 回退提示，非空值才显示浮动 label，并通过语义保留空值可访问名称",
+            code.contains("val showFloatingLabel = shouldShowTextFieldLabel(label, value)") &&
+                code.contains("val emptyHint = textFieldEmptyHint(label, placeholder)") &&
+                code.contains("if (showFloatingLabel && label != null)") &&
+                code.contains("if (value.isEmpty() && emptyHint != null)") &&
+                code.contains("errorModifier.semantics { contentDescription = accessibleLabel }"),
         )
         listOf(
             "label: String? = null",

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt
-[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、删除确认显示关联媒体数与删除撤销 Snackbar、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点的源码门禁，6 个用例）
-[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、计数等宽、输入错误 polite liveRegion 播报、删除确认关联媒体数文案与撤销动作接线、输入模式翻转不重跑首焦/补焦，以及旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt 与 ui/tags/TagsComponents.kt
+[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary 仅删除确认按钮使用 error 错误色、删除确认显示关联媒体数与删除撤销 Snackbar、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点的源码门禁，7 个用例）
+[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、计数等宽、标签行删除图标常态中性色（仅确认弹窗保留错误红）、输入错误 polite liveRegion 播报、删除确认关联媒体数文案与撤销动作接线、输入模式翻转不重跑首焦/补焦，以及旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -64,6 +64,32 @@ class TagsScreenStructureTest {
                 Regex(
                     """Modifier\.semantics\(mergeDescendants = true\) \{\s*liveRegion = LiveRegionMode\.Polite\s*\}""",
                 ).findAll(code).count() >= 2,
+        )
+    }
+
+    @Test
+    fun tag_row_delete_icon_uses_neutral_secondary_tint_while_confirm_keeps_error_red() {
+        val components = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/tags/TagsComponents.kt" }
+            .readText(Charsets.UTF_8)
+        val rowStart = components.indexOf("internal fun TagRow(")
+        assertTrue("找不到 TagRow 函数块", rowStart >= 0)
+        val rowCode = KotlinSourceScanner.maskNonCode(components.substring(rowStart))
+        val deleteStart = rowCode.indexOf("AppIcons.DeleteOutline")
+        val editStart = rowCode.indexOf("AppIcons.Edit")
+        assertTrue("TagRow 应包含编辑与删除图标", editStart >= 0 && deleteStart > editStart)
+        val deleteBlock = rowCode.substring(deleteStart)
+        assertTrue(
+            "标签行删除图标常态使用 textSecondary、禁用态 textTertiary，不使用常驻 error 红色",
+            deleteBlock.contains("tint = if (enabled) appColors.textSecondary else appColors.textTertiary") &&
+                !deleteBlock.contains("appColors.error"),
+        )
+        val dialogStart = code.indexOf("private fun DeleteTagDialog(")
+        assertTrue("找不到 DeleteTagDialog 函数块", dialogStart >= 0)
+        val dialogCode = code.substring(dialogStart)
+        assertTrue(
+            "删除确认弹窗确认文字保留 error 危险色",
+            dialogCode.contains("if (busy) appColors.textTertiary else appColors.error"),
         )
     }
 

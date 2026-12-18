@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、标记已播完确认弹窗与可访问性源码门禁）
-[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定筛选默认折叠为单行紧凑入口且展开状态可保存、展开后每组以 Column 纵排组标题与 FlowRow 芯片、相邻可点控件间距 8dp、收藏开关独立成行、PlaybackFilter/MediaTypeFilter 分组语义可区分，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案及多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、多选操作栏 FlowRow 换行无横向滚动、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、标记已播完确认弹窗与可访问性源码门禁）
+[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定筛选默认折叠为单行紧凑入口且展开状态可保存、展开后每组以 Column 纵排组标题与 FlowRow 芯片、相邻可点控件间距 8dp、收藏开关独立成行、PlaybackFilter/MediaTypeFilter 分组语义可区分，多选操作栏在加权区域内 FlowRow 换行且不存在窄条横向滚动，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案及多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -88,6 +88,32 @@ class FolderControlsStructureTest {
         val functionBody = code.substring(start, end)
         assertTrue("目录筛选芯片行必须使用 FlowRow 换行", functionBody.contains("FlowRow("))
         assertFalse("目录筛选芯片行不得继续使用横向滚动", functionBody.contains("horizontalScroll"))
+    }
+
+    @Test
+    fun selection_action_bar_wraps_actions_in_flow_row_without_horizontal_scroll() {
+        val code = codeOf("ui/folder/FolderControls.kt")
+        val start = code.indexOf("internal fun SelectionActionBar(")
+        val end = code.indexOf("internal fun RemoveSelectedMediaDialog(", start)
+        assertTrue("应找到 SelectionActionBar", start >= 0 && end > start)
+        val bar = code.substring(start, end)
+        assertFalse("多选操作栏不得使用窄条横向滚动隐藏操作", bar.contains("horizontalScroll"))
+        assertFalse("多选操作栏不得依赖 rememberScrollState 横向滚动", bar.contains("rememberScrollState"))
+        assertTrue(
+            "多选操作栏在加权 FlowRow 内自动换行并保持 8dp 间距",
+            bar.contains("FlowRow(") &&
+                bar.contains("modifier = Modifier.weight(1f)") &&
+                bar.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
+                bar.contains("verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)"),
+        )
+        assertTrue(
+            "多选操作栏保留 48dp 删除按钮、焦点 requester 与语义描述",
+            bar.contains("AppFocusIconButton(") &&
+                bar.contains("removeFocusRequester") &&
+                bar.contains("stateDescription = removeStateDescription") &&
+                bar.contains("contentDescription = selectionCountDescription") &&
+                bar.contains("liveRegion = LiveRegionMode.Polite"),
+        )
     }
 
     @Test

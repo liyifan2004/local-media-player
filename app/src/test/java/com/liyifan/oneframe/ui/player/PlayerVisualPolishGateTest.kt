@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（PLAYER_TOOL_GRID_COLUMNS、playerToolGridRows、portraitArtworkRequestDp、portraitArtworkMedallionSizeDp）与 ui.theme.AppSpacing；读取主源码 ui/player 的 PlayerSettingsSheet、PlayerControls、PlayerAudioLayout
-[OUTPUT]: 导出 PlayerVisualPolishGateTest（媒体工具等宽网格纯规则与 320dp/200% 字号门禁、工具芯片可访问名称/onClickLabel/stateDescription 保留、音量 >100% 中性色提示、竖屏音频居中与封面尺寸上限，4 个用例）
-[POS]: test/ui/player 的播放页视觉复验结构门禁。锁定媒体工具 2 列等宽网格与末行等宽占位、音量增益不再引入琥珀第二强调色、竖屏音频留白均衡与封面体量收敛。
+[OUTPUT]: 导出 PlayerVisualPolishGateTest（媒体工具等宽网格纯规则与 320dp/200% 字号门禁、无边框 tonal 工具按钮与可访问名称/onClickLabel/stateDescription 保留、音量 >100% 中性色提示、竖屏音频居中与封面尺寸上限，4 个用例）
+[POS]: test/ui/player 的播放页视觉复验结构门禁。锁定媒体工具 2 列等宽网格与末行等宽占位、工具按钮采用无边框 surfaceElevated tonal 文本按钮（不以描边堆叠框线）、音量增益不再引入琥珀第二强调色、竖屏音频留白均衡与封面体量收敛。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -60,10 +60,19 @@ class PlayerVisualPolishGateTest {
         val chip = settings.substringAfter("private fun PlayerToolChip")
             .substringBefore("private fun SettingsTimerRow")
         assertTrue(
-            "工具芯片必须复用 AppTooltip 与 AppSecondaryButton 并保持 48dp 最小高度",
+            "工具按钮必须复用 AppTooltip 与无边框 tonal AppTextButton 并保持 48dp 最小高度",
             chip.contains("AppTooltip(label = label)") &&
-                chip.contains("AppSecondaryButton(") &&
+                chip.contains("AppTextButton(") &&
+                chip.contains("ButtonDefaults.textButtonColors(") &&
+                chip.contains("containerColor = appColors.surfaceElevated") &&
+                chip.contains("contentColor = appColors.textPrimary") &&
+                chip.contains("disabledContainerColor = appColors.surface") &&
+                chip.contains("disabledContentColor = appColors.textTertiary") &&
                 chip.contains("heightIn(min = AppComponentTokens.ChipMinHeight)"),
+        )
+        assertFalse(
+            "工具按钮不得继续堆叠描边 AppSecondaryButton 或 border 描边",
+            chip.contains("AppSecondaryButton(") || chip.contains("BorderStroke"),
         )
         assertTrue(
             "工具芯片必须暴露 onClickLabel 与可选 stateDescription",

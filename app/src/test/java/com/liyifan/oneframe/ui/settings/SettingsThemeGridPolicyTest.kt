@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（appearanceThemeGridThemes、appearanceThemeGridSelection、isLegacyAppearanceTheme）与 domain.AppThemeId
-[OUTPUT]: 导出 SettingsThemeGridPolicyTest（外观主题网格仅含 Zinc Light/Zinc Dark、旧七套主题不选中并提示、ThemeGrid 源码不遍历 AppThemeId.entries，3 个用例）
-[POS]: test/ui/settings 的外观主题精简纯规则与源码门禁。锁定设置外观页只展示 Zinc 浅色与深色两张卡片，其余主题仍保留在枚举中用于旧备份兼容。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（appearanceThemeGridThemes、appearanceModeForPreviewCard、isLegacyAppearanceTheme）与 domain.AppThemeId
+[OUTPUT]: 导出 SettingsThemeGridPolicyTest（外观主题网格仅含 Zinc Light/Zinc Dark、旧七套主题仅显示旧主题提示且 Zinc 卡对应浅深模式、ThemeGrid 源码不遍历 AppThemeId.entries 且为 SettingLabel 标题 + 可点预览卡无独立选中态，3 个用例）
+[POS]: test/ui/settings 的外观主题精简纯规则与源码门禁。锁定设置外观页只展示 Zinc 浅色与深色两张预览卡，其余主题仍保留在枚举中用于旧备份兼容，预览卡仅作快捷切换到对应浅深模式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,17 +29,19 @@ class SettingsThemeGridPolicyTest {
     }
 
     @Test
-    fun legacy_themes_are_not_selected_while_zinc_themes_are_selected() {
+    fun legacy_themes_show_legacy_hint_while_zinc_cards_target_light_and_dark_modes() {
         val legacyThemes = AppThemeId.entries.filterNot { it in appearanceThemeGridThemes() }
         assertEquals(7, legacyThemes.size)
         legacyThemes.forEach { theme ->
             assertTrue("$theme 应判定为旧主题", isLegacyAppearanceTheme(theme))
-            assertNull("$theme 不得在外观网格中显示选中态", appearanceThemeGridSelection(theme))
+            assertNull("$theme 不得映射到预览卡模式", appearanceModeForPreviewCard(theme))
         }
         appearanceThemeGridThemes().forEach { theme ->
             assertFalse("$theme 不应判定为旧主题", isLegacyAppearanceTheme(theme))
-            assertEquals(theme, appearanceThemeGridSelection(theme))
+            assertEquals(theme, appearanceModeTargetThemeId(appearanceModeForPreviewCard(theme)!!))
         }
+        assertEquals(AppearanceMode.LIGHT, appearanceModeForPreviewCard(AppThemeId.ZINC_LIGHT))
+        assertEquals(AppearanceMode.DARK, appearanceModeForPreviewCard(AppThemeId.ZINC_DARK))
     }
 
     @Test
@@ -52,10 +54,28 @@ class SettingsThemeGridPolicyTest {
             KotlinSourceScanner.stripComments(source).contains("AppThemeId.entries"),
         )
         assertTrue(
-            "ThemeGrid 使用精简主题列表与旧主题提示资源",
+            "ThemeGrid 使用精简主题列表、SettingLabel 标题层级与旧主题提示资源",
             source.contains("appearanceThemeGridThemes()") &&
+                source.contains("SettingLabel(") &&
+                source.contains("R.string.settings_theme_section_subtitle") &&
                 source.contains("R.string.settings_theme_legacy_hint") &&
                 source.contains("R.string.settings_theme_section_title"),
+        )
+        val gridCode = KotlinSourceScanner.maskNonCode(source)
+        val cardStart = gridCode.indexOf("private fun ThemeCard(")
+        assertTrue("应找到 ThemeCard 实现", cardStart >= 0)
+        val cardBlock = gridCode.substring(cardStart)
+        assertTrue(
+            "主题预览卡只作为 Role.Button 快捷入口并复用形状焦点环",
+            cardBlock.contains("role = Role.Button") &&
+                cardBlock.contains("rememberAppFocusIndicationForShape(shape)") &&
+                cardBlock.contains("border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, shape)"),
+        )
+        assertFalse(
+            "主题预览卡不得绘制独立选中描边或勾选标记",
+            cardBlock.contains("selectable(") ||
+                cardBlock.contains("selected =") ||
+                cardBlock.contains("AppIcons.Check"),
         )
     }
 }

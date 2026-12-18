@@ -1,15 +1,16 @@
 /*
-[INPUT]: 依赖 foundation（background、border、布局、selectable/selectableGroup、CircleShape）、同包 Modifier.selectableCardBorder 共用选中描边动画（绘制阶段读取动画 State）与同包 SettingLabel、ui.components.ChoiceChip、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、CompositionLocalProvider）、platform.LocalDensity、semantics（Role、contentDescription、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_*、appearance_mode_* 与 settings_option_content_description_format 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
-[OUTPUT]: 导出 AppearanceMode 枚举、appearanceModeFor(themeId, followSystemTheme)、appearanceModeTargetThemeId(mode) 纯规则、AppearanceModeSection 三段选择控件、ThemeGrid 可组合函数与外观主题精简纯规则 appearanceThemeGridThemes、appearanceThemeGridSelection、isLegacyAppearanceTheme；文件内私有 ThemeCard 与 ThemeMiniPreview
-[POS]: ui/settings 的外观主题控件。AppearanceModeSection 位于外观页顶部，以三枚等宽 ChoiceChip（expand、weight(1f)、selectableGroup、48dp 最小高度与 tonal 风格）呈现跟随系统/浅色/深色，选中态由 followSystemTheme 与主题明暗映射，选浅色/深色固定 Zinc Light/Zinc Dark，选跟随系统打开 followSystemTheme；ThemeGrid 位于下方，只展示 Zinc Light 与 Zinc Dark 两张并排预览卡，顶部为「主题」标题；旧存储主题不在网格中选中并显示旧主题提示。ThemeGrid 以单行 Row + height(IntrinsicSize.Max) 使两张 ThemeCard 等高并 fillMaxHeight，标题与描述按大字体倍率允许 2/4 行省略；ThemeCard 使用 shapes.medium 与同包 Modifier.selectableCardBorder 绘制阶段选中描边，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导对齐，RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
+[INPUT]: 依赖 foundation（background、border、clickable、interaction.MutableInteractionSource、布局、selectableGroup、CircleShape）、同包 SettingLabel、ui.components.ChoiceChip、Material3（MaterialTheme、Surface、Text）、runtime（Composable、remember）、platform.LocalDensity、semantics（Role、contentDescription、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_*、appearance_mode_* 与 settings_option_content_description_format 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、rememberAppFocusIndicationForShape、toPalette）、同包 themeTitleRes/themeDescriptionRes
+[OUTPUT]: 导出 AppearanceMode 枚举、appearanceModeFor(themeId, followSystemTheme)、appearanceModeTargetThemeId(mode)、appearanceModeForPreviewCard(theme) 纯规则、AppearanceModeSection 三段选择控件、ThemeGrid 可组合函数与外观主题精简纯规则 appearanceThemeGridThemes、isLegacyAppearanceTheme；文件内私有 ThemeCard 与 ThemeMiniPreview
+[POS]: ui/settings 的外观主题控件。AppearanceModeSection 是外观页唯一的主题选中真相源：三枚等宽 ChoiceChip（expand、weight(1f)、selectableGroup、48dp 最小高度与 tonal 风格）呈现跟随系统/浅色/深色，选中态由 followSystemTheme 与主题明暗映射，选浅色/深色固定 Zinc Light/Zinc Dark，选跟随系统打开 followSystemTheme；ThemeGrid 位于下方 SettingsCard 内，以 SettingLabel 层级展示「主题」标题与说明，只渲染 Zinc Light 与 Zinc Dark 两张并排预览卡作为快捷切换入口（点击映射对应浅/深模式，卡片不绘制独立选中态避免与三段选择矛盾），旧存储主题显示旧主题提示。ThemeGrid 以单行 Row + height(IntrinsicSize.Max) 使两张 ThemeCard 等高并 fillMaxHeight，标题与描述按大字体倍率允许 2/4 行省略；ThemeCard 使用 shapes.medium、borderSubtle 描边与 Role.Button 点击语义，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导对齐；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,17 +22,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +37,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
@@ -47,8 +44,6 @@ import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.theme.AppColors
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppThemePreviewTokens
 import com.liyifan.oneframe.ui.components.ChoiceChip
@@ -64,10 +59,6 @@ private val AppearanceThemeGridThemes: List<AppThemeId> = listOf(
 
 /** 外观设置页展示的主题列表：仅 Zinc 浅色与深色两套。 */
 internal fun appearanceThemeGridThemes(): List<AppThemeId> = AppearanceThemeGridThemes
-
-/** 外观设置页当前选中的主题卡：旧存储主题不在网格中展示，返回 null 表示无选中卡。 */
-internal fun appearanceThemeGridSelection(effectiveTheme: AppThemeId): AppThemeId? =
-    effectiveTheme.takeIf { it in AppearanceThemeGridThemes }
 
 /** 当前生效主题是否为未在外观页展示的旧主题。 */
 internal fun isLegacyAppearanceTheme(effectiveTheme: AppThemeId): Boolean =
@@ -95,6 +86,13 @@ internal fun appearanceModeTargetThemeId(mode: AppearanceMode): AppThemeId? = wh
     AppearanceMode.SYSTEM -> null
     AppearanceMode.LIGHT -> AppThemeId.ZINC_LIGHT
     AppearanceMode.DARK -> AppThemeId.ZINC_DARK
+}
+
+/** 主题预览卡对应的固定明暗模式；仅 Zinc 浅/深预览卡有对应模式，其余返回 null。 */
+internal fun appearanceModeForPreviewCard(theme: AppThemeId): AppearanceMode? = when (theme) {
+    AppThemeId.ZINC_LIGHT -> AppearanceMode.LIGHT
+    AppThemeId.ZINC_DARK -> AppearanceMode.DARK
+    else -> null
 }
 
 @Composable
@@ -142,36 +140,31 @@ internal fun AppearanceModeSection(
 
 @Composable
 internal fun ThemeGrid(
-    selectedTheme: AppThemeId,
+    effectiveTheme: AppThemeId,
     onThemeSelect: (AppThemeId) -> Unit,
 ) {
     val themes = appearanceThemeGridThemes()
-    val selectedCardTheme = appearanceThemeGridSelection(selectedTheme)
     val fontScale = LocalDensity.current.fontScale
     val largeFont = fontScale >= ScreenLayoutPolicy.THEME_GRID_LARGE_FONT_SCALE
     val sectionTitle = stringResource(R.string.settings_theme_section_title)
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
-    ) {
-        Text(
-            text = sectionTitle,
-            style = MaterialTheme.typography.titleMedium,
-            color = appColors.textPrimary,
-            modifier = Modifier.semantics { heading() },
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SettingLabel(
+            title = sectionTitle,
+            subtitle = stringResource(R.string.settings_theme_section_subtitle),
         )
-        if (isLegacyAppearanceTheme(selectedTheme)) {
+        if (isLegacyAppearanceTheme(effectiveTheme)) {
+            Spacer(Modifier.height(Spacing.s8))
             Text(
                 text = stringResource(R.string.settings_theme_legacy_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
         }
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Max)
-                .selectableGroup()
                 .semantics { contentDescription = sectionTitle },
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         ) {
@@ -180,7 +173,6 @@ internal fun ThemeGrid(
                     theme = theme,
                     title = stringResource(themeTitleRes(theme)),
                     description = stringResource(themeDescriptionRes(theme)),
-                    selected = theme == selectedCardTheme,
                     onClick = { onThemeSelect(theme) },
                     largeFont = largeFont,
                     modifier = Modifier
@@ -197,73 +189,58 @@ private fun ThemeCard(
     theme: AppThemeId,
     title: String,
     description: String,
-    selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     largeFont: Boolean = false,
 ) {
     val palette = theme.toPalette()
     val shape = MaterialTheme.shapes.medium
+    val interactionSource = remember { MutableInteractionSource() }
     val focusIndication = rememberAppFocusIndicationForShape(shape)
-    CompositionLocalProvider(LocalIndication provides focusIndication) {
-        Surface(
-            shape = shape,
-            color = appColors.surface,
-            modifier = modifier
-                .clip(shape)
-                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-                .selectableCardBorder(selected = selected, shape = shape),
-        ) {
-            Column(modifier = Modifier.padding(Spacing.s12)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = AppThemePreviewTokens.previewHeight)
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .background(palette.background)
-                        .border(
-                            AppComponentTokens.CardBorderWidth,
-                            palette.borderSubtle,
-                            MaterialTheme.shapes.extraSmall,
-                        ),
-                ) {
-                    ThemeMiniPreview(palette = palette)
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(Spacing.s8)
-                                .size(AppIconSize.s20)
-                                .clip(CircleShape)
-                                .background(appColors.accent),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Check,
-                                contentDescription = null,
-                                tint = appColors.onAccent,
-                                modifier = Modifier.size(AppIconSize.s14),
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(Spacing.s8))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = appColors.textPrimary,
-                    maxLines = if (largeFont) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                    maxLines = if (largeFont) 4 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    Surface(
+        shape = shape,
+        color = appColors.surface,
+        modifier = modifier
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = focusIndication,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, shape),
+    ) {
+        Column(modifier = Modifier.padding(Spacing.s12)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = AppThemePreviewTokens.previewHeight)
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .background(palette.background)
+                    .border(
+                        AppComponentTokens.CardBorderWidth,
+                        palette.borderSubtle,
+                        MaterialTheme.shapes.extraSmall,
+                    ),
+            ) {
+                ThemeMiniPreview(palette = palette)
             }
+            Spacer(Modifier.height(Spacing.s8))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = appColors.textPrimary,
+                maxLines = if (largeFont) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(AppSpacing.tightGap))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+                maxLines = if (largeFont) 4 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

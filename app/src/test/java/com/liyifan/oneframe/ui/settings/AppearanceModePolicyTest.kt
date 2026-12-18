@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.settings（AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId）与 domain.AppThemeId
-[OUTPUT]: 导出 AppearanceModePolicyTest（跟随系统与固定浅深模式映射、浅色/深色目标主题为 Zinc Light/Dark、外观页顶部三段等宽选择与资源源码门禁，3 个用例）
-[POS]: test/ui/settings 的外观明暗模式纯 JVM 测试与源码门禁。锁定跟随系统/浅色/深色三段选择与 followSystemTheme/themeId 的映射及旧存储主题兼容。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.settings（AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId、appearanceModeForPreviewCard）与 domain.AppThemeId
+[OUTPUT]: 导出 AppearanceModePolicyTest（跟随系统与固定浅深模式映射、浅色/深色目标主题为 Zinc Light/Dark、Zinc 预览卡到浅深模式的映射、外观页三段等宽选择为唯一选中来源且主题卡位于统一 SettingsCard/SettingLabel 层级与资源源码门禁，4 个用例）
+[POS]: test/ui/settings 的外观明暗模式纯 JVM 测试与源码门禁。锁定跟随系统/浅色/深色三段选择与 followSystemTheme/themeId 的映射及旧存储主题兼容，并锁定 Zinc 双卡仅作预览快捷入口不重复承载选中态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,6 +54,17 @@ class AppearanceModePolicyTest {
     }
 
     @Test
+    fun preview_cards_map_to_light_and_dark_modes_only_for_zinc_themes() {
+        assertEquals(AppearanceMode.LIGHT, appearanceModeForPreviewCard(AppThemeId.ZINC_LIGHT))
+        assertEquals(AppearanceMode.DARK, appearanceModeForPreviewCard(AppThemeId.ZINC_DARK))
+        AppThemeId.entries
+            .filterNot { it == AppThemeId.ZINC_LIGHT || it == AppThemeId.ZINC_DARK }
+            .forEach { theme ->
+                assertNull("$theme 不应作为预览卡映射到浅深模式", appearanceModeForPreviewCard(theme))
+            }
+    }
+
+    @Test
     fun appearance_mode_section_renders_three_equal_width_chips_above_theme_grid() {
         val themeSection = source("ui/settings/SettingsThemeSection.kt")
         assertTrue(
@@ -98,6 +109,24 @@ class AppearanceModePolicyTest {
             screen.contains("appearanceModeTargetThemeId(mode)") &&
                 screen.contains("wasFollowing || settings.themeId != targetTheme"),
         )
+        assertTrue(
+            "主题预览卡位于统一 SettingsCard 内并经 OnAppearanceModeSelect 单一路径切换，不重复持有选中态",
+            appearanceBlock.contains("SettingsCard {") &&
+                appearanceBlock.contains("ThemeGrid(") &&
+                appearanceBlock.contains("appearanceModeForPreviewCard(chosen)?.let(onAppearanceModeSelect)"),
+        )
+        assertTrue(
+            "ThemeGrid 标题采用 SettingLabel 层级并显示预览说明",
+            themeSection.contains("SettingLabel(") &&
+                themeSection.contains("R.string.settings_theme_section_subtitle") &&
+                !themeSection.contains("selectableCardBorder("),
+        )
+        assertFalse(
+            "主题预览卡不得再以 selectable/RadioButton 重复呈现选中态",
+            themeSection.contains("RadioButton") ||
+                themeSection.contains("selectable(selected") ||
+                themeSection.contains("appearanceThemeGridSelection"),
+        )
         assertFalse(
             "外观页不再保留旧跟随系统开关行",
             appearanceBlock.contains("settings_follow_system_title") ||
@@ -118,5 +147,12 @@ class AppearanceModePolicyTest {
         assertTrue(zh.contains("<string name=\"appearance_mode_system\">跟随系统</string>"))
         assertTrue(zh.contains("<string name=\"appearance_mode_light\">浅色</string>"))
         assertTrue(zh.contains("<string name=\"appearance_mode_dark\">深色</string>"))
+        val zhSettings = resource("values/strings_settings.xml")
+        val enSettings = resource("values-en/strings_settings.xml")
+        assertTrue(
+            "主题区与预览说明资源在中英资源中存在",
+            zhSettings.contains("<string name=\"settings_theme_section_subtitle\">") &&
+                enSettings.contains("<string name=\"settings_theme_section_subtitle\">"),
+        )
     }
 }
