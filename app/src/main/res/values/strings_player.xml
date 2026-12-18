@@ -65,7 +65,7 @@
     <string name="player_error_network_timeout">网络连接超时，请检查网络后重试</string>
     <string name="player_error_network_http">网络媒体加载失败，服务器返回错误</string>
     <string name="player_error_unknown">无法播放此媒体，请重试</string>
-    <string name="player_error_open_directory">打开所在目录</string>
+    <string name="player_error_open_directory">打开所在文件夹</string>
     <string name="player_error_remove_from_library">从媒体库移除</string>
     <string name="player_error_remove_dialog_title">从媒体库移除媒体</string>
     <string name="player_error_remove_dialog_message">仅从媒体库移除，不会删除设备上的原始文件。</string>

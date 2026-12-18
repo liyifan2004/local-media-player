@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate、ui.theme.AppSpacing/Spacing；读取主源码 ui/player（PlayerScreen、PlayerScreenEffects、PlayerScreenLayout、PlayerSheets、PlayerSheetsBinding、PlayerLockOverlay、PlayerControls、QueueMediaInfoSection、QueueAbRepeatSection、QueueSheet、PlayerAudioLayout）
-[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层同窗口 Snackbar 可聚焦、锁定全屏捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
+[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层同窗口 Snackbar 可聚焦与主窗口 Snackbar 模态隐藏、锁定全屏捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
 [POS]: test/ui/player 的第十四轮复验结构门禁与纯规则。锁定本轮修复的接线与状态转换，防止服务停止后不重建、弹层 Snackbar 不可聚焦、空焦点节点、过密触控间距、缺 contentType 与裸 dp 预留回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -195,7 +195,7 @@ class PlayerFourteenthRoundStructureTest {
         )
         assertTrue(
             "主窗口 Snackbar 仅在弹层隐藏且非 PiP 时渲染避免双窗口宿主",
-            layout.contains("if (!isInPip && !anySheetVisible)"),
+            layout.contains("if (!isInPip && !modalVisible)"),
         )
         val overlay = layout.substringAfter("private fun SheetFeedbackOverlay")
         assertTrue(

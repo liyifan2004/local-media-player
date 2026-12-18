@@ -2,6 +2,10 @@
 [INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll/imePadding/CircleShape/clip、Material3 Surface/Text/Icon、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics、stateDescription）、ui.res.stringResource、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppPrimaryButton、AppSecondaryButton、AppTextButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain（InteractionTiming、PlaybackErrorCategory、PlaybackErrorPolicy）、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction、playerErrorPrimaryAction
 [OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接与 reenterUrlActionFocusRequester 触发焦点、onOpenDirectory 打开所在目录、onRemoveFromLibrary 从媒体库移除入口与 removeActionFocusRequester）、RemoveCurrentMediaDialog（移除当前媒体的确认弹窗，支持 returnFocusRequester）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接与 reenterUrlFocusRequester 主操作触发焦点）组合函数、internal class FocusRequestTarget（接受可选 FocusRequester 的外部焦点请求器，含实际 FocusState.hasFocus 状态与 modifier()）与 internal suspend requestFocusWithRetry(target, tag, focusManager) / requestFocusWithRetry(focusRequester, isFocused, tag, focusManager): Boolean
 [POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（遮罩底色取 MediaOverlayTokens.StateViewScrim/StateViewScrimDense，仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集；可选圆形图标容器位于标题上方，终态取 accentContainer/onAccentContainer，错误态取 surfaceHigh/textSecondary，加载失败页使用 EmptyState 默认中性图标样式）；主按钮焦点经 FocusRequestTarget 的 onFocusChanged 实际 FocusState.hasFocus 判定成功，requestFocusWithRetry 等待一帧、失败按 InteractionTiming.FocusRetryDelayMs（80ms）重试一次、仍失败记录 AppLog 并经 FocusManager.moveFocus(Next) 兜底，兜底失败 clearFocus；标题带 heading；错误弹层经 PlaybackErrorPolicy.isRetryable 与 playerErrorPrimaryAction 调整主次操作：不可重试类别隐藏重试并优先提供「打开所在目录」、其次「播放下一个」、最后「返回媒体库」，内部不可重试媒体额外提供「从媒体库移除」并弹出确认（移除按钮可挂 returnFocusRequester 供弹窗关闭归还）；网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框（按钮可挂 reenterUrlActionFocusRequester 供弹窗关闭归还触发焦点），并可折叠展示技术详情（开关带展开/收起 stateDescription，详情文本 polite liveRegion）与播报标题原因；RemoveCurrentMediaDialog 标题带 heading 并支持 returnFocusRequester；媒体加载失败页根容器带 paneTitle 与 safeDrawing/imePadding 避让，内容区经 BoxWithConstraints + verticalScroll 在高度不足或大字号横屏时可滚动且用 heightIn(min = maxHeight) 保持居中，标题与原因由 EmptyState 内置的单一 mergeDescendants polite liveRegion 播报（不叠加额外 liveRegion 节点），图标使用 ErrorOutline 且主次按钮统一满宽，主操作由路由经 playerLoadErrorPrimaryAction 决定：可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、MEDIA_NOT_FOUND 等无主操作回调时主按钮为「返回媒体库」且主按钮挂载焦点请求器，TV/键盘输入自动聚焦该有效主操作。
+||||||| parent of 509b2ca (fix(player,playback): 第二十轮验收修复)
+[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll/imePadding/CircleShape/clip、Material3 Surface/Text/Icon、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics、stateDescription）、ui.res.stringResource、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppPrimaryButton、AppSecondaryButton、AppTextButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain（PlaybackErrorCategory、PlaybackErrorPolicy）、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction、playerErrorPrimaryAction
+[OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接与 reenterUrlActionFocusRequester 触发焦点、onOpenDirectory 打开所在目录、onRemoveFromLibrary 从媒体库移除入口与 removeActionFocusRequester）、RemoveCurrentMediaDialog（移除当前媒体的确认弹窗，支持 returnFocusRequester）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接与 reenterUrlFocusRequester 主操作触发焦点）组合函数、internal class FocusRequestTarget（接受可选 FocusRequester 的外部焦点请求器，含实际 FocusState.hasFocus 状态与 modifier()）与 internal suspend requestFocusWithRetry(target, tag, focusManager) / requestFocusWithRetry(focusRequester, isFocused, tag, focusManager): Boolean
+[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（遮罩底色取 MediaOverlayTokens.StateViewScrim/StateViewScrimDense，仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集；可选圆形图标容器位于标题上方，终态取 accentContainer/onAccentContainer，错误态取 surfaceHigh/textSecondary，加载失败页使用 EmptyState 默认中性图标样式）；主按钮焦点经 FocusRequestTarget 的 onFocusChanged 实际 FocusState.hasFocus 判定成功，requestFocusWithRetry 等待一帧、失败等 80ms 重试一次、仍失败记录 AppLog 并经 FocusManager.moveFocus(Next) 兜底，兜底失败 clearFocus；标题带 heading；错误弹层经 PlaybackErrorPolicy.isRetryable 与 playerErrorPrimaryAction 调整主次操作：不可重试类别隐藏重试并优先提供「打开所在目录」、其次「播放下一个」、最后「返回媒体库」，内部不可重试媒体额外提供「从媒体库移除」并弹出确认（移除按钮可挂 returnFocusRequester 供弹窗关闭归还）；网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框（按钮可挂 reenterUrlActionFocusRequester 供弹窗关闭归还触发焦点），并可折叠展示技术详情（开关带展开/收起 stateDescription，详情文本 polite liveRegion）与播报标题原因；RemoveCurrentMediaDialog 标题带 heading 并支持 returnFocusRequester；媒体加载失败页根容器带 paneTitle 与 safeDrawing/imePadding 避让，内容区经 BoxWithConstraints + verticalScroll 在高度不足或大字号横屏时可滚动且用 heightIn(min = maxHeight) 保持居中，标题与原因由 EmptyState 内置的单一 mergeDescendants polite liveRegion 播报（不叠加额外 liveRegion 节点），图标使用 ErrorOutline 且主次按钮统一满宽，主操作由路由经 playerLoadErrorPrimaryAction 决定：可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、MEDIA_NOT_FOUND 等无主操作回调时主按钮为「返回媒体库」且主按钮挂载焦点请求器，TV/键盘输入自动聚焦该有效主操作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -170,6 +175,7 @@ private fun PlayerOverlayScaffold(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EndedOverlay(
     item: MediaItemEntity,
@@ -220,6 +226,27 @@ fun EndedOverlay(
                     .then(primaryButtonFocus.modifier()),
             )
             Spacer(Modifier.height(AppSpacing.controlGap))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            ) {
+                AppSecondaryButton(
+                    text = stringResource(R.string.player_replay),
+                    onClick = onReplay,
+                    leadingIcon = AppIcons.Replay,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = AppComponentTokens.TouchTarget),
+                )
+                AppSecondaryButton(
+                    text = stringResource(R.string.player_back_to_library),
+                    onClick = onBack,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = AppComponentTokens.TouchTarget),
+                )
+            }
         } else {
             AppPrimaryButton(
                 text = stringResource(R.string.player_back_to_library),
@@ -229,13 +256,13 @@ fun EndedOverlay(
                     .then(primaryButtonFocus.modifier()),
             )
             Spacer(Modifier.height(AppSpacing.controlGap))
+            AppSecondaryButton(
+                text = stringResource(R.string.player_replay),
+                onClick = onReplay,
+                leadingIcon = AppIcons.Replay,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        AppSecondaryButton(
-            text = stringResource(R.string.player_replay),
-            onClick = onReplay,
-            leadingIcon = AppIcons.Replay,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 

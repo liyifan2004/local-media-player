@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player 下播放器相关文件与中英 strings_player.xml；依赖主源码纯规则 planEqualizerBandUpdate/shouldPersistEqualizerBandCommit
-[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈 HUD 浮层与弹层同窗口 Snackbar、外挂入口按媒体类型显隐、共享分区标题、遮罩 token（无痕徽标取 IncognitoBadgeScrim）与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录等结构门禁）
+[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈 HUD 浮层与弹层同窗口 Snackbar、外挂入口按媒体类型显隐、共享分区标题、遮罩 token（无痕徽标取 IncognitoBadgeScrim）与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录与标签弹层纳入 modalVisible 阻塞退焦等结构门禁）
 [POS]: test/ui/player 的第十一轮复验结构门禁。经词法遮蔽与纯函数断言锁定本轮修复的接线与行为，防止回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -148,7 +148,7 @@ class PlayerEleventhRoundStructureTest {
         )
         assertTrue(
             "主窗口 Snackbar 在弹层可见或 PiP 时隐藏，避免双窗口重复宿主",
-            layout.contains("if (!isInPip && !anySheetVisible)"),
+            layout.contains("if (!isInPip && !modalVisible)"),
         )
         val sheets = source("ui/player/PlayerSheets.kt")
         assertTrue(
@@ -398,7 +398,7 @@ class PlayerEleventhRoundStructureTest {
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "弹层焦点归还记录按 activeSheet 更新 lastOpenSheet",
-            layout.contains("LaunchedEffect(item.id, anySheetVisible, ui.activeSheet, keyboardOrTelevisionInput, tagDialogVisible)"),
+            layout.contains("LaunchedEffect(item.id, modalVisible, ui.activeSheet, keyboardOrTelevisionInput)"),
         )
     }
 }

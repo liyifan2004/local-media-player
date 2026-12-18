@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（shouldStackSpeedScopeChips、playerTrackRestoreKey、isEngineMediaSameAsItem、shouldClearPlaybackForNextItem、resolvePlayerCenterControlsLayout）与 ui.theme（AppPlayerLayout、AppComponentTokens、AppSpacing）；读取 ui/player 关键文件、playback/PlaybackService.kt 与 ui/theme/ComponentTokens.kt
-[OUTPUT]: 导出 PlayerRound19StructureTest（标签弹层先关设置再开与焦点按序归还、步进按钮自适应胶囊、倍速作用域芯片单列策略、底栏定时/A-B 状态行不溢出、音频中心控制组 304dp 紧凑阈值与五键可操作、媒体键 itemId+uri 切换重置与轨道恢复键、同一媒体重播保留字幕与轨道覆盖、错误/加载页退出清理会话、系统栏 API 26 深色 scrim 图标配色，11 个用例）
+[OUTPUT]: 导出 PlayerRound19StructureTest（标签弹层先关设置再开与 modalVisible 焦点按序归还、步进按钮自适应胶囊、倍速作用域芯片单列策略、底栏定时/A-B 状态行不溢出、音频中心控制组 304dp 紧凑阈值与五键可操作、媒体键 itemId+uri 切换重置与轨道恢复键、同一媒体重播保留字幕与轨道覆盖、错误/加载页退出清理会话、系统栏 API 26 深色 scrim 图标配色，11 个用例）
 [POS]: test/ui/player 的第十九轮验收修复门禁。锁定 A11y 焦点归还、窄宽与大字号布局自适应、网络直链换 URI 重置、轨道恢复竞态与会话清理的接线和纯规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -173,12 +173,12 @@ class PlayerRound19StructureTest {
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "PlayerScreenLayout 退焦 effect 仅在标签弹层也关闭后才请求主窗口设置触发或主播放键",
-            layout.contains("LaunchedEffect(item.id, anySheetVisible, ui.activeSheet, keyboardOrTelevisionInput, tagDialogVisible)") &&
-                layout.contains("if (anySheetVisible || tagDialogVisible)") &&
+            "PlayerScreenLayout 退焦 effect 仅在弹层与标签弹层统一模态关闭后才请求主窗口设置触发或主播放键",
+            layout.contains("LaunchedEffect(item.id, modalVisible, ui.activeSheet, keyboardOrTelevisionInput)") &&
+                layout.contains("if (modalVisible)") &&
                 layout.contains("ui.activeSheet?.let { lastOpenSheet = it }"),
         )
-        val effect = layout.substringAfter("if (anySheetVisible || tagDialogVisible)")
+        val effect = layout.substringAfter("if (modalVisible)")
             .substringBefore("val centerControlsVisible")
         assertTrue(
             "标签关闭后按序归还设置触发焦点并在失败时回退主播放键",
@@ -386,7 +386,7 @@ class PlayerRound19StructureTest {
                 service.contains("stopSelf(startId)"),
         )
         val unauth = service.substringAfter("if (!isAuthorizedCommand && !isTrustedMediaAction && !isMedia3SelfStart) {")
-            .substringBefore("val result = super.onStartCommand(")
+            .substringBefore("super.onStartCommand(intent, flags, startId)")
         assertTrue(
             "有效会话时忽略未授权 Intent 不 stopSelf，仍返回 START_NOT_STICKY 且不调用 super",
             unauth.contains("return START_NOT_STICKY") &&

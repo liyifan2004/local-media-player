@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 playback.isAuthorizedPlaybackServiceCommand、isTrustedMediaSessionAction、isMedia3SelfStartCommand、isTrustedPlaybackController、PlaybackService 命令常量与 AndroidManifest.xml、MainActivity.kt 源码
-[OUTPUT]: 导出 PlaybackServiceCommandAuthTest（命令令牌校验纯规则、动作白名单、Media3 媒体会话可信动作白名单与随机会话 URI 规则、Media3 前台自启纯规则、暂停态通知/锁屏媒体键恢复放行与非播放中空 action 拒绝回归、未授权启动仅在无已加载媒体且未播放时 stopSelf(startId) 而有效会话忽略且不停止服务的纯规则与源码门禁、进程随机会话 id、清单 exported=true 且不设服务级签名权限并保留 MediaSessionService intent-filter、可信控制器白名单纯规则与 onGetSession/onConnect 信任门禁、应用内启动统一经 createCommandIntent 注入令牌）
+[OUTPUT]: 导出 PlaybackServiceCommandAuthTest（命令令牌校验纯规则、动作白名单、Media3 媒体会话可信动作白名单与随机会话 URI 规则、Media3 前台自启纯规则、暂停态通知/锁屏媒体键恢复放行与非播放中空 action 拒绝回归、未授权启动仅在无已加载媒体且未播放时 stopSelf(startId) 而有效会话忽略且不停止服务的纯规则与源码门禁、所有启动路径显式返回 START_NOT_STICKY 不透传 super 结果的门禁、进程随机会话 id、清单 exported=true 且不设服务级签名权限并保留 MediaSessionService intent-filter、可信控制器白名单纯规则与 onGetSession/onConnect 信任门禁、应用内启动统一经 createCommandIntent 注入令牌）
 [POS]: test/playback 的播放服务启动命令授权与媒体会话连接信任门禁。防止任意应用向 PlaybackService 发送暂停/seek/拉起动作或绑定控制，同时允许可信 MediaBrowser 控制器绑定与 Media3 自身通知媒体动作在暂停态经会话 URI 路由恢复，并锁定 MediaSession 系统回调所需清单组件与令牌注入路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -295,7 +295,7 @@ class PlaybackServiceCommandAuthTest {
         )
         val unauthBlock = onStartCommand
             .substringAfter("if (!isAuthorizedCommand && !isTrustedMediaAction && !isMedia3SelfStart) {")
-            .substringBefore("val result = super.onStartCommand(")
+            .substringBefore("super.onStartCommand(intent, flags, startId)")
         assertTrue(
             "存在有效会话时必须忽略未授权 Intent 并记录 AppLog，不调用 stopSelf",
             unauthBlock.contains("忽略未授权启动且不停止服务") &&
@@ -428,6 +428,13 @@ class PlaybackServiceCommandAuthTest {
         assertTrue(
             "未授权启动必须返回 START_NOT_STICKY",
             onStartCommand.substring(0, superIndex).contains("return START_NOT_STICKY"),
+        )
+        assertTrue(
+            "所有启动路径（含授权命令与 Media3 自启）均显式返回 START_NOT_STICKY，不透传 super 结果",
+            !onStartCommand.contains("val result = super.onStartCommand(") &&
+                onStartCommand.substringAfter("super.onStartCommand(intent, flags, startId)")
+                    .contains("if (!isAuthorizedCommand) return START_NOT_STICKY") &&
+                Regex("""when \(action\)\s*\{[\s\S]*?\}\s*return START_NOT_STICKY""").containsMatchIn(onStartCommand),
         )
         assertTrue(
             "onStartCommand 必须放行携带本会话 URI 的 Media3 可信媒体动作",

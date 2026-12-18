@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.compose.BackHandler、androidx.annotation.StringRes、androidx.compose.ui.platform.LocalContext/LocalView、Compose animation、foundation（layout、rememberScrollState、verticalScroll）、foundation.text（KeyboardOptions、KeyboardActions）、Material3 Text/MaterialTheme、runtime（Composable/CompositionLocalProvider/LaunchedEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/staticCompositionLocalOf/withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.platform.LocalFocusManager、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、semantics）、ui.text.input（KeyboardType、ImeAction）、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
-[OUTPUT]: 导出 PlayerRoute 可组合函数（统一经 exitPlayer 告知 ViewModel 用户退出并处理非播放态系统返回）、internal LocalReenterExternalUrlTriggerFocusRequester 组合局部（播放页错误遮罩修改链接触发焦点请求器）、internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源、internal resolveReenterUrlSubmit 与 ReenterUrlSubmitDecision 判定 IME 完成提交结果（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，private ReenterExternalUrlDialog 与 playerNetworkUrlErrorMessageRes）
-[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 与 EXTERNAL_LOCAL_MEDIA_MISSING 主操作返回媒体库（不提供必然再次失败的重新加载或 HTTPS 重输链接），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘；支持可选 initialUrl，播放页网络错误传入当前 state.item.uri 预填并用 rememberSaveable 跨旋转保留输入；确认按钮文字按 canConfirm 启用 accent、禁用 textTertiary；错误页与错误遮罩各自持有稳定 FocusRequester 挂在触发按钮并记录本次触发来源，弹窗经 returnFocusRequester 透传 AppAlertDialog 在关闭时归还焦点，无触发来源时为 null 不干预焦点），输入框校验错误时以 semantics(mergeDescendants = true) 声明 polite liveRegion 实时播报内联错误；IME Done 经 resolveReenterUrlSubmit 判定：合法时 clearFocus 并确认提交，非法或空白时保留焦点、显示错误提示并经 announceForAccessibility 播报错误且不提交；确认后经 NetworkMediaPolicy 校验 HTTPS 直链并调用 viewModel.loadExternalUrl 恢复播放。
+[INPUT]: 依赖 androidx.activity.compose.BackHandler、androidx.annotation.StringRes、androidx.compose.ui.platform.LocalContext/LocalView、Compose animation、foundation（layout、rememberScrollState、verticalScroll）、foundation.text（KeyboardOptions、KeyboardActions）、Material3 Text/MaterialTheme、runtime（Composable/CompositionLocalProvider/LaunchedEffect/SideEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/staticCompositionLocalOf/withFrameNanos）、ui.focus.FocusManager/FocusRequester/focusRequester、ui.platform.LocalFocusManager、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、semantics）、ui.text.input（KeyboardType、ImeAction）、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
+[OUTPUT]: 导出 PlayerRoute 可组合函数（统一经 exitPlayer 告知 ViewModel 用户退出并处理非播放态系统返回）、internal LocalReenterExternalUrlTriggerFocusRequester 组合局部（播放页错误遮罩修改链接触发焦点请求器）、internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源、internal resolveReenterUrlSubmit 与 ReenterUrlSubmitDecision 判定 IME 完成提交结果（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，private ReenterExternalUrlDialog、playerNetworkUrlErrorMessageRes 与 DialogFocusManagerHolder）
+[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 与 EXTERNAL_LOCAL_MEDIA_MISSING 主操作返回媒体库（不提供必然再次失败的重新加载或 HTTPS 重输链接），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘；支持可选 initialUrl，播放页网络错误传入当前 state.item.uri 预填并用 rememberSaveable 跨旋转保留输入；确认按钮文字按 canConfirm 启用 accent、禁用 textTertiary；错误页与错误遮罩各自持有稳定 FocusRequester 挂在触发按钮并记录本次触发来源，弹窗经 returnFocusRequester 透传 AppAlertDialog 在关闭时归还焦点，无触发来源时为 null 不干预焦点），输入框校验错误时以 semantics(mergeDescendants = true) 声明 polite liveRegion 实时播报内联错误；LocalFocusManager.current 下沉到 AppAlertDialog 的 text 内容 lambda 并经 SideEffect 写入 DialogFocusManagerHolder，父组合初始聚焦失败兜底经 holder 取得弹窗窗口焦点管理器，IME Done 与 clearFocus 只操作弹窗窗口焦点树；IME Done 经 resolveReenterUrlSubmit 判定：合法时 clearFocus 并确认提交，非法或空白时保留焦点、显示错误提示并经 announceForAccessibility 播报错误且不提交；确认后经 NetworkMediaPolicy 校验 HTTPS 直链并调用 viewModel.loadExternalUrl 恢复播放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -215,16 +217,21 @@ private fun ReenterExternalUrlDialog(
     }
     val errorMessage = validation?.let { stringResource(playerNetworkUrlErrorMessageRes(it)) }
     val canConfirm = trimmed.isNotEmpty() && validation == null
-    val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val view = LocalView.current
     val focusRequester = remember { FocusRequester() }
     var inputHasFocus by remember { mutableStateOf(false) }
+    // 弹窗窗口自身的焦点管理器经 text 内容 lambda 捕获后存入 holder，供父组合的初始聚焦失败兜底使用。
+    val dialogFocusManagerHolder = remember { DialogFocusManagerHolder() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
         val focused = focusRequester.requestFocusBestEffort()
         if (!focused && !inputHasFocus) {
-            focusManager.moveFocusOrClear()
+            val dialogFocusManager = dialogFocusManagerHolder.focusManager ?: run {
+                withFrameNanos { }
+                dialogFocusManagerHolder.focusManager
+            }
+            dialogFocusManager?.moveFocusOrClear()
         }
     }
     AppAlertDialog(
@@ -242,6 +249,8 @@ private fun ReenterExternalUrlDialog(
             )
         },
         text = {
+            val focusManager = LocalFocusManager.current
+            SideEffect { dialogFocusManagerHolder.focusManager = focusManager }
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
@@ -369,4 +378,9 @@ internal fun playerLoadErrorMessageRes(error: PlayerLoadError): Int = when (erro
     PlayerLoadError.MEDIA_NOT_FOUND -> R.string.player_error_media_not_found
     PlayerLoadError.EXTERNAL_MEDIA_MISSING -> R.string.player_error_external_missing
     PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING -> R.string.player_error_file_unavailable
+}
+
+/** 持有重新输入链接弹窗窗口自身的 LocalFocusManager，供父组合的初始聚焦失败兜底定位弹窗窗口焦点树。 */
+private class DialogFocusManagerHolder {
+    var focusManager: FocusManager? = null
 }

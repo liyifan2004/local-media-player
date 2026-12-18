@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Media3 Player、data.AppSettingsRepository、data.MediaItemEntity、domain（IncognitoPolicy、PlaybackSpeedPolicy、SpeedScopePolicy）、playback.PlaybackEngine 与同包 PlayerAutoAdvanceController、PlayerSleepTimerCoordinator、PlayerUiState、resetTrackSelection、applyTrackLanguagePreferences
-[OUTPUT]: 导出 internal PlayerBackgroundPlaybackController（setForegroundEndHandler/release；监听共享 ExoPlayer STATE_ENDED，先按所有权规则与 mediaId 校验归属，前台处理器存在时转交播放页，否则 END_OF_CURRENT 睡眠定时暂停不连播，其他情况按实时设置与 ViewModel 队列执行自动连播/单曲重播并立即准备引擎，同一媒体重播经 shouldClearPlaybackForNextItem 判定保留外挂字幕与轨道覆盖、切到不同媒体仍清理，准备抛错记录日志且不标记已处理以便返回页面重准备暴露错误）、internal shouldHandlePlaybackEndedEvent 纯规则与 internal ActivePlaybackScreenRegistry 前台播放页归属登记
-[POS]: ui/player 的后台播放结束协调器。由 PlayerViewModel 在持有引擎与设置仓库时创建并随 ViewModel 存活，不依赖 PlayerScreen 组合；离开播放页到设置/目录后仍执行播完自动连播与睡眠定时到期暂停；多个播放页实例共享播放器时旧 ViewModel 因非活跃归属且 mediaId 不匹配而静默，防止错误续播旧队列。
+[OUTPUT]: 导出 internal PlayerBackgroundPlaybackController（setForegroundEndHandler/release；监听共享 ExoPlayer STATE_ENDED，先按所有权规则与 mediaId 校验归属，前台处理器存在时转交播放页，否则 END_OF_CURRENT 消费睡眠定时并先调用 markEndedBySleepTimer 记录定时停止标志再暂停不连播，其他情况按实时设置与 ViewModel 队列执行自动连播/单曲重播并立即准备引擎，同一媒体重播经 shouldClearPlaybackForNextItem 判定保留外挂字幕与轨道覆盖、切到不同媒体仍清理，准备抛错记录日志且不标记已处理以便返回页面重准备暴露错误）、internal shouldHandlePlaybackEndedEvent 纯规则与 internal ActivePlaybackScreenRegistry 前台播放页归属登记
+[POS]: ui/player 的后台播放结束协调器。由 PlayerViewModel 在持有引擎与设置仓库时创建并随 ViewModel 存活，不依赖 PlayerScreen 组合；离开播放页到设置/目录后仍执行播完自动连播与睡眠定时到期暂停，END_OF_CURRENT 停止经 markEndedBySleepTimer 回调写入 ViewModel 供返回播放页恢复结束语义；多个播放页实例共享播放器时旧 ViewModel 因非活跃归属且 mediaId 不匹配而静默，防止错误续播旧队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -72,6 +72,7 @@ internal class PlayerBackgroundPlaybackController(
     private val replayCurrent: (Boolean) -> Unit,
     private val markPlayRequestHandled: (Int) -> Unit,
     private val sleepTimer: PlayerSleepTimerCoordinator? = null,
+    private val markEndedBySleepTimer: () -> Unit = {},
     private val isActivePlaybackScreen: () -> Boolean = { false },
     private val hasOtherActivePlaybackScreen: () -> Boolean = { false },
 ) {
@@ -117,6 +118,7 @@ internal class PlayerBackgroundPlaybackController(
             return
         }
         if (sleepTimer?.consumeEndOfCurrentStop() == true) {
+            markEndedBySleepTimer()
             runCatching { player.pause() }
                 .onFailure { AppLog.w(TAG, "睡眠定时播完当前暂停失败", it) }
             return

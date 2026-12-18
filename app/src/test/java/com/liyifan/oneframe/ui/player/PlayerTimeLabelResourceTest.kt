@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File；读取 app/src/main/res 下 values 与 values-en 的 strings_player.xml
-[OUTPUT]: 导出 PlayerTimeLabelResourceTest（中英未知时长分隔符与非重试错误恢复文案资源键存在且一致 2 个用例）
-[POS]: test/ui/player 的播放器文案资源断言；锁定时间文案统一分隔符与不可重试错误恢复动作文案在中英资源同步存在。
+[OUTPUT]: 导出 PlayerTimeLabelResourceTest（中英未知时长分隔符与非重试错误恢复文案资源键存在且一致、错误恢复打开所在文件夹术语统一 3 个用例）
+[POS]: test/ui/player 的播放器文案资源断言；锁定时间文案统一分隔符、不可重试错误恢复动作文案在中英资源同步存在且术语统一。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -62,5 +62,20 @@ class PlayerTimeLabelResourceTest {
             assertTrue("中文资源缺少 $key", zh.contains("""<string name="$key">"""))
             assertTrue("英文资源缺少 $key", en.contains("""<string name="$key">"""))
         }
+    }
+
+    @Test
+    fun error_open_directory_uses_folder_terminology_in_both_locales() {
+        val zh = strings("values")
+        val en = strings("values-en")
+        assertTrue(
+            "中文错误恢复操作统一使用「打开所在文件夹」",
+            zh.contains("""<string name="player_error_open_directory">打开所在文件夹</string>""") &&
+                !zh.contains("打开所在目录"),
+        )
+        assertTrue(
+            "英文错误恢复操作保持 Open containing folder",
+            en.contains("""<string name="player_error_open_directory">Open containing folder</string>"""),
+        )
     }
 }

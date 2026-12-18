@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerExternalMediaProvenance/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话、显式用户退出释放共享会话）
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、后台睡眠定时停止标志写入与重播/重试/切集清除、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话、显式用户退出释放共享会话）
 [POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -374,6 +374,27 @@ class PlayerViewModelTest {
         assertEquals(0L, viewModel.sessionResumePositionMs(1L))
         viewModel.retryCurrent()
         assertEquals(0L, viewModel.uiState.value.startPositionMs)
+    }
+
+    @Test
+    fun background_sleep_timer_end_flag_round_trips_and_clears_on_new_request() = withPlayer(mediaId = 1L) { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitLoaded()
+        assertFalse(viewModel.uiState.value.endedBySleepTimer)
+
+        viewModel.markEndedBySleepTimer()
+        assertTrue("后台 END_OF_CURRENT 停止必须写入 ViewModel 状态", viewModel.uiState.value.endedBySleepTimer)
+
+        viewModel.replayCurrent()
+        assertFalse("重播新请求后清除后台定时停止标志", viewModel.uiState.value.endedBySleepTimer)
+
+        viewModel.markEndedBySleepTimer()
+        viewModel.retryCurrent()
+        assertFalse("重试新请求后清除后台定时停止标志", viewModel.uiState.value.endedBySleepTimer)
+
+        viewModel.markEndedBySleepTimer()
+        viewModel.playNext()
+        assertFalse("切集后清除后台定时停止标志", viewModel.uiState.value.endedBySleepTimer)
     }
 
     @Test

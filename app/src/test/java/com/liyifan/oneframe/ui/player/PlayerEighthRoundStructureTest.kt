@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player 的 PlayerScreen.kt、PlayerScreenLayout.kt、PlayerControls.kt、PlayerStateViews.kt 与中英 strings_player.xml；依赖同包纯规则 resolvePlayerMediaTitle、playerUtilityButtonDescription
-[OUTPUT]: 导出 PlayerEighthRoundStructureTest（播放页根 paneTitle 与切集正在播放播报、控制层媒体标题 heading、错误加载页单一 EmptyState liveRegion、底栏工具按钮可访问名称含标签与数值、PiP 隐藏终态/错误遮罩与 Snackbar 的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerEighthRoundStructureTest（播放页根 paneTitle 与切集正在播放播报、控制层媒体标题 heading、错误加载页单一 EmptyState liveRegion、底栏工具按钮可访问名称含标签与数值、PiP 隐藏终态/错误遮罩、主窗口 Snackbar 在 modalVisible 时隐藏的结构门禁与纯规则断言）
 [POS]: test/ui/player 的第八轮复验结构门禁。经词法遮蔽验证播放页无障碍语义与 PiP 守卫接线，防止读屏无上下文、重复播报与 PiP 大号遮罩回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -144,7 +144,7 @@ class PlayerEighthRoundStructureTest {
         )
         assertTrue(
             "PiP 下不得渲染 Snackbar",
-            Regex("""if \(!isInPip && !anySheetVisible\)\s*\{\s*AppSnackbarHost\(""").containsMatchIn(layout),
+            Regex("""if \(!isInPip && !modalVisible\)\s*\{\s*AppSnackbarHost\(""").containsMatchIn(layout),
         )
     }
 }

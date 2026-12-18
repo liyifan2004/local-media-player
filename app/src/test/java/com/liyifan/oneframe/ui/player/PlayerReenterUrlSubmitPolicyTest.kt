@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；依赖主源码 ui.player（resolveReenterUrlSubmit、ReenterUrlSubmitDecision）与 domain.NetworkUrlError
-[OUTPUT]: 导出 PlayerReenterUrlSubmitPolicyTest（重新输入链接 IME 完成判定纯规则、非法保留焦点/播报错误与内联错误 polite liveRegion 源码门禁）
-[POS]: test/ui/player 的重新输入链接弹窗提交规则单元测试。锁定非法或空白链接不提交且保留焦点并播报错误，仅合法链接清焦点提交。
+[OUTPUT]: 导出 PlayerReenterUrlSubmitPolicyTest（重新输入链接 IME 完成判定纯规则、非法保留焦点/播报错误、内联错误 polite liveRegion 与弹窗窗口焦点管理器经 text lambda/holder 下沉源码门禁）
+[POS]: test/ui/player 的重新输入链接弹窗提交规则单元测试。锁定非法或空白链接不提交且保留焦点并播报错误，仅合法链接清焦点提交，且焦点操作只作用于弹窗窗口焦点树。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -82,6 +82,39 @@ class PlayerReenterUrlSubmitPolicyTest {
             Regex(
                 """if \(validation != null\) \{\s*Modifier\.semantics\(mergeDescendants = true\) \{\s*liveRegion = LiveRegionMode\.Polite\s*\}\s*\} else \{\s*Modifier\s*\}""",
             ).containsMatchIn(route),
+        )
+    }
+
+    @Test
+    fun reenter_dialog_uses_dialog_window_focus_manager_via_text_lambda_holder() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val route = KotlinSourceScanner.maskNonCode(
+            File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerRoute.kt").readText(Charsets.UTF_8),
+        )
+        val dialog = route.substringAfter("private fun ReenterExternalUrlDialog")
+        val beforeDialogCall = dialog.substringBefore("AppAlertDialog(")
+        assertFalse(
+            "ReenterExternalUrlDialog 顶部不得从父窗口读取 LocalFocusManager.current",
+            beforeDialogCall.contains("LocalFocusManager.current"),
+        )
+        assertTrue(
+            "父组合的初始聚焦失败兜底经 holder 获取弹窗窗口焦点管理器",
+            beforeDialogCall.contains("val dialogFocusManagerHolder = remember { DialogFocusManagerHolder() }") &&
+                beforeDialogCall.contains("dialogFocusManagerHolder.focusManager") &&
+                beforeDialogCall.contains("moveFocusOrClear()"),
+        )
+        val textLambda = dialog.substringAfter("text = {").substringBefore("confirmButton = {")
+        assertTrue(
+            "LocalFocusManager.current 下沉到 AppAlertDialog 的 text 内容 lambda 并经 SideEffect 写入 holder",
+            textLambda.contains("val focusManager = LocalFocusManager.current") &&
+                textLambda.contains("SideEffect { dialogFocusManagerHolder.focusManager = focusManager }") &&
+                textLambda.contains("focusManager.clearFocus()"),
+        )
+        assertTrue(
+            "仅操作弹窗窗口焦点树的 holder 类型存在",
+            route.contains("private class DialogFocusManagerHolder") &&
+                route.contains("var focusManager: FocusManager? = null"),
         )
     }
 }

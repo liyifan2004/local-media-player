@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、AppSettingsRepository、MediaItemEntity；依赖 domain（PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、NaturalOrder、MediaType）；依赖 playback（PlaybackEngine、PlaybackQueueCommands、PlaybackQueueCommandHandler）与 util.AppLog；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId、PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem、PlayerBackgroundPlaybackController、ActivePlaybackScreenRegistry、PlaybackSessionHolder、PlayerSleepTimerCoordinator、SleepTimerStorage、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、shouldReleasePlaybackSessionOnCleared、resetTrackSelection 与 applyTrackLanguagePreferences
-[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、removeCurrentMediaFromLibrary、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval、markPlayRequestHandled/handledPlayRequestId、setForegroundPlaybackEndedHandler、setPlaybackScreenActive、setOrientationOverride/clearOrientationOverride、clearSleepTimerSession、markUserExit、recordHostActivityDestroyState、sleepTimer 协调器）、PlayerExternalMediaProvenance、PlayerUiState（resumePaused 标记进程恢复暂停态；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError（EXTERNAL_LOCAL_MEDIA_MISSING 区分本地外部文件缺失）
-[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时从 SavedStateHandle 恢复经 encodeBounded 有界写入的会话快照（超 64KiB 降级仅保留当前条目，单条仍超限跳过写入避免过大事务）并还原队列/当前项/重复与随机状态且置 resumePaused 禁止自动开播，内部媒体起点以刚加载的媒体库进度经 resolveRestoredPlaybackStartPositionMs 计算（快照位置只用于外部媒体）；外部媒体加载与修改链接时经 PlayerExternalMediaProvenance 与 SavedStateHandle 记录最近外部 URI，外部媒体缺失经 resolveExternalMediaMissingLoadError 区分本地文件与网络直链；所有续播起点每次实时经 resolveLiveResumeRewindMs 读取 settingsRepository.settings.value.resumeRewindSeconds 换算并在缺失时回退构造值；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；loadExternalUrl 递增 playRequestId、替换外部队列 URI 并清理引擎待附加字幕配置，驱动播放页按新 itemId+uri 重置并恢复字幕/歌词关联；removeCurrentMediaFromLibrary 仅对内部媒体经 repository.removeMediaByIds 移除当前条目并回调结果；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点（重播与重试清空 errorMessage/loadError，loadExternalUrl 以全新状态清空错误）；hasPrevious/hasNext 惰性缓存；队列命令处理器随 ViewModel 存活并在切集前落盘当前引擎进度，离开播放页组合时由 ViewModel 直接调用 engine.prepareAndPlay 准备目标媒体（前台组合存在时由 PlayerScreen LaunchedEffect 准备避免重复），队列可切状态变化经 PlaybackQueueCommands.notifyChanged 刷新 MediaSession；睡眠定时协调器经 PlaybackSessionHolder 在应用内多 ViewModel 间共享唯一实例与唯一任务，onCleared 按 shouldReleasePlaybackSessionOnCleared 判定：用户退出或 Activity finish 时释放并在最后一个持有者退出时清理持久化，系统回收后台 Activity（未 finish）时保留共享会话与后台播放协调器；注入引擎与设置仓库时创建 PlayerBackgroundPlaybackController 并登记到 PlaybackSessionHolder 在离开播放页组合后维护播完自动连播与 END_OF_CURRENT 停止，并以 handledPlayRequestId 区分配置重建复用与用户新请求；会话横竖屏覆盖与进程恢复快照经 SavedStateHandle 持久化；handoff/恢复队列经 repository.getItemsByIds 批量查库；不持有 ExoPlayer 实例本身。
+[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、removeCurrentMediaFromLibrary、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval、markPlayRequestHandled/handledPlayRequestId、setForegroundPlaybackEndedHandler、setPlaybackScreenActive、setOrientationOverride/clearOrientationOverride、clearSleepTimerSession、markUserExit、recordHostActivityDestroyState、markEndedBySleepTimer/clearEndedBySleepTimer、sleepTimer 协调器）、PlayerExternalMediaProvenance、PlayerUiState（resumePaused 标记进程恢复暂停态、endedBySleepTimer 记录后台 END_OF_CURRENT 停止标志；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError（EXTERNAL_LOCAL_MEDIA_MISSING 区分本地外部文件缺失）
+[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时从 SavedStateHandle 恢复经 encodeBounded 有界写入的会话快照（超 64KiB 降级仅保留当前条目，单条仍超限跳过写入避免过大事务）并还原队列/当前项/重复与随机状态且置 resumePaused 禁止自动开播，内部媒体起点以刚加载的媒体库进度经 resolveRestoredPlaybackStartPositionMs 计算（快照位置只用于外部媒体）；外部媒体加载与修改链接时经 PlayerExternalMediaProvenance 与 SavedStateHandle 记录最近外部 URI，外部媒体缺失经 resolveExternalMediaMissingLoadError 区分本地文件与网络直链；所有续播起点每次实时经 resolveLiveResumeRewindMs 读取 settingsRepository.settings.value.resumeRewindSeconds 换算并在缺失时回退构造值；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；loadExternalUrl 递增 playRequestId、替换外部队列 URI 并清理引擎待附加字幕配置，驱动播放页按新 itemId+uri 重置并恢复字幕/歌词关联；removeCurrentMediaFromLibrary 仅对内部媒体经 repository.removeMediaByIds 移除当前条目并回调结果；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点（重播与重试清空 errorMessage/loadError，loadExternalUrl 以全新状态清空错误）；hasPrevious/hasNext 惰性缓存；队列命令处理器随 ViewModel 存活并在切集前落盘当前引擎进度，离开播放页组合时由 ViewModel 直接调用 engine.prepareAndPlay 准备目标媒体（前台组合存在时由 PlayerScreen LaunchedEffect 准备避免重复），队列可切状态变化经 PlaybackQueueCommands.notifyChanged 刷新 MediaSession；睡眠定时协调器经 PlaybackSessionHolder 在应用内多 ViewModel 间共享唯一实例与唯一任务，onCleared 按 shouldReleasePlaybackSessionOnCleared 判定：用户退出或 Activity finish 时释放并在最后一个持有者退出时清理持久化，系统回收后台 Activity（未 finish）时保留共享会话与后台播放协调器；注入引擎与设置仓库时创建 PlayerBackgroundPlaybackController（经 markEndedBySleepTimer 回调记录后台定时停止）并登记到 PlaybackSessionHolder 在离开播放页组合后维护播完自动连播与 END_OF_CURRENT 停止，重播/重试/切集清空 endedBySleepTimer，并以 handledPlayRequestId 区分配置重建复用与用户新请求；会话横竖屏覆盖与进程恢复快照经 SavedStateHandle 持久化；handoff/恢复队列经 repository.getItemsByIds 批量查库；不持有 ExoPlayer 实例本身。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -86,6 +86,7 @@ data class PlayerUiState(
     val shuffleEnabled: Boolean = false,
     val undoQueueRemoval: QueueUndo? = null,
     val resumePaused: Boolean = false,
+    val endedBySleepTimer: Boolean = false,
 ) {
     val hasPrevious: Boolean by lazy(LazyThreadSafetyMode.NONE) {
         PlaybackQueuePolicy.resolvePreviousIndex(
@@ -199,6 +200,7 @@ class PlayerViewModel(
             replayCurrent = { persist -> replayCurrent(persist) },
             markPlayRequestHandled = { requestId -> markPlayRequestHandled(requestId) },
             sleepTimer = sleepTimer,
+            markEndedBySleepTimer = ::markEndedBySleepTimer,
             isActivePlaybackScreen = { ActivePlaybackScreenRegistry.isActive(activeScreenToken) },
             hasOtherActivePlaybackScreen = {
                 ActivePlaybackScreenRegistry.hasOtherActive(activeScreenToken)
@@ -557,6 +559,18 @@ class PlayerViewModel(
         }
     }
 
+    /** 记录后台 END_OF_CURRENT 睡眠定时停止标记，返回播放页恢复已结束媒体时同步结束遮罩与 HUD。 */
+    fun markEndedBySleepTimer() {
+        _uiState.update { it.copy(endedBySleepTimer = true) }
+    }
+
+    /** 新播放请求或切集后清除后台定时停止标记。 */
+    fun clearEndedBySleepTimer() {
+        if (_uiState.value.endedBySleepTimer) {
+            _uiState.update { it.copy(endedBySleepTimer = false) }
+        }
+    }
+
     /** 记录播放意图变化，随会话快照持久化；同值不重复写。 */
     fun recordPlaybackState(playWhenReady: Boolean) {
         if (lastPlayWhenReady == playWhenReady) return
@@ -900,6 +914,7 @@ class PlayerViewModel(
                 playRequestId = it.playRequestId + 1,
                 errorMessage = null,
                 loadError = null,
+                endedBySleepTimer = false,
             )
         }
         persistSessionSnapshot()
@@ -929,6 +944,7 @@ class PlayerViewModel(
                 playRequestId = it.playRequestId + 1,
                 errorMessage = null,
                 loadError = null,
+                endedBySleepTimer = false,
             )
         }
     }
@@ -954,6 +970,7 @@ class PlayerViewModel(
                 errorMessage = null,
                 loadError = null,
                 resumePaused = false,
+                endedBySleepTimer = false,
             )
         }
         persistSessionSnapshot()
