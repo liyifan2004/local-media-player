@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -81,17 +80,15 @@ fun MediaListRow(
         Modifier
             .fillMaxWidth()
             .clip(rowShape)
-            .background(
-                if (selected) appColors.accentContainer else Color.Transparent,
-                rowShape,
-            )
             .then(
                 if (selected) {
-                    Modifier.border(
-                        AppComponentTokens.SelectionBorderWidthCompact,
-                        appColors.accent,
-                        rowShape,
-                    )
+                    Modifier
+                        .background(appColors.accentContainer, rowShape)
+                        .border(
+                            AppComponentTokens.SelectionBorderWidthCompact,
+                            appColors.accent,
+                            rowShape,
+                        )
                 } else {
                     Modifier
                 },
