@@ -85,3 +85,20 @@ python3 scripts/ux-static-audit.py --check --budget path/to/budget.json
   结果 JSON 输出到 `macrobenchmark/build/outputs/connected_android_test_additional_output/`。
 - **CI**：`.github/workflows/android-ci.yml` 的 `macrobenchmark` job 仅在 nightly `schedule` 与 `workflow_dispatch` 触发，在 API 34 模拟器上执行上述命令并上传 `macrobenchmark-reports` artifact（JSON 报告与测试报告）。模拟器仅验证可运行与相对回归，正式基线以真机为准。
 - **基线记录**：指标说明、记录流程与空白基线表见 `docs/backlog/audits/benchmark-baseline.md`；首次实测由主流程或真机补填。
+
+## 7. 覆盖率棘轮门禁（ENG-40）
+
+`scripts/coverage-ratchet.py` 读取 Kover 生成的 `app/build/reports/kover/reportDebug.xml`，按包汇总行覆盖率并与 `docs/backlog/audits/coverage-baseline.json` 比较；报告区分 domain 与 Android 层。任一包或总量低于基线超过容差（0.05 个百分点）时退出码为 1。
+
+```bash
+# 生成报告并按基线校验
+./gradlew :app:koverXmlReportDebug
+python3 scripts/coverage-ratchet.py --check
+# 只打印按包覆盖率
+python3 scripts/coverage-ratchet.py
+# 覆盖率上升后重写基线
+python3 scripts/coverage-ratchet.py --update
+```
+
+Kover 报告排除 Android 生成类与 `*_Impl`、`*_Factory`、`*ComposableSingletons$*` 等生成代码；HTML 报告在 `app/build/reports/kover/reportDebug/html`。
+

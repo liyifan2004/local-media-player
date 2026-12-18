@@ -11,6 +11,23 @@ plugins {
     alias(libs.plugins.kover)
 }
 
+kover {
+    reports {
+        filters {
+            excludes {
+                androidGeneratedClasses()
+                classes(
+                    "*_Impl",
+                    "*_Factory",
+                    "*ComposableSingletons$*",
+                    "*${'$'}WhenMappings",
+                    "*_MembersInjector",
+                )
+            }
+        }
+    }
+}
+
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))

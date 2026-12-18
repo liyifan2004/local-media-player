@@ -6190,7 +6190,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：无法量化「测试很多但关键层没覆盖」的结构性偏差，也无法在重构时评估保护网。
 - 优化建议：接入 JaCoCo/Kover，生成按包覆盖率并设置渐进门禁（先记录基线，至少防止 data/update/ui ViewModel 覆盖率继续下降）；报告中区分 domain 与 Android 层，避免总量掩盖风险点。
 - 技能依据：`testing-setup`（覆盖率工具与测试策略）；honest-engineering 测试度量。
-- 状态：未修复（v0.9.33 复核：无测试覆盖率统计与门槛）
+- 状态：已修复（v0.9.58：接入 Kover 0.9.11 生成按包行覆盖率报告，scripts/coverage-ratchet.py 按包与总量对基线做棘轮校验并区分 domain 与 Android 层，CI 单入口执行；当前基线总量 27.23%、domain 98.25%、Android 层 20.15%）
 
 ## [ENG-41] 无 Git hooks 与仓库一致性门禁，账簿声明的校验脚本不存在
 - 优先级：P2

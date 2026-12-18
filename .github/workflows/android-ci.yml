@@ -52,6 +52,11 @@ jobs:
       - name: Static analysis (detekt + ktlint)
         run: ./gradlew :app:detekt :app:ktlintCheck --console=plain
 
+      - name: Coverage ratchet (Kover)
+        run: |
+          ./gradlew :app:koverXmlReportDebug --console=plain
+          python3 scripts/coverage-ratchet.py --check
+
       - name: Unit tests (debug)
         run: ./gradlew testDebugUnitTest --console=plain
 

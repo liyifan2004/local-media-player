@@ -4,12 +4,13 @@ directory:
   app/: Android 应用模块（build.gradle.kts、schemas/ Room 迁移基线、src/main、src/test、src/androidTest）
   app/src/main/java/com/liyifan/oneframe/: 应用源码根（3 个根文件 + 9 个子包：data/、domain/、playback/、recording/、system/、ui/、update/、util/、widget/）
   docs/: 架构说明、设计系统、功能账簿与发布流程文档
-  scripts/: 发布脚本 release.sh（递增 versionCode 与 libs.versions.toml 的 appVersionName、构建签名 APK、推送 tag 与 GitHub Release）
+  scripts/: 发布脚本 release.sh（递增 versionCode 与 libs.versions.toml 的 appVersionName、构建签名 APK、推送 tag 与 GitHub Release）与覆盖率棘轮 coverage-ratchet.py（按包比较行覆盖率与基线）
   macrobenchmark/: Macrobenchmark 测试模块（com.android.test，冷启动与列表滚动基准，目标 :app 的 benchmark 变体）
   gradle/: 版本目录 libs.versions.toml 与 Gradle Wrapper
 config:
   .editorconfig: ktlint 规则配置（IntelliJ 代码风格；行宽、属性命名与文件名规则因 L3 单行长注释、设计令牌大驼峰与模块职责命名停用）
   config/detekt/: detekt 规则配置 detekt.yml 与存量问题基线 baseline.xml（门禁只拦截新增问题）
+  docs/backlog/audits/coverage-baseline.json: Kover 按包行覆盖率基线（区分 domain 与 Android 层，棘轮门禁只允许上升）
   settings.gradle.kts: 仓库源与模块包含（:app）
   build.gradle.kts: 根插件声明
   gradle/libs.versions.toml: 全部依赖与插件版本唯一来源，并持有应用版本号唯一来源 appVersionName
@@ -26,6 +27,7 @@ build:
     test: ./gradlew testDebugUnitTest
     lint: ./gradlew lintDebug
     staticAnalysis: ./gradlew :app:detekt :app:ktlintCheck
+    coverage: ./gradlew :app:koverXmlReportDebug && python3 scripts/coverage-ratchet.py --check
     androidTest: ./gradlew connectedDebugAndroidTest
     release: ./gradlew assembleRelease（正式发布用 scripts/release.sh <versionName> "说明"）
 docs:
