@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（含 FlowRow、LocalIndication）、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme（含 MotionEasing、rememberAppFocusIndicationForShape、tabular）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
-[OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口，可接收导入按钮修饰符用于焦点接线）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription、importedFolderStatus（O(路径段数) 预归一化已导入判定）与 selectedFolderRelativeLabel（相对根路径如 Movies / 2024）供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览（文件夹计数使用等宽数字）并可打开清单，导入按钮可接收焦点修饰符；GroupedRowContainer 以 surface 底色与分组圆角分层不描边、以 drawWithContent 仅绘制单一缩进分隔线，FolderNodeRow 复选框与进入区插入 8dp 间距，DirectMediaRow 位于同一组内；文件夹/媒体行使用内联图标（无着色方块瓦片），复选框仅以 toggleable 选中态与可访问名称表达（不重复 stateDescription）；LimitedAccessBanner 以 surfaceElevated 底色与留白分层不描边，文案独占一行、双动作按钮经 FlowRow 移至文案下方自动换行以适配窄屏与 200% 字号，同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 未选中态取 surfaceElevated 底色无描边、选中态取 accentContainer 底色与 SelectionBorderWidth accent 描边，与 FolderNodeRow 标题/元信息允许两行不强制单行省略、支持 enabled，复选框统一走 appCheckboxColors；CurrentFolderCard 与 FolderNodeRow 选中背景动画使用 MotionDuration.Fast + MotionEasing.Emphasized，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 圆角对齐形状；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals（含已选文件夹名预览复数后缀），文件夹行 ChevronRight 在 RTL 下镜像。
+[INPUT]: 依赖 Compose Material3、图标、foundation（含 FlowRow、LocalIndication、MutableInteractionSource、semantics liveRegion）、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.components.appFocusRing、ui.formatDuration、ui.theme（含 MotionEasing、rememberAppFocusIndicationForShape、tabular）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
+[OUTPUT]: 提供内部可组合函数 ImportNeutralStatusMessage（中性 textSecondary 图标/文字 + 合并 polite liveRegion 的瞬时状态提示）、ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口，可接收导入按钮修饰符用于焦点接线；失败状态经 ImportNeutralStatusMessage 中性呈现不使用 error 红）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow（进入区经共享 MutableInteractionSource + appFocusRing 绘制焦点环）、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription、importedFolderStatus（O(路径段数) 预归一化已导入判定）与 selectedFolderRelativeLabel（相对根路径如 Movies / 2024）供单元测试
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览（文件夹计数使用等宽数字）并可打开清单，导入按钮可接收焦点修饰符；ImportNeutralStatusMessage 供导入失败、扫描失败与权限永久拒绝共用中性状态呈现（图标与文字取 textSecondary，不使用 error 红）；GroupedRowContainer 以 surface 底色与分组圆角分层不描边、以 drawWithContent 仅绘制单一缩进分隔线，FolderNodeRow 复选框与进入区插入 8dp 间距，进入区 clickable 共用 MutableInteractionSource 并经 appFocusRing(drawPressOverlay = true) 叠加焦点环与按压反馈，保留 Role.Button 与进入语义，DirectMediaRow 位于同一组内；文件夹/媒体行使用内联图标（无着色方块瓦片），复选框仅以 toggleable 选中态与可访问名称表达（不重复 stateDescription）；LimitedAccessBanner 以 surfaceElevated 底色与留白分层不描边，文案独占一行、双动作按钮经 FlowRow 移至文案下方自动换行以适配窄屏与 200% 字号，同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 未选中态取 surfaceElevated 底色无描边、选中态取 accentContainer 底色与 SelectionBorderWidth accent 描边，与 FolderNodeRow 标题/元信息允许两行不强制单行省略、支持 enabled，复选框统一走 appCheckboxColors；CurrentFolderCard 与 FolderNodeRow 选中背景动画使用 MotionDuration.Fast + MotionEasing.Emphasized，CurrentFolderCard 焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 圆角对齐形状；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals（含已选文件夹名预览复数后缀），文件夹行 ChevronRight 在 RTL 下镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -37,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +51,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -64,10 +68,9 @@ import com.liyifan.oneframe.domain.ImportedFolderStatus
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.MediaType
-import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
-import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -78,6 +81,37 @@ import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.appCheckboxColors
+
+/**
+ * 导入页中性状态提示：瞬时扫描/导入异常与权限说明均以中性 textSecondary 图标与文字呈现，
+ * 不使用红色 error；根节点合并子节点并声明一次 polite liveRegion，供读屏播报。
+ */
+@Composable
+internal fun ImportNeutralStatusMessage(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = AppIcons.Info,
+            contentDescription = null,
+            tint = appColors.textSecondary,
+            modifier = Modifier.size(AppIconSize.s16),
+        )
+        Spacer(Modifier.width(Spacing.s4))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textSecondary,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
 
 @Composable
 internal fun ImportBottomBar(
@@ -100,10 +134,7 @@ internal fun ImportBottomBar(
                 .padding(horizontal = AppSpacing.screenHorizontal, vertical = Spacing.s12),
         ) {
             if (errorMessage != null) {
-                AppStatusMessage(
-                    text = errorMessage,
-                    severity = AppMessageSeverity.ERROR,
-                )
+                ImportNeutralStatusMessage(text = errorMessage)
                 Spacer(Modifier.height(AppSpacing.inlineGap))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -541,6 +572,7 @@ internal fun FolderNodeRow(
         animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
         label = "folder-row-bg",
     )
+    val enterInteractionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -572,7 +604,13 @@ internal fun FolderNodeRow(
         Row(
             modifier = Modifier
                 .weight(1f)
+                .appFocusRing(
+                    interactionSource = enterInteractionSource,
+                    drawPressOverlay = true,
+                )
                 .clickable(
+                    interactionSource = enterInteractionSource,
+                    indication = null,
                     enabled = enabled,
                     onClickLabel = stringResource(R.string.import_enter_folder_action),
                     role = Role.Button,

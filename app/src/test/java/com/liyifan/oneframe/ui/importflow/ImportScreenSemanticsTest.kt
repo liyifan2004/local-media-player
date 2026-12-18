@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回经 PredictiveBackHandler 优先关闭搜索的 importBackAction 纯规则 1 个用例、权限快照编解码与 rememberSaveable 恢复 2 个用例，以及权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项、扫描进度阶段与已读取数量展示及回调接线、受限横幅 FlowRow 布局、当前文件夹卡动效与形状焦点环、底部栏计数等宽数字、文件夹行选中背景缓动与导入跳过单复数文案源码门禁 17 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定权限快照编码可经 rememberSaveable 跨旋转/进程重建还原、PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项、扫描态展示视频/音频阶段与已读取数量且 ViewModel 在 IO 扫描回调中按代际写入进度并在完成/失败/取消清空，以及受限横幅按钮下移换行、当前文件夹卡与文件夹行 Emphasized 动画、焦点环对齐形状、计数等宽数字与导入跳过文案单复数区分。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt、ImportComponents.kt、ImportViewModel.kt 源码
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回经 PredictiveBackHandler 优先关闭搜索的 importBackAction 纯规则 1 个用例、权限快照编解码与 rememberSaveable 恢复 2 个用例，以及权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项、扫描进度阶段与已读取数量展示及回调接线、受限横幅 FlowRow 布局、当前文件夹卡动效与形状焦点环、底部栏计数等宽数字、文件夹行选中背景缓动、导入跳过单复数文案、瞬时异常中性状态提示与选择变更静默清除导入失败、文件夹主点击行共享焦点环源码门禁 19 个用例）
+[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定权限快照编码可经 rememberSaveable 跨旋转/进程重建还原、PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项、扫描态展示视频/音频阶段与已读取数量且 ViewModel 在 IO 扫描回调中按代际写入进度并在完成/失败/取消清空，以及受限横幅按钮下移换行、当前文件夹卡与文件夹行 Emphasized 动画、焦点环对齐形状、计数等宽数字、导入跳过文案单复数区分、扫描/导入失败与权限永久拒绝中性状态提示（无 error 红色）且选择变化静默清除旧导入失败错误、文件夹行主进入区经共享 MutableInteractionSource 与 appFocusRing 绘制焦点环。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -445,5 +445,75 @@ class ImportScreenSemanticsTest {
             branch.contains("R.string.import_go_to_settings") && branch.contains("onOpenSettings"),
         )
         assertTrue("受限空态文案使用专门说明", branch.contains("R.string.import_no_media_limited_description"))
+    }
+
+    @Test
+    fun transient_import_failures_use_neutral_status_without_error_red() {
+        val screen = importScreenCode()
+        val components = componentsCode()
+        assertFalse(
+            "导入页扫描失败与权限永久拒绝不得使用 error 红色状态提示",
+            screen.contains("AppMessageSeverity.ERROR"),
+        )
+        assertFalse(
+            "导入底栏失败提示不得使用 error 红色状态提示",
+            components.contains("AppMessageSeverity.ERROR"),
+        )
+        assertTrue(
+            "权限永久拒绝使用中性状态提示",
+            screen.contains("ImportNeutralStatusMessage(") &&
+                screen.contains("R.string.import_permission_denied_message"),
+        )
+        val scanFailedAnchor = screen.indexOf("if (errorMessage is ImportError.ScanFailed)")
+        assertTrue("应找到扫描失败状态条分支", scanFailedAnchor >= 0)
+        val scanFailedBlock = screen.substring(scanFailedAnchor, (scanFailedAnchor + 1200).coerceAtMost(screen.length))
+        assertTrue("扫描失败状态条使用中性状态提示", scanFailedBlock.contains("ImportNeutralStatusMessage("))
+        val bottomStart = components.indexOf("internal fun ImportBottomBar(")
+        val bottomEnd = components.indexOf("internal fun LimitedAccessBanner(", bottomStart)
+        assertTrue("应找到 ImportBottomBar", bottomStart >= 0 && bottomEnd > bottomStart)
+        val bottom = components.substring(bottomStart, bottomEnd)
+        assertTrue("导入底栏失败提示使用中性状态提示", bottom.contains("ImportNeutralStatusMessage("))
+        val helperStart = components.indexOf("internal fun ImportNeutralStatusMessage(")
+        assertTrue("应找到中性状态提示组件", helperStart >= 0)
+        val helperEnd = components.indexOf("@Composable", helperStart + 9)
+        val helper = components.substring(helperStart, if (helperEnd > helperStart) helperEnd else components.length)
+        assertTrue(
+            "中性状态提示使用 Info 图标与 textSecondary 图标/文字并合并 polite liveRegion",
+            helper.contains("AppIcons.Info") &&
+                helper.contains("tint = appColors.textSecondary") &&
+                helper.contains("color = appColors.textSecondary") &&
+                helper.contains("mergeDescendants = true") &&
+                helper.contains("liveRegion = LiveRegionMode.Polite") &&
+                !helper.contains("appColors.error"),
+        )
+        val viewModel = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportViewModel.kt"
+        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        assertTrue(
+            "选择变化时静默清除旧导入失败瞬时错误",
+            viewModel.contains("state.errorMessage is ImportError.ImportFailed") &&
+                viewModel.contains("errorMessage = null"),
+        )
+    }
+
+    @Test
+    fun folder_row_main_click_area_has_shared_focus_ring() {
+        val components = componentsCode()
+        val start = components.indexOf("internal fun FolderNodeRow(")
+        val end = components.indexOf("internal fun DirectMediaRow(", start)
+        assertTrue("应找到 FolderNodeRow", start >= 0 && end > start)
+        val body = components.substring(start, end)
+        assertTrue(
+            "文件夹主点击行使用共享 MutableInteractionSource 与 appFocusRing 绘制焦点环",
+            body.contains("val enterInteractionSource = remember { MutableInteractionSource() }") &&
+                body.contains(".appFocusRing(") &&
+                body.contains("interactionSource = enterInteractionSource") &&
+                body.contains("drawPressOverlay = true") &&
+                body.contains("clickable(") &&
+                body.contains("indication = null") &&
+                body.contains("enabled = enabled") &&
+                body.contains("onClickLabel = stringResource(R.string.import_enter_folder_action)") &&
+                body.contains("role = Role.Button"),
+        )
     }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 update.UpdateUiState、update.shouldAnnounceUpdateStatusInCard、ui.update 的 updateBannerTopOffset/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight 与 ui.navigation.Routes，以及 ui/update/UpdatePrompt.kt、ui/components/AppWindowInsets.kt、AppTopBar.kt、AppTopBarMetrics.kt 源码
-[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由计算横幅偏移且 TV 纵向过扫描只由 appTopSafeInsets 叠加一次的纯规则；横幅读取 CurrentAppRoute.route 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁；错误提示中性样式与离开界面自动清理瞬时错误源码门禁，5 个用例）
-[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，锁定横幅按当前路由准确避开搜索输入框、目录副标题顶栏与第二操作行、带副标题页面且不重复叠加 TV 过扫描，并锁定横幅/设置卡错误提示使用中性 textSecondary 样式且离开界面自动清除瞬时错误。
+[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由计算横幅偏移且 TV 纵向过扫描只由 appTopSafeInsets 叠加一次的纯规则；resolveGlobalBannerVisible 在播放页隐藏全局横幅的纯规则；横幅读取 CurrentAppRoute.route 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁；错误提示中性样式与离开界面自动清理瞬时错误源码门禁，6 个用例）
+[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，锁定横幅按当前路由准确避开搜索输入框、目录副标题顶栏与第二操作行、带副标题页面且不重复叠加 TV 过扫描，播放页不叠加全局横幅遮挡画面与拦截点击，并锁定横幅/设置卡错误提示使用中性 textSecondary 样式且离开界面自动清除瞬时错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.update
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.ui.navigation.Routes
+import com.liyifan.oneframe.update.UpdateGlobalBannerKind
 import com.liyifan.oneframe.update.UpdateUiState
 import com.liyifan.oneframe.update.shouldAnnounceUpdateStatusInCard
 import java.io.File
@@ -97,6 +98,36 @@ class UpdateBannerLayoutGateTest {
     fun banner_extra_heights_derive_from_existing_tokens() {
         assertEquals(8.dp + 56.dp + 8.dp, updateBannerSearchInputHeight(56.dp))
         assertEquals(48.dp + 4.dp, updateBannerFolderActionRowHeight(48.dp, 4.dp))
+    }
+
+    @Test
+    fun global_banner_is_hidden_on_player_route() {
+        assertFalse(
+            "播放页路由不得叠加全局更新横幅",
+            resolveGlobalBannerVisible(Routes.PLAYER, UpdateGlobalBannerKind.DOWNLOADING),
+        )
+        assertFalse(
+            "带具体媒体 id 的播放页路由同样隐藏全局横幅",
+            resolveGlobalBannerVisible("player/42", UpdateGlobalBannerKind.FOUND),
+        )
+        assertTrue(
+            "非播放页存在横幅状态时显示全局横幅",
+            resolveGlobalBannerVisible(Routes.HOME, UpdateGlobalBannerKind.DOWNLOADING),
+        )
+        assertFalse(
+            "无横幅状态时任何路由都不显示横幅",
+            resolveGlobalBannerVisible(Routes.HOME, null),
+        )
+        val update = codeOf("ui/update/UpdatePrompt.kt")
+        assertTrue(
+            "UpdateStatusBannerHost 必须经 resolveGlobalBannerVisible 读取当前路由控制可见性且保留路由变化清理瞬时错误",
+            update.contains("resolveGlobalBannerVisible(currentRoute, bannerKind)") &&
+                update.contains("route == Routes.PLAYER") &&
+                update.contains("startsWith(") &&
+                Regex(
+                    """DisposableEffect\(currentRoute\)\s*\{\s*onDispose\s*\{\s*updateManager\.clearTransientError\(\)\s*\}""",
+                ).containsMatchIn(update),
+        )
     }
 
     @Test

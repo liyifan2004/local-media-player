@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary、MediaScanProgress、MediaScanProgressPolicy；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore、ImportPermissionStateStore、SharedPreferencesImportPermissionStateStore、loadPermanentlyDeniedSafely
 [OUTPUT]: 导出 ImportViewModel（含 permanentlyDenied StateFlow 与 setPermanentlyDenied）、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice、completedImportResult、scanCancelled 与 scanProgress）、ImportCompletion、withImportSucceeded/withImportFailed/decideScanStart 纯规则、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。构造注入 ImportPermissionStateStore 并在 ioDispatcher 异步读取永久拒绝标记（首帧安全默认 false，用户写入后不被晚到读盘覆盖，保存经 ioDispatcher），避免导入页组合期主线程读 SharedPreferences；扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入或返回目录时清空搜索词并显示目录列表；首次扫描或任意刷新经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，扫描进度经 onProgress 回调写入 scanProgress（仅当前代际生效，开始扫描设初始进度，完成/失败/取消清空），MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径：本页会话写入可观察 completedImportResult 供当前 ImportRoute 配置重建后消费，离开场景写入 pendingNotice；loadCandidates(force) 在扫描中取消重启并增加代际防过期回写。
+[POS]: ui/importflow 的状态持有者。构造注入 ImportPermissionStateStore 并在 ioDispatcher 异步读取永久拒绝标记（首帧安全默认 false，用户写入后不被晚到读盘覆盖，保存经 ioDispatcher），避免导入页组合期主线程读 SharedPreferences；扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入或返回目录时清空搜索词并显示目录列表；首次扫描或任意刷新经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，扫描进度经 onProgress 回调写入 scanProgress（仅当前代际生效，开始扫描设初始进度，完成/失败/取消清空），MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；toggleSelection 选中状态变化时静默清除旧 ImportFailed 瞬时错误；导入由应用级作用域执行，终态消费后仅移除已导入路径：本页会话写入可观察 completedImportResult 供当前 ImportRoute 配置重建后消费，离开场景写入 pendingNotice；loadCandidates(force) 在扫描中取消重启并增加代际防过期回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -408,13 +408,18 @@ class ImportViewModel(
         val normalized = MediaFolderTree.normalizePath(path)
         if (MediaFolderTree.findNode(root, normalized) == null) return
         _uiState.update { state ->
-            val selected = MediaFolderTree.normalizeSelection(state.selectedPaths)
+            val baseState = if (state.errorMessage is ImportError.ImportFailed) {
+                state.copy(errorMessage = null)
+            } else {
+                state
+            }
+            val selected = MediaFolderTree.normalizeSelection(baseState.selectedPaths)
             when {
-                normalized in selected -> state.copy(selectedPaths = selected - normalized)
-                MediaFolderTree.isCoveredBySelectedAncestor(normalized, selected) -> state
+                normalized in selected -> baseState.copy(selectedPaths = selected - normalized)
+                MediaFolderTree.isCoveredBySelectedAncestor(normalized, selected) -> baseState
                 else -> {
                     val remaining = selected.filterNot { MediaFolderTree.isSameOrDescendant(it, normalized) }
-                    state.copy(selectedPaths = (remaining + normalized).toSet())
+                    baseState.copy(selectedPaths = (remaining + normalized).toSet())
                 }
             }
         }
