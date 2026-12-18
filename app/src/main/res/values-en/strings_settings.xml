@@ -100,7 +100,7 @@
     <string name="settings_long_press_speed_subtitle_format">Hold the video to play at %1$s; release to resume normal speed</string>
 
     <string name="settings_app_language_title">App language</string>
-    <string name="settings_app_language_subtitle">App interface only; Follow system uses Android\'s per-app language (other languages use English).</string>
+    <string name="settings_app_language_subtitle">App interface only; Follow system uses Android per-app language; a manual choice overrides the system setting</string>
     <string name="settings_app_language_system">Follow system</string>
     <string name="settings_app_language_chinese">简体中文</string>
     <string name="settings_app_language_english">English</string>
