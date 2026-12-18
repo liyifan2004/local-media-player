@@ -5,6 +5,7 @@ directory:
   app/src/main/java/com/liyifan/oneframe/: 应用源码根（3 个根文件 + 9 个子包：data/、domain/、playback/、recording/、system/、ui/、update/、util/、widget/）
   docs/: 架构说明、设计系统、功能账簿与发布流程文档
   scripts/: 发布脚本 release.sh（递增 versionCode 与 libs.versions.toml 的 appVersionName、构建签名 APK、推送 tag 与 GitHub Release）
+  macrobenchmark/: Macrobenchmark 测试模块（com.android.test，冷启动与列表滚动基准，目标 :app 的 benchmark 变体）
   gradle/: 版本目录 libs.versions.toml 与 Gradle Wrapper
 config:
   settings.gradle.kts: 仓库源与模块包含（:app）

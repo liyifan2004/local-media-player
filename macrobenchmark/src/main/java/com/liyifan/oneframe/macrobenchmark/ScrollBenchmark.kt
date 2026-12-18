@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 androidx.benchmark.macro（CompilationMode、FrameTimingMetric、MacrobenchmarkRule、StartupMode）、androidx.test.ext.junit.runners.AndroidJUnit4、androidx.test.platform.app.InstrumentationRegistry、androidx.test.uiautomator（By、UiDevice、Until）、JUnit4 与同包 BenchmarkTarget
+[INPUT]: 依赖 androidx.benchmark.macro（CompilationMode、FrameTimingMetric、StartupMode）与 androidx.benchmark.macro.junit4.MacrobenchmarkRule、androidx.test.ext.junit.runners.AndroidJUnit4、androidx.test.platform.app.InstrumentationRegistry、androidx.test.uiautomator（By、UiDevice、Until）、JUnit4 与同包 BenchmarkTarget
 [OUTPUT]: 导出 ScrollBenchmark 测试类，含 homeScroll 首页/目录内容列表滚动基准用例
 [POS]: macrobenchmark 模块的滚动基准。启动首页后经 UiAutomator 固定次数上滑，产出 FrameTimingMetric（frameDurationCpuMs / frameOverrunMs）；空库空态同样可运行，无需媒体数据、网络与权限。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,7 +9,7 @@ package com.liyifan.oneframe.macrobenchmark
 
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
-import androidx.benchmark.macro.MacrobenchmarkRule
+import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.benchmark.macro.StartupMode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
