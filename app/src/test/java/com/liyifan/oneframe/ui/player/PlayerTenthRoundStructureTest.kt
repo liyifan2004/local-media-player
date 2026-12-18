@@ -151,7 +151,7 @@ class PlayerTenthRoundStructureTest {
         assertTrue(
             "全部媒体外部动作必须经应用内主动启动抑制并叠加 NO_USER_ACTION",
             mediaActions.contains("markAppInitiatedExternalIntent") &&
-                mediaActions.contains("launchAppInitiatedExternalActivity") &&
+                mediaActions.contains("launchAppInitiatedExternalActivity(suppressPause = false)") &&
                 !mediaActions.contains("runCatching { shareContext.startActivity") &&
                 mediaActions.contains("launchShareText("),
         )
@@ -181,9 +181,9 @@ class PlayerTenthRoundStructureTest {
             "通知权限请求与通知设置必须走应用内主动启动守卫",
             notification.contains("AppInitiatedRequestPermissionContract") &&
                 !notification.contains("ActivityResultContracts.RequestPermission()") &&
-                notification.contains("launchAppInitiatedExternalActivity") &&
+                notification.contains("launchAppInitiatedExternalActivity(suppressPause = false)") &&
                 notification.contains("markAppInitiatedExternalIntent") &&
-                notification.contains("PipModeState.markAppInitiatedActivityLaunch()") &&
+                notification.contains("PipModeState.markAppInitiatedActivityLaunch(pauseSuppression = false)") &&
                 notification.contains("PipModeState.clearAppInitiatedActivityLaunch()"),
         )
         val pipState = source("ui/player/PipModeState.kt")

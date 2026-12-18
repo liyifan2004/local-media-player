@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；依赖主源码 ui.player（resolveReenterUrlSubmit、ReenterUrlSubmitDecision）与 domain.NetworkUrlError
-[OUTPUT]: 导出 PlayerReenterUrlSubmitPolicyTest（重新输入链接 IME 完成判定纯规则与非法保留焦点/播报错误源码门禁）
+[OUTPUT]: 导出 PlayerReenterUrlSubmitPolicyTest（重新输入链接 IME 完成判定纯规则、非法保留焦点/播报错误与内联错误 polite liveRegion 源码门禁）
 [POS]: test/ui/player 的重新输入链接弹窗提交规则单元测试。锁定非法或空白链接不提交且保留焦点并播报错误，仅合法链接清焦点提交。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -76,6 +76,12 @@ class PlayerReenterUrlSubmitPolicyTest {
             invalidBranch.contains("submitAttempted = true") &&
                 invalidBranch.contains("view.announceForAccessibility(message)") &&
                 !invalidBranch.substringBefore("}").contains("focusManager.clearFocus()"),
+        )
+        assertTrue(
+            "校验错误时输入框必须声明 mergeDescendants polite liveRegion 实时播报内联错误",
+            Regex(
+                """if \(validation != null\) \{\s*Modifier\.semantics\(mergeDescendants = true\) \{\s*liveRegion = LiveRegionMode\.Polite\s*\}\s*\} else \{\s*Modifier\s*\}""",
+            ).containsMatchIn(route),
         )
     }
 }

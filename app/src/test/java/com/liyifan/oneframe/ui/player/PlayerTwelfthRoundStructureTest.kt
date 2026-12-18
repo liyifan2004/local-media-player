@@ -80,6 +80,27 @@ class PlayerTwelfthRoundStructureTest {
             "返回键仅在视频页先收起控制层，音频控件常显",
             screen.contains("val hideControlsOnBack = isVideo &&"),
         )
+        assertTrue(
+            "播放页返回迁至 PredictiveBackHandler 保留锁定→收起控制层→退出优先级",
+            screen.contains("import androidx.activity.compose.PredictiveBackHandler") &&
+                screen.contains("PredictiveBackHandler(enabled = true)") &&
+                screen.contains("backEvents.collect { }") &&
+                screen.contains("resolvePlayerBackAction(ui.isControlsLocked, hideControlsOnBack)") &&
+                !screen.contains("import androidx.activity.compose.BackHandler") &&
+                !Regex("""(?<!Predictive)BackHandler\(enabled = true\)""").containsMatchIn(screen),
+        )
+        assertEquals(
+            PlayerBackAction.UNLOCK_CONTROLS,
+            resolvePlayerBackAction(isControlsLocked = true, hideControlsOnBack = true),
+        )
+        assertEquals(
+            PlayerBackAction.HIDE_CONTROLS,
+            resolvePlayerBackAction(isControlsLocked = false, hideControlsOnBack = true),
+        )
+        assertEquals(
+            PlayerBackAction.EXIT,
+            resolvePlayerBackAction(isControlsLocked = false, hideControlsOnBack = false),
+        )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "音频页 controlsShown 不受 controlsVisible 隐藏影响",

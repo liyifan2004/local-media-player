@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.ContentResolver、android.content.ContentUris、android.content.Context、android.content.Intent、android.net.Uri、android.os.Build、android.provider.MediaStore；依赖 kotlinx.coroutines（Dispatchers、withContext）；依赖 R.string.player_share_media_file、player_share_link 与 player_open_externally 选择器标题资源、util.AppLog；依赖同包 markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity 与 PlayerMediaSharePolicy（classifyMediaShareUri、resolveMediaStoreFileLookup）
 [OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、suspend launchShareMediaFile、suspend launchOpenMediaExternally、launchShareMediaLink、launchShareText 与 launchOpenUriInBrowser
-[POS]: ui/player 的媒体外部动作工具。本地媒体分享/外部打开以挂起函数先经 resolveShareableMediaUri 净化：content:// 直接使用，file:// 经 resolveFileUriAsContentUri 以 withContext(Dispatchers.IO) 在 IO 线程查询 MediaStore 转为 content://（Android 10+ 以 DISPLAY_NAME 与 RELATIVE_PATH 定位，旧版本及未命中时回退 DATA 查询），挂起返回后再由调用方主线程构造 Intent 并启动，转换失败或其余 scheme 返回 FAILED，绝不把原始 file:// 写入 Intent 触发 FileUriExposedException；随后构造带读取授权与 ClipData 的选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器（直接启动并捕获 ActivityNotFoundException，不依赖 resolveActivity 定位处理应用），不强制媒体 MIME；全部外部 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION，并经 launchAppInitiatedExternalActivity 标记应用内主动启动以抑制自动画中画；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
+[POS]: ui/player 的媒体外部动作工具。本地媒体分享/外部打开以挂起函数先经 resolveShareableMediaUri 净化：content:// 直接使用，file:// 经 resolveFileUriAsContentUri 以 withContext(Dispatchers.IO) 在 IO 线程查询 MediaStore 转为 content://（Android 10+ 以 DISPLAY_NAME 与 RELATIVE_PATH 定位，旧版本及未命中时回退 DATA 查询），挂起返回后再由调用方主线程构造 Intent 并启动，转换失败或其余 scheme 返回 FAILED，绝不把原始 file:// 写入 Intent 触发 FileUriExposedException；随后构造带读取授权与 ClipData 的选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器（直接启动并捕获 ActivityNotFoundException，不依赖 resolveActivity 定位处理应用），不强制媒体 MIME；全部外部 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION，并经 launchAppInitiatedExternalActivity(suppressPause = false) 标记应用内主动启动：仅抑制自动画中画，不抑制后台暂停，避免分享/打开/浏览等单向跳转后关闭后台播放仍继续播放；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -265,7 +265,10 @@ internal fun launchOpenUriInBrowser(
         viewIntent.resolveActivity(context.packageManager) != null
     }.getOrDefault(false)
     if (!hasHandler) return MediaFileActionOutcome.NO_HANDLER
-    return if (launchAppInitiatedExternalActivity { launchContext.startActivity(viewIntent) }) {
+    val started = launchAppInitiatedExternalActivity(suppressPause = false) {
+        launchContext.startActivity(viewIntent)
+    }
+    return if (started) {
         MediaFileActionOutcome.STARTED
     } else {
         MediaFileActionOutcome.FAILED
@@ -282,5 +285,7 @@ private fun startChooser(context: Context, activity: Activity?, chooser: Intent)
     if (activity == null) {
         prepared.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    return launchAppInitiatedExternalActivity { launchContext.startActivity(prepared) }
+    return launchAppInitiatedExternalActivity(suppressPause = false) {
+        launchContext.startActivity(prepared)
+    }
 }

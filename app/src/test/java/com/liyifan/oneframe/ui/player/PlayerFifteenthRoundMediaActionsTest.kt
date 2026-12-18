@@ -72,15 +72,17 @@ class PlayerFifteenthRoundMediaActionsTest {
     fun background_pause_skips_app_initiated_activity_launch_and_shares_single_state() {
         val engine = source("playback/PlaybackEngine.kt")
         assertTrue(
-            "PlaybackEngine 后台暂停判定必须传入应用内主动启动外部 Activity 抑制状态",
+            "PlaybackEngine 后台暂停判定必须消费短窗口应用内主动启动暂停抑制状态",
             engine.contains("shouldPauseOnActivityStop(") &&
-                engine.contains("isAppInitiatedActivityLaunch = AppInitiatedActivityLaunchState.isMarked()"),
+                engine.contains("AppInitiatedActivityLaunchState.consumeForPauseSuppression()") &&
+                engine.contains("isAppInitiatedActivityLaunch = isAppInitiatedActivityLaunch"),
         )
         val pipState = source("ui/player/PipModeState.kt")
         assertTrue(
-            "PipModeState 抑制标记必须与 playback 共享状态同步",
-            pipState.contains("AppInitiatedActivityLaunchState.mark()") &&
+            "PipModeState 抑制标记必须与 playback 共享状态同步并透传暂停抑制开关",
+            pipState.contains("AppInitiatedActivityLaunchState.mark(suppressPause = pauseSuppression)") &&
                 pipState.contains("AppInitiatedActivityLaunchState.clear()") &&
+                pipState.contains("fun markAppInitiatedActivityLaunch(pauseSuppression: Boolean = true)") &&
                 pipState.contains("fun isAppInitiatedActivityLaunchMarked(): Boolean = AppInitiatedActivityLaunchState.isMarked()"),
         )
         PipModeState.clearAppInitiatedActivityLaunch()

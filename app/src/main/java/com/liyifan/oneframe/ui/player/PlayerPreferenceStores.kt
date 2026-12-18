@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/SharedPreferences、kotlinx.coroutines（Dispatchers、withContext）、util.AppLog 与同包 PlayerBrightnessStorage/PlayerBrightnessPersistence、PlayerTrackPreferenceStorage/TrackSelectionPreference/TrackSelectionPreferenceCodec、ExternalSubtitleTransformStore/SubtitleTransformPreference/SubtitleTransformCodec
-[OUTPUT]: 导出 DeferredSharedPreferences（惰性获取 SharedPreferences 的读写代理）、PlayerPreferenceStoreWarmUp（warmUp 经 Dispatchers.IO 预热三套偏好文件）、SharedPreferencesPlayerBrightnessStorage（player_brightness_prefs）、SharedPreferencesPlayerTrackPreferenceStorage（player_track_prefs）与 SharedPreferencesExternalSubtitleTransformStore（player_subtitle_transform_prefs）
-[POS]: ui/player 的持久化存储适配层。三套 SharedPreferences 经 DeferredSharedPreferences 在首次实际读写时才获取实例，构造期不触碰磁盘；读写均捕获异常并经 AppLog 记录后安全回退；轨道选择按媒体 URI 存单条记录并以 @Synchronized 合并更新；外挂字幕变换按媒体 URI 存编码与时间偏移。
+[OUTPUT]: 导出 DeferredSharedPreferences（惰性获取 SharedPreferences 的读写代理，提供 getString/getBoolean/getLong/getInt/contains/edit）、PlayerPreferenceStoreWarmUp（warmUp 经 Dispatchers.IO 预热三套偏好文件）、SharedPreferencesPlayerBrightnessStorage（player_brightness_prefs）、SharedPreferencesPlayerTrackPreferenceStorage（player_track_prefs）与 SharedPreferencesExternalSubtitleTransformStore（player_subtitle_transform_prefs）
+[POS]: ui/player 的持久化存储适配层。三套播放器偏好与睡眠定时存储经 DeferredSharedPreferences 在首次实际读写时才获取实例，构造期不触碰磁盘；读写均捕获异常并经 AppLog 记录后安全回退；轨道选择按媒体 URI 存单条记录并以 @Synchronized 合并更新；外挂字幕变换按媒体 URI 存编码与时间偏移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,6 +38,11 @@ internal class DeferredSharedPreferences(
 
     fun getLong(key: String, defaultValue: Long): Long =
         delegate.getLong(key, defaultValue)
+
+    fun getInt(key: String, defaultValue: Int): Int =
+        delegate.getInt(key, defaultValue)
+
+    fun contains(key: String): Boolean = delegate.contains(key)
 
     fun edit(): SharedPreferences.Editor = delegate.edit()
 }

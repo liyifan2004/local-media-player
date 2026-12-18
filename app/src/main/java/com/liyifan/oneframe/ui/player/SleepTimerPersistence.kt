@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、domain.SleepTimerOption；纯计算仅依赖 Kotlin 标准库
+[INPUT]: 依赖 android.content.Context、domain.SleepTimerOption 与同包 DeferredSharedPreferences；纯计算仅依赖 Kotlin 标准库
 [OUTPUT]: 导出 StoredSleepTimer、SleepTimerStorage、SharedPreferencesSleepTimerStorage、NoOpSleepTimerStorage 与 internal SleepTimerPersistence（toWallDeadlineMs、remainingMsFromWallDeadline、wallDeadlineFromElapsed、elapsedDeadlineFromWall）
-[POS]: ui/player 睡眠定时的持久化与时钟换算边界。PlayerSleepTimerCoordinator 写入 wall-clock 截止时间，进程重建、配置变更或设备重启后由本对象换算回 elapsedRealtime 截止时间；纯换算函数不依赖 Android，供 JVM 单测覆盖。
+[POS]: ui/player 睡眠定时的持久化与时钟换算边界。PlayerSleepTimerCoordinator 写入 wall-clock 截止时间，进程重建、配置变更或设备重启后由本对象换算回 elapsedRealtime 截止时间；SharedPreferencesSleepTimerStorage 经 DeferredSharedPreferences 惰性获取 player_sleep_timer 偏好句柄，构造期不触发 getSharedPreferences 同步读盘，首次读写通常在协调器 IO 恢复路径完成；纯换算函数不依赖 Android，供 JVM 单测覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,8 +28,7 @@ object NoOpSleepTimerStorage : SleepTimerStorage {
 }
 
 class SharedPreferencesSleepTimerStorage(context: Context) : SleepTimerStorage {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences = DeferredSharedPreferences(context, PREFERENCES_NAME)
 
     override fun load(): StoredSleepTimer? = runCatching {
         val optionKey = preferences.getString(KEY_OPTION, null)?.takeIf { it.isNotBlank() }

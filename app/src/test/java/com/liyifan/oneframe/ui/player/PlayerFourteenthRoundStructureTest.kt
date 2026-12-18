@@ -285,6 +285,24 @@ class PlayerFourteenthRoundStructureTest {
             !abRepeat.contains("Arrangement.spacedBy(Spacing.s4)") &&
                 countOccurrences(abRepeat, "Arrangement.spacedBy(AppSpacing.controlGap)") == 2,
         )
+        val notification = source("ui/player/PlayerNotificationPermission.kt")
+        val notificationFlowRow = notification.substringAfter("FlowRow(")
+            .substringBefore(") {")
+        assertTrue(
+            "录屏通知缺失弹窗 FlowRow 横纵间距 ≥8dp 且不再使用 4dp",
+            notificationFlowRow.contains("verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
+                notificationFlowRow.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
+                !notification.contains("Arrangement.spacedBy(Spacing.s4)"),
+        )
+        val recording = source("ui/player/PlayerScreenRecording.kt")
+        val micDenied = recording.substringAfter("private fun PlayerRecordingMicDeniedDialog")
+            .substringBefore("internal fun rememberScreenRecordingResultEffect")
+        assertTrue(
+            "麦克风被拒弹窗两个文本按钮纵向间距 ≥8dp",
+            micDenied.contains("verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
+                !micDenied.contains("Spacing.s4") &&
+                !recording.contains("Arrangement.spacedBy(Spacing.s4)"),
+        )
     }
 
     @Test

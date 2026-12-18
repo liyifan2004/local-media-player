@@ -143,6 +143,11 @@ class AppTopBarFontScaleTest {
             topBar.contains("computeAppTopBarExpandedHeight(") &&
                 topBar.contains("hasSubtitle = subtitle != null"),
         )
+        assertTrue(
+            "AppTopBar 副标题统一启用 tabular() 等宽数字避免目录/标签计数跳动",
+            topBar.contains("MaterialTheme.typography.bodySmall.tabular()") &&
+                topBar.contains("import com.liyifan.oneframe.ui.theme.tabular"),
+        )
         val insets = codeOf("ui/components/AppWindowInsets.kt")
         assertTrue(
             "appTopBarHeight 必须与 AppTopBar 同源经 computeAppTopBarExpandedHeight 计算并透传 hasSubtitle",

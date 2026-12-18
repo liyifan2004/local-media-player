@@ -139,11 +139,18 @@ class PlayerFifteenthRoundStructureTest {
         assertFalse("无痕关闭确认按钮不得使用内联 FontWeight", overlays.contains("FontWeight"))
         assertFalse("无痕关闭确认按钮不得手写 Text fontWeight", overlays.contains("fontWeight ="))
         assertTrue(
-            "无痕关闭确认与保留按钮经 ButtonDefaults 规范配色并配禁用色",
+            "无痕关闭确认与保留按钮经 ButtonDefaults 规范配色，非破坏性确认用 textPrimary 而非 error",
             overlays.contains("ButtonDefaults.textButtonColors(") &&
-                overlays.contains("contentColor = appColors.error") &&
+                overlays.contains("contentColor = appColors.textPrimary") &&
                 overlays.contains("contentColor = appColors.textSecondary") &&
-                overlays.contains("disabledContentColor = appColors.textTertiary"),
+                overlays.contains("disabledContentColor = appColors.textTertiary") &&
+                !overlays.contains("contentColor = appColors.error"),
+        )
+        val timer = source("ui/player/BrightnessTimerSheets.kt")
+        assertTrue(
+            "关闭定时行属于非破坏性操作，使用 textPrimary 而非 error",
+            timer.contains("isDismiss -> appColors.textPrimary") &&
+                !timer.contains("isDismiss -> appColors.error"),
         )
 
         val notification = source("ui/player/PlayerNotificationPermission.kt")

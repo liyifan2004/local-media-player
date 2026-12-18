@@ -291,10 +291,10 @@ class PlayerNinthRoundStructureTest {
         )
         val notification = source("ui/player/PlayerNotificationPermission.kt")
         assertTrue(
-            "通知权限与通知设置入口必须标记抑制并叠加 NO_USER_ACTION",
-            notification.contains("launchAppInitiatedExternalActivity") &&
+            "通知权限与通知设置入口必须标记抑制并叠加 NO_USER_ACTION，设置跳转不抑制后台暂停",
+            notification.contains("launchAppInitiatedExternalActivity(suppressPause = false)") &&
                 notification.contains("markAppInitiatedExternalIntent(") &&
-                notification.contains("PipModeState.markAppInitiatedActivityLaunch()") &&
+                notification.contains("PipModeState.markAppInitiatedActivityLaunch(pauseSuppression = false)") &&
                 notification.contains("PipModeState.clearAppInitiatedActivityLaunch()"),
         )
     }

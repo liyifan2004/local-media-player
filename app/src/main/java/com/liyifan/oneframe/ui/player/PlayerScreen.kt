@@ -1,14 +1,14 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、Material3.SnackbarHostState、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、LocalPlaybackEngineProvider、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext）与同包播放器组件/存储
+[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、Material3.SnackbarHostState、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.PredictiveBackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、LocalPlaybackEngineProvider、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext、flow.collect）与同包播放器组件/存储
 [OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
-[POS]: ui/player 的播放页编排入口。队列命令处理器与共享睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效，退出会话立即清理定时持久化）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；前台服务经 PlaybackServiceSyncEffect 在 ON_START 与 playWhenReady 变真时幂等重建（服务被系统后台停止后返回页面再播恢复通知，服务已运行时不重复启动）；SnackbarHostState 提升至本编排层并同时传入布局与弹层绑定，弹层打开时 Snackbar 在同一弹层窗口内渲染并由布局隐藏主窗口宿主；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止；END_OF_CURRENT 先结束播放再显示定时停止 HUD 避免被 showEndedState 隐藏）；打开所在目录经 shouldStopPlaybackWhenLeavingPlayer 先落盘并停止引擎与前台服务，避免播放页 ViewModel 销毁后孤儿播放；切集按 PlayerLockPolicy.resolveLockStateAfterMediaChange 真正解除锁定；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态、endedBySleepTimer 与 activeSheet）、rememberPlayerItemState 与单源 activeSheet；仅真正切集 mediaChanged 时关闭弹层、清除手动轨道覆盖与 A-B 回环跟踪并重置控制层可见，配置重建复用引擎时保留控制层/轨道/AB/弹层恢复并在旋转后保留 endedBySleepTimer（重置仅由 mediaChanged 守卫）；设置弹层内切到其他弹层经 pendingSheet 等旧弹层退场后再打开；经 LocalPlayerMediaType 向弹层提供媒体类型以隐藏不适用外挂入口；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 仅视频按锁定→收起控制层（音频控件常显、触摸探索下跳过并直接退出）→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试，网络直链错误遮罩提供修改链接入口复用重新输入链接对话框；进入新请求或切集准备前经 clearPlaybackError 清除旧错误态（同请求旋转 preservedError 仍提前返回），新准备分支清除 isEnded 与 endedBySleepTimer 而保留配置重建复用 ENDED 与后台已准备结束显示；内部媒体不可重试错误经 onRemoveCurrentMedia 回调 ViewModel 移除并在成功时退出播放页；字幕/歌词按 itemId+uri 重置与恢复（网络媒体修改链接同 id 换 URI 会重置并恢复新链接关联），外挂字幕控制器同时接收 mediaId 与 mediaUri 供附加前校验当前媒体目标，手动轨道选择恢复守卫同步使用真实媒体键；挂载亮度/轨道偏好存储；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；HudAutoHideEffect 直接传入 ui 并在自身组合读取 hudVisible/hudRevision，顶层不读取 HUD 状态；AutoHideControlsEffect 与 PlayerSystemBarsEffect 直接接收 ui 与 isVideo 在自身效果组合经 toChromeState 构建 chrome 快照，顶层不组装 PlayerChromeState；首次进入与每次 state.item.id 变化（切集/自动连播/队列切歌）经 announce 播报含「正在播放」前缀的媒体标题；退出清理仅在用户退出或 Activity finishing 时停止，配置重建与系统回收后台 Activity 保留会话。
+[POS]: ui/player 的播放页编排入口。队列命令处理器与共享睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效，退出会话立即清理定时持久化）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；前台服务经 PlaybackServiceSyncEffect 在 ON_START 与 playWhenReady 变真时幂等重建（服务被系统后台停止后返回页面再播恢复通知，服务已运行时不重复启动）；SnackbarHostState 提升至本编排层并同时传入布局与弹层绑定，弹层打开时 Snackbar 在同一弹层窗口内渲染并由布局隐藏主窗口宿主；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止；END_OF_CURRENT 先结束播放再显示定时停止 HUD 避免被 showEndedState 隐藏）；打开所在目录经 shouldStopPlaybackWhenLeavingPlayer 先落盘并停止引擎与前台服务，避免播放页 ViewModel 销毁后孤儿播放；切集按 PlayerLockPolicy.resolveLockStateAfterMediaChange 真正解除锁定；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态、endedBySleepTimer 与 activeSheet）、rememberPlayerItemState 与单源 activeSheet；仅真正切集 mediaChanged 时关闭弹层、清除手动轨道覆盖与 A-B 回环跟踪并重置控制层可见，配置重建复用引擎时保留控制层/轨道/AB/弹层恢复并在旋转后保留 endedBySleepTimer（重置仅由 mediaChanged 守卫）；设置弹层内切到其他弹层经 pendingSheet 等旧弹层退场后再打开；经 LocalPlayerMediaType 向弹层提供媒体类型以隐藏不适用外挂入口；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 PredictiveBackHandler 在手势完成后经 resolvePlayerBackAction 仅视频按锁定→收起控制层（音频控件常显、触摸探索下跳过并直接退出）→退出分发，取消手势不触发返回；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试，网络直链错误遮罩提供修改链接入口复用重新输入链接对话框；进入新请求或切集准备前经 clearPlaybackError 清除旧错误态（同请求旋转 preservedError 仍提前返回），新准备分支清除 isEnded 与 endedBySleepTimer 而保留配置重建复用 ENDED 与后台已准备结束显示；内部媒体不可重试错误经 onRemoveCurrentMedia 回调 ViewModel 移除并在成功时退出播放页；字幕/歌词按 itemId+uri 重置与恢复（网络媒体修改链接同 id 换 URI 会重置并恢复新链接关联），外挂字幕控制器同时接收 mediaId 与 mediaUri 供附加前校验当前媒体目标，手动轨道选择恢复守卫同步使用真实媒体键；挂载亮度/轨道偏好存储；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；HudAutoHideEffect 直接传入 ui 并在自身组合读取 hudVisible/hudRevision，顶层不读取 HUD 状态；AutoHideControlsEffect 与 PlayerSystemBarsEffect 直接接收 ui 与 isVideo 在自身效果组合经 toChromeState 构建 chrome 快照，顶层不组装 PlayerChromeState；首次进入与每次 state.item.id 变化（切集/自动连播/队列切歌）经 announce 播报含「正在播放」前缀的媒体标题；退出清理仅在用户退出或 Activity finishing 时停止，配置重建与系统回收后台 Activity 保留会话。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import android.os.SystemClock
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -57,6 +57,7 @@ import com.liyifan.oneframe.ui.folder.FolderTagDialog
 import com.liyifan.oneframe.ui.folder.FolderTagUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
@@ -435,15 +436,16 @@ internal fun PlayerScreen(
         !ui.touchExplorationEnabled
     // 返回键单一优先级分发：锁定先解锁 → 控制层可见且非触摸探索先收起 → 其余经退出入口出栈；
     // 触摸探索下直接退出，隐藏控制层由画面语义点击「显示播放控制」唤回，避免循环。
-    BackHandler(enabled = true) {
-        when {
-            ui.isControlsLocked -> {
+    PredictiveBackHandler(enabled = true) { backEvents ->
+        backEvents.collect { }
+        when (resolvePlayerBackAction(ui.isControlsLocked, hideControlsOnBack)) {
+            PlayerBackAction.UNLOCK_CONTROLS -> {
                 val action = PlayerLockPolicy.consumeBackWhenLocked(ui.isControlsLocked)
                 if (action == LockBackAction.UNLOCK) actions.unlockControls()
             }
 
-            hideControlsOnBack -> ui.hideControls()
-            else -> actions.onBack()
+            PlayerBackAction.HIDE_CONTROLS -> ui.hideControls()
+            PlayerBackAction.EXIT -> actions.onBack()
         }
     }
 

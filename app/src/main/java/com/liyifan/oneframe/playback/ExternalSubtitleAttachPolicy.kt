@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 EXTERNAL_SUBTITLE_TRACK_ID、isExternalSubtitleTrackId、ExternalSubtitleAttachTarget（mediaId、mediaUri、generation）、ExternalSubtitleAttachOutcome、isExternalSubtitleAttachTargetCurrent 与 ExternalSubtitleSelectionAction/resolveExternalSubtitleSelectionAction
-[POS]: playback 的外挂字幕附加目标校验与选中决策纯规则。PlaybackEngine 在 IO 预处理结束后用当前播放器媒体项校验期望 mediaId 与 URI，PlayerExternalSubtitleController 另叠加界面期望媒体与请求代际，两者不匹配时丢弃临时文件并中止，防止切换媒体后旧字幕覆盖当前播放；强制选中外挂字幕轨只在首次出现或主动附加后生效一次，用户关闭字幕或改选内嵌轨道后不再回选；供 JVM 单测覆盖。
+[OUTPUT]: 导出 EXTERNAL_SUBTITLE_TRACK_ID、isExternalSubtitleTrackId、ExternalSubtitleAttachTarget（mediaId、mediaUri、generation）、ExternalSubtitleAttachOutcome、isExternalSubtitleAttachTargetCurrent、ExternalSubtitleSourceIdentity、externalSubtitleSourceRevisionKey 与 ExternalSubtitleSelectionAction/resolveExternalSubtitleSelectionAction
+[POS]: playback 的外挂字幕附加目标校验、源修订键与选中决策纯规则。PlaybackEngine 在 IO 预处理结束后用当前播放器媒体项校验期望 mediaId 与 URI，并用 externalSubtitleSourceRevisionKey 生成随外挂字幕 URI/MIME/语言/标签变化的 customCacheKey，使 Media3 replaceMediaItem 在字幕增删或变换时重建媒体源、配置不变时原地更新；PlayerExternalSubtitleController 另叠加界面期望媒体与请求代际，两者不匹配时丢弃临时文件并中止，防止切换媒体后旧字幕覆盖当前播放；强制选中外挂字幕轨只在首次出现或主动附加后生效一次，用户关闭字幕或改选内嵌轨道后不再回选；供 JVM 单测覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,6 +44,32 @@ fun isExternalSubtitleAttachTargetCurrent(
         return false
     }
     return true
+}
+
+/** 外挂字幕源身份摘要：Media3 1.5.1 的 canUpdateMediaItem 不比较 subtitleConfigurations，需借缓存键变化驱动媒体源重建。 */
+data class ExternalSubtitleSourceIdentity(
+    val trackId: String?,
+    val uri: String?,
+    val mimeType: String?,
+    val language: String?,
+    val label: String?,
+)
+
+/**
+ * 生成外挂字幕源修订键：无外挂字幕或 URI 为空返回 null；配置不变返回同一键使 Media3 原地更新媒体项，
+ * 字幕 URI/MIME/语言/标签变化返回新键使 replaceMediaItem 重建媒体源并加载新字幕。
+ */
+fun externalSubtitleSourceRevisionKey(identity: ExternalSubtitleSourceIdentity?): String? {
+    if (identity == null) return null
+    val uri = identity.uri?.takeIf { it.isNotBlank() } ?: return null
+    return listOf(
+        EXTERNAL_SUBTITLE_TRACK_ID,
+        identity.trackId.orEmpty(),
+        uri,
+        identity.mimeType.orEmpty(),
+        identity.language.orEmpty(),
+        identity.label.orEmpty(),
+    ).joinToString("|")
 }
 
 /** 外挂字幕轨强制选中动作：一次性强制、已选中、尊重用户选择、等待轨道出现或无需处理。 */

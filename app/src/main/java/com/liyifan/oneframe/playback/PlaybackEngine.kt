@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.app.Application、android.content.Context、android.net.Uri、android.media.audiofx.Equalizer、android.os（Handler、Looper）、java.io.File、java.util.concurrent（Executors、atomic.AtomicInteger）、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、DefaultLoadControl、DefaultMediaSourceFactory、DefaultDataSource、DefaultHttpDataSource、DefaultLoadErrorHandlingPolicy、TrackSelectionOverride、Tracks、C、AudioAttributes、MediaItem、util.AppLog、OneFrameApplication、domain.VolumeGainPolicy、domain.AudioEqualizerPolicy、domain.EqualizerPreset、domain.PlaybackTransportPolicy、domain.SubtitleFilePolicy、kotlinx.coroutines（CompletableDeferred、Dispatchers、withContext）；依赖同包 GainAudioProcessor、ExternalSubtitleAttachPolicy（EXTERNAL_SUBTITLE_TRACK_ID、ExternalSubtitleAttachTarget、ExternalSubtitleAttachOutcome、ExternalSubtitleSelectionAction、isExternalSubtitleAttachTargetCurrent、resolveExternalSubtitleSelectionAction）、shouldPauseOnActivityStop 与 AppInitiatedActivityLaunchState
-[OUTPUT]: 导出 PlaybackEngine（单例播放内核，按 URI 切换本地/网络唤醒模式，配置网络 HTTP 超时/重试与起播/最大缓冲阈值，内置软限幅软件增益处理器，支持外挂字幕验证/编码归一化/一次性强制选中/移除时从 MediaItem 去掉字幕配置、attachExternalSubtitle(forceSelect) 按期望 mediaId/URI 与 isTargetStillCurrent 在 IO 前后校验目标并返回 ExternalSubtitleAttachOutcome、记录已附加字幕原始 URI 并在同源字幕已附加时跳过重建、均衡器与频段 Binder 写入全部经专用单线程执行器 off-main 串行执行（按 ExoPlayer audioSessionId 绑定并在会话变化时重绑 Android Equalizer，同状态跳过重复频段写入），restoreEqualizerState/restoreEqualizerStateAwaiting/ensureEqualizerAwaiting 与当前增益读取，失败记录 AppLog 并降级；prepareAndPlay 可写入标题/艺术家（默认应用名）/封面地址元数据供系统媒体通知与锁屏展示，并可按 playWhenReady=false 仅准备不自动开播（进程恢复暂停态）；ensurePreparedForPlayback/playFromCurrentState 供挂件、磁贴与画中画从 STATE_ENDED（先 seekToDefaultPosition）或 STATE_IDLE（prepare）安全恢复播放；自动处理拔耳机暂停；播放状态变更经 400ms 防抖合并刷新桌面挂件；acquireScreenProgressObserver/releaseScreenProgressObserver/isScreenProgressObserverActive 统计前台播放页进度观察者以协调服务兜底写进度；注册应用级 ActivityLifecycleCallbacks 在非配置重建、非画中画且非应用内主动启动外部 Activity 抑制期间的后台 STOP 按 backgroundPlayback 设置暂停播放），导出 LocalPlaybackEngine 与惰性提供者 LocalPlaybackEngineProvider 与纯函数 equalizerBandRangeFromMb/equalizerMappedBandLevelsMb/equalizerStateSignature
-[POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；MainActivity 经 LocalPlaybackEngineProvider 在播放页首次组合时惰性获取该引擎，PlayerScreen 通过 LocalPlaybackEngine 或提供者复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；存在前台播放页进度观察者时 PlaybackService 跳过兜底落盘避免重复写入；外挂字幕在 IO 线程读取并按 BOM/UTF-8/UTF-16/GB18030 解码、校验结构，非 UTF-8 内容写入缓存 UTF-8 副本；以 MediaItem.SubtitleConfiguration（固定 track id）附加并在原位重建当前媒体项，IO 返回后与替换媒体项前按 ExternalSubtitleAttachPolicy 复核当前播放媒体与期望目标一致，不匹配时删除临时文件并返回 TARGET_CHANGED 防旧字幕覆盖当前播放；onTracksChanged 只在附加后的一站式强制标记下选中外挂文本轨一次，并通过 ExternalSubtitleSelectionAction 尊重用户已关闭字幕或其他文本轨覆盖；移除外挂字幕从当前 MediaItem 去掉外挂 SubtitleConfiguration 并保持播放位置、速度与播放状态；isExternalSubtitleAttached 判定当前媒体是否已附加同源外挂字幕，避免旋转/返回页面重复重建与重缓冲；均衡器以 5 段预设 dB 表或自定义 5 段增益映射到设备实际段数与毫贝范围，Equalizer 创建、频段 setBandLevel、开关与释放均在 oneframe-equalizer 单线程执行器串行执行，期望状态由锁保护并以 epoch 丢弃释放后的过期同步任务，onAudioSessionIdChanged 自动重绑，stopAndClear 时关闭并释放避免残留影响其他应用；后台暂停生命周期回调不依赖界面组合，配置重建、画中画与应用内主动启动外部 Activity（字幕/歌词选择、录屏授权、分享等）期间不暂停；挂件刷新、均衡器与字幕等异常路径记录 AppLog 后降级。
+[INPUT]: 依赖 android.app.Activity、android.app.Application、android.content.Context、android.net.Uri、android.media.audiofx.Equalizer、android.os（Handler、Looper）、java.io.File、java.util.concurrent（Executors、atomic.AtomicInteger）、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、DefaultLoadControl、DefaultMediaSourceFactory、DefaultDataSource、DefaultHttpDataSource、DefaultLoadErrorHandlingPolicy、TrackSelectionOverride、Tracks、C、AudioAttributes、MediaItem、util.AppLog、OneFrameApplication、domain.VolumeGainPolicy、domain.AudioEqualizerPolicy、domain.EqualizerPreset、domain.PlaybackTransportPolicy、domain.SubtitleFilePolicy、kotlinx.coroutines（CompletableDeferred、Dispatchers、withContext）；依赖同包 GainAudioProcessor、ExternalSubtitleAttachPolicy（EXTERNAL_SUBTITLE_TRACK_ID、ExternalSubtitleAttachTarget、ExternalSubtitleAttachOutcome、ExternalSubtitleSourceIdentity、externalSubtitleSourceRevisionKey、ExternalSubtitleSelectionAction、isExternalSubtitleAttachTargetCurrent、resolveExternalSubtitleSelectionAction）、shouldPauseOnActivityStop 与 AppInitiatedActivityLaunchState
+[OUTPUT]: 导出 PlaybackEngine（单例播放内核，按 URI 切换本地/网络唤醒模式，配置网络 HTTP 超时/重试与起播/最大缓冲阈值，内置软限幅软件增益处理器，支持外挂字幕验证/编码归一化/一次性强制选中/移除时从 MediaItem 去掉字幕配置、attachExternalSubtitle(forceSelect) 按期望 mediaId/URI 与 isTargetStillCurrent 在 IO 前后校验目标并返回 ExternalSubtitleAttachOutcome、记录已附加字幕原始 URI 并在同源字幕已附加时跳过重建、均衡器与频段 Binder 写入全部经专用单线程执行器 off-main 串行执行（按 ExoPlayer audioSessionId 绑定并在会话变化时重绑 Android Equalizer，同状态跳过重复频段写入），restoreEqualizerState/restoreEqualizerStateAwaiting/ensureEqualizerAwaiting 与当前增益读取，失败记录 AppLog 并降级；prepareAndPlay 可写入标题/艺术家（默认应用名）/封面地址元数据供系统媒体通知与锁屏展示，并可按 playWhenReady=false 仅准备不自动开播（进程恢复暂停态）；ensurePreparedForPlayback/playFromCurrentState 供挂件、磁贴与画中画从 STATE_ENDED（先 seekToDefaultPosition）或 STATE_IDLE（prepare）安全恢复播放；自动处理拔耳机暂停；播放状态变更经 400ms 防抖合并刷新桌面挂件；acquireScreenProgressObserver/releaseScreenProgressObserver/isScreenProgressObserverActive 统计前台播放页进度观察者以协调服务兜底写进度；注册应用级 ActivityLifecycleCallbacks 在非配置重建、非画中画且非短窗口内结果型应用内主动启动外部 Activity 暂停抑制（consumeForPauseSuppression 一次性消费）期间的后台 STOP 按 backgroundPlayback 设置暂停播放），导出 LocalPlaybackEngine 与惰性提供者 LocalPlaybackEngineProvider 与纯函数 equalizerBandRangeFromMb/equalizerMappedBandLevelsMb/equalizerStateSignature
+[POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；MainActivity 经 LocalPlaybackEngineProvider 在播放页首次组合时惰性获取该引擎，PlayerScreen 通过 LocalPlaybackEngine 或提供者复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；存在前台播放页进度观察者时 PlaybackService 跳过兜底落盘避免重复写入；外挂字幕在 IO 线程读取并按 BOM/UTF-8/UTF-16/GB18030 解码、校验结构，非 UTF-8 内容写入缓存 UTF-8 副本；以 MediaItem.SubtitleConfiguration（固定 track id）附加并经 player.replaceMediaItem 原位替换当前媒体项，随外挂字幕源变化的 customCacheKey 驱动 Media3 仅在字幕增删/变换时于当前位置重建媒体源、元数据未变时原地更新，不调用 setMediaItem 重置播放状态，IO 返回后与替换媒体项前按 ExternalSubtitleAttachPolicy 复核当前播放媒体与期望目标一致，不匹配时删除临时文件并返回 TARGET_CHANGED 防旧字幕覆盖当前播放；onTracksChanged 只在附加后的一站式强制标记下选中外挂文本轨一次，并通过 ExternalSubtitleSelectionAction 尊重用户已关闭字幕或其他文本轨覆盖；移除外挂字幕从当前 MediaItem 去掉外挂 SubtitleConfiguration 并经 replaceMediaItem 保持播放位置、速度与播放状态；isExternalSubtitleAttached 判定当前媒体是否已附加同源外挂字幕，避免旋转/返回页面重复重建与重缓冲；均衡器以 5 段预设 dB 表或自定义 5 段增益映射到设备实际段数与毫贝范围，Equalizer 创建、频段 setBandLevel、开关与释放均在 oneframe-equalizer 单线程执行器串行执行，期望状态由锁保护并以 epoch 丢弃释放后的过期同步任务，onAudioSessionIdChanged 自动重绑，stopAndClear 时关闭并释放避免残留影响其他应用；后台暂停生命周期回调不依赖界面组合，配置重建、画中画与文档选择器/权限授权等结果型应用内主动启动外部 Activity 短窗口内不暂停，分享/外部打开/浏览器/系统设置等单向启动不抑制暂停；挂件刷新、均衡器与字幕等异常路径记录 AppLog 后降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -196,11 +196,16 @@ class PlaybackEngine(context: Context) {
                             ?.value
                             ?.backgroundPlayback
                     }.getOrNull() ?: return
+                    val wouldPauseWithoutLaunch = !backgroundPlayback &&
+                        !isInPictureInPicture &&
+                        !isChangingConfigurations
+                    val isAppInitiatedActivityLaunch = wouldPauseWithoutLaunch &&
+                        AppInitiatedActivityLaunchState.consumeForPauseSuppression()
                     if (shouldPauseOnActivityStop(
                             backgroundPlayback = backgroundPlayback,
                             isInPictureInPicture = isInPictureInPicture,
                             isChangingConfigurations = isChangingConfigurations,
-                            isAppInitiatedActivityLaunch = AppInitiatedActivityLaunchState.isMarked(),
+                            isAppInitiatedActivityLaunch = isAppInitiatedActivityLaunch,
                         )
                     ) {
                         runCatching { player.pause() }
@@ -756,7 +761,7 @@ class PlaybackEngine(context: Context) {
             mediaItemBuilder.setSubtitleConfigurations(listOf(subtitleConfig))
         }
         applyWakeModeForUri(uri)
-        player.setMediaItem(mediaItemBuilder.build(), startPositionMs)
+        player.setMediaItem(withExternalSubtitleSourceRevision(mediaItemBuilder.build()), startPositionMs)
         player.setPlaybackSpeed(speed)
         player.prepare()
         if (isEqualizerEnabled()) {
@@ -1009,23 +1014,54 @@ class PlaybackEngine(context: Context) {
         player.trackSelectionParameters = updated
     }
 
+    /**
+     * 原位替换当前媒体项的外挂字幕配置：经 replaceMediaItem 保留播放位置与 playWhenReady，
+     * 不调用 setMediaItem 重置播放状态；subtitleConfigurations 变化时借 externalSubtitleSourceRevisionKey
+     * 驱动的 customCacheKey 让 Media3 重建当前媒体源（Media3 1.5.1 的 canUpdateMediaItem 不比较字幕配置），
+     * 配置未变时原地更新媒体项避免不必要重缓冲。
+     */
     private fun replaceCurrentMediaItem(mediaItem: MediaItem, enableTextTracks: Boolean) {
+        if (player.mediaItemCount <= 0) return
+        val index = player.currentMediaItemIndex.coerceIn(0, player.mediaItemCount - 1)
         val positionMs = player.currentPosition.coerceAtLeast(0L)
         val keepPlaying = player.playWhenReady
         val wasPrepared = player.playbackState != Player.STATE_IDLE
         val playbackSpeed = player.playbackParameters.speed
-        player.setMediaItem(mediaItem, positionMs)
+        player.replaceMediaItem(index, withExternalSubtitleSourceRevision(mediaItem))
+        if (player.currentPosition != positionMs) {
+            player.seekTo(index, positionMs)
+        }
         if (enableTextTracks) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                 .build()
         }
-        if (wasPrepared) {
+        if (wasPrepared && player.playbackState == Player.STATE_IDLE) {
             player.prepare()
         }
-        player.setPlaybackSpeed(playbackSpeed)
+        if (player.playbackParameters.speed != playbackSpeed) {
+            player.setPlaybackSpeed(playbackSpeed)
+        }
         player.playWhenReady = keepPlaying
+    }
+
+    /** 写入随外挂字幕源变化的 customCacheKey，驱动 replaceMediaItem 在源变化时原位重建、未变化时原地更新。 */
+    private fun withExternalSubtitleSourceRevision(mediaItem: MediaItem): MediaItem {
+        val subtitleConfig = mediaItem.localConfiguration?.subtitleConfigurations.orEmpty()
+            .firstOrNull { isExternalSubtitleTrackId(it.id) }
+        val identity = subtitleConfig?.let { config ->
+            ExternalSubtitleSourceIdentity(
+                trackId = config.id,
+                uri = config.uri.toString(),
+                mimeType = config.mimeType,
+                language = config.language,
+                label = config.label,
+            )
+        }
+        return mediaItem.buildUpon()
+            .setCustomCacheKey(externalSubtitleSourceRevisionKey(identity))
+            .build()
     }
 
     /**
