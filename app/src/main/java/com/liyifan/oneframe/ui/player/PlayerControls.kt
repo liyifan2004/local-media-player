@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角/交互源）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback/LocalDensity/LocalConfiguration/LocalContext、ui.graphics.Brush/Color、ui.geometry（CornerRadius、Offset、Size）、ui.semantics（Role、LiveRegionMode、contentDescription、heading、liveRegion、semantics）、ui.findActivity；依赖 domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 canApplyPlayerOrientation、PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionDevice/Overscan）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、playerAudioSeekBarColors、rememberAppFocusIndicationForShape、tabular）与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay（全屏按钮按紧凑手机/非 TV/非多窗口判定显示）、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（speed/volumeLevel 为 provider lambda，位置/缓冲/时长/定时由 lambda 延迟读取，支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊与长按倍速提示使用 MediaOverlayTokens 固定遮罩底（HUD 取 OverlayPillScrim、长按提示取 LockHintScrim）与 OverlayTextPrimary 文本，深色遮罩次级文字取 OverlayTextMuted、步长文字取 OverlayTextEmphasized、锁入口与工具按钮着色取 OverlayIconSecondary，禁用图标透明度统一取 OverlayTextMuted.alpha；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；PlayerHudPill 与 LongPressSpeedBanner Surface 以 semantics(mergeDescendants = true) 合并后代并声明 polite liveRegion 确保播报；底栏经 shouldStackBottomControls 在大字号或窄宽时把时间行与工具按钮行上下拆行，时间与工具文案单行不换行且按钮保持 48dp 最小触达；顶栏标题为不可点击的纯标题块，仅保留 heading 语义，打开所在文件夹入口由设置弹层与音频目录行提供；顶栏全屏旋转动画以 State 传入参数并在图标 graphicsLayer lambda 内读取，避免每帧重组顶栏；底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；底栏工具按钮经 playerUtilityButtonDescription 把功能标签与当前数值（如「播放音量 100%」「播放速度 1.0x」）合并为可访问名称，保留 onClickLabel、tooltip 与可见数值文本；底栏相邻可点工具按钮（音量/倍速/锁定）间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范；PlayerVolumeUtilityButton 与 PlayerSpeedUtilityButton 在各自叶子组合读取 volumeLevel/speed lambda，音量滑杆与倍速变化只重组对应叶子按钮；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
+[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊与长按倍速提示使用 MediaOverlayTokens 固定遮罩底（HUD 取 OverlayPillScrim、长按提示取 LockHintScrim）与 OverlayTextPrimary 文本，深色遮罩次级文字取 OverlayTextMuted、步长文字取 OverlayTextEmphasized、锁入口与工具按钮着色取 OverlayIconSecondary，禁用图标透明度统一取 OverlayTextMuted.alpha；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；PlayerHudPill 与 LongPressSpeedBanner Surface 以 semantics(mergeDescendants = true) 合并后代并声明 polite liveRegion 确保播报；底栏经 shouldStackBottomControls 在大字号或窄宽时把时间行与工具按钮行上下拆行，时间与工具文案单行不换行且按钮保持 48dp 最小触达；顶栏返回与操作图标统一 48dp 触达、24dp 图标，竖屏标题使用 titleMedium 横屏使用 titleSmall，文件名与路径保持 bodySmall 次级色；顶栏全屏旋转动画以 State 传入参数并在图标 graphicsLayer lambda 内读取，避免每帧重组顶栏；中心控制组主播放键 72dp 配 32dp 图标、无描边，次级按钮统一 48dp 圆形底与 24dp/20dp 图标，间距取 AppSpacing.controlGap；底栏时间与时长统一 labelMedium 等宽数字并收紧间距，工具按钮图标统一 18dp；底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；底栏工具按钮经 playerUtilityButtonDescription 把功能标签与当前数值（如「播放音量 100%」「播放速度 1.0x」）合并为可访问名称，保留 onClickLabel、tooltip 与可见数值文本；底栏相邻可点工具按钮（音量/倍速/锁定）间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范；PlayerVolumeUtilityButton 与 PlayerSpeedUtilityButton 在各自叶子组合读取 volumeLevel/speed lambda，音量滑杆与倍速变化只重组对应叶子按钮；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,7 +12,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -314,7 +313,9 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                     },
                     contentDescription = fullscreenLabel,
                     tint = params.actionTint,
-                    modifier = Modifier.graphicsLayer { rotationZ = params.fullscreenRotation.value },
+                    modifier = Modifier
+                        .size(AppIconSize.s24)
+                        .graphicsLayer { rotationZ = params.fullscreenRotation.value },
                 )
             }
         }
@@ -331,6 +332,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                     imageVector = AppIcons.PictureInPictureAlt,
                     contentDescription = pipLabel,
                     tint = params.actionTint,
+                    modifier = Modifier.size(AppIconSize.s24),
                 )
             }
         }
@@ -349,6 +351,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                 imageVector = AppIcons.Settings,
                 contentDescription = settingsLabel,
                 tint = params.actionTint,
+                modifier = Modifier.size(AppIconSize.s24),
             )
         }
     }
@@ -365,13 +368,14 @@ private fun TopBarBackButton(
     val backLabel = stringResource(R.string.player_back)
     AppFocusIconButton(
         onClick = onBack,
-        modifier = downFocusModifier,
+        modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(downFocusModifier),
         tooltip = backLabel,
     ) {
         Icon(
             imageVector = AppIcons.ArrowBack,
             contentDescription = backLabel,
             tint = foreground,
+            modifier = Modifier.size(AppIconSize.s24),
         )
     }
 }
@@ -395,7 +399,11 @@ private fun TopBarTitleBlock(
     ) {
         Text(
             text = titleText,
-            style = MaterialTheme.typography.titleSmall,
+            style = if (stackTitleBelow) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.titleSmall
+            },
             color = foreground,
             maxLines = if (stackTitleBelow) 2 else 1,
             overflow = TextOverflow.Ellipsis,
@@ -431,7 +439,7 @@ private fun PlayerIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    size: Dp = AppComponentTokens.IconButtonSize,
+    size: Dp = AppComponentTokens.TouchTarget,
     iconSize: Dp = AppIconSize.s24,
     tint: Color = MediaOverlayTokens.OverlayTextPrimary,
     background: Color,
@@ -470,13 +478,13 @@ private fun SeekStepButton(
     AppTooltip(label = contentDescription, description = tooltipDescription) {
         Box(
             modifier = Modifier
-                .size(AppPlayerLayout.stepButtonSize)
+                .size(AppComponentTokens.TouchTarget)
                 .clip(CircleShape)
                 .background(background)
                 .seekPressRepeat(
                     enabled = true,
                     onClickLabel = contentDescription,
-                    focusCornerRadius = AppPlayerLayout.stepButtonCornerRadius,
+                    focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
                     onClick = onClick,
                 ),
             contentAlignment = Alignment.Center,
@@ -528,7 +536,7 @@ fun PlayerCenterControls(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
     ) {
         PlayerIconButton(
             icon = AppIcons.SkipPrevious,
@@ -554,7 +562,6 @@ fun PlayerCenterControls(
                 .size(AppPlayerLayout.primaryButtonSize)
                 .clip(CircleShape)
                 .background(primaryBackground)
-                .border(AppComponentTokens.CardBorderWidth, primaryColors.border, CircleShape)
                 .then(primaryButtonModifier),
             focusCornerRadius = AppPlayerLayout.primaryButtonCornerRadius,
             tooltip = if (isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
@@ -568,7 +575,7 @@ fun PlayerCenterControls(
                     stringResource(R.string.player_play)
                 },
                 tint = primaryColors.foreground,
-                modifier = Modifier.size(AppIconSize.s36),
+                modifier = Modifier.size(AppIconSize.s32),
             )
         }
         SeekStepButton(
@@ -1050,12 +1057,12 @@ private fun LivePlaybackTimeTexts(
     ) {
         Text(
             text = formatPlaybackTime(currentPositionMs),
-            style = MaterialTheme.typography.labelLarge.tabular(),
+            style = MaterialTheme.typography.labelMedium.tabular(),
             color = primaryText,
             maxLines = 1,
             softWrap = false,
         )
-        Spacer(Modifier.width(Spacing.s8))
+        Spacer(Modifier.width(Spacing.s4))
         Text(
             text = durationLabel,
             style = MaterialTheme.typography.labelMedium.tabular(),
@@ -1114,7 +1121,7 @@ private fun PlayerUtilityButton(
             imageVector = icon,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(AppIconSize.s16),
+            modifier = Modifier.size(AppIconSize.s18),
         )
         Spacer(Modifier.width(Spacing.s4))
         Text(

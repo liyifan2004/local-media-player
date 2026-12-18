@@ -121,7 +121,7 @@ fun PlayerSettingsSheetContent(
             color = appColors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Spacer(Modifier.height(AppSpacing.sectionGap))
 
         PlayerSheetSectionTitle(
             text = stringResource(R.string.player_settings_section_picture),

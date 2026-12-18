@@ -429,11 +429,12 @@
     <string name="player_hud_portrait">Portrait (this session)</string>
     <string name="player_hud_fullscreen_unavailable">Orientation is not available in this window</string>
     <string name="player_gesture_hint_double_tap">Double-tap to seek</string>
-    <string name="player_gesture_hint_horizontal_seek">swipe to scrub</string>
-    <string name="player_gesture_hint_vertical_video">left side adjusts brightness · right side adjusts volume</string>
-    <string name="player_gesture_hint_vertical_audio">swipe sides for brightness or volume</string>
-    <string name="player_gesture_hint_long_press">hold for speed-up</string>
+    <string name="player_gesture_hint_horizontal_seek">Swipe to seek</string>
+    <string name="player_gesture_hint_vertical_video">Left: brightness, right: volume</string>
+    <string name="player_gesture_hint_vertical_audio">Sides: brightness and volume</string>
+    <string name="player_gesture_hint_long_press">Hold to speed up</string>
     <string name="player_gesture_hint_separator">" · "</string>
+    <string name="player_gesture_hint_dot">·</string>
     <string name="player_gesture_hint_dismiss">Dismiss gesture hint</string>
     <string name="player_tag_updated">Tags updated</string>
     <string name="player_incognito_disable_action">Turn off incognito playback</string>

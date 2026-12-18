@@ -43,5 +43,6 @@ members:
   PlayerFifteenthRoundStructureTest.kt: 第十五轮复验结构门禁与纯规则（底栏高度非快照持有器布局期读取、PlaybackServiceSyncGate 决策只读成功提交失败重试、播放页与叠加层 tween 缓动 token、弹窗按钮主题色与禁用色、错误容器 appColors.errorContainerColor，5 个用例）
   PlayerCapturePendingPublishTest.kt: 第十五轮截图 MediaStore 发布回归（shouldPublishCapturedMediaStoreEntry 仅在 update 影响行数 >0 时成功，resolver.update 返回值校验后成功、失败记录 AppLog 并删除占位条目的源码门禁，2 个用例）
   PlayerFifteenthRoundMediaActionsTest.kt: 第十五轮复验媒体动作结构门禁（file:// 分享/外部打开改 suspend 并在 IO 转换 MediaStore 且无 runBlocking、后台暂停跳过应用内主动启动外部 Activity 抑制状态与跨包共享单例、playback 不反向依赖 ui 包，3 个用例）
+  PlayerUiRefinementTest.kt: 新版播放页视觉精修结构门禁（手势提示经顶栏 gestureHint 插槽排在标题下方且 FlowRow 逐项卡片、音频封面无描边 extraLarge 与标题层级、控制层 48dp/32dp 图标与底栏等宽排版、终态/错误遮罩图标容器、弹层分区标题与间距统一，6 个用例）
   MediaInfoGridPolicyTest.kt: 媒体信息短字段两列网格纯规则与源码门禁（twoColumnMinWidth 与 1.3× 字体倍率退化边界、MediaInfoShortGrid 两列块与 weight、MediaInfoCell 合并语义与等宽数字、文件名/相对路径/画面/声音长行整行 MediaInfoRow，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

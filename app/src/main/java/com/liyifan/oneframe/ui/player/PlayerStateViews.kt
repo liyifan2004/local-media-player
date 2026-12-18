@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll/imePadding、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics、stateDescription）、ui.res.stringResource、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppPrimaryButton、AppSecondaryButton、AppTextButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain（PlaybackErrorCategory、PlaybackErrorPolicy）、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction、playerErrorPrimaryAction
+[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll/imePadding/CircleShape/clip、Material3 Surface/Text/Icon、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics、stateDescription）、ui.res.stringResource、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppPrimaryButton、AppSecondaryButton、AppTextButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain（PlaybackErrorCategory、PlaybackErrorPolicy）、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction、playerErrorPrimaryAction
 [OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接、onOpenDirectory 打开所在目录、onRemoveFromLibrary 从媒体库移除入口与 removeActionFocusRequester）、RemoveCurrentMediaDialog（移除当前媒体的确认弹窗，支持 returnFocusRequester）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接）组合函数、internal class FocusRequestTarget（含 FocusRequester、实际 FocusState.hasFocus 状态与 modifier()）与 internal suspend requestFocusWithRetry(target, tag, focusManager) / requestFocusWithRetry(focusRequester, isFocused, tag, focusManager): Boolean
-[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（遮罩底色取 MediaOverlayTokens.StateViewScrim/StateViewScrimDense，仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集）；主按钮焦点经 FocusRequestTarget 的 onFocusChanged 实际 FocusState.hasFocus 判定成功，requestFocusWithRetry 等待一帧、失败等 80ms 重试一次、仍失败记录 AppLog 并经 FocusManager.moveFocus(Next) 兜底，兜底失败 clearFocus；标题带 heading；错误弹层经 PlaybackErrorPolicy.isRetryable 与 playerErrorPrimaryAction 调整主次操作：不可重试类别隐藏重试并优先提供「打开所在目录」、其次「播放下一个」、最后「返回媒体库」，内部不可重试媒体额外提供「从媒体库移除」并弹出确认（移除按钮可挂 returnFocusRequester 供弹窗关闭归还）；网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框，并可折叠展示技术详情（开关带展开/收起 stateDescription，详情文本 polite liveRegion）与播报标题原因；RemoveCurrentMediaDialog 标题带 heading 并支持 returnFocusRequester；媒体加载失败页根容器带 paneTitle 与 safeDrawing/imePadding 避让，内容区经 BoxWithConstraints + verticalScroll 在高度不足或大字号横屏时可滚动且用 heightIn(min = maxHeight) 保持居中，标题与原因由 EmptyState 内置的单一 mergeDescendants polite liveRegion 播报（不叠加额外 liveRegion 节点），图标使用 ErrorOutline 且主次按钮统一满宽，主操作由路由经 playerLoadErrorPrimaryAction 决定：可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、MEDIA_NOT_FOUND 等无主操作回调时主按钮为「返回媒体库」且主按钮挂载焦点请求器，TV/键盘输入自动聚焦该有效主操作。
+[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（遮罩底色取 MediaOverlayTokens.StateViewScrim/StateViewScrimDense，仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集；可选圆形图标容器位于标题上方，终态取 accentContainer/onAccentContainer，错误态取 errorContainerColor/onErrorContainer）；主按钮焦点经 FocusRequestTarget 的 onFocusChanged 实际 FocusState.hasFocus 判定成功，requestFocusWithRetry 等待一帧、失败等 80ms 重试一次、仍失败记录 AppLog 并经 FocusManager.moveFocus(Next) 兜底，兜底失败 clearFocus；标题带 heading；错误弹层经 PlaybackErrorPolicy.isRetryable 与 playerErrorPrimaryAction 调整主次操作：不可重试类别隐藏重试并优先提供「打开所在目录」、其次「播放下一个」、最后「返回媒体库」，内部不可重试媒体额外提供「从媒体库移除」并弹出确认（移除按钮可挂 returnFocusRequester 供弹窗关闭归还）；网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框，并可折叠展示技术详情（开关带展开/收起 stateDescription，详情文本 polite liveRegion）与播报标题原因；RemoveCurrentMediaDialog 标题带 heading 并支持 returnFocusRequester；媒体加载失败页根容器带 paneTitle 与 safeDrawing/imePadding 避让，内容区经 BoxWithConstraints + verticalScroll 在高度不足或大字号横屏时可滚动且用 heightIn(min = maxHeight) 保持居中，标题与原因由 EmptyState 内置的单一 mergeDescendants polite liveRegion 播报（不叠加额外 liveRegion 节点），图标使用 ErrorOutline 且主次按钮统一满宽，主操作由路由经 playerLoadErrorPrimaryAction 决定：可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、MEDIA_NOT_FOUND 等无主操作回调时主按钮为「返回媒体库」且主按钮挂载焦点请求器，TV/键盘输入自动聚焦该有效主操作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,7 +27,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
@@ -72,6 +75,7 @@ import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -92,6 +96,9 @@ private fun PlayerOverlayScaffold(
     verticalPadding: Dp,
     modifier: Modifier = Modifier,
     announcement: String? = null,
+    icon: ImageVector? = null,
+    iconTint: Color = appColors.onAccentContainer,
+    iconContainerColor: Color = appColors.accentContainer,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
@@ -123,6 +130,23 @@ private fun PlayerOverlayScaffold(
                     .padding(Spacing.s24),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (icon != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(AppComponentTokens.EmptyStateIconContainerSize)
+                            .clip(CircleShape)
+                            .background(iconContainerColor),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(AppIconSize.s28),
+                        )
+                    }
+                    Spacer(Modifier.height(AppSpacing.blockGap))
+                }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
@@ -173,6 +197,9 @@ fun EndedOverlay(
         verticalPadding = Spacing.none,
         modifier = modifier,
         announcement = announcement,
+        icon = AppIcons.CheckCircle,
+        iconTint = appColors.onAccentContainer,
+        iconContainerColor = appColors.accentContainer,
     ) {
         Text(
             text = item.title,
@@ -265,6 +292,9 @@ fun ErrorOverlay(
         verticalPadding = Spacing.s24,
         modifier = modifier,
         announcement = "$problemTitle, $message",
+        icon = AppIcons.ErrorOutline,
+        iconTint = MaterialTheme.colorScheme.onErrorContainer,
+        iconContainerColor = appColors.errorContainerColor,
     ) {
         Text(
             text = message,

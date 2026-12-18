@@ -273,11 +273,7 @@ internal fun TrackSelectionSheetContent(
             )
             if (externalSubtitleLabel != null) {
                 Spacer(Modifier.height(AppSpacing.sectionGap))
-                Text(
-                    text = stringResource(R.string.player_subtitle_encoding_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = appColors.textSecondary,
-                )
+                PlayerSheetSectionTitle(text = stringResource(R.string.player_subtitle_encoding_label))
                 Spacer(Modifier.height(Spacing.s8))
                 FlowRow(
                     modifier = Modifier.selectableGroup(),
@@ -292,13 +288,9 @@ internal fun TrackSelectionSheetContent(
                         )
                     }
                 }
-                Spacer(Modifier.height(Spacing.s12))
-                Text(
-                    text = stringResource(R.string.player_subtitle_offset_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = appColors.textSecondary,
-                )
-                Spacer(Modifier.height(Spacing.s4))
+                Spacer(Modifier.height(AppSpacing.sectionGap))
+                PlayerSheetSectionTitle(text = stringResource(R.string.player_subtitle_offset_label))
+                Spacer(Modifier.height(Spacing.s8))
                 val offsetLabel = ExternalSubtitleTransform.formatOffsetLabel(subtitleOffsetMs)
                 val offsetStateDescription = stringResource(
                     R.string.player_subtitle_offset_value_format,

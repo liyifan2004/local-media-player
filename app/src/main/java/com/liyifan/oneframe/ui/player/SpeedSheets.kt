@@ -119,13 +119,8 @@ fun SpeedSheetContent(
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
-        Spacer(Modifier.height(Spacing.s12))
-        Text(
-            text = stringResource(R.string.settings_speed_scope_title),
-            style = MaterialTheme.typography.labelLarge,
-            color = appColors.textSecondary,
-            modifier = Modifier.semantics { heading() },
-        )
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        PlayerSheetSectionTitle(text = stringResource(R.string.settings_speed_scope_title))
         Spacer(Modifier.height(Spacing.s8))
         Row(
             modifier = Modifier

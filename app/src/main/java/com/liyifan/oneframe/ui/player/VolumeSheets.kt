@@ -121,7 +121,7 @@ fun VolumeSheetContent(
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
-        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Spacer(Modifier.height(AppSpacing.sectionGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Bottom,

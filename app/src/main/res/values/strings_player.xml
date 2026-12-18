@@ -430,10 +430,11 @@
     <string name="player_hud_fullscreen_unavailable">当前窗口不支持切换方向</string>
     <string name="player_gesture_hint_double_tap">双击快进/快退</string>
     <string name="player_gesture_hint_horizontal_seek">左右滑调节进度</string>
-    <string name="player_gesture_hint_vertical_video">左侧上下滑亮度 · 右侧上下滑音量</string>
-    <string name="player_gesture_hint_vertical_audio">左右侧上下滑亮度与音量</string>
+    <string name="player_gesture_hint_vertical_video">左侧亮度，右侧音量</string>
+    <string name="player_gesture_hint_vertical_audio">两侧上下滑调亮度与音量</string>
     <string name="player_gesture_hint_long_press">长按加速</string>
     <string name="player_gesture_hint_separator">" · "</string>
+    <string name="player_gesture_hint_dot">·</string>
     <string name="player_gesture_hint_dismiss">关闭手势提示</string>
     <string name="player_tag_updated">标签已更新</string>
     <string name="player_incognito_disable_action">关闭无痕播放</string>
