@@ -56,7 +56,7 @@
 
 ## 目录与快速筛选（R2A-03）
 
-> 本清单当前 657 条（2026-12-19 收口后：已修复 643 / 部分修复 4 / 未修复 9 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
+> 本清单当前 657 条（2026-12-19 收口后：已修复 645 / 部分修复 2 / 未修复 9 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
 
 ### 按域锚点（01–11）
 
@@ -1655,7 +1655,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：项目仍用 `androidx.activity.compose.BackHandler`（4 个页面共 5 处）且 compileSdk 35 低于 `navigation-event` 要求的 36；没有 `androidx.navigationevent` 依赖与 `NavigationBackHandler`，无法为手势返回提供连续进度与可中断动画，未来 SDK 36+ 默认启用预测式返回时行为与视觉仍是旧式。
 - 优化建议：升级 compileSdk/targetSdk 到 36+ 并引入 `androidx.navigationevent`；将 `BackHandler` 迁为 `NavigationBackHandler` + `rememberNavigationEventState`，在 `onBackCompleted` 内做条件分支；保留 `enableOnBackInvokedCallback=true`；`ComponentActivity` 自带 dispatcher，不要自建 owner，Dialog/ModalBottomSheet 使用自动 `ComponentDialog` owner，不要重复 `CompositionLocalProvider`。
 - 技能依据：`navigation-event`（Step 1–4、Checklist）
-- 状态：部分修复（v0.9.50 compileSdk 升至 36；返回拦截仍用 PredictiveBackHandler 并消费返回进度，未迁移 NavigationEvent）
+- 状态：已修复（v0.9.60：compileSdk 与 targetSdk 升至 36；引入 androidx.navigationevent 1.2.0，六页返回拦截迁至 AppNavigationBackHandler（NavigationBackHandler + rememberNavigationEventState），MainActivity 提供 LocalNavigationEventDispatcherOwner，保留 enableOnBackInvokedCallback）
 
 ## [AND-20] 为返回手势补全预测式返回动画与进度反馈
 - 优先级：P2
@@ -1664,7 +1664,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：屏幕转场是固定 220ms/140ms 普通 `NavHost` 动画；播放页返回会依据锁定/控制层/弹层分支消费返回，但 `BackHandler` 不暴露预测进度，用户无法在手指拖动时预览「隐藏控制层」「解锁」「退出页面」将发生哪一种，属于预测式返回缺失。
 - 优化建议：评估迁移到 Navigation 3 或配合 `NavigationEventState` 为播放器锁定/控制层提供可中止的返回进度动画（如控制层随 `progress` 淡出）；`NavHost` 转场改为基于 `NavBackStackEntry` 的预测返回进度或等 Nav3 场景 API 支持；返回手势取消时要能回滚状态。
 - 技能依据：`navigation-event`（handle-back 指南、Checklist）
-- 状态：未修复（v0.9.33 复核：无预测式返回进度与可中断动画）
+- 状态：已修复（v0.9.60：播放页返回手势进行中按 NavigationEventState 过渡进度预览淡出控制层（仅绘制阶段读取，取消手势自动恢复），其余页面在手势完成后执行动作）
 
 ## [AND-21] FolderScreen/ImportScreen 的 BackHandler 始终启用且多分支，拦截了系统返回预览
 - 优先级：P3

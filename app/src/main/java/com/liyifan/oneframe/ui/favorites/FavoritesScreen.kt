@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 androidx.activity.compose.PredictiveBackHandler、Compose Material3（Scaffold、SnackbarHostState）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、WindowInsetsSides、only、windowInsetsPadding）、ui.focus.focusRequester、图标 AppIcons（StarBorder/VisibilityOff/PlayArrow/PlaylistPlay/Shuffle/FileDownload/DeleteOutline）、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 favorites_* 字符串资源、ui.semantics.heading、runtime（DisposableEffect、SideEffect、launch）、ui.platform.LocalDensity、ui.layout.onGloballyPositioned、ui.navigation.AppTopBarObstruction、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map、collectLatest）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、favoritesFilterLabel、toggleFavoriteSelection、buildFavoritePlayOrder、buildSelectedFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、AppUndoSnackbarHost、AppUndoSnackbarMessage、showAppUndoSnackbar、resolveText、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear、requestFocusVerified）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
+[INPUT]: 依赖 androidx.ui.components.AppNavigationBackHandler、Compose Material3（Scaffold、SnackbarHostState）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、WindowInsetsSides、only、windowInsetsPadding）、ui.focus.focusRequester、图标 AppIcons（StarBorder/VisibilityOff/PlayArrow/PlaylistPlay/Shuffle/FileDownload/DeleteOutline）、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 favorites_* 字符串资源、ui.semantics.heading、runtime（DisposableEffect、SideEffect、launch）、ui.platform.LocalDensity、ui.layout.onGloballyPositioned、ui.navigation.AppTopBarObstruction、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map、collectLatest）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、favoritesFilterLabel、toggleFavoriteSelection、buildFavoritePlayOrder、buildSelectedFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、AppUndoSnackbarHost、AppUndoSnackbarMessage、showAppUndoSnackbar、resolveText、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear、requestFocusVerified）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute（含 onBrowseLibrary 与 onHiddenClick 回调）可组合函数与 favoritesMessageText、FavoritesMessage.toAppUndoSnackbarMessage、favoritesSnackbarMessage（FavoritesScreen 支持加载/错误重试/空态（含全部收藏被隐藏时提示并跳转隐藏媒体页）/列表/多选选择操作栏）（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen；清除全部弹窗标题 heading 语义并经 queueMenuTriggerRequester 归还顶栏菜单焦点；RemovedBatch 撤销回调 undoRemoveFavorites 并映射为可撤销 Snackbar）
 [POS]: ui/favorites 的收藏聚合页与消息映射。favoritesMessageText 经 FavoritesMessage.toUiMessage() 委托共享 AppUiMessage.resolveText 解析文案；消息仍经 FavoritesMessage.toAppUndoSnackbarMessage/favoritesSnackbarMessage 映射为共享 AppUndoSnackbarMessage 并由 showAppUndoSnackbar 展示，撤销仍按消息目标媒体 id 回调 ViewModel 定向撤销方法；其余布局、选择、焦点与无障碍行为保持不变；文件尾经 FavoritesScreenPreview 无状态回调接缝组合真实 FavoritesScreen，附加载/错误/空/正常 4 个页面级 @Preview。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,7 +7,6 @@
 
 package com.liyifan.oneframe.ui.favorites
 import android.content.Context
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -73,6 +72,7 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppNavigationBackHandler
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenu
 import com.liyifan.oneframe.ui.components.AppPlayQueueMenuItem
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -417,8 +417,7 @@ private fun FavoritesScreen(
     DisposableEffect(Unit) {
         onDispose { AppTopBarObstruction.extraHeightDp = 0f }
     }
-    PredictiveBackHandler(enabled = selectionMode) { backFlow ->
-        backFlow.collect { }
+    AppNavigationBackHandler(enabled = selectionMode) {
         exitSelection()
     }
     LifecycleResumeEffect(Unit) {

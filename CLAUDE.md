@@ -1,5 +1,5 @@
 project: oneframe-player（一格 OneFrame Player） - Android / Android TV 本地音视频播放器，将系统文件夹按原层级导入媒体库并浏览、播放、续播
-stack: Kotlin 2.4.21 + Jetpack Compose (Material3, BOM 2026.06.00) + Media3 ExoPlayer 1.11.1（含 HLS/DASH 扩展） + Room 2.8.5 (KSP) + SharedPreferences 设置 + 前台播放服务 + WorkManager 2.12.0 自动更新（GitHub Releases） + Jetpack WindowManager 1.5.1（FoldingFeature 折叠屏姿态） + 九套自建浅深主题（Zinc / 暖纸 / 墨色 / 莓果） + Gradle 8.14.9 + AGP 8.13.2 (compileSdk 36 / targetSdk 35 / minSdk 26)
+stack: Kotlin 2.4.21 + Jetpack Compose (Material3, BOM 2026.06.00) + Media3 ExoPlayer 1.11.1（含 HLS/DASH 扩展） + Room 2.8.5 (KSP) + SharedPreferences 设置 + 前台播放服务 + WorkManager 2.12.0 自动更新（GitHub Releases） + Jetpack WindowManager 1.5.1（FoldingFeature 折叠屏姿态） + 九套自建浅深主题（Zinc / 暖纸 / 墨色 / 莓果） + Gradle 8.14.9 + AGP 8.13.2 (compileSdk 36 / targetSdk 36 / minSdk 26)
 directory:
   app/: Android 应用模块（build.gradle.kts、schemas/ Room 迁移基线、src/main、src/test、src/androidTest）
   app/src/main/java/com/liyifan/oneframe/: 应用源码根（3 个根文件 + 9 个子包：data/、domain/、playback/、recording/、system/、ui/、update/、util/、widget/）

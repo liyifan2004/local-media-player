@@ -146,9 +146,8 @@ class ImportRound18GateTest {
             raw.contains("import androidx.activity.compose.BackHandler\n"),
         )
         assertTrue(
-            "系统返回必须经 PredictiveBackHandler 消费手势完成后仍按 importBackAction 优先级分派",
-            screen.contains("PredictiveBackHandler(\n        enabled = hasPermission &&") &&
-                screen.contains("backFlow.collect { }") &&
+            "系统返回必须经 AppNavigationBackHandler 在手势完成后仍按 importBackAction 优先级分派",
+            screen.contains("AppNavigationBackHandler(\n        enabled = hasPermission &&") &&
                 screen.contains("when (importBackAction(searchExpanded, uiState.searchQuery, uiState.currentPath))"),
         )
         assertTrue(

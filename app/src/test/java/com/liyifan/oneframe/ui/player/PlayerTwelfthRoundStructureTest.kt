@@ -80,13 +80,19 @@ class PlayerTwelfthRoundStructureTest {
             screen.contains("val hideControlsOnBack = isVideo &&"),
         )
         assertTrue(
-            "播放页返回迁至 PredictiveBackHandler 保留锁定→收起控制层→退出优先级",
-            screen.contains("import androidx.activity.compose.PredictiveBackHandler") &&
-                screen.contains("PredictiveBackHandler(enabled = true)") &&
-                screen.contains("backEvents.collect { }") &&
+            "播放页返回迁至 AppNavigationBackHandler 保留锁定→收起控制层→退出优先级",
+            screen.contains("import com.liyifan.oneframe.ui.components.AppNavigationBackHandler") &&
+                screen.contains("AppNavigationBackHandler(enabled = true") &&
                 screen.contains("resolvePlayerBackAction(ui.isControlsLocked, hideControlsOnBack)") &&
                 !screen.contains("import androidx.activity.compose.BackHandler") &&
-                !Regex("""(?<!Predictive)BackHandler\(enabled = true\)""").containsMatchIn(screen),
+                !Regex("""(?<!AppNavigation)(?<!Predictive)BackHandler\(enabled = true\)""").containsMatchIn(screen),
+        )
+        assertTrue(
+            "返回手势进行中按进度预览收起控制层且进度只在绘制阶段读取",
+            screen.contains("backHideControlsProgress = backHideControlsProgress") &&
+                screen.contains("backState.backGestureProgress") &&
+                source("ui/player/PlayerScreenLayout.kt")
+                    .contains("alpha = 1f - backHideControlsProgress().coerceIn(0f, 1f)"),
         )
         assertEquals(
             PlayerBackAction.UNLOCK_CONTROLS,

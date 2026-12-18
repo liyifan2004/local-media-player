@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（含 SnackbarDuration/SnackbarResult）、图标、foundation（lazy、layout、verticalScroll）、activity-result、activity.compose（PredictiveBackHandler）、ui.focus、semantics、lifecycle-runtime-compose、android.content.pm.PackageManager；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.player（markAppInitiatedExternalIntent/launchAppInitiatedExternalActivity）、util.AppLog、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy、MediaScanProgress、MediaScanStage
+[INPUT]: 依赖 Compose Material3（含 SnackbarDuration/SnackbarResult）、图标、foundation（lazy、layout、verticalScroll）、activity-result、activity.compose（AppNavigationBackHandler）、ui.focus、semantics、lifecycle-runtime-compose、android.content.pm.PackageManager；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.player（markAppInitiatedExternalIntent/launchAppInitiatedExternalActivity）、util.AppLog、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy、MediaScanProgress、MediaScanStage
 [OUTPUT]: 导出 ImportRoute 与纯规则 importBackAction/ImportBackAction、PermissionRequestOutcome 与 permissionRequestOutcome（权限申请前后快照判定重扫/无变化/拒绝/永久拒绝）、PermissionSnapshot 与 encodePermissionSnapshot/decodePermissionSnapshot（权限快照可保存字符串编解码）；文件内私有 AppInitiatedRequestMultiplePermissionsContract、PermissionContent、ImportContent、importErrorMessageText 与 scanProgressText（按阶段与已读取数量格式化扫描进度文案）；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），系统返回经 PredictiveBackHandler 与 importBackAction 优先关闭搜索（清空搜索词并收起搜索框），搜索未展开时才返回上一级目录；权限永久拒绝说明与已有目录树扫描失败状态条经 ImportNeutralStatusMessage 中性 textSecondary 呈现（不使用 error 红），仅权限软拒绝保留 WARNING；搜索框仅在用户点击展开时置位 searchAutoFocus（rememberSaveable）后自动聚焦一次，处理后立即清除使旋转恢复与输入模式切换不重触发；系统设置单向跳转经 AppInitiatedRequestMultiplePermissionsContract/markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity(suppressPause = false) 守卫仅抑制自动画中画不抑制后台暂停，结果型媒体权限请求保留默认 suppressPause = true 避免误暂停；权限页与全屏空态/错误态容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，内容可滚到系统栏后（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），扫描失败空态使用 EmptyState 默认中性图标样式，全屏无媒体/扫描失败/扫描取消空态的唯一救援动作统一 AppPrimaryButton（单按钮紧凑、受限访问等多动作并存才以 AppPrimaryButton 主救援搭配全宽等宽 AppSecondaryButton 次动作，组件最小高度 48dp），扫描态在加载指示下方按 uiState.scanProgress 展示视频/音频阶段与累计已读取数量（可空时回退通用扫描文案，取消按钮与首焦保持不变），权限申请前把各必需权限授权快照编码为字符串经 rememberSaveable 保存（权限弹窗期间旋转或进程重建后仍能还原上一快照），选择器返回解码恢复并经 permissionRequestOutcome 判定：当前或此前受限访问一律强制 loadCandidates(force=true) 重扫（覆盖 Android 14 部分授权再次选择更多视频后快照不变），真正无变化且非受限访问才显示可选择更多视频或去设置的 Snackbar 提示（直达系统设置），拒绝与永久拒绝更新对应状态与持久化标记（永久拒绝标记经 ImportViewModel 在 IO 异步加载，组合期安全默认 false 不读 SharedPreferences）；前台恢复检测到权限变化时强制重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔；两页首焦统一经共享 rememberInitialScreenFocusRequester（仅以 isReady/key 为键、同一 key 只请求一次），业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时经 requestFocusBestEffort + moveFocusOrClear 回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发并经 requestFocusBestEffort + moveFocusOrClear 兜底、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（分隔符取自 import_folder_path_separator 资源，如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化；文件尾经 OneFrameTheme 组合真实 PermissionContent 与 ImportContent，附权限引导/加载/扫描失败/无媒体 4 个页面级 @Preview。
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），系统返回经 AppNavigationBackHandler 与 importBackAction 优先关闭搜索（清空搜索词并收起搜索框），搜索未展开时才返回上一级目录；权限永久拒绝说明与已有目录树扫描失败状态条经 ImportNeutralStatusMessage 中性 textSecondary 呈现（不使用 error 红），仅权限软拒绝保留 WARNING；搜索框仅在用户点击展开时置位 searchAutoFocus（rememberSaveable）后自动聚焦一次，处理后立即清除使旋转恢复与输入模式切换不重触发；系统设置单向跳转经 AppInitiatedRequestMultiplePermissionsContract/markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity(suppressPause = false) 守卫仅抑制自动画中画不抑制后台暂停，结果型媒体权限请求保留默认 suppressPause = true 避免误暂停；权限页与全屏空态/错误态容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，内容可滚到系统栏后（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），扫描失败空态使用 EmptyState 默认中性图标样式，全屏无媒体/扫描失败/扫描取消空态的唯一救援动作统一 AppPrimaryButton（单按钮紧凑、受限访问等多动作并存才以 AppPrimaryButton 主救援搭配全宽等宽 AppSecondaryButton 次动作，组件最小高度 48dp），扫描态在加载指示下方按 uiState.scanProgress 展示视频/音频阶段与累计已读取数量（可空时回退通用扫描文案，取消按钮与首焦保持不变），权限申请前把各必需权限授权快照编码为字符串经 rememberSaveable 保存（权限弹窗期间旋转或进程重建后仍能还原上一快照），选择器返回解码恢复并经 permissionRequestOutcome 判定：当前或此前受限访问一律强制 loadCandidates(force=true) 重扫（覆盖 Android 14 部分授权再次选择更多视频后快照不变），真正无变化且非受限访问才显示可选择更多视频或去设置的 Snackbar 提示（直达系统设置），拒绝与永久拒绝更新对应状态与持久化标记（永久拒绝标记经 ImportViewModel 在 IO 异步加载，组合期安全默认 false 不读 SharedPreferences）；前台恢复检测到权限变化时强制重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔；两页首焦统一经共享 rememberInitialScreenFocusRequester（仅以 isReady/key 为键、同一 key 只请求一次），业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时经 requestFocusBestEffort + moveFocusOrClear 回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发并经 requestFocusBestEffort + moveFocusOrClear 兜底、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（分隔符取自 import_folder_path_separator 资源，如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化；文件尾经 OneFrameTheme 组合真实 PermissionContent 与 ImportContent，附权限引导/加载/扫描失败/无媒体 4 个页面级 @Preview。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,7 +11,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
@@ -97,6 +96,7 @@ import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
+import com.liyifan.oneframe.ui.components.AppNavigationBackHandler
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
@@ -123,7 +123,6 @@ import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.util.AppLog
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @Composable
@@ -253,15 +252,14 @@ fun ImportRoute(
         viewModel.consumeCompletedImportResult()
     }
 
-    PredictiveBackHandler(
+    AppNavigationBackHandler(
         enabled = hasPermission &&
             (
                 searchExpanded ||
                     uiState.searchQuery.isNotEmpty() ||
                     uiState.currentPath.isNotEmpty()
                 ),
-    ) { backFlow ->
-        backFlow.collect { }
+    ) {
         when (importBackAction(searchExpanded, uiState.searchQuery, uiState.currentPath)) {
             ImportBackAction.CLOSE_SEARCH -> {
                 if (uiState.searchQuery.isNotEmpty()) viewModel.clearSearch()

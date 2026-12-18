@@ -126,12 +126,12 @@ class FolderSearchStatePolicyTest {
         }.readText(Charsets.UTF_8)
         val code = KotlinSourceScanner.maskNonCode(source)
         assertTrue(
-            "目录页必须使用 PredictiveBackHandler 且按 canHandleBack 启用",
-            code.contains("import androidx.activity.compose.PredictiveBackHandler") &&
-                Regex("""PredictiveBackHandler\(enabled = canHandleBack\) \{ progress ->\s*progress\.collect\s*\{\s*\}\s*if \(playlistImport\.pendingImport != null\)""")
+            "目录页必须使用 AppNavigationBackHandler 且按 canHandleBack 启用",
+            code.contains("import com.liyifan.oneframe.ui.components.AppNavigationBackHandler") &&
+                Regex("""AppNavigationBackHandler\(enabled = canHandleBack\)\s*\{\s*if \(playlistImport\.pendingImport != null\)""")
                     .containsMatchIn(code),
         )
-        val handlerStart = code.indexOf("PredictiveBackHandler(enabled = canHandleBack)")
+        val handlerStart = code.indexOf("AppNavigationBackHandler(enabled = canHandleBack)")
         val handlerEnd = code.indexOf("val startVisiblePlayback", handlerStart)
         assertTrue("应找到目录返回处理块", handlerStart >= 0 && handlerEnd > handlerStart)
         val handler = code.substring(handlerStart, handlerEnd)
@@ -149,7 +149,7 @@ class FolderSearchStatePolicyTest {
         assertFalse(
             "目录页不得残留旧 BackHandler 导入或调用",
             source.contains("import androidx.activity.compose.BackHandler") ||
-                Regex("""(?<!Predictive)BackHandler\s*[({]""").containsMatchIn(code),
+                Regex("""(?<!AppNavigation)(?<!Predictive)BackHandler\s*[({]""").containsMatchIn(code),
         )
     }
 }

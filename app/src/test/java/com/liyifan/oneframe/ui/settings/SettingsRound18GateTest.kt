@@ -154,16 +154,15 @@ class SettingsRound18GateTest {
         val raw = rawSource("ui/settings/SettingsScreen.kt")
         val code = codeOf("ui/settings/SettingsScreen.kt")
         assertTrue(
-            "设置页返回拦截迁移到 PredictiveBackHandler 并在手势完成后调用 returnToOverview",
-            raw.contains("import androidx.activity.compose.PredictiveBackHandler") &&
-                code.contains("PredictiveBackHandler(enabled = page != SettingsPage.OVERVIEW)") &&
-                code.contains("progress.collect { }") &&
-                code.indexOf("returnToOverview()", code.indexOf("PredictiveBackHandler(")) > code.indexOf("PredictiveBackHandler("),
+            "设置页返回拦截经 AppNavigationBackHandler 在手势完成后调用 returnToOverview",
+            raw.contains("import com.liyifan.oneframe.ui.components.AppNavigationBackHandler") &&
+                code.contains("AppNavigationBackHandler(enabled = page != SettingsPage.OVERVIEW)") &&
+                code.indexOf("returnToOverview()", code.indexOf("AppNavigationBackHandler(")) > code.indexOf("AppNavigationBackHandler("),
         )
         assertTrue(
             "不得保留旧 BackHandler 导入或调用",
             !raw.contains("import androidx.activity.compose.BackHandler") &&
-                !Regex("""(?<!Predictive)BackHandler\s*\(""").containsMatchIn(code),
+                !Regex("""(?<!AppNavigation)(?<!Predictive)BackHandler\s*\(""").containsMatchIn(code),
         )
         assertTrue(
             "返回概览仍保留 lastFocusedSubPage 复位、overviewFocusEpoch 递增与页面切换优先级",

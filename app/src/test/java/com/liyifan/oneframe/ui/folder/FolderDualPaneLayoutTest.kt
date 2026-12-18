@@ -57,7 +57,7 @@ class FolderDualPaneLayoutTest {
                 route.contains("LaunchedEffect(dualPane)") ||
                 route.contains("visibleItems"),
         )
-        val handlerStart = route.indexOf("PredictiveBackHandler(enabled = canHandleBack)")
+        val handlerStart = route.indexOf("AppNavigationBackHandler(enabled = canHandleBack)")
         val handlerEnd = route.indexOf("val startVisiblePlayback", handlerStart)
         assertTrue("应找到目录返回处理块", handlerStart >= 0 && handlerEnd > handlerStart)
         val handler = route.substring(handlerStart, handlerEnd)

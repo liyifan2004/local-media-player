@@ -213,15 +213,15 @@ class SearchFocusGateTest {
         val source = rawCode()
         val code = KotlinSourceScanner.maskNonCode(source)
         assertTrue(
-            "搜索页必须使用 PredictiveBackHandler 并消费完整返回进度后调用统一 onBack",
-            code.contains("import androidx.activity.compose.PredictiveBackHandler") &&
-                Regex("""PredictiveBackHandler\s*\{\s*progress ->\s*progress\.collect\s*\{\s*\}\s*onBack\(\)\s*\}""")
+            "搜索页必须使用 AppNavigationBackHandler 并在手势完成后调用统一 onBack",
+            code.contains("import com.liyifan.oneframe.ui.components.AppNavigationBackHandler") &&
+                Regex("""AppNavigationBackHandler\(enabled = true\)\s*\{\s*onBack\(\)\s*\}""")
                     .containsMatchIn(code),
         )
         assertFalse(
             "搜索页不得残留旧 BackHandler 导入或调用",
             source.contains("import androidx.activity.compose.BackHandler") ||
-                Regex("""(?<!Predictive)BackHandler\s*[({]""").containsMatchIn(code),
+                Regex("""(?<!AppNavigation)(?<!Predictive)BackHandler\s*[({]""").containsMatchIn(code),
         )
     }
 }

@@ -127,7 +127,7 @@ Android / Android TV 本地音视频播放器。中文名「一格」，英文�
 | 缩略图 | MediaMetadataRetriever + LruCache + cacheDir | 无第三方图片库，缓存可控 |
 | 自动更新 | GitHub Releases 重定向端点 + WorkManager 2.12.0 + FileProvider 系统安装器 | 公开仓库无 token 检查；Wi‑Fi 约束静默下载；无需自建更新服务器 |
 | 导航 | Navigation Compose 2.9.8 | 首页/设置/导入/目录/播放器五屏 + 转场 |
-| 构建 | AGP 8.13.2 + Gradle 8.14.9（Wrapper） | compileSdk 36 / targetSdk 35，minSdk 26 |
+| 构建 | AGP 8.13.2 + Gradle 8.14.9（Wrapper） | compileSdk 36 / targetSdk 36，minSdk 26 |
 | 架构 | 单 Activity + AppContainer 手动 DI + MVVM + 纯 Kotlin domain 规则 | 业务规则全部可单元测试，TDD 驱动 |
 
 选型细节见 [CLAUDE.md](CLAUDE.md)，架构见 [docs/architecture.md](docs/architecture.md)。

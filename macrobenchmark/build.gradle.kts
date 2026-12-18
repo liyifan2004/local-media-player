@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI 以模拟器验证基准可运行；真机不受该抑制项影响。
         testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR"

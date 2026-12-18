@@ -105,8 +105,7 @@ class FavoritesBatchSelectionTest {
         assertTrue(
             "收藏页必须支持多选状态与退出多选返回处理",
             screen.contains("var selectionMode by rememberSaveable { mutableStateOf(false) }") &&
-                screen.contains("PredictiveBackHandler(enabled = selectionMode) { backFlow ->") &&
-                screen.contains("backFlow.collect { }") &&
+                screen.contains("AppNavigationBackHandler(enabled = selectionMode) {") &&
                 screen.contains("FavoritesSelectionActionBar(") &&
                 screen.contains("favorites_exit_selection"),
         )

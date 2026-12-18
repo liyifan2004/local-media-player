@@ -67,9 +67,8 @@ class ImportScreenSemanticsTest {
         val code = importScreenCode()
         val raw = importScreenSource()
         assertTrue(
-            "系统返回必须迁至 PredictiveBackHandler 并经 importBackAction 分派搜索关闭与目录返回",
-            code.contains("PredictiveBackHandler(") &&
-                code.contains("backFlow.collect { }") &&
+            "系统返回必须迁至 AppNavigationBackHandler 并经 importBackAction 分派搜索关闭与目录返回",
+            code.contains("AppNavigationBackHandler(") &&
                 code.contains("when (importBackAction(searchExpanded, uiState.searchQuery, uiState.currentPath))"),
         )
         assertFalse(
