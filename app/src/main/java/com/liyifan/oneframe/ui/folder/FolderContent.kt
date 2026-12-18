@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BoxWithConstraints、LazyVerticalGrid/LazyColumn/布局/PaddingValues/LaunchedEffect）、ui.focus（FocusRequester、focusRestorer）、ui.res.pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）、FolderGridPolicy（folderGridColumns）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、ScreenWidthClass、FolderSearchPolicy、RelativeFolderTree）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
-[OUTPUT]: 导出内部 FolderGridContent、FolderListContent（均接收 Scaffold innerPadding 作为 contentPadding 基准与可选 header 首项槽位，FolderListContent 另接收 constrainContentWidth：默认 true 限宽居中，双窗格右栏传 false 不限宽）与纯函数 folderDirectoryTitle、folderDirectoryMediaCount、isFolderDirectoryEmpty、shouldUseFolderDualPane；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层与目录展示纯规则。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，配置重建由 LazyState Saver 保留滚动位置，仅 scrollKey 实际变化时滚动到目标并持续经 snapshotFlow 写回 FolderScrollMemory，单窗格宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中（constrainContentWidth 为 false 时不限宽，使双窗格右栏列表首列与网格首列同样距分隔线一个栅格间距），列表由容器计算紧凑标志传入行避免逐行 BoxWithConstraints；以 BoxWithConstraints 可用宽度与 LocalDensity.fontScale 经 folderGridColumns 计算网格列数（大字号按倍率降列，TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；接收 header 槽位把面包屑与筛选行作为 Lazy 首项随内容滚动，递归搜索命中子目录媒体时经 searchSubpathFor 传入相对目录路径；单条媒体标签编辑、隐藏与移除回调（onEditMediaTags 与附带触发 requester 的 onHideItem、onRequestRemoveItem）透传到网格卡与列表行；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态标题说明由 EmptyState 统一播报 polite liveRegion，空态唯一救援动作统一 AppPrimaryButton，存在主次多个动作时主按钮 AppPrimaryButton 与次按钮 AppSecondaryButton 全宽等宽、单按钮保持紧凑居中；folderDirectoryTitle 取当前目录名、folderDirectoryMediaCount 统计当前目录子树可见媒体数、isFolderDirectoryEmpty 仅在当前目录无子目录/无直属媒体且非搜索态时判定目录空态；shouldUseFolderDualPane 仅在 ScreenWidthClass.EXPANDED（≥840dp）启用双窗格。不持有业务状态。
+[OUTPUT]: 导出内部 FolderGridContent、FolderListContent（均接收 Scaffold innerPadding 作为 contentPadding 基准、可选 header 首项槽位、initialScroll 与跨布局锚点 anchorMediaId，并经 onSaveScroll 写回索引、偏移与首个可见媒体 id；FolderListContent 另接收 contentAlignment，默认居中，目录页传 TopStart 起始对齐）与纯函数 folderDirectoryTitle、folderDirectoryMediaCount、isFolderDirectoryEmpty、shouldUseFolderDualPane、shouldApplyFolderScroll、resolveFolderScrollRestore、folderMediaLazyIndex 与数据类 FolderScrollEntry、FolderScrollRestore；文件内私有 FilterEmptyState、SearchEmptyState
+[POS]: ui/folder 的目录内容渲染层与目录展示纯规则。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，配置重建由 LazyState Saver 保留滚动位置，仅 scrollKey 实际变化时滚动到目标并持续经 snapshotFlow 写回 FolderScrollMemory（写回索引、偏移与首个可见媒体 id；布局形态变化时按 anchorMediaId 定位到媒体所在行，不复用另一形态的索引），宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽，contentAlignment 决定居中或起始对齐（目录页起始对齐，使列表首列与网格首列共享同一基线），列表由容器计算紧凑标志传入行避免逐行 BoxWithConstraints；以 BoxWithConstraints 可用宽度与 LocalDensity.fontScale 经 folderGridColumns 计算网格列数（大字号按倍率降列，TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；接收 header 槽位把面包屑与筛选行作为 Lazy 首项随内容滚动，递归搜索命中子目录媒体时经 searchSubpathFor 传入相对目录路径；单条媒体标签编辑、隐藏与移除回调（onEditMediaTags 与附带触发 requester 的 onHideItem、onRequestRemoveItem）透传到网格卡与列表行；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态标题说明由 EmptyState 统一播报 polite liveRegion，空态唯一救援动作统一 AppPrimaryButton，存在主次多个动作时主按钮 AppPrimaryButton 与次按钮 AppSecondaryButton 全宽等宽、单按钮保持紧凑居中；folderDirectoryTitle 取当前目录名、folderDirectoryMediaCount 统计当前目录子树可见媒体数、isFolderDirectoryEmpty 仅在当前目录无子目录/无直属媒体且非搜索态时判定目录空态；shouldUseFolderDualPane 仅在 ScreenWidthClass.EXPANDED（≥840dp）启用双窗格。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -67,6 +67,44 @@ import com.liyifan.oneframe.ui.theme.Spacing
 /** 仅在 scrollKey 实际变化时应用滚动目标；同 key 配置重建交由 LazyState Saver 恢复。 */
 internal fun shouldApplyFolderScroll(restoredKey: String, nextKey: String): Boolean =
     restoredKey != nextKey
+
+/** 目录滚动记忆条目：写入时的布局形态、惰性索引与偏移，以及首个可见媒体 id 作为跨布局锚点。 */
+internal data class FolderScrollEntry(
+    val layout: String,
+    val index: Int,
+    val offset: Int,
+    val anchorMediaId: Long?,
+)
+
+/** 滚动恢复目标：同布局按索引恢复，跨布局改用首个可见媒体 id 锚点定位，无记忆时回到顶部。 */
+internal data class FolderScrollRestore(
+    val initialScroll: List<Int>?,
+    val anchorMediaId: Long?,
+)
+
+internal fun resolveFolderScrollRestore(entry: FolderScrollEntry?, layout: String): FolderScrollRestore = when {
+    entry == null -> FolderScrollRestore(initialScroll = null, anchorMediaId = null)
+    entry.layout == layout -> FolderScrollRestore(listOf(entry.index, entry.offset), null)
+    else -> FolderScrollRestore(initialScroll = null, anchorMediaId = entry.anchorMediaId)
+}
+
+/**
+ * 媒体条目在目录列表/网格中的惰性索引：头部、子文件夹区段与媒体区段标题之后按位置排列；
+ * 网格按列数对齐到所在行行首。媒体不存在时返回 null。
+ */
+internal fun folderMediaLazyIndex(
+    hasHeader: Boolean,
+    subfolderCount: Int,
+    hasItems: Boolean,
+    mediaPosition: Int,
+    columns: Int = 1,
+): Int? {
+    if (mediaPosition < 0 || columns < 1) return null
+    val prefix = (if (hasHeader) 1 else 0) +
+        (if (subfolderCount > 0) 1 + subfolderCount else 0) +
+        (if (hasItems) 1 else 0)
+    return prefix + (mediaPosition / columns) * columns
+}
 
 /** 顶栏标题取当前所在目录名；根目录沿用导入文件夹显示名。 */
 internal fun folderDirectoryTitle(folderDisplayName: String, currentPath: String): String {
@@ -200,7 +238,8 @@ internal fun FolderGridContent(
     onClearFilters: () -> Unit,
     onClearSearch: () -> Unit,
     initialScroll: List<Int>?,
-    onSaveScroll: (String, Int, Int) -> Unit,
+    anchorMediaId: Long? = null,
+    onSaveScroll: (String, Int, Int, Long?) -> Unit,
     modifier: Modifier = Modifier,
     scrollKey: String = "",
     innerPadding: PaddingValues = PaddingValues(),
@@ -214,25 +253,6 @@ internal fun FolderGridContent(
     var restoredScrollKey by rememberSaveable { mutableStateOf(scrollKey) }
     val highlightQuery = if (uiState.isSearchActive) uiState.searchQuery else ""
     val saveScrollForComposition = onSaveScroll
-    LaunchedEffect(scrollKey) {
-        if (shouldApplyFolderScroll(restoredScrollKey, scrollKey)) {
-            val target = initialScroll
-            if (target != null) {
-                gridState.scrollToItem(
-                    target.getOrNull(0) ?: 0,
-                    target.getOrNull(1) ?: 0,
-                )
-            } else if (scrollKey.isNotEmpty()) {
-                gridState.scrollToItem(0, 0)
-            }
-            restoredScrollKey = scrollKey
-        }
-        snapshotFlow {
-            gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
-        }.distinctUntilChanged().collect { (index, offset) ->
-            saveScrollForComposition(scrollKey, index, offset)
-        }
-    }
     val layoutDirection = LocalLayoutDirection.current
     val safeStart = innerPadding.calculateStartPadding(layoutDirection)
     val safeEnd = innerPadding.calculateEndPadding(layoutDirection)
@@ -242,6 +262,38 @@ internal fun FolderGridContent(
         fontScale = LocalDensity.current.fontScale,
         televisionDevice = televisionDevice,
     )
+    LaunchedEffect(scrollKey) {
+        if (shouldApplyFolderScroll(restoredScrollKey, scrollKey)) {
+            val anchorIndex = anchorMediaId?.let { id ->
+                folderMediaLazyIndex(
+                    hasHeader = header != null,
+                    subfolderCount = uiState.subfolders.size,
+                    hasItems = uiState.items.isNotEmpty(),
+                    mediaPosition = uiState.items.indexOfFirst { item -> item.id == id },
+                    columns = folderColumns,
+                )
+            }
+            val target = initialScroll
+            when {
+                anchorIndex != null -> gridState.scrollToItem(anchorIndex)
+                target != null -> gridState.scrollToItem(
+                    target.getOrNull(0) ?: 0,
+                    target.getOrNull(1) ?: 0,
+                )
+                scrollKey.isNotEmpty() -> gridState.scrollToItem(0, 0)
+            }
+            restoredScrollKey = scrollKey
+        }
+        snapshotFlow {
+            Triple(
+                gridState.firstVisibleItemIndex,
+                gridState.firstVisibleItemScrollOffset,
+                gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? Long,
+            )
+        }.distinctUntilChanged().collect { (index, offset, anchor) ->
+            saveScrollForComposition(scrollKey, index, offset, anchor)
+        }
+    }
     LazyVerticalGrid(
         columns = GridCells.Fixed(folderColumns),
         state = gridState,
@@ -389,12 +441,13 @@ internal fun FolderListContent(
     onClearFilters: () -> Unit,
     onClearSearch: () -> Unit,
     initialScroll: List<Int>?,
-    onSaveScroll: (String, Int, Int) -> Unit,
+    anchorMediaId: Long? = null,
+    onSaveScroll: (String, Int, Int, Long?) -> Unit,
     modifier: Modifier = Modifier,
     scrollKey: String = "",
     innerPadding: PaddingValues = PaddingValues(),
     header: (@Composable () -> Unit)? = null,
-    constrainContentWidth: Boolean = true,
+    contentAlignment: Alignment = Alignment.TopCenter,
 ) {
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = initialScroll?.getOrNull(0) ?: 0,
@@ -405,21 +458,33 @@ internal fun FolderListContent(
     val saveScrollForComposition = onSaveScroll
     LaunchedEffect(scrollKey) {
         if (shouldApplyFolderScroll(restoredScrollKey, scrollKey)) {
+            val anchorIndex = anchorMediaId?.let { id ->
+                folderMediaLazyIndex(
+                    hasHeader = header != null,
+                    subfolderCount = uiState.subfolders.size,
+                    hasItems = uiState.items.isNotEmpty(),
+                    mediaPosition = uiState.items.indexOfFirst { item -> item.id == id },
+                )
+            }
             val target = initialScroll
-            if (target != null) {
-                listState.scrollToItem(
+            when {
+                anchorIndex != null -> listState.scrollToItem(anchorIndex)
+                target != null -> listState.scrollToItem(
                     target.getOrNull(0) ?: 0,
                     target.getOrNull(1) ?: 0,
                 )
-            } else if (scrollKey.isNotEmpty()) {
-                listState.scrollToItem(0, 0)
+                scrollKey.isNotEmpty() -> listState.scrollToItem(0, 0)
             }
             restoredScrollKey = scrollKey
         }
         snapshotFlow {
-            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-        }.distinctUntilChanged().collect { (index, offset) ->
-            saveScrollForComposition(scrollKey, index, offset)
+            Triple(
+                listState.firstVisibleItemIndex,
+                listState.firstVisibleItemScrollOffset,
+                listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? Long,
+            )
+        }.distinctUntilChanged().collect { (index, offset, anchor) ->
+            saveScrollForComposition(scrollKey, index, offset, anchor)
         }
     }
     val layoutDirection = LocalLayoutDirection.current
@@ -427,13 +492,9 @@ internal fun FolderListContent(
     val safeEnd = innerPadding.calculateEndPadding(layoutDirection)
     BoxWithConstraints(
         modifier = modifier,
-        contentAlignment = Alignment.TopCenter,
+        contentAlignment = contentAlignment,
     ) {
-        val maxContentWidth = if (constrainContentWidth) {
-            ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
-        } else {
-            null
-        }
+        val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
         val rowAvailableWidthDp = (
             (maxContentWidth?.toFloat() ?: maxWidth.value) -
                 safeStart.value -

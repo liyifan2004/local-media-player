@@ -113,7 +113,8 @@ class FolderDualPaneLayoutTest {
         assertTrue(
             "scrollKey 必须区分双窗格与单栏，使右栏与单栏列表的条目索引基准不混用",
             rawCodeOf("ui/folder/FolderScreen.kt")
-                .contains("append(':').append(if (dualPane) \"dual\" else \"single\")"),
+                .contains("val layoutTag = if (dualPane) \"dual\" else \"single\"") &&
+                rawCodeOf("ui/folder/FolderScreen.kt").contains("append(':').append(layoutTag)"),
         )
         assertTrue(
             "必须提供展开宽度页面级 @Preview",
@@ -134,8 +135,13 @@ class FolderDualPaneLayoutTest {
                 pane.contains(".background(appColors.borderSubtle)"),
         )
         assertTrue(
-            "右栏列表不限宽居中，使列表首列与网格首列同样距分隔线一个栅格间距",
-            pane.contains("constrainContentWidth = false"),
+            "右栏列表保留 840dp 可读行宽并起始对齐，使列表首列与网格首列同样距分隔线一个栅格间距",
+            pane.contains("contentAlignment = Alignment.TopStart") &&
+                !pane.contains("constrainContentWidth"),
+        )
+        assertTrue(
+            "右栏把跨布局锚点媒体 id 透传给网格与列表",
+            pane.contains("anchorMediaId = anchorMediaId"),
         )
         assertTrue(
             "左栏复用 BreadcrumbBar、返回上级行与 SubfolderListRow 导航语义并调用与单栏相同的 onOpenDirectory",
