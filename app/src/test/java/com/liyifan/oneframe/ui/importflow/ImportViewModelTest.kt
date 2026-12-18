@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、同包 ImportUiState/ImportError/ImportPermissionStateStore/permissionRequestOutcome/PermissionRequestOutcome/loadPermanentlyDeniedSafely、domain（MediaFolderTree/MediaCandidate/MediaType）
-[OUTPUT]: 导出 ImportViewModelTest（ImportUiState 派生状态、强制重扫启动决策、导入完成终态归约与错误模型、权限申请结果判定纯规则、永久拒绝安全读取、权限状态移出组合期经 ViewModel IO 加载源码门禁）
-[POS]: ui/importflow 导入状态模型的 JVM 单元测试。ImportViewModel 构造依赖 android.app.Application 与静态 MediaStoreScanner.scan(ContentResolver)，在无 Android 运行时/Robolectric 的 JVM 单测中无法实例化；本测试覆盖其 UiState 派生逻辑、权限申请前后快照判定与永久拒绝安全读取，并以源码门禁锁定权限状态不在组合期读 SharedPreferences 而经 ViewModel 在 IO 加载，浏览状态编解码与恢复由 ImportBrowseStateCodecTest/ImportBrowseRestorePolicyTest 覆盖。
+[OUTPUT]: 导出 ImportViewModelTest（ImportUiState 派生状态、强制重扫启动决策、导入完成终态归约与错误模型、权限申请结果判定纯规则（受限访问一律重扫、仅非受限且快照不变才 NO_CHANGE）、永久拒绝安全读取、权限状态移出组合期经 ViewModel IO 加载源码门禁）
+[POS]: ui/importflow 导入状态模型的 JVM 单元测试。ImportViewModel 构造依赖 android.app.Application 与静态 MediaStoreScanner.scan(ContentResolver)，在无 Android 运行时/Robolectric 的 JVM 单测中无法实例化；本测试覆盖其 UiState 派生逻辑、权限申请前后快照判定（受限访问一律重扫）与永久拒绝安全读取，并以源码门禁锁定权限状态不在组合期读 SharedPreferences 而经 ViewModel 在 IO 加载，浏览状态编解码与恢复由 ImportBrowseStateCodecTest/ImportBrowseRestorePolicyTest 覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -187,14 +187,55 @@ class ImportViewModelTest {
     }
 
     @Test
-    fun permission_request_outcome_rescans_only_on_permission_changes_and_hints_when_unchanged() {
+    fun permission_request_outcome_rescans_limited_access_and_hints_only_when_full_access_unchanged() {
         val limitedStates = listOf(false, false, true)
+        val fullStates = listOf(true, true, false)
         assertEquals(
-            PermissionRequestOutcome.NO_CHANGE,
+            "Android 14 部分授权再次选择更多视频后快照可能完全不变，仍必须强制重扫",
+            PermissionRequestOutcome.RESCAN,
             permissionRequestOutcome(
                 previousGranted = true,
                 previousLimited = true,
                 previousPermissionStates = limitedStates,
+                currentGranted = true,
+                currentLimited = true,
+                currentPermissionStates = limitedStates,
+                permanentlyDenied = false,
+            ),
+        )
+        assertEquals(
+            "此前受限访问、本次变为完整授权时也必须重扫",
+            PermissionRequestOutcome.RESCAN,
+            permissionRequestOutcome(
+                previousGranted = true,
+                previousLimited = true,
+                previousPermissionStates = limitedStates,
+                currentGranted = true,
+                currentLimited = false,
+                currentPermissionStates = fullStates,
+                permanentlyDenied = false,
+            ),
+        )
+        assertEquals(
+            "完整授权且快照完全不变才是 NO_CHANGE",
+            PermissionRequestOutcome.NO_CHANGE,
+            permissionRequestOutcome(
+                previousGranted = true,
+                previousLimited = false,
+                previousPermissionStates = fullStates,
+                currentGranted = true,
+                currentLimited = false,
+                currentPermissionStates = fullStates,
+                permanentlyDenied = false,
+            ),
+        )
+        assertEquals(
+            "从完整授权退为受限访问时也必须重扫",
+            PermissionRequestOutcome.RESCAN,
+            permissionRequestOutcome(
+                previousGranted = true,
+                previousLimited = false,
+                previousPermissionStates = fullStates,
                 currentGranted = true,
                 currentLimited = true,
                 currentPermissionStates = limitedStates,
@@ -308,6 +349,11 @@ class ImportViewModelTest {
                 screen.contains("PermissionRequestOutcome.NO_CHANGE") &&
                 screen.contains("R.string.import_permission_no_change_message") &&
                 screen.contains("viewModel.setPermanentlyDenied("),
+        )
+        assertTrue(
+            "RESCAN 分支必须强制重扫候选媒体以纳入部分授权新增视频",
+            screen.contains("PermissionRequestOutcome.RESCAN ->") &&
+                screen.contains("viewModel.loadCandidates(force = true)"),
         )
         val viewModel = KotlinSourceScanner.maskNonCode(
             sources.getValue("ui/importflow/ImportViewModel.kt").readText(),

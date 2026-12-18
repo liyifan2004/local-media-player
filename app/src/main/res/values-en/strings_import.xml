@@ -76,6 +76,7 @@
     <string name="import_close">Close</string>
     <string name="import_folder_select_content_description">Select %1$s</string>
     <string name="import_search_path_separator"> › </string>
+    <string name="import_folder_path_separator">" / "</string>
 
     <plurals name="import_result_folders_imported_and_reused">
         <item quantity="one">Imported %1$d new folder, reused %2$d existing folder</item>

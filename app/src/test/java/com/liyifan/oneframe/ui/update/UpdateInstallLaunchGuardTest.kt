@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 update/UpdateInstallCoordinator.kt、ui/update/UpdatePrompt.kt 与 ui/player/AppInitiatedActivityLaunch.kt
-[OUTPUT]: 导出 UpdateInstallLaunchGuardTest（更新安装权限设置与安装器启动统一经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity 守卫、失败回调仍保留错误详情，UpdatePrompt 通知设置与应用详情回退两处单向外部跳转传 suppressPause=false 不抑制后台暂停，2 个用例）
-[POS]: test/ui/update 的更新安装启动平台门禁。锁定 API 26-30 下更新相关外部 Activity 启动不会误触发自动画中画，且更新提示系统设置双回退单向跳转不抑制后台暂停。
+[OUTPUT]: 导出 UpdateInstallLaunchGuardTest（更新安装权限设置与安装器启动统一经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity(suppressPause = false) 单向守卫（仅抑制自动画中画不抑制后台暂停）、失败回调仍保留错误详情，UpdatePrompt 通知设置与应用详情回退两处单向外部跳转传 suppressPause=false 不抑制后台暂停，2 个用例）
+[POS]: test/ui/update 的更新安装启动平台门禁。锁定 API 26-30 下更新相关外部 Activity 启动不会误触发自动画中画，安装权限设置/安装器与更新提示系统设置双回退等单向跳转均显式 suppressPause=false 不抑制后台暂停。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,10 +28,14 @@ class UpdateInstallLaunchGuardTest {
     fun install_permission_and_installer_launches_use_app_initiated_activity_guard() {
         val coordinator = codeOf("update/UpdateInstallCoordinator.kt")
         assertTrue(
-            "安装权限设置与安装器启动必须叠加 NO_USER_ACTION 并标记应用内主动启动",
+            "安装权限设置与安装器启动必须叠加 NO_USER_ACTION 并显式传 suppressPause = false 标记单向外部启动",
             coordinator.contains("markAppInitiatedExternalIntent(") &&
-                coordinator.contains("launchAppInitiatedExternalActivity {") &&
+                coordinator.contains("launchAppInitiatedExternalActivity(suppressPause = false) {") &&
                 coordinator.contains("appContext.startActivity(preparedIntent)"),
+        )
+        assertFalse(
+            "安装权限设置与安装器启动不得使用默认 suppressPause = true 的重载",
+            Regex("""launchAppInitiatedExternalActivity\s*\{""").containsMatchIn(coordinator),
         )
         assertFalse(
             "安装启动失败不得回退为裸 runCatching { appContext.startActivity }",

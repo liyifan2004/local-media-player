@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 java.io.IOException、java.net（ConnectException、SocketTimeoutException、UnknownHostException）与同包 UpdateErrorKind
-[OUTPUT]: 导出 UpdateCheckFailure、UpdateErrorPolicy（classifyCheckFailure 将检查异常归类为错误类型/中文模板文案/原始详情与是否可重试；未映射异常不再把原始异常 message 拼入主文案）与纯规则 isInstallIncompatibleErrorKind、shouldSilentlyClearDownloadError（非手动下载安装不兼容错误静默清理）、isTransientUpdateErrorKind、shouldAutoClearUpdateError（瞬时/不兼容提示在离开界面后自动清除）
+[OUTPUT]: 导出 UpdateCheckFailure、UpdateErrorPolicy（classifyCheckFailure 将检查异常归类为错误类型/中文模板文案/原始详情与是否可重试；未映射异常不再把原始异常 message 拼入主文案）与纯规则 isInstallIncompatibleErrorKind、shouldSilentlyClearDownloadError（非手动下载安装不兼容错误静默清理）、isTransientUpdateErrorKind、shouldAutoClearUpdateError（瞬时/不兼容提示在离开界面后自动清除）、shouldRetryBackgroundDownload（后台下载最终失败按临时网络/超时/通用下载失败与可重试 HTTP 状态判定是否交由 WorkManager 重试，URL/重定向/403/404/包校验等永久失败不重试）
 [POS]: update 包的更新检查与下载错误归类纯规则。UpdateManager 用它将网络/超时/连接与其他检查异常映射为结构化 UpdateUiState 错误，并按 retryable 决定后台检查返回 RETRY 或 FAILURE；不兼容错误在后台自动下载静默成功收口、手动检查才给出中性友好提示；不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -54,6 +54,24 @@ internal fun isInstallIncompatibleErrorKind(kind: UpdateErrorKind?): Boolean =
 /** 后台自动下载遇到安装不兼容错误时静默清理；仅手动检查/手动更新给出中性友好提示。 */
 internal fun shouldSilentlyClearDownloadError(kind: UpdateErrorKind?, manual: Boolean): Boolean =
     !manual && isInstallIncompatibleErrorKind(kind)
+
+/**
+ * 后台下载最终失败是否值得交由 WorkManager 重试：临时网络/超时/通用下载失败与可重试 HTTP 状态可重试，
+ * URL/重定向校验、403/404 等永久 HTTP 状态与 APK 校验失败均不重试。
+ */
+internal fun shouldRetryBackgroundDownload(error: Exception): Boolean = when (error) {
+    is UpdateDownloadException -> when (error.kind) {
+        UpdateErrorKind.DOWNLOAD_TIMEOUT,
+        UpdateErrorKind.DOWNLOAD_FAILED -> true
+        UpdateErrorKind.DOWNLOAD_HTTP_STATUS ->
+            error.detail?.toIntOrNull()?.let { code ->
+                code == 408 || code == 429 || code in 500..599
+            } == true
+        else -> false
+    }
+    is IOException -> true
+    else -> false
+}
 
 internal fun isTransientUpdateErrorKind(kind: UpdateErrorKind?): Boolean =
     kind != null && kind in TRANSIENT_UPDATE_ERROR_KINDS

@@ -8,6 +8,10 @@
     <string name="update_now">Update now</string>
     <string name="update_open_install_permission">Open install permission</string>
     <string name="update_prompt_permission_still_missing">Install permission is still not enabled. Enable it and return to continue installing.</string>
+    <string name="update_prompt_with_error_format">%1$s\n\n%2$s</string>
+    <string name="update_prompt_with_permission_missing_format">%1$s\n\n%2$s</string>
+    <string name="update_prompt_with_error_and_permission_missing_format">%1$s\n\n%2$s\n\n%3$s</string>
+    <string name="update_banner_error_with_ready_permission_format">%1$s\n%2$s</string>
     <string name="update_skip_version_state">Skip this version; no more automatic prompts. Update manually in Settings</string>
     <string name="update_skip_version">Skip this version</string>
     <string name="update_later_state">Update later in Settings</string>

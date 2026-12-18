@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（含 FlowRow、LocalIndication、MutableInteractionSource、semantics liveRegion）、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.components.appFocusRing、ui.formatDuration、ui.theme（含 MotionEasing、rememberAppFocusIndicationForShape、tabular）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
-[OUTPUT]: 提供内部可组合函数 ImportNeutralStatusMessage（中性 textSecondary 图标/文字 + 合并 polite liveRegion 的瞬时状态提示）、ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口，可接收导入按钮修饰符用于焦点接线；失败状态经 ImportNeutralStatusMessage 中性呈现不使用 error 红）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow（进入区经共享 MutableInteractionSource + appFocusRing 绘制焦点环）、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription、importedFolderStatus（O(路径段数) 预归一化已导入判定）与 selectedFolderRelativeLabel（相对根路径如 Movies / 2024）供单元测试
+[OUTPUT]: 提供内部可组合函数 ImportNeutralStatusMessage（中性 textSecondary 图标/文字 + 合并 polite liveRegion 的瞬时状态提示）、ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口，可接收导入按钮修饰符用于焦点接线；失败状态经 ImportNeutralStatusMessage 中性呈现不使用 error 红）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow（进入区经共享 MutableInteractionSource + appFocusRing 绘制焦点环）、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription、importedFolderStatus（O(路径段数) 预归一化已导入判定）与 selectedFolderRelativeLabel（相对根路径经调用方传入本地化分隔符拼装，如 Movies / 2024）供单元测试
 [POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览（文件夹计数使用等宽数字）并可打开清单，导入按钮可接收焦点修饰符；ImportNeutralStatusMessage 供导入失败、扫描失败与权限永久拒绝共用中性状态呈现（图标与文字取 textSecondary，不使用 error 红）；GroupedRowContainer 以 surface 底色与分组圆角分层不描边、以 drawWithContent 仅绘制单一缩进分隔线，FolderNodeRow 复选框与进入区插入 8dp 间距，进入区 clickable 共用 MutableInteractionSource 并经 appFocusRing(drawPressOverlay = true) 叠加焦点环与按压反馈，保留 Role.Button 与进入语义，DirectMediaRow 位于同一组内；文件夹/媒体行使用内联图标（无着色方块瓦片），复选框仅以 toggleable 选中态与可访问名称表达（不重复 stateDescription）；LimitedAccessBanner 以 surfaceElevated 底色与留白分层不描边，文案独占一行、双动作按钮经 FlowRow 移至文案下方自动换行以适配窄屏与 200% 字号，同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 未选中态取 surfaceElevated 底色无描边、选中态取 accentContainer 底色与 SelectionBorderWidth accent 描边，与 FolderNodeRow 标题/元信息允许两行不强制单行省略、支持 enabled，复选框统一走 appCheckboxColors；CurrentFolderCard 与 FolderNodeRow 选中背景动画使用 MotionDuration.Fast + MotionEasing.Emphasized，CurrentFolderCard 焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 圆角对齐形状；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals（含已选文件夹名预览复数后缀），文件夹行 ChevronRight 在 RTL 下镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -314,10 +314,15 @@ internal fun importedFolderStatus(
 internal fun normalizeImportedFolderPaths(importedSourcePaths: Set<String>): Set<String> =
     ImportedFolderMarkerPolicy.normalizeImportedPaths(importedSourcePaths)
 
-/** 已选文件夹在清单弹窗与移除读屏描述中的相对根路径，例如 Movies/2024 -> Movies / 2024。 */
-internal fun selectedFolderRelativeLabel(rootName: String, path: String): String {
+/** 已选文件夹在清单弹窗与移除读屏描述中的相对根路径，例如 Movies/2024 -> Movies / 2024（分隔符由界面传入资源值）。 */
+internal fun selectedFolderRelativeLabel(
+    rootName: String,
+    path: String,
+    pathSeparator: String,
+): String {
     val normalized = MediaFolderTree.normalizePath(path)
-    return if (normalized.isEmpty()) rootName else normalized.split('/').joinToString(" / ")
+    return if (normalized.isEmpty()) rootName
+    else normalized.split('/').joinToString(pathSeparator)
 }
 
 internal fun folderSelectionStateDescription(

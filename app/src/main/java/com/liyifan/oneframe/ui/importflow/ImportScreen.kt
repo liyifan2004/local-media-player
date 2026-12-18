@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（含 SnackbarDuration/SnackbarResult）、图标、foundation（lazy、layout、verticalScroll）、activity-result、activity.compose（PredictiveBackHandler）、ui.focus、semantics、lifecycle-runtime-compose、android.content.pm.PackageManager；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.player（markAppInitiatedExternalIntent/launchAppInitiatedExternalActivity）、util.AppLog、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy、MediaScanProgress、MediaScanStage
 [OUTPUT]: 导出 ImportRoute 与纯规则 importBackAction/ImportBackAction、PermissionRequestOutcome 与 permissionRequestOutcome（权限申请前后快照判定重扫/无变化/拒绝/永久拒绝）、PermissionSnapshot 与 encodePermissionSnapshot/decodePermissionSnapshot（权限快照可保存字符串编解码）；文件内私有 AppInitiatedRequestMultiplePermissionsContract、PermissionContent、ImportContent、importErrorMessageText 与 scanProgressText（按阶段与已读取数量格式化扫描进度文案）；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），系统返回经 PredictiveBackHandler 与 importBackAction 优先关闭搜索（清空搜索词并收起搜索框），搜索未展开时才返回上一级目录；权限永久拒绝说明与已有目录树扫描失败状态条经 ImportNeutralStatusMessage 中性 textSecondary 呈现（不使用 error 红），仅权限软拒绝保留 WARNING；搜索框仅在用户点击展开时置位 searchAutoFocus（rememberSaveable）后自动聚焦一次，处理后立即清除使旋转恢复与输入模式切换不重触发；系统设置跳转与媒体权限请求统一经 AppInitiatedRequestMultiplePermissionsContract、markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity 守卫避免后台播放误暂停；权限页与全屏空态/错误态容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，内容可滚到系统栏后（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），扫描失败空态使用 EmptyState 默认中性图标样式，全屏无媒体/扫描失败/扫描取消空态的唯一救援动作统一 AppPrimaryButton（单按钮紧凑、受限访问等多动作并存才以 AppPrimaryButton 主救援搭配全宽等宽 AppSecondaryButton 次动作，组件最小高度 48dp），扫描态在加载指示下方按 uiState.scanProgress 展示视频/音频阶段与累计已读取数量（可空时回退通用扫描文案，取消按钮与首焦保持不变），权限申请前把各必需权限授权快照编码为字符串经 rememberSaveable 保存（权限弹窗期间旋转或进程重建后仍能还原上一快照），选择器返回解码恢复并经 permissionRequestOutcome 比较授权变化：有新增或变化才强制 loadCandidates(force=true) 重扫，受限访问下无变化显示可选择更多视频或去设置的 Snackbar 提示（直达系统设置），拒绝与永久拒绝更新对应状态与持久化标记（永久拒绝标记经 ImportViewModel 在 IO 异步加载，组合期安全默认 false 不读 SharedPreferences）；前台恢复检测到权限变化时强制重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔；两页首焦统一经共享 rememberInitialScreenFocusRequester（仅以 isReady/key 为键、同一 key 只请求一次），业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时经 requestFocusBestEffort + moveFocusOrClear 回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发并经 requestFocusBestEffort + moveFocusOrClear 兜底、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），系统返回经 PredictiveBackHandler 与 importBackAction 优先关闭搜索（清空搜索词并收起搜索框），搜索未展开时才返回上一级目录；权限永久拒绝说明与已有目录树扫描失败状态条经 ImportNeutralStatusMessage 中性 textSecondary 呈现（不使用 error 红），仅权限软拒绝保留 WARNING；搜索框仅在用户点击展开时置位 searchAutoFocus（rememberSaveable）后自动聚焦一次，处理后立即清除使旋转恢复与输入模式切换不重触发；系统设置单向跳转经 AppInitiatedRequestMultiplePermissionsContract/markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity(suppressPause = false) 守卫仅抑制自动画中画不抑制后台暂停，结果型媒体权限请求保留默认 suppressPause = true 避免误暂停；权限页与全屏空态/错误态容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，内容可滚到系统栏后（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），扫描失败空态使用 EmptyState 默认中性图标样式，全屏无媒体/扫描失败/扫描取消空态的唯一救援动作统一 AppPrimaryButton（单按钮紧凑、受限访问等多动作并存才以 AppPrimaryButton 主救援搭配全宽等宽 AppSecondaryButton 次动作，组件最小高度 48dp），扫描态在加载指示下方按 uiState.scanProgress 展示视频/音频阶段与累计已读取数量（可空时回退通用扫描文案，取消按钮与首焦保持不变），权限申请前把各必需权限授权快照编码为字符串经 rememberSaveable 保存（权限弹窗期间旋转或进程重建后仍能还原上一快照），选择器返回解码恢复并经 permissionRequestOutcome 判定：当前或此前受限访问一律强制 loadCandidates(force=true) 重扫（覆盖 Android 14 部分授权再次选择更多视频后快照不变），真正无变化且非受限访问才显示可选择更多视频或去设置的 Snackbar 提示（直达系统设置），拒绝与永久拒绝更新对应状态与持久化标记（永久拒绝标记经 ImportViewModel 在 IO 异步加载，组合期安全默认 false 不读 SharedPreferences）；前台恢复检测到权限变化时强制重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔；两页首焦统一经共享 rememberInitialScreenFocusRequester（仅以 isReady/key 为键、同一 key 只请求一次），业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时经 requestFocusBestEffort + moveFocusOrClear 回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发并经 requestFocusBestEffort + moveFocusOrClear 兜底、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（分隔符取自 import_folder_path_separator 资源，如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -172,7 +172,7 @@ fun ImportRoute(
             PermissionRequestOutcome.RESCAN -> {
                 deniedOnce = false
                 viewModel.setPermanentlyDenied(false)
-                // 部分授权（limitedAccess 仍为 true）时 permissionLevel 可能不变，权限快照变化仍强制重扫以纳入新授权媒体。
+                // 部分授权（limitedAccess 仍为 true）时权限快照可能完全不变，统一强制重扫以纳入本次新授权的媒体。
                 viewModel.loadCandidates(force = true)
             }
             PermissionRequestOutcome.NO_CHANGE -> {
@@ -353,7 +353,7 @@ private fun Context.openAppSettings() {
             Uri.fromParts("package", packageName, null),
         ),
     )
-    val launched = launchAppInitiatedExternalActivity { startActivity(intent) }
+    val launched = launchAppInitiatedExternalActivity(suppressPause = false) { startActivity(intent) }
     if (!launched) AppLog.w(TAG, "打开应用设置页失败")
 }
 
@@ -502,6 +502,7 @@ private fun ImportContent(
         importedFolderStatus(path, normalizedImportedPaths)
     }
     val rootName = stringResource(R.string.home_internal_storage)
+    val folderPathSeparator = stringResource(R.string.import_folder_path_separator)
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val importingWithoutTree = !uiState.isLoading && uiState.isImporting && root == null
     val initialFocusKey: String? = when {
@@ -543,7 +544,7 @@ private fun ImportContent(
         }
         onPauseOrDispose { }
     }
-    val selectedFolderEntries = remember(root, selectedPaths, rootName) {
+    val selectedFolderEntries = remember(root, selectedPaths, rootName, folderPathSeparator) {
         val tree = root
         if (tree == null) {
             emptyList()
@@ -553,7 +554,7 @@ private fun ImportContent(
                     SelectedFolderEntry(
                         path = path,
                         name = node.name,
-                        relativePath = selectedFolderRelativeLabel(rootName, path),
+                        relativePath = selectedFolderRelativeLabel(rootName, path, folderPathSeparator),
                     )
                 }
             }
@@ -1200,8 +1201,9 @@ internal enum class PermissionRequestOutcome {
 }
 
 /**
- * 权限申请结果判定：拒绝时按永久拒绝标记区分；授权状态下仅快照（总授权/受限访问/各权限状态）实际变化才重扫，
- * 无变化返回 NO_CHANGE 供页面提示可选择更多视频或去设置。
+ * 权限申请结果判定：拒绝时按永久拒绝标记区分；授权状态下只要当前或此前处于受限访问就一律重扫
+ * （Android 14 部分授权再次选择更多视频时布尔快照可能完全不变），否则仅快照实际变化才重扫，
+ * 真正无权限变化且非受限访问返回 NO_CHANGE 供页面提示可选择更多视频或去设置。
  */
 internal fun permissionRequestOutcome(
     previousGranted: Boolean,
@@ -1217,7 +1219,9 @@ internal fun permissionRequestOutcome(
     } else {
         PermissionRequestOutcome.DENIED
     }
-    currentGranted != previousGranted ||
+    currentLimited ||
+        previousLimited ||
+        currentGranted != previousGranted ||
         currentLimited != previousLimited ||
         currentPermissionStates != previousPermissionStates -> PermissionRequestOutcome.RESCAN
     else -> PermissionRequestOutcome.NO_CHANGE

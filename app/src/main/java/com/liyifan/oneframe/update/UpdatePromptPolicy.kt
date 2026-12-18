@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、isSkippedUpdate（就绪或可用目标版本是否已被忽略，离线模式不算）、readyUpdateNeedsInstallPermission（就绪版本是否需先开启安装权限）、canCancelAutoDownload（下载中且非离线时可取消自动下载）、shouldApplyOfflineMode（仅状态/持久化与目标不一致时才同步离线模式）、shouldWaitForWifiOnRetry（重试下载是否须等待不计费网络）、UpdateRetryNetworkAction 与 resolveUpdateRetryNetworkAction（按无网络/不计费网络/计费网络区分立即重试、移动数据确认与网络不可用）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）、shouldAnnounceUpdateStatusInCard（仅全局横幅不可见时设置卡状态播报 liveRegion）、shouldShowUpdateNotificationPermissionGuide（Android 13+ 未授予 POST_NOTIFICATIONS 时展示通知权限引导）、DownloadCancellationReset 与 resolveCancelledDownloadReset（下载任务取消时按离线/需不计费网络场景重置下载态并决定回到等待 Wi-Fi 或空闲）
+[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、isSkippedUpdate（就绪或可用目标版本是否已被忽略，离线模式不算）、readyUpdateNeedsInstallPermission（就绪版本是否需先开启安装权限）、canCancelAutoDownload（下载中且非离线时可取消自动下载）、shouldApplyOfflineMode（仅状态/持久化与目标不一致时才同步离线模式）、shouldWaitForWifiOnRetry（重试下载是否须等待不计费网络）、UpdateRetryNetworkAction 与 resolveUpdateRetryNetworkAction（按无网络/不计费网络/计费网络区分立即重试、移动数据确认与网络不可用）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）、shouldAnnounceUpdateStatusInCard（仅全局横幅不可见时设置卡状态播报 liveRegion）、shouldShowUpdateNotificationPermissionGuide（Android 13+ 未授予 POST_NOTIFICATIONS 时展示通知权限引导）、DownloadCancellationReset 与 resolveCancelledDownloadReset（下载任务取消时按离线/需不计费网络场景重置下载态并决定回到等待 Wi-Fi 或空闲）、shouldSkipDownloadForCancelledVersion（取消自动下载后自动检查对同一目标版本跳过下载，手动检查或用户主动重新下载解除）
 [POS]: update 包的更新提示策略纯函数集合。UpdatePromptHost 调用 shouldShowPrompt 决定是否弹窗；UpdateManager 用 shouldKeepPromptDismissed 在 24 小时后重新提醒同版本更新、用 resolveCancelledDownloadReset 在 WorkManager 取消下载后复位状态并驱动通知刷新；UpdateSettingsCard 与横幅用 shouldShowUpdateNotificationPermissionGuide 判定权限引导；策略与持久化分离，便于纯 JVM 测试锁定版本忽略、稍后、提醒与取消复位规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -152,6 +152,16 @@ data class DownloadCancellationReset(
     val downloadProgress: Float?,
     val waitingForWifi: Boolean,
 )
+
+/**
+ * 用户取消自动下载后，自动检查对同一目标版本跳过入队与下载（仍保留可发现更新）；
+ * 手动检查、用户点击重新下载或下载按钮时由调用方解除取消记录。
+ */
+fun shouldSkipDownloadForCancelledVersion(
+    latestVersion: String?,
+    cancelledVersion: String?,
+    manual: Boolean,
+): Boolean = !manual && latestVersion != null && latestVersion == cancelledVersion
 
 /**
  * 解析下载取消后的状态复位：离线时回到空闲；下载进行中被取消且任务要求不计费网络而当前为计费网络时

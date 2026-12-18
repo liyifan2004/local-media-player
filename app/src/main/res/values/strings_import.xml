@@ -76,6 +76,7 @@
     <string name="import_close">关闭</string>
     <string name="import_folder_select_content_description">选择「%1$s」</string>
     <string name="import_search_path_separator"> › </string>
+    <string name="import_folder_path_separator">" / "</string>
 
     <plurals name="import_result_folders_imported_and_reused">
         <item quantity="one">已导入 %1$d 个新文件夹，补充 %2$d 个已有文件夹</item>

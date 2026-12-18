@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 update（resolveCancelledDownloadReset、DownloadCancellationReset）与 update/UpdateManager.kt、update/UpdateWorkers.kt 源码
-[OUTPUT]: 导出 UpdateDownloadCancellationTest（下载取消复位纯规则矩阵：离线空闲、约束丢失按需不计费网络回到等待 Wi-Fi、移动下载取消与用户已取消状态回到空闲且清除进度；UpdateManager 取消分支刷新通知与 Worker 透传 requireUnmetered 源码门禁）
-[POS]: test/update 的 WorkManager 下载取消状态复位门禁。锁定任务因 Wi-Fi 约束丢失或取消时 downloading/downloadProgress/waitingForWifi 不残留、通知同步刷新，防止旧进度卡在通知栏与设置卡。
+[OUTPUT]: 导出 UpdateDownloadCancellationTest（下载取消复位纯规则矩阵：离线空闲、约束丢失按需不计费网络回到等待 Wi-Fi、移动下载取消与用户已取消状态回到空闲且清除进度；UpdateManager 取消分支刷新通知与 Worker 透传 requireUnmetered 源码门禁、取消记录版本跳过自动重下且仅手动/重新下载解除源码门禁，4 个用例）
+[POS]: test/update 的 WorkManager 下载取消状态复位门禁。锁定任务因 Wi-Fi 约束丢失或取消时 downloading/downloadProgress/waitingForWifi 不残留、通知同步刷新，防止旧进度卡在通知栏与设置卡，并锁定取消记录版本不会被自动检查静默重下。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -129,6 +129,38 @@ class UpdateDownloadCancellationTest {
                 "val requireUnmetered = inputData.getBoolean(UpdateScheduler.KEY_REQUIRE_UNMETERED, true)",
             ) &&
                 workers.contains("manager.backgroundDownload(requireUnmetered = requireUnmetered)"),
+        )
+    }
+
+    @Test
+    fun cancelled_version_is_recorded_and_skipped_by_auto_checks_until_user_rearms() {
+        val manager = codeOf("update/UpdateManager.kt")
+        assertTrue(
+            "取消自动下载必须记录被取消的目标版本",
+            manager.contains("cancelledVersionName = state.availableVersionName") &&
+                manager.contains("private var cancelledVersionName: String? = null"),
+        )
+        assertTrue(
+            "自动检查、Worker 下载与网络恢复都必须按纯规则跳过已取消版本",
+            manager.contains("shouldSkipDownloadForCancelledVersion(") &&
+                manager.contains("latestVersion = latest.versionName") &&
+                manager.contains("latestVersion = state.availableVersionName") &&
+                Regex("""shouldSkipDownloadForCancelledVersion\(""").findAll(manager).count() >= 3,
+        )
+        assertTrue(
+            "手动检查必须清除取消记录",
+            Regex("""if \(manual\) \{\s*[^}]*suppressedIncompatibleVersion = null\s*cancelledVersionName = null""")
+                .containsMatchIn(manager),
+        )
+        assertTrue(
+            "用户点击重新下载/当前网络下载必须解除取消记录",
+            Regex("""cancelledVersionName = null\s*if \(!hasNetworkConnection\(\)\)""")
+                .findAll(manager).count() >= 2,
+        )
+        assertTrue(
+            "自动检查跳过下载时仍保留可用版本用于展示已取消状态",
+            manager.contains("availableVersionName = latest.versionName") &&
+                manager.contains("return ReleaseProbe.Downloadable(latest = latest, skippedForLatest = skippedForLatest)"),
         )
     }
 }

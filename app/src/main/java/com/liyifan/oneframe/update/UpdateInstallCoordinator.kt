@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent、android.os（Handler、Looper）、java.io.File、java.util.concurrent.atomic.AtomicBoolean、util.AppLog、ui.player（markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity）、kotlinx.coroutines（CoroutineScope、launch）与同包 UpdateInstallPolicy/UpdateInstaller/UpdateErrorKind
 [OUTPUT]: 导出 UpdateInstallCoordinator（canRequestInstall、startInstall、continuePendingInstall、launchInstaller）
-[POS]: update 包的安装流程执行器。UpdateManager 在用户主动安装与授权返回续装时委托它：构造期不解析 filesDir 更新目录，经 updatesDirectoryProvider 在 IO 协程校验 APK 与安装权限、构造 FileProvider Intent，主线程打开权限设置或启动安装器前统一经 ui.player.markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity 标记应用内主动启动以抑制 API 26-30 自动画中画误触发，启动失败立即清除抑制标记；通过回调把权限需求、需清空就绪状态与错误写回 UpdateManager 状态流，避免自动拉起安装器打断当前界面。
+[POS]: update 包的安装流程执行器。UpdateManager 在用户主动安装与授权返回续装时委托它：构造期不解析 filesDir 更新目录，经 updatesDirectoryProvider 在 IO 协程校验 APK 与安装权限、构造 FileProvider Intent，主线程打开权限设置或启动安装器前统一经 ui.player.markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity(suppressPause = false) 标记应用内主动启动，仅抑制 API 26-30 自动画中画而不抑制后台播放暂停（系统设置与安装器均为单向跳转），启动失败立即清除抑制标记；通过回调把权限需求、需清空就绪状态与错误写回 UpdateManager 状态流，避免自动拉起安装器打断当前界面。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -140,11 +140,11 @@ internal class UpdateInstallCoordinator(
         }
     }
 
-    /** 经应用内主动启动守卫拉起系统授权/安装 Activity，避免 API 26-30 误触发自动画中画。 */
+    /** 经应用内主动启动守卫拉起系统授权/安装 Activity：单向跳转传 suppressPause = false，仅抑制自动画中画不抑制后台暂停。 */
     private fun launchExternalActivity(intent: Intent, onFailure: (Throwable?) -> Unit) {
         val preparedIntent = markAppInitiatedExternalIntent(intent)
         var launchError: Throwable? = null
-        val launched = launchAppInitiatedExternalActivity {
+        val launched = launchAppInitiatedExternalActivity(suppressPause = false) {
             try {
                 appContext.startActivity(preparedIntent)
             } catch (error: Exception) {

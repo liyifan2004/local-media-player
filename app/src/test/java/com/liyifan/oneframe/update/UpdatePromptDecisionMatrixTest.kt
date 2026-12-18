@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 update（shouldShowPrompt、resolveSkippedVersionForCheck、shouldNotifyAvailable、shouldApplyOfflineMode、shouldWaitForWifiOnRetry、UpdateRetryNetworkAction、resolveUpdateRetryNetworkAction、resolveGlobalUpdateBanner、UpdateGlobalBannerKind、UpdateUiState、UpdateErrorKind、withUpdateError、withoutUpdateError）
-[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、就绪+错误优先横幅、重试下载 Wi-Fi 等待判定与无网络/计费/不计费重试动作矩阵、离线模式同步条件、新版本覆盖忽略、就绪/可用忽略判定、安装权限与取消自动下载入口判定）
-[POS]: update 层更新提示与全局提示条纯决策的 JVM 单元测试矩阵，锁定忽略版本、稍后、播放页暂缓、等待 Wi-Fi、下载中、错误与就绪挂起的优先级。
+[INPUT]: 依赖 JUnit 4；依赖主源码 update（shouldShowPrompt、resolveSkippedVersionForCheck、shouldNotifyAvailable、shouldApplyOfflineMode、shouldWaitForWifiOnRetry、UpdateRetryNetworkAction、resolveUpdateRetryNetworkAction、resolveGlobalUpdateBanner、UpdateGlobalBannerKind、UpdateUiState、UpdateErrorKind、withUpdateError、withoutUpdateError、shouldSkipDownloadForCancelledVersion）
+[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、就绪+错误优先横幅、重试下载 Wi-Fi 等待判定与无网络/计费/不计费重试动作矩阵、离线模式同步条件、新版本覆盖忽略、就绪/可用忽略判定、安装权限与取消自动下载入口判定、取消自动下载后自动检查按版本跳过与手动检查解除规则）
+[POS]: update 层更新提示与全局提示条纯决策的 JVM 单元测试矩阵，锁定忽略版本、稍后、播放页暂缓、等待 Wi-Fi、下载中、错误与就绪挂起的优先级，以及取消自动下载后的版本跳过与手动解除规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -289,5 +289,46 @@ class UpdatePromptDecisionMatrixTest {
         assertTrue(shouldApplyOfflineMode(current = true, stored = true, requested = false))
         assertTrue(shouldApplyOfflineMode(current = false, stored = true, requested = true))
         assertTrue(shouldApplyOfflineMode(current = true, stored = false, requested = false))
+    }
+
+    @Test
+    fun cancelled_auto_download_version_is_skipped_by_auto_check_but_not_manual_check() {
+        assertTrue(
+            shouldSkipDownloadForCancelledVersion(
+                latestVersion = "1.2.0",
+                cancelledVersion = "1.2.0",
+                manual = false,
+            ),
+        )
+        assertFalse(
+            "手动检查必须解除取消记录并重新入队下载",
+            shouldSkipDownloadForCancelledVersion(
+                latestVersion = "1.2.0",
+                cancelledVersion = "1.2.0",
+                manual = true,
+            ),
+        )
+        assertFalse(
+            "新版本发布后自动检查应正常下载，不再受旧取消版本影响",
+            shouldSkipDownloadForCancelledVersion(
+                latestVersion = "1.3.0",
+                cancelledVersion = "1.2.0",
+                manual = false,
+            ),
+        )
+        assertFalse(
+            shouldSkipDownloadForCancelledVersion(
+                latestVersion = "1.2.0",
+                cancelledVersion = null,
+                manual = false,
+            ),
+        )
+        assertFalse(
+            shouldSkipDownloadForCancelledVersion(
+                latestVersion = null,
+                cancelledVersion = "1.2.0",
+                manual = false,
+            ),
+        )
     }
 }
