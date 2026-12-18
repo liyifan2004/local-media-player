@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、三个 DAO 与 domain.MediaType
+[INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、MediaItemFtsEntity、TagEntity、MediaTagCrossRef、四个 DAO 与 domain.MediaType
 [OUTPUT]: 导出 MediaLibraryDatabase（单例 Room 数据库）与 MediaTypeConverter
-[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 6，包含 imported_folders、media_items、tags、media_tags 与 media_resume_states 五张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引，MIGRATION_3_4 为 media_items 增加 isHidden 列，MIGRATION_4_5 新建 media_resume_states 移除快照账本并从现有条目回填，MIGRATION_5_6 为 media_items 新建 index_last_played_at、index_is_favorite 与 index_is_hidden 索引。由 AppContainer 持有唯一实例。
+[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 7，包含 imported_folders、media_items、media_items_fts（FTS4 全文索引虚拟表）、tags、media_tags 与 media_resume_states 六张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引，MIGRATION_3_4 为 media_items 增加 isHidden 列，MIGRATION_4_5 新建 media_resume_states 移除快照账本并从现有条目回填，MIGRATION_5_6 为 media_items 新建 index_last_played_at、index_is_favorite 与 index_is_hidden 索引，MIGRATION_6_7 新建 media_items_fts 虚拟表与四条内容同步触发器并重建既有索引。由 AppContainer 持有唯一实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,11 +21,12 @@ import com.liyifan.oneframe.domain.MediaType
     entities = [
         ImportedFolderEntity::class,
         MediaItemEntity::class,
+        MediaItemFtsEntity::class,
         TagEntity::class,
         MediaTagCrossRef::class,
         MediaResumeStateEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -127,6 +128,39 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE VIRTUAL TABLE IF NOT EXISTS `media_items_fts` USING FTS4(" +
+                        "`title` TEXT NOT NULL, `fileName` TEXT NOT NULL, " +
+                        "tokenize=unicode61, content=`media_items`)",
+                )
+                db.execSQL(
+                    "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_media_items_fts_BEFORE_UPDATE " +
+                        "BEFORE UPDATE ON `media_items` BEGIN DELETE FROM `media_items_fts` " +
+                        "WHERE `docid`=OLD.`rowid`; END",
+                )
+                db.execSQL(
+                    "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_media_items_fts_BEFORE_DELETE " +
+                        "BEFORE DELETE ON `media_items` BEGIN DELETE FROM `media_items_fts` " +
+                        "WHERE `docid`=OLD.`rowid`; END",
+                )
+                db.execSQL(
+                    "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_media_items_fts_AFTER_UPDATE " +
+                        "AFTER UPDATE ON `media_items` BEGIN INSERT INTO `media_items_fts`(" +
+                        "`docid`, `title`, `fileName`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`fileName`); END",
+                )
+                db.execSQL(
+                    "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_media_items_fts_AFTER_INSERT " +
+                        "AFTER INSERT ON `media_items` BEGIN INSERT INTO `media_items_fts`(" +
+                        "`docid`, `title`, `fileName`) VALUES (NEW.`rowid`, NEW.`title`, NEW.`fileName`); END",
+                )
+                db.execSQL(
+                    "INSERT INTO `media_items_fts`(`media_items_fts`) VALUES('rebuild')",
+                )
+            }
+        }
+
         fun create(context: Context): MediaLibraryDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
@@ -138,6 +172,7 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
                 MIGRATION_3_4,
                 MIGRATION_4_5,
                 MIGRATION_5_6,
+                MIGRATION_6_7,
             ).build()
     }
 }

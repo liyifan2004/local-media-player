@@ -34,9 +34,9 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ## 数据与持久化
 
-### Room（version 5）
+### Room（version 7）
 
-数据库 `local_media_library.db` 当前为 v5，导出 schema 见 `app/schemas/com.liyifan.oneframe.data.MediaLibraryDatabase/`（1–5）。五张表与实体字段以 `app/src/main/java/com/liyifan/oneframe/data/` 对应实体类为准：
+数据库 `local_media_library.db` 当前为 v7，导出 schema 见 `app/schemas/com.liyifan.oneframe.data.MediaLibraryDatabase/`（1–7）。六张表与实体字段以 `app/src/main/java/com/liyifan/oneframe/data/` 对应实体类为准：
 
 | 表 | 实体 / DAO | 职责与关键约束 |
 |---|---|---|
@@ -45,8 +45,9 @@ domain（纯 Kotlin，无 Android 依赖）
 | `tags` | `TagEntity` / `TagDao` | 标签：`id`、`name`（唯一）、`createdAt` |
 | `media_tags` | `MediaTagCrossRef` | 媒体与标签多对多：`mediaId` + `tagId` 联合主键，双向外键级联删除 |
 | `media_resume_states` | `MediaResumeStateEntity` / `MediaResumeStateDao` | 按路径保存续播与状态：`pathKey` 主键、`positionMs`、`lastPlayedAt`、`isFavorite`、`isHidden`、`tagNames`、`updatedAt`，重导入/文件夹整理后按路径继承 |
+| `media_items_fts` | `MediaItemFtsEntity` / `MediaItemDao` | FTS4 external content 虚拟表（`content=media_items`，`title`/`fileName` 两列，`unicode61` 分词），四条触发器随 `media_items` 插入/更新/删除同步；媒体搜索优先用单条 MATCH 前缀表达式取 id 后取实体，FTS 不适用或异常时回退 LIKE |
 
-迁移链：`MIGRATION_1_2` 为 `media_items` 增加 `isFavorite`；`MIGRATION_2_3` 新建 `tags` 与 `media_tags`；`MIGRATION_3_4` 增加 `isHidden`；`MIGRATION_4_5` 新建 `media_resume_states` 并从旧条目回填，移除快照账本。仓储职责拆分：`MediaRepository` 负责导入/查询/更新主入口，`MediaTagRepository` 负责标签关联，`MediaBackupRepository` 负责媒体库备份导出与导入合并。
+迁移链：`MIGRATION_1_2` 为 `media_items` 增加 `isFavorite`；`MIGRATION_2_3` 新建 `tags` 与 `media_tags`；`MIGRATION_3_4` 增加 `isHidden`；`MIGRATION_4_5` 新建 `media_resume_states` 并从旧条目回填，移除快照账本；`MIGRATION_5_6` 为 `media_items` 新建 `index_last_played_at`、`index_is_favorite`、`index_is_hidden`；`MIGRATION_6_7` 新建 `media_items_fts` 虚拟表与四条内容同步触发器并 rebuild 既有条目索引。搜索改用 FTS 是因为前导 `%` 的 `LIKE` 无法命中 B-tree 索引，多词最多 8 次全表扫描在万级媒体库上延迟与耗电线性放大；非 ASCII、过短、纯特殊词元或 MATCH 异常仍回退 LIKE 以保持既有子串搜索语义。仓储职责拆分：`MediaRepository` 负责导入/查询/更新主入口，`MediaTagRepository` 负责标签关联，`MediaBackupRepository` 负责媒体库备份导出与导入合并。
 
 ### SharedPreferences（`app_settings` 及其他）
 

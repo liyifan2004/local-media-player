@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 MediaType、MediaBrowsePolicy、MediaWatchStatusPolicy、MediaSortField、SortDirection、MediaSortKey 与 Kotlin/Java 标准库 Locale
-[OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完/仅收藏）及 MediaSearchPolicy（查询规范化与 MAX_QUERY_LENGTH=200 截断、词元拆分 tokenizeQuery 与 MAX_QUERY_TOKENS=8、LIKE 转义、查询匹配、关键词匹配区间 matchRanges、单项与组合筛选判定、目录位置标签、搜索历史规范化/长度上限/去重/限制条数/删除与转义编解码（总长 MAX_HISTORY_STORAGE_LENGTH=4096）、默认排序常量 DEFAULT_SORT_FIELD/DEFAULT_SORT_DIRECTION 与排序纯函数 sortSearchResults）
-[POS]: domain 层的搜索规则纯函数。isUnfinished 委托 MediaWatchStatusPolicy 表示仅观看中；搜索筛选 UNFINISHED 排除已看完并包含未看零进度条目。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，MediaRepository 用 tokenizeQuery 拆分多词 AND 查询并对每词生成 LIKE 模式，用单项与组合 matchesFilter 叠加类型、未播完、仅收藏与标签筛选结果，经 sortSearchResults 先筛选后按目录浏览规则排序，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；matchesQuery 按词元 AND 语义判定标题或文件名命中；无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完/仅收藏）及 MediaSearchPolicy（查询规范化与 MAX_QUERY_LENGTH=200 截断、词元拆分 tokenizeQuery 与 MAX_QUERY_TOKENS=8、LIKE 转义、FTS4 MATCH 表达式构造 buildFtsMatchExpression 与词元适用判定 MIN_FTS_TOKEN_LENGTH/isFtsEligibleToken、查询匹配、关键词匹配区间 matchRanges、单项与组合筛选判定、目录位置标签、搜索历史规范化/长度上限/去重/限制条数/删除与转义编解码（总长 MAX_HISTORY_STORAGE_LENGTH=4096）、默认排序常量 DEFAULT_SORT_FIELD/DEFAULT_SORT_DIRECTION 与排序纯函数 sortSearchResults）
+[POS]: domain 层的搜索规则纯函数。isUnfinished 委托 MediaWatchStatusPolicy 表示仅观看中；搜索筛选 UNFINISHED 排除已看完并包含未看零进度条目。MediaRepository 用 tokenizeQuery 拆分多词 AND 查询，优先用 buildFtsMatchExpression 构造单条 FTS4 MATCH 前缀表达式（多词空格隐式 AND、词元双引号包裹并转义引号、非 ASCII 或过短或纯特殊词元返回 null），不适用或 FTS 抛错时回退对每词生成 LIKE 模式；用单项与组合 matchesFilter 叠加类型、未播完、仅收藏与标签筛选结果，经 sortSearchResults 先筛选后按目录浏览规则排序，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；matchesQuery 按词元 AND 语义判定标题或文件名命中；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,8 +32,11 @@ object MediaSearchPolicy {
     /** 搜索历史编码后的总存储长度上限，超限时丢弃较早条目。 */
     const val MAX_HISTORY_STORAGE_LENGTH: Int = 4_096
 
-    /** 多词查询的词元上限：限制为每个词元发起的本地 LIKE 查询次数（N ≤ 8）。 */
+    /** 多词查询的词元上限：限制 FTS 表达式词元数与 LIKE 回退查询次数（N ≤ 8）。 */
     const val MAX_QUERY_TOKENS: Int = 8
+
+    /** FTS 前缀搜索的单个词元最小码点长度；短于该长度回退 LIKE 子串搜索。 */
+    const val MIN_FTS_TOKEN_LENGTH: Int = 2
 
     val DEFAULT_SORT_FIELD: MediaSortField = MediaSortField.NAME
     val DEFAULT_SORT_DIRECTION: SortDirection = SortDirection.ASC
@@ -88,6 +91,30 @@ object MediaSearchPolicy {
         val normalized = normalizeQuery(query)
         if (normalized.isEmpty()) return null
         return "%${escapeLikePattern(normalized)}%"
+    }
+
+    /**
+     * 构造 FTS4 MATCH 表达式：按 [tokenizeQuery] 拆词去重后，每个词元用双引号包裹（内部 " 双写转义），
+     * 末尾追加 * 前缀通配，多词元以空格连接（FTS 隐式 AND）。
+     * 以下场景返回 null，由调用方回退 LIKE 搜索以保证既有语义：
+     * 空白查询；任一词元码点数小于 [MIN_FTS_TOKEN_LENGTH]；任一词元不含 ASCII 字母或数字（仅特殊字符）；
+     * 任一词元含非 ASCII 字符（unicode61 分词边界无法保证子串语义一致）。
+     */
+    fun buildFtsMatchExpression(query: String): String? {
+        val tokens = tokenizeQuery(query)
+        if (tokens.isEmpty()) return null
+        if (tokens.any { !isFtsEligibleToken(it) }) return null
+        return tokens.joinToString(separator = " ") { token ->
+            val escaped = token.replace("\"", "\"\"")
+            "\"$escaped\"*"
+        }
+    }
+
+    /** 判断单个词元是否适合交给 FTS4 unicode61 前缀匹配。 */
+    fun isFtsEligibleToken(token: String): Boolean {
+        if (token.codePointCount(0, token.length) < MIN_FTS_TOKEN_LENGTH) return false
+        if (!token.all { it.code < 0x80 }) return false
+        return token.any { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }
     }
 
     /**

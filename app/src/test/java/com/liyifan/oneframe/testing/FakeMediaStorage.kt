@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、Flow、map、combine）、data.ImportedFolderDao/MediaItemDao/TagDao 与实体及聚合投影（MediaLibraryTotals/FolderMediaSummary）、domain 的 MediaType/ImportSummary/TagSummary/MediaTagPair/TagMergeStats
-[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeMediaItemDao 实现 observeRecentHistory 有界流、getRecentHistory 与含隐藏条目的 getHistoryIncludingHidden，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照）及辅助构造函数 makeMediaItem
+[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeMediaItemDao 实现 observeRecentHistory 有界流、getRecentHistory 与含隐藏条目的 getHistoryIncludingHidden，searchIdsByFts 按 MATCH 表达式词元做前缀交集并记录 ftsSearchCalls/likeSearchCalls 计数，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照）及辅助构造函数 makeMediaItem
 [POS]: test/testing 的 JVM 数据层测试替身，让 MediaRepository 无需 Room/Android Context 即可用于 ViewModel 状态机单测。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -140,6 +140,9 @@ class FakeMediaItemDao(
     var favoriteFailure: Exception? = null
     var hiddenFailure: Exception? = null
     var searchFailure: Exception? = null
+    var ftsSearchFailure: Exception? = null
+    var ftsSearchCalls: Int = 0
+    var likeSearchCalls: Int = 0
     var updatePositionFailure: Exception? = null
     var deleteFailure: Exception? = null
     var insertAllFailureUri: String? = null
@@ -292,6 +295,7 @@ class FakeMediaItemDao(
     override suspend fun getAll(): List<MediaItemEntity> = items.value
 
     override suspend fun searchByPattern(pattern: String): List<MediaItemEntity> {
+        likeSearchCalls++
         searchFailure?.let { throw it }
         val needle = pattern
             .removePrefix("%")
@@ -306,6 +310,37 @@ class FakeMediaItemDao(
 
     override suspend fun searchIdsByPattern(pattern: String): List<Long> =
         searchByPattern(pattern).map { it.id }
+
+    override suspend fun searchIdsByFts(matchQuery: String): List<Long> {
+        ftsSearchCalls++
+        ftsSearchFailure?.let { throw it }
+        searchFailure?.let { throw it }
+        val tokens = parseFtsTerms(matchQuery)
+        if (tokens.isEmpty()) return emptyList()
+        return items.value
+            .filter { item ->
+                !item.isHidden && tokens.all { token ->
+                    containsFtsPrefix(item.title, token) || containsFtsPrefix(item.fileName, token)
+                }
+            }
+            .sortedWith(compareByDescending<MediaItemEntity> { it.addedAt }.thenByDescending { it.id })
+            .map { it.id }
+    }
+
+    private fun parseFtsTerms(matchQuery: String): List<String> =
+        Regex("\"((?:[^\"]|\"\")*)\"\\*").findAll(matchQuery).map { match ->
+            match.groupValues[1].replace("\"\"", "\"")
+        }.toList()
+
+    private fun containsFtsPrefix(text: String, token: String): Boolean {
+        if (token.isEmpty()) return false
+        var index = text.indexOf(token, ignoreCase = true)
+        while (index >= 0) {
+            if (index == 0 || !text[index - 1].isLetterOrDigit()) return true
+            index = text.indexOf(token, index + 1, ignoreCase = true)
+        }
+        return false
+    }
 
     override suspend fun getSiblings(folderId: Long, parentPath: String, mediaType: MediaType): List<MediaItemEntity> =
         items.value.filter {

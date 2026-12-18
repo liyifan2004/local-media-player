@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.database.sqlite.SQLiteDatabase、androidx.room.Room、androidx.test.core.app.ApplicationProvider；依赖 data（MediaLibraryDatabase、MIGRATION_1_2/2_3/3_4/4_5/5_6、MediaItemDao、MediaResumeStateDao）与 domain.MediaType
-[OUTPUT]: 导出 MigrationInstrumentedTest（v1 数据库经 1→6 全链迁移保留数据、默认标记并回填移除恢复账本；v5 数据库经 5→6 迁移创建 index_last_played_at、index_is_favorite 与 index_is_hidden 并保留行）
-[POS]: androidTest 数据层的 Room 迁移链路测试。手工构造 v1 与 v5 表结构与媒体数据，打开 Room v6 触发迁移并验证索引名称、索引列与预期 schema 一致。
+[INPUT]: 依赖 android.database.sqlite.SQLiteDatabase、androidx.room.Room、androidx.test.core.app.ApplicationProvider；依赖 data（MediaLibraryDatabase、MIGRATION_1_2/2_3/3_4/4_5/5_6/6_7、MediaItemDao、MediaResumeStateDao）与 domain.MediaType
+[OUTPUT]: 导出 MigrationInstrumentedTest（v1 数据库经 1→7 全链迁移保留数据、默认标记、回填移除恢复账本并建立 FTS；v5 数据库经 5→7 迁移创建 index_last_played_at、index_is_favorite 与 index_is_hidden、建立 media_items_fts 虚拟表与同步触发器并保留行）
+[POS]: androidTest 数据层的 Room 迁移链路测试。手工构造 v1 与 v5 表结构与媒体数据，打开 Room v7 触发迁移并验证索引名称、索引列、FTS 虚拟表、四条同步触发器与 FTS 搜索可用性。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -185,8 +185,52 @@ class MigrationInstrumentedTest {
         return columns
     }
 
+    private fun triggerNames(database: MediaLibraryDatabase): Set<String> {
+        val names = mutableSetOf<String>()
+        database.openHelper.readableDatabase.query(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?",
+            arrayOf("media_items"),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                names += cursor.getString(0)
+            }
+        }
+        return names
+    }
+
+    private fun ftsTableExists(database: MediaLibraryDatabase): Boolean {
+        database.openHelper.readableDatabase.query(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?",
+            arrayOf("media_items_fts"),
+        ).use { cursor ->
+            cursor.moveToFirst()
+            return cursor.getInt(0) > 0
+        }
+    }
+
+    private val expectedTriggerNames = setOf(
+        "room_fts_content_sync_media_items_fts_BEFORE_UPDATE",
+        "room_fts_content_sync_media_items_fts_BEFORE_DELETE",
+        "room_fts_content_sync_media_items_fts_AFTER_UPDATE",
+        "room_fts_content_sync_media_items_fts_AFTER_INSERT",
+    )
+
+    private fun newMediaItem(id: Long = 0L, title: String, fileName: String) = MediaItemEntity(
+        id = id,
+        folderId = 1L,
+        uri = "content://test/$fileName",
+        title = title,
+        fileName = fileName,
+        mediaType = com.liyifan.oneframe.domain.MediaType.VIDEO,
+        durationMs = 60_000L,
+        sizeBytes = 1024L,
+        relativePath = fileName,
+        parentPath = "",
+        addedAt = 300L,
+    )
+
     @Test
-    fun migrating_from_v1_to_v6_preserves_rows_defaults_new_flags_and_backfills_resume_state() = runBlocking {
+    fun migrating_from_v1_to_v7_preserves_rows_defaults_new_flags_backfills_resume_state_and_builds_fts() = runBlocking {
         createVersionOneDatabase()
         val opened = Room.databaseBuilder(context, MediaLibraryDatabase::class.java, databaseName)
             .addMigrations(
@@ -195,6 +239,7 @@ class MigrationInstrumentedTest {
                 MediaLibraryDatabase.MIGRATION_3_4,
                 MediaLibraryDatabase.MIGRATION_4_5,
                 MediaLibraryDatabase.MIGRATION_5_6,
+                MediaLibraryDatabase.MIGRATION_6_7,
             )
             .allowMainThreadQueries()
             .build()
@@ -215,13 +260,19 @@ class MigrationInstrumentedTest {
         assertTrue(indices.contains("index_last_played_at"))
         assertTrue(indices.contains("index_is_favorite"))
         assertTrue(indices.contains("index_is_hidden"))
+        assertTrue(ftsTableExists(opened))
+        assertEquals(expectedTriggerNames, triggerNames(opened))
+        assertEquals(listOf(1L), opened.mediaItemDao().searchIdsByFts("\"老视\"*"))
     }
 
     @Test
-    fun migrating_from_v5_to_v6_creates_media_item_indices_and_preserves_rows() = runBlocking {
+    fun migrating_from_v5_to_v7_creates_indices_fts_table_triggers_and_preserves_rows() = runBlocking {
         createVersionFiveDatabase()
         val opened = Room.databaseBuilder(context, MediaLibraryDatabase::class.java, databaseName)
-            .addMigrations(MediaLibraryDatabase.MIGRATION_5_6)
+            .addMigrations(
+                MediaLibraryDatabase.MIGRATION_5_6,
+                MediaLibraryDatabase.MIGRATION_6_7,
+            )
             .allowMainThreadQueries()
             .build()
         database = opened
@@ -238,5 +289,19 @@ class MigrationInstrumentedTest {
         assertEquals(listOf("lastPlayedAt"), indexColumns(opened, "index_last_played_at"))
         assertEquals(listOf("isFavorite"), indexColumns(opened, "index_is_favorite"))
         assertEquals(listOf("isHidden"), indexColumns(opened, "index_is_hidden"))
+        assertTrue(ftsTableExists(opened))
+        assertEquals(expectedTriggerNames, triggerNames(opened))
+        val dao = opened.mediaItemDao()
+        assertEquals(listOf(1L), dao.searchIdsByFts("\"老视\"*"))
+
+        val insertedId = dao.insertAll(listOf(newMediaItem(title = "Gamma Clip", fileName = "movie.mp4"))).single()
+        assertEquals(listOf(insertedId), dao.searchIdsByFts("\"gamma\"*"))
+
+        assertEquals(1, dao.updateTitle(insertedId, "Delta Clip"))
+        assertEquals(emptyList<Long>(), dao.searchIdsByFts("\"gamma\"*"))
+        assertEquals(listOf(insertedId), dao.searchIdsByFts("\"delta\"*"))
+
+        assertEquals(1, dao.deleteByIds(listOf(insertedId)))
+        assertEquals(emptyList<Long>(), dao.searchIdsByFts("\"delta\"*"))
     }
 }

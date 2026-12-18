@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、MediaAssociationSnapshot（按媒体 URI 索引的外挂字幕与歌词关联快照及 limitedTo 过滤）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、RemovedFolderSnapshot（移除文件夹前的目录实体、条目、标签关联与外挂关联快照）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow、getRecentHistory 有界前 N 条快照与 getHistoryIncludingHidden 含隐藏条目的完整历史快照）、收藏条目观察、媒体库统计观察（observeLibraryStats 经 flowOn(Dispatchers.Default) 在后台聚合组装）、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录（配合含隐藏条目的历史快照支持完整撤销）、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹并返回撤销快照（deleteFolder）、按快照事务恢复已移除文件夹（restoreRemovedFolder，恢复目录、条目、标签关联与外挂关联，失败记录 AppLog 返回 false）、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、移除前快照与撤销时恢复外挂字幕/歌词关联（失败记录 AppLog 不抛异常）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、MediaAssociationSnapshot（按媒体 URI 索引的外挂字幕与歌词关联快照及 limitedTo 过滤）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、RemovedFolderSnapshot（移除文件夹前的目录实体、条目、标签关联与外挂关联快照）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow、getRecentHistory 有界前 N 条快照与 getHistoryIncludingHidden 含隐藏条目的完整历史快照）、收藏条目观察、媒体库统计观察（observeLibraryStats 经 flowOn(Dispatchers.Default) 在后台聚合组装）、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目（优先 media_items_fts MATCH 单次取 id 后取实体，FTS 不适用或抛错时回退 LIKE 多词交集）、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录（配合含隐藏条目的历史快照支持完整撤销）、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹并返回撤销快照（deleteFolder）、按快照事务恢复已移除文件夹（restoreRemovedFolder，恢复目录、条目、标签关联与外挂关联，失败记录 AppLog 返回 false）、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、移除前快照与撤销时恢复外挂字幕/歌词关联（失败记录 AppLog 不抛异常）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
 [POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -272,13 +272,40 @@ class MediaRepository(
 
     /**
      * 多词 AND 搜索：标题或文件名需同时包含全部词元（顺序与位置不限，不区分大小写）。
-     * 空白查询直接返回空列表，不访问数据库；单词查询走单次 searchByPattern。
-     * 多词查询首个词元读取实体，后续词元只投影 id（searchIdsByPattern）取交集，
+     * 空白查询直接返回空列表，不访问数据库。
+     * 查询词元适合 FTS 时（见 MediaSearchPolicy.buildFtsMatchExpression）优先单次 MATCH 查询 id 列表，
+     * 再按 id 取回实体、按原 SQL 排序返回，并用 matchesQuery 过滤 FTS 命中以避免超出子串匹配语义；
+     * 查询词为空、仅特殊字符、长度小于 2、含非 ASCII 词元、迁移未完成（FTS 表不可用）或 MATCH 抛错时，
+     * 回退逐词 LIKE 搜索：首个词元读取实体，后续词元只投影 id（searchIdsByPattern）取交集，
      * 保持首个词元结果的原始顺序（DAO 按 addedAt 倒序），最多 N ≤ 8 次串行查询。
      */
     suspend fun searchItems(query: String): List<MediaItemEntity> {
         val tokens = MediaSearchPolicy.tokenizeQuery(query)
         if (tokens.isEmpty()) return emptyList()
+        val matchExpression = MediaSearchPolicy.buildFtsMatchExpression(query)
+        if (matchExpression != null) {
+            val ftsIds = searchIdsByFtsOrNull(matchExpression)
+            if (ftsIds != null) {
+                if (ftsIds.isEmpty()) return emptyList()
+                return getItemsByIds(ftsIds).filter { item ->
+                    MediaSearchPolicy.matchesQuery(item.title, item.fileName, query)
+                }
+            }
+        }
+        return searchItemsByLike(tokens)
+    }
+
+    private suspend fun searchIdsByFtsOrNull(matchExpression: String): List<Long>? =
+        try {
+            mediaItemDao.searchIdsByFts(matchExpression)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AppLog.w(TAG, "FTS 搜索不可用，回退 LIKE 搜索", error)
+            null
+        }
+
+    private suspend fun searchItemsByLike(tokens: List<String>): List<MediaItemEntity> {
         val firstPattern = MediaSearchPolicy.buildLikePattern(tokens.first()) ?: return emptyList()
         val firstResults = mediaItemDao.searchByPattern(firstPattern)
         if (tokens.size == 1 || firstResults.isEmpty()) return firstResults

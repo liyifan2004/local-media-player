@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaSearchPolicy、MediaSearchFilter、MediaType
-[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、词元拆分 tokenizeQuery 与上限、LIKE 转义、多词 AND 匹配、匹配过滤（含仅收藏与标签组合筛选）、位置标签、匹配区间与搜索历史规范化/去重/限制/删除/编解码测试）
-[POS]: domain 层搜索规则的单元测试。锁定空白查询、多词拆分与大小写不敏感去重、词元上限、多词 AND 跨字段匹配、通配符转义、筛选条件、目录标签、关键词高亮区间边界与最近搜索历史边界。
+[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、词元拆分 tokenizeQuery 与上限、LIKE 转义、FTS4 MATCH 表达式构造与不适用词元判定、多词 AND 匹配、匹配过滤（含仅收藏与标签组合筛选）、位置标签、匹配区间与搜索历史规范化/去重/限制/删除/编解码测试）
+[POS]: domain 层搜索规则的单元测试。锁定空白查询、多词拆分与大小写不敏感去重、词元上限、FTS 前缀表达式引号转义与回退边界、多词 AND 跨字段匹配、通配符转义、筛选条件、目录标签、关键词高亮区间边界与最近搜索历史边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -566,5 +566,42 @@ class MediaSearchPolicyTest {
                 allowedMediaIds = allowed,
             ),
         )
+    }
+
+    @Test
+    fun buildFtsMatchExpression_quotes_terms_escapes_quotes_and_uses_prefix_wildcard() {
+        assertEquals(
+            "\"Alpha\"* \"beta\"*",
+            MediaSearchPolicy.buildFtsMatchExpression("  alpha   BETA alpha "),
+        )
+        assertEquals(
+            "\"foo\"\"bar\"*",
+            MediaSearchPolicy.buildFtsMatchExpression("foo\"bar"),
+        )
+        assertEquals(
+            "\"foo-bar\"* \"100%\"*",
+            MediaSearchPolicy.buildFtsMatchExpression("foo-bar 100%"),
+        )
+        assertEquals(
+            "\"AND\"*",
+            MediaSearchPolicy.buildFtsMatchExpression("AND"),
+        )
+    }
+
+    @Test
+    fun buildFtsMatchExpression_returns_null_for_queries_that_need_like_fallback() {
+        assertNull(MediaSearchPolicy.buildFtsMatchExpression(""))
+        assertNull(MediaSearchPolicy.buildFtsMatchExpression("   \t\n "))
+        assertNull(MediaSearchPolicy.buildFtsMatchExpression("a"))
+        assertNull(MediaSearchPolicy.buildFtsMatchExpression("a album"))
+        assertNull(MediaSearchPolicy.buildFtsMatchExpression("%% __"))
+        assertNull(MediaSearchPolicy.buildFtsMatchExpression("视频"))
+        assertNull(MediaSearchPolicy.buildFtsMatchExpression("alpha 视频"))
+        assertNull(MediaSearchPolicy.buildFtsMatchExpression("épisode"))
+        assertTrue(MediaSearchPolicy.isFtsEligibleToken("ab"))
+        assertTrue(MediaSearchPolicy.isFtsEligibleToken("ep01"))
+        assertFalse(MediaSearchPolicy.isFtsEligibleToken("a"))
+        assertFalse(MediaSearchPolicy.isFtsEligibleToken("--"))
+        assertFalse(MediaSearchPolicy.isFtsEligibleToken("视频"))
     }
 }
