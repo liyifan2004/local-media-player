@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、SavedStateHandle、viewmodel.initializer、viewModelFactory、createSavedStateHandle、kotlinx.coroutines（CoroutineDispatcher、Dispatchers）与 kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、flowOn、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
-[OUTPUT]: 导出 FavoritesViewModel（可选 SavedStateHandle 持久化筛选类型、标签 id 与排序）、FavoritesUiState（Loading / Error / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount、hiddenFavoritesCount、totalFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
-[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，筛选类型、标签 id、排序字段与排序方向经 SavedStateHandle 持久化并在进程重建后恢复，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动，retryLoad 同时重启收藏/文件夹与标签收集；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选可见收藏总数供空库判定、hiddenFavoritesCount 记录隐藏中的收藏数量与 totalFavoritesCount 提供全量计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏含隐藏中的收藏并提示总数/失败）与 consumeMessage；收藏数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；收藏页顶栏复用共享 AppPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
+[OUTPUT]: 导出 FavoritesViewModel（可选 SavedStateHandle 持久化筛选类型、标签 id 与排序）、FavoritesUiState（Loading / Error / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount、hiddenFavoritesCount、totalFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemovedBatch / RestoredBatch / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
+[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，筛选类型、标签 id、排序字段与排序方向经 SavedStateHandle 持久化并在进程重建后恢复，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动，retryLoad 同时重启收藏/文件夹与标签收集；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选可见收藏总数供空库判定、hiddenFavoritesCount 记录隐藏中的收藏数量与 totalFavoritesCount 提供全量计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite、removeFavorites（批量取消收藏所选保存快照并发出 RemovedBatch 消息）与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoRemoveFavorites(mediaIds)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏含隐藏中的收藏并提示总数/失败）与 consumeMessage；收藏数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；收藏页顶栏复用共享 AppPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -66,6 +66,10 @@ sealed interface FavoritesMessage {
     data class Removed(val mediaId: Long, val title: String) : FavoritesMessage
 
     data class Restored(val title: String) : FavoritesMessage
+
+    data class RemovedBatch(val mediaIds: List<Long>) : FavoritesMessage
+
+    data class RestoredBatch(val count: Int) : FavoritesMessage
 
     data object RemoveFailed : FavoritesMessage
 
@@ -376,6 +380,61 @@ class FavoritesViewModel(
                 message.value = FavoritesMessage.RemoveFailed
             } finally {
                 inFlightFavorites.remove(item.id)
+            }
+        }
+    }
+
+    /**
+     * 批量取消收藏所选条目：按媒体去重并防重复提交，写库成功按媒体保存可撤销快照并发出批量消息，
+     * 失败复用取消收藏失败提示，界面由 Room Flow 保持原值。
+     */
+    fun removeFavorites(items: List<MediaItemEntity>) {
+        if (clearingAll) return
+        val targets = items.distinctBy { it.id }.filter { item -> inFlightFavorites.add(item.id) }
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                repository.setFavoriteBatch(targets.map { item -> item.id }, false)
+                targets.forEach { item ->
+                    removedSnapshots[item.id] = UndoSnapshot(mediaId = item.id, title = item.title)
+                }
+                message.value = FavoritesMessage.RemovedBatch(targets.map { item -> item.id })
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("FavoritesViewModel", "removeFavorites", error)
+                message.value = FavoritesMessage.RemoveFailed
+            } finally {
+                targets.forEach { item -> inFlightFavorites.remove(item.id) }
+            }
+        }
+    }
+
+    /**
+     * 撤销批量取消收藏：按快照恢复指定媒体收藏并移除对应快照，成功发出恢复总数消息，
+     * 失败保留快照并复用撤销失败提示。
+     */
+    fun undoRemoveFavorites(mediaIds: List<Long>) {
+        val targets = mediaIds.distinct()
+            .mapNotNull { id -> removedSnapshots[id] }
+            .filter { snapshot -> inFlightFavorites.add(snapshot.mediaId) }
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                repository.setFavoriteBatch(targets.map { snapshot -> snapshot.mediaId }, true)
+                targets.forEach { snapshot ->
+                    if (removedSnapshots[snapshot.mediaId] == snapshot) {
+                        removedSnapshots.remove(snapshot.mediaId)
+                    }
+                }
+                message.value = FavoritesMessage.RestoredBatch(targets.size)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("FavoritesViewModel", "undoRemoveFavorites", error)
+                message.value = FavoritesMessage.UndoFailed
+            } finally {
+                targets.forEach { snapshot -> inFlightFavorites.remove(snapshot.mediaId) }
             }
         }
     }

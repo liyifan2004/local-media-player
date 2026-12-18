@@ -100,4 +100,32 @@
     <string name="favorites_load_failed_title">Failed to load favorites</string>
     <string name="favorites_load_failed_description">Could not read the favorites list. Try again.</string>
     <string name="favorites_retry">Retry</string>
+    <string name="favorites_more_actions">More actions</string>
+    <string name="favorites_action_select">Select</string>
+    <string name="favorites_action_enter_selection">Enter multi-select</string>
+    <string name="favorites_exit_selection">Exit selection</string>
+    <string name="favorites_select_all">Select all</string>
+    <string name="favorites_deselect_all">Deselect all</string>
+    <string name="favorites_remove_selected_action">Remove selected from favorites</string>
+    <string name="favorites_play_selected_action">Play selected</string>
+    <plurals name="favorites_selected_count_title">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="favorites_remove_selected_state_description">
+        <item quantity="one">Remove %1$d selected item from favorites</item>
+        <item quantity="other">Remove %1$d selected items from favorites</item>
+    </plurals>
+    <plurals name="favorites_play_selected_state_description">
+        <item quantity="one">Play %1$d selected item in the current order</item>
+        <item quantity="other">Play %1$d selected items in the current order</item>
+    </plurals>
+    <plurals name="favorites_message_removed_selected_format">
+        <item quantity="one">Removed %1$d item from favorites</item>
+        <item quantity="other">Removed %1$d items from favorites</item>
+    </plurals>
+    <plurals name="favorites_message_restored_selected_format">
+        <item quantity="one">Restored %1$d favorite</item>
+        <item quantity="other">Restored %1$d favorites</item>
+    </plurals>
 </resources>

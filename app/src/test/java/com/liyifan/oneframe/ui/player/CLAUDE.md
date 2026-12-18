@@ -53,4 +53,5 @@ members:
   MediaInfoGridPolicyTest.kt: 媒体信息短字段两列网格纯规则与源码门禁（twoColumnMinWidth 与 1.3× 字体倍率退化边界、MediaInfoShortGrid 两列块与 weight、MediaInfoCell 合并语义与等宽数字、文件名/相对路径/画面/声音长行整行 MediaInfoRow，3 个用例）
   PlayerVisualPolishGateTest.kt: 播放页视觉复验门禁与纯规则（媒体工具 2 列等宽网格、功能成组不拆行与末行等宽占位、工具按钮改为无边框 surfaceElevated tonal AppTextButton 并保留 48dp/可访问名称/onClickLabel/stateDescription 且 320dp/200% 字号下自动换行、音量 >100% 中性色提示不使用 warning、竖屏音频内容居中与 256dp 封面上限，4 个用例）
   PlayerRound21StructureTest.kt: 第二十一轮验收结构门禁与纯规则（移除当前媒体弹窗 removing 状态/禁用按钮/失败恢复/ViewModel mediaRemovalState 派生与在途去重、播放器可见分隔符模板化、录屏弹窗焦点归还可见主播放键无 0dp 锚点、服务销毁仅在无活跃持有者时清理共享会话、配置重建内存设置构造启动状态与 buildStartupContentState 纯规则，5 个用例）
+  BackgroundPlaybackNotificationPromptTest.kt: 后台播放通知权限引导纯规则与接线门禁（shouldMark 仅在 Android 13+ 未授权为真、进程级一次性标记 consume 一次、挂件 PLAY_CURRENT/PLAY_TARGET 与快速设置磁贴在启动播放前调用 markIfNeeded、MainActivity 挂载 BackgroundPlaybackNotificationPromptEffect、复用既有弹窗文案与进程级互斥，4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

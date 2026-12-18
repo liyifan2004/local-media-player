@@ -46,7 +46,7 @@ class WidgetPlaybackSettingsTest {
     fun blank_or_unsupported_language_preferences_become_null() {
         val settings = AppSettings(
             preferredAudioLanguage = "",
-            preferredSubtitleLanguage = "fr",
+            preferredSubtitleLanguage = "xx",
             equalizerEnabled = false,
             equalizerPreset = EqualizerPreset.FLAT,
         )
@@ -54,5 +54,16 @@ class WidgetPlaybackSettingsTest {
         assertNull(mapped.preferredAudioLanguage)
         assertNull(mapped.preferredSubtitleLanguage)
         assertFalse(mapped.equalizerEnabled)
+    }
+
+    @Test
+    fun keeps_expanded_language_preferences() {
+        val settings = AppSettings(
+            preferredAudioLanguage = "ko",
+            preferredSubtitleLanguage = "pt",
+        )
+        val mapped = widgetPlaybackSettings(settings)
+        assertEquals("ko", mapped.preferredAudioLanguage)
+        assertEquals("pt", mapped.preferredSubtitleLanguage)
     }
 }

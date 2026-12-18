@@ -171,7 +171,19 @@ object SettingsCodec {
     val LONG_PRESS_SPEED_OPTIONS: List<Float> = listOf(1.5f, PlaybackSpeedPolicy.LONG_PRESS_SPEED, 3f)
     const val DEFAULT_FOLLOW_SYSTEM_THEME: Boolean = false
     const val DEFAULT_PREFERRED_LANGUAGE: String = ""
-    val PREFERRED_LANGUAGE_CODES: List<String> = listOf("", "zh", "en", "ja")
+    val PREFERRED_LANGUAGE_CODES: List<String> = listOf(
+        "",
+        "zh",
+        "en",
+        "ja",
+        "ko",
+        "fr",
+        "de",
+        "es",
+        "ru",
+        "pt",
+        "it",
+    )
     val RESUME_REWIND_OPTIONS: List<Int> = listOf(0, 3, 5, 10)
     const val DEFAULT_RESUME_REWIND_SECONDS: Int = 0
     const val DEFAULT_OFFLINE_MODE: Boolean = false
@@ -345,7 +357,7 @@ object SettingsCodec {
         return AudioEqualizerPolicy.normalizeBandValues(values)
     }
 
-    /** 解析首选语言：接受别名/区域变体并归一为 zh/en/ja，空值与未知值统一回退空串（跟随默认）。 */
+    /** 解析首选语言：接受别名/区域变体并归一为常用语言码（zh/en/ja/ko/fr/de/es/ru/pt/it），空值与未知值统一回退空串（跟随默认）。 */
     fun parseLanguagePreference(raw: String?): String {
         val normalized = PlaybackTrackPolicy.normalizeLanguageTag(raw) ?: return DEFAULT_PREFERRED_LANGUAGE
         return if (normalized in PREFERRED_LANGUAGE_CODES) normalized else DEFAULT_PREFERRED_LANGUAGE

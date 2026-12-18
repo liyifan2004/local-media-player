@@ -556,4 +556,74 @@ class FavoritesViewModelTest {
         )
     }
 
+    @Test
+    fun batch_remove_favorites_saves_snapshots_and_undo_restores_selected() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        val alpha = fixture.mediaDao.currentItems().first { it.id == 1L }
+        val beta = fixture.mediaDao.currentItems().first { it.id == 2L }
+
+        viewModel.removeFavorites(listOf(alpha, beta, alpha))
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.RemovedBatch(listOf(1L, 2L)),
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertTrue(
+            "批量取消收藏必须写入全部所选媒体",
+            fixture.mediaDao.currentItems().none { item -> item.isFavorite },
+        )
+
+        viewModel.consumeMessage()
+        advanceUntilIdle()
+        viewModel.undoRemoveFavorites(listOf(1L, 2L))
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.RestoredBatch(2),
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertTrue(
+            "批量撤销必须恢复全部已取消收藏的所选媒体",
+            fixture.mediaDao.currentItems().filter { it.id in setOf(1L, 2L) }.all { it.isFavorite },
+        )
+    }
+
+    @Test
+    fun batch_remove_favorites_reports_failure_and_keeps_items() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        val alpha = fixture.mediaDao.currentItems().first { it.id == 1L }
+        val beta = fixture.mediaDao.currentItems().first { it.id == 2L }
+        fixture.mediaDao.favoriteFailure = IllegalStateException("write failed")
+
+        viewModel.removeFavorites(listOf(alpha, beta))
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.RemoveFailed,
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+
+        fixture.mediaDao.favoriteFailure = null
+        viewModel.consumeMessage()
+        viewModel.removeFavorites(listOf(alpha, beta))
+        advanceUntilIdle()
+        viewModel.consumeMessage()
+        advanceUntilIdle()
+        fixture.mediaDao.favoriteFailure = IllegalStateException("restore failed")
+        viewModel.undoRemoveFavorites(listOf(1L, 2L))
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.UndoFailed,
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+    }
 }

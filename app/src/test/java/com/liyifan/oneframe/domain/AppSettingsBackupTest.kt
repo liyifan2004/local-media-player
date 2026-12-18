@@ -495,8 +495,19 @@ class AppSettingsBackupTest {
         assertEquals("zh", settings.preferredAudioLanguage)
         assertEquals("ja", settings.preferredSubtitleLanguage)
 
-        val fallback = decodeSuccess(
+        val expanded = decodeSuccess(
             """{"version":2,"preferredAudioLanguage":"fr","preferredSubtitleLanguage":"ko"}""",
+        )
+        assertEquals("fr", expanded.preferredAudioLanguage)
+        assertEquals("ko", expanded.preferredSubtitleLanguage)
+        val aliases = decodeSuccess(
+            """{"version":2,"preferredAudioLanguage":"ger","preferredSubtitleLanguage":"por"}""",
+        )
+        assertEquals("de", aliases.preferredAudioLanguage)
+        assertEquals("pt", aliases.preferredSubtitleLanguage)
+
+        val fallback = decodeSuccess(
+            """{"version":2,"preferredAudioLanguage":"ar","preferredSubtitleLanguage":"xx"}""",
         )
         assertEquals("", fallback.preferredAudioLanguage)
         assertEquals("", fallback.preferredSubtitleLanguage)

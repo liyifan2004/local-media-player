@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.annotation.SuppressLint、android.app.PendingIntent、android.content.Context/Intent、android.graphics.drawable.Icon、android.net.Uri、android.os.Build、android.service.quicksettings.Tile/TileService、android.widget.Toast、Media3 MediaItem/Player/Player.Listener；依赖同包外的 MainActivity、OneFrameApplication、R（tile_* 字符串与 ic_tile_play/ic_tile_pause/ic_tile_playback）、util.withAppLocale、domain.TileStatePolicy/TilePlaybackState/TilePlaybackIcon、domain.PlaybackResumePolicy、domain.PlaybackRestartPolicy/PlaybackRestartAction、domain.ExternalFilePolicy、domain.PlayerLaunchRoute/PlayerLaunchRoutePolicy、data.PlaybackStateSnapshot/PlaybackStateSnapshotStore、playback.PlaybackService
 [OUTPUT]: 导出 PlaybackTileService（快速设置磁贴：展示播放/暂停/无媒体状态与区分图标，点击控制应用级 PlaybackEngine player 播放或暂停并落盘暂停进度，无媒体时打开 MainActivity 选择媒体，失败以 Toast 提示）
-[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；attachBaseContext 经 withAppLocale 包装当前应用语言上下文，磁贴文案与 Toast 均用 withAppLocale 读取当前语言；onStartListening 优先读取 data.PlaybackStateSnapshotStore 进程内快照并由 TileStatePolicy 解析状态，仅在播放器已观测或 PlaybackService 运行中才访问与挂载 Player.Listener，避免冷启动 QS 面板时主线程构造 ExoPlayer；面板打开期间监听 isPlaying/playbackState/mediaItem 变化并回写快照；点击后刷新状态：继续播放前经 PlaybackRestartPolicy 在 STATE_IDLE 先 prepare()、在 STATE_ENDED 先 seekToDefaultPosition() 回到开头，再经 PlaybackService.ensureRunning 拉起前台播放服务后 play()，准备失败不拉起服务直接提示并打开前台页面，服务拉起后 play() 抛错时若服务此前未运行则立即停止服务、提示并打开前台页面，避免服务启动后不进入播放态触发前台服务超时，后台启动被系统拒绝时按 PlayerLaunchRoutePolicy 优先携带当前库内媒体 oneframe://player/{mediaId} 深链、仅外部媒体携带受支持 URI 打开 MainActivity，暂停直接作用于应用级播放器并在服务未运行时按 PlaybackResumePolicy 立即落盘进度；暂停/播放失败以 Toast 告知用户并记录 AppLog；API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版；启动与打开失败记录日志不崩溃。
+[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；attachBaseContext 经 withAppLocale 包装当前应用语言上下文，磁贴文案与 Toast 均用 withAppLocale 读取当前语言；onStartListening 优先读取 data.PlaybackStateSnapshotStore 进程内快照并由 TileStatePolicy 解析状态，仅在播放器已观测或 PlaybackService 运行中才访问与挂载 Player.Listener，避免冷启动 QS 面板时主线程构造 ExoPlayer；面板打开期间监听 isPlaying/playbackState/mediaItem 变化并回写快照；点击后刷新状态：继续播放前经 PlaybackRestartPolicy 在 STATE_IDLE 先 prepare()、在 STATE_ENDED 先 seekToDefaultPosition() 回到开头，准备成功后经 ui.player.BackgroundPlaybackNotificationPrompt.markIfNeeded 在 Android 13+ 未授权 POST_NOTIFICATIONS 时置位一次性前台通知引导标记，再经 PlaybackService.ensureRunning 拉起前台播放服务后 play()，准备失败不拉起服务直接提示并打开前台页面，服务拉起后 play() 抛错时若服务此前未运行则立即停止服务、提示并打开前台页面，避免服务启动后不进入播放态触发前台服务超时，后台启动被系统拒绝时按 PlayerLaunchRoutePolicy 优先携带当前库内媒体 oneframe://player/{mediaId} 深链、仅外部媒体携带受支持 URI 打开 MainActivity，暂停直接作用于应用级播放器并在服务未运行时按 PlaybackResumePolicy 立即落盘进度；暂停/播放失败以 Toast 告知用户并记录 AppLog；API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版；启动与打开失败记录日志不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,6 +34,7 @@ import com.liyifan.oneframe.domain.TilePlaybackIcon
 import com.liyifan.oneframe.domain.TilePlaybackState
 import com.liyifan.oneframe.domain.TileStatePolicy
 import com.liyifan.oneframe.playback.PlaybackService
+import com.liyifan.oneframe.ui.player.BackgroundPlaybackNotificationPrompt
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
 
@@ -108,6 +109,7 @@ class PlaybackTileService : TileService() {
                         showPlaybackFailure()
                         openPlayerOrHome(player)
                     } else {
+                        BackgroundPlaybackNotificationPrompt.markIfNeeded(this)
                         val wasRunning = PlaybackService.isRunning()
                         if (PlaybackService.ensureRunning(this)) {
                             try {

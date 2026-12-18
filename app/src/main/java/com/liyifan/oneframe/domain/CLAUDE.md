@@ -5,7 +5,7 @@ members:
   InteractionTiming.kt: 交互停留、重试与轮询时序纯常量真相源（步长键长按 350ms 延迟/150ms 间隔、HUD 停留 1100ms、控制层自动隐藏 5000ms、锁层隐藏 3000ms、弹层焦点归还等待 240ms、手势提示停留 4000ms、弹层初始焦点重试 120ms、轨道切换确认 1200ms、焦点重试 80ms、帧预览防抖 12ms、进度快照轮询 200ms、弹层退场轮询 16ms）
   AbRepeatPolicy.kt: A-B 循环点校验、循环触发与显示格式化纯规则
   AppIconStyle.kt: 桌面图标样式枚举与解析
-  AppSettings.kt: 应用设置模型、主题枚举、应用语言枚举 AppLanguage/AppLanguagePolicy（system/zh/en，默认 SYSTEM）与存储键编解码
+  AppSettings.kt: 应用设置模型、主题枚举、应用语言枚举 AppLanguage/AppLanguagePolicy（system/zh/en，默认 SYSTEM）与存储键编解码，首选音轨/字幕语言支持跟随默认与 zh/en/ja/ko/fr/de/es/ru/pt/it 并接受语言别名与区域变体归一
   AppSettingsBackup.kt: 设置备份 JSON 编解码与校验（先拒绝含媒体库 items 的文件，再校验版本 v1/v2 与至少一个已识别设置字段，否则返回 NOT_SETTINGS_BACKUP 且不覆盖现有设置；appLanguage 字段可选，缺失/非法回落 SYSTEM，类型错误触发 FIELD_TYPE_ERROR）
   AppVersion.kt: 版本标签规范化与语义版本比较
   AudioEqualizerPolicy.kt: 均衡器预设表、频段映射与自定义 5 段增益规则
@@ -57,7 +57,7 @@ members:
   PlaybackSharePolicy.kt: 播放时间点分享文本构建规则
   PlaybackShufflePolicy.kt: 播放队列洗牌与原始索引恢复规则
   PlaybackSpeedPolicy.kt: 倍速范围、步进、预设与格式化规则
-  PlaybackTrackPolicy.kt: 轨道标签、语言偏好匹配、排序与 id 解析规则
+  PlaybackTrackPolicy.kt: 轨道标签、语言偏好匹配、排序与 id 解析规则（常见语言码与 ISO 别名归一含 zh/en/ja/ko/fr/de/es/ru/pt/it，首选语言中文标签覆盖同一集合）
   PlaybackTransportPolicy.kt: 网络 URI 判定与播放超时/重试/缓冲阈值常量
   PlayerControlMath.kt: 双击区域、长按重复、手势进度、磁吸与亮度音量计算
   PlayerGesturePolicy.kt: 手势开关生效判定

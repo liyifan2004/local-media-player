@@ -29,4 +29,5 @@ members:
   SettingsResetViewModelTest.kt: 恢复默认设置 ViewModel JVM 单测（确认弹窗请求/取消与未确认防重、进行中防重复/取消、成功与失败及异常结果事件、事件跨新收集者保留直到消费/清空，5 个用例）
   SettingsCacheViewModelTest.kt: 缓存 ViewModel JVM 单测（刷新加载占用、读取失败与重试恢复、清除完成刷新与结果事件、清除失败保留旧占用、部分失败且重读失败标记、进行中重复清除/刷新忽略与事件消费清空，6 个用例）
   AboutPrivacyCopyTest.kt: 隐私说明与备份确认文案纯 JVM 测试（中英 about_privacy_* 不含 Room/SharedPreferences/allowBackup/URI 等技术术语、本机存储/设置与使用记录只存本机/系统云备份关闭/主动导出不含文件名路径/无账号无追踪等事实保留且中英键集一致、不含通知引导标记等内部术语、设置备份确认弹窗明示应用语言及导入后界面语言切换，3 个用例）
+  PreferredLanguageOptionsTest.kt: 首选音轨/字幕语言选项回归门禁（PREFERRED_LANGUAGE_CODES 含跟随默认与 zh/en/ja/ko/fr/de/es/ru/pt/it、别名与区域变体解析/未知码回退、SettingsLabelMappings 映射与中英 settings_language_* 文案一致、LanguagePreferenceSection 遍历共享语言码表，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

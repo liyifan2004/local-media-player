@@ -52,6 +52,22 @@ object PlaybackTrackPolicy {
         "eng" to "en",
         "ja" to "ja",
         "jpn" to "ja",
+        "ko" to "ko",
+        "kor" to "ko",
+        "fr" to "fr",
+        "fra" to "fr",
+        "fre" to "fr",
+        "de" to "de",
+        "deu" to "de",
+        "ger" to "de",
+        "es" to "es",
+        "spa" to "es",
+        "ru" to "ru",
+        "rus" to "ru",
+        "pt" to "pt",
+        "por" to "pt",
+        "it" to "it",
+        "ita" to "it",
     )
 
     private val LANGUAGE_NAMES: Map<String, String> = mapOf(
@@ -157,6 +173,13 @@ object PlaybackTrackPolicy {
         "zh" -> "中文"
         "en" -> "英语"
         "ja" -> "日语"
+        "ko" -> "韩语"
+        "fr" -> "法语"
+        "de" -> "德语"
+        "es" -> "西班牙语"
+        "ru" -> "俄语"
+        "pt" -> "葡萄牙语"
+        "it" -> "意大利语"
         else -> FOLLOW_DEFAULT_LABEL
     }
 

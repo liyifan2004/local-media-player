@@ -112,6 +112,13 @@
     <string name="settings_language_chinese">中文</string>
     <string name="settings_language_english">英语</string>
     <string name="settings_language_japanese">日语</string>
+    <string name="settings_language_korean">韩语</string>
+    <string name="settings_language_french">法语</string>
+    <string name="settings_language_german">德语</string>
+    <string name="settings_language_spanish">西班牙语</string>
+    <string name="settings_language_russian">俄语</string>
+    <string name="settings_language_portuguese">葡萄牙语</string>
+    <string name="settings_language_italian">意大利语</string>
 
     <string name="settings_incognito_title">无痕播放</string>
     <string name="settings_incognito_subtitle">开启后播放不写入播放进度与最近播放记录</string>

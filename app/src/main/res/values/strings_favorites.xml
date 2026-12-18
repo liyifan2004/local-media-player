@@ -100,4 +100,32 @@
     <string name="favorites_load_failed_title">加载收藏失败</string>
     <string name="favorites_load_failed_description">无法读取收藏列表，请重试。</string>
     <string name="favorites_retry">重试</string>
+    <string name="favorites_more_actions">更多操作</string>
+    <string name="favorites_action_select">选择</string>
+    <string name="favorites_action_enter_selection">进入多选</string>
+    <string name="favorites_exit_selection">退出多选</string>
+    <string name="favorites_select_all">全选</string>
+    <string name="favorites_deselect_all">取消全选</string>
+    <string name="favorites_remove_selected_action">取消收藏所选</string>
+    <string name="favorites_play_selected_action">播放所选</string>
+    <plurals name="favorites_selected_count_title">
+        <item quantity="one">已选 %1$d 项</item>
+        <item quantity="other">已选 %1$d 项</item>
+    </plurals>
+    <plurals name="favorites_remove_selected_state_description">
+        <item quantity="one">取消收藏所选 %1$d 项</item>
+        <item quantity="other">取消收藏所选 %1$d 项</item>
+    </plurals>
+    <plurals name="favorites_play_selected_state_description">
+        <item quantity="one">按当前顺序播放所选 %1$d 项</item>
+        <item quantity="other">按当前顺序播放所选 %1$d 项</item>
+    </plurals>
+    <plurals name="favorites_message_removed_selected_format">
+        <item quantity="one">已取消收藏 %1$d 项</item>
+        <item quantity="other">已取消收藏 %1$d 项</item>
+    </plurals>
+    <plurals name="favorites_message_restored_selected_format">
+        <item quantity="one">已恢复 %1$d 项收藏</item>
+        <item quantity="other">已恢复 %1$d 项收藏</item>
+    </plurals>
 </resources>

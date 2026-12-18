@@ -236,7 +236,21 @@ class PlaybackTrackPolicyTest {
         assertEquals("中文", PlaybackTrackPolicy.preferredLanguageLabel("zho"))
         assertEquals("英语", PlaybackTrackPolicy.preferredLanguageLabel("EN"))
         assertEquals("日语", PlaybackTrackPolicy.preferredLanguageLabel("jpn"))
-        assertEquals("跟随默认", PlaybackTrackPolicy.preferredLanguageLabel("fr"))
+        assertEquals("韩语", PlaybackTrackPolicy.preferredLanguageLabel("ko"))
+        assertEquals("韩语", PlaybackTrackPolicy.preferredLanguageLabel("kor"))
+        assertEquals("法语", PlaybackTrackPolicy.preferredLanguageLabel("fr"))
+        assertEquals("法语", PlaybackTrackPolicy.preferredLanguageLabel("fra"))
+        assertEquals("德语", PlaybackTrackPolicy.preferredLanguageLabel("de"))
+        assertEquals("德语", PlaybackTrackPolicy.preferredLanguageLabel("ger"))
+        assertEquals("西班牙语", PlaybackTrackPolicy.preferredLanguageLabel("es"))
+        assertEquals("西班牙语", PlaybackTrackPolicy.preferredLanguageLabel("spa"))
+        assertEquals("俄语", PlaybackTrackPolicy.preferredLanguageLabel("ru"))
+        assertEquals("俄语", PlaybackTrackPolicy.preferredLanguageLabel("rus"))
+        assertEquals("葡萄牙语", PlaybackTrackPolicy.preferredLanguageLabel("pt"))
+        assertEquals("葡萄牙语", PlaybackTrackPolicy.preferredLanguageLabel("por"))
+        assertEquals("意大利语", PlaybackTrackPolicy.preferredLanguageLabel("it"))
+        assertEquals("意大利语", PlaybackTrackPolicy.preferredLanguageLabel("ita"))
+        assertEquals("跟随默认", PlaybackTrackPolicy.preferredLanguageLabel("ar"))
     }
 
     @Test
@@ -247,7 +261,22 @@ class PlaybackTrackPolicyTest {
         assertEquals("zh", SettingsCodec.parseLanguagePreference("chi"))
         assertEquals("en", SettingsCodec.parseLanguagePreference("eng"))
         assertEquals("ja", SettingsCodec.parseLanguagePreference("jpn"))
-        assertEquals("", SettingsCodec.parseLanguagePreference("fr"))
+        assertEquals("ko", SettingsCodec.parseLanguagePreference("ko-KR"))
+        assertEquals("ko", SettingsCodec.parseLanguagePreference("kor"))
+        assertEquals("fr", SettingsCodec.parseLanguagePreference("fr-FR"))
+        assertEquals("fr", SettingsCodec.parseLanguagePreference("fre"))
+        assertEquals("fr", SettingsCodec.parseLanguagePreference("fra"))
+        assertEquals("de", SettingsCodec.parseLanguagePreference("ger"))
+        assertEquals("de", SettingsCodec.parseLanguagePreference("deu"))
+        assertEquals("es", SettingsCodec.parseLanguagePreference("spa"))
+        assertEquals("ru", SettingsCodec.parseLanguagePreference("rus"))
+        assertEquals("pt", SettingsCodec.parseLanguagePreference("por"))
+        assertEquals("it", SettingsCodec.parseLanguagePreference("ita"))
+        assertEquals("", SettingsCodec.parseLanguagePreference("ar"))
+        assertEquals(
+            listOf("", "zh", "en", "ja", "ko", "fr", "de", "es", "ru", "pt", "it"),
+            SettingsCodec.PREFERRED_LANGUAGE_CODES,
+        )
         assertEquals("", AppSettings().preferredAudioLanguage)
         assertEquals("", AppSettings().preferredSubtitleLanguage)
     }
