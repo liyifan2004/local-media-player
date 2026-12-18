@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、隐藏/移除当前目录唯一直接媒体后停留当前目录且标题/计数/空态规则一致、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、普通信息消息与当前目录隐藏条目计数）
-[POS]: ui/folder ViewModel 与目录展示纯规则的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences。
+[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、隐藏/移除当前目录唯一直接媒体后停留当前目录且标题/计数/空态规则一致、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、普通信息消息、当前目录隐藏条目计数与展开宽度双窗格详情子文件夹选择/合并直接媒体/多选覆盖/搜索回落/持久化恢复）
+[POS]: ui/folder ViewModel 与目录展示纯规则的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences；覆盖双窗格 detailSubfolderPath 只切右栏详情不改 currentPath、detailItems 合并当前目录与选中子文件夹直接媒体、搜索态回落 items、多选覆盖详情媒体与目录切换清空。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -948,5 +948,76 @@ class FolderViewModelTest {
         assertFalse(isFolderDirectoryEmpty(0, 1, 0, searchActive = false))
         assertFalse(isFolderDirectoryEmpty(0, 0, 1, searchActive = false))
         assertFalse(isFolderDirectoryEmpty(0, 0, 0, searchActive = true))
+    }
+
+    @Test
+    fun detail_subfolder_selection_combines_direct_media_and_supports_selection_without_navigating() =
+        withFixture { fixture ->
+            val viewModel = fixture.viewModel
+            val initial = viewModel.awaitUi { it.folder != null && !it.isLoading }
+            assertEquals("", initial.detailSubfolderPath)
+            assertEquals(initial.items.ids(), initial.detailItems.ids())
+
+            viewModel.selectDetailSubfolder("/Season/")
+            val selected = viewModel.awaitUi { it.detailSubfolderPath == "Season" }
+            assertEquals("选择子文件夹只更新右栏详情而不改变当前目录", "", selected.currentPath)
+            assertEquals(listOf(1L, 2L, 3L), selected.items.ids())
+            assertEquals(listOf(1L, 2L, 3L, 4L), selected.detailItems.ids())
+
+            viewModel.toggleSelection(4L)
+            val toggled = viewModel.awaitUi { 4L in it.selectedIds && it.selectionMode }
+            assertEquals(setOf(4L), toggled.selectedIds)
+            viewModel.selectAll()
+            val allSelected = viewModel.awaitUi { it.selectedIds.size == 4 }
+            assertEquals(setOf(1L, 2L, 3L, 4L), allSelected.selectedIds)
+            viewModel.clearSelection()
+
+            viewModel.setSearchQuery("Alpha")
+            val searching = viewModel.awaitUi { it.isSearchActive && it.detailSubfolderPath.isEmpty() }
+            assertEquals(listOf(1L), searching.items.ids())
+            assertEquals(listOf(1L), searching.detailItems.ids())
+            viewModel.clearSearch()
+
+            viewModel.selectDetailSubfolder("Season")
+            val cleared = viewModel.awaitUi { it.detailSubfolderPath.isEmpty() }
+            assertEquals(initial.items.ids(), cleared.detailItems.ids())
+        }
+
+    @Test
+    fun detail_subfolder_path_persists_restores_and_clears_on_directory_change() {
+        val handle = SavedStateHandle()
+        withFixture(savedStateHandle = handle) { fixture ->
+            val viewModel = fixture.viewModel
+            viewModel.awaitUi { it.folder != null && !it.isLoading }
+            viewModel.selectDetailSubfolder("Season")
+            viewModel.awaitUi { it.detailSubfolderPath == "Season" }
+            assertEquals("Season", handle.get<String>("folder_detail_subfolder_path"))
+            viewModel.openDirectory("Season")
+            val entered = viewModel.awaitUi { it.currentPath == "Season" && !it.isLoading }
+            assertEquals("进入子目录时清空双窗格详情选中", "", entered.detailSubfolderPath)
+            assertEquals("", handle.get<String>("folder_detail_subfolder_path"))
+        }
+        val restoreHandle = SavedStateHandle(
+            mapOf(
+                FOLDER_STATE_CURRENT_PATH to "",
+                "folder_detail_subfolder_path" to "Season",
+            ),
+        )
+        withFixture(savedStateHandle = restoreHandle) { fixture ->
+            val restored = fixture.viewModel.awaitUi { it.folder != null && !it.isLoading }
+            assertEquals("Season", restored.detailSubfolderPath)
+            assertEquals(listOf(1L, 2L, 3L, 4L), restored.detailItems.ids())
+        }
+        val invalidHandle = SavedStateHandle(
+            mapOf(
+                FOLDER_STATE_CURRENT_PATH to "",
+                "folder_detail_subfolder_path" to "Season/Extras",
+            ),
+        )
+        withFixture(savedStateHandle = invalidHandle) { fixture ->
+            val restored = fixture.viewModel.awaitUi { it.folder != null && !it.isLoading }
+            assertEquals("非直接子文件夹的恢复路径回落空串", "", restored.detailSubfolderPath)
+            assertEquals(listOf(1L, 2L, 3L), restored.detailItems.ids())
+        }
     }
 }

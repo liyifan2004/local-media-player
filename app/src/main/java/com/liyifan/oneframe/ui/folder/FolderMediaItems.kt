@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、background、布局）、Material3（Icon/Text）、图标（FolderOpen/ChevronRight）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 folder_* 资源；依赖 ui.platform.LocalDensity、ui.components（AppClickableSurface、MediaRowStackPolicy、MediaTagChips、WatchStatusBadge、MediaListRow as SharedMediaListRow、interactivePointerIcon）、ui.theme（含 tabular、rememberAppFocusIndicationForShape 与 tvFocusScale）、data（MediaItemEntity、progressFraction）、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy、MediaWatchStatusPolicy、TagSummary）、同包 FolderMediaActionsMenu/SelectionMarker/MediaMoreActionsButton/FavoriteToggleButton
-[OUTPUT]: 导出内部 SubfolderGridTile、SubfolderListRow、MediaListRow（复用共享 MediaListRow 并传前导/长按/选中/尾操作插槽，含可选 sortField 与 stackActions 参数）、shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy）；文件内私有 FolderRowActions、FolderMediaMetaBlock、subfolderMetaText、folderListMetaText、mediaMetaText；导出 internal MediaMetaText（可选 sortMetaText）
-[POS]: ui/folder 的条目视觉层（网格媒体卡在 FolderMediaGridTile.kt，操作菜单与按钮原子在 FolderMediaItemMenu.kt）。子文件夹网格卡无描边、surface 底色与 shapes.large 16dp 圆角，图标置于 surfaceElevated 圆角瓦片，标题 titleMedium 按两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦，禁用时仅切换 textTertiary 文本色而不叠加手写透明度），计数文本大字号（字体倍率 ≥1.3）经 shouldWrapSubfolderMetaText 允许两行并按 bodySmall 两行行高预留 minHeight 保持同行等高，列表行带 Role.Button 与打开文件夹 onClickLabel，主点击目标经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环；媒体列表行复用共享 ui.components.MediaListRow（shared 提供 shapes.small 无描边缩略图、时长角标、续播进度条、两行高亮标题、共享焦点环与 48dp 最小行高），以 leading 槽承载多选 SelectionMarker、onLongClick 槽承载长按菜单/切换选择、selected 槽声明选中态（accentContainer 底与紧凑 accent 描边）、metadata 槽承载 FolderMediaMetaBlock 单个 FlowRow（MediaMetaText 合并类型与排序依据 + WatchStatusBadge + MediaTagChips），trailing 槽经 FolderRowActions 在非多选态固定显示收藏星标按钮（随 isFavorite 切换实心/描边）与 48dp 更多操作按钮（相邻间距 AppSpacing.controlGap 8dp，堆叠时移至正文下方并右对齐），行主体与缩略图统一 shapes.small 圆角；长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的触发 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、标签芯片仅作展示不嵌套可点击节点；类型与仅非名称排序时经 folderListMetaText 生成的排序依据合入 MediaMetaText 单个单行等宽文本（folder_list_meta_combined_format 连接，不可拆分换行），名称排序不重复显示相对路径；列表行紧凑标志由列表容器经 shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy，低于 308dp 或字体倍率 ≥1.3）计算传入，行内不逐行使用 BoxWithConstraints；递归搜索命中子目录媒体时在标题下展示其相对目录路径。子文件夹列表行与媒体列表行外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并经 interactivePointerIcon 显示桌面手型指针；SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（clickable、selectable、background、border、布局）、Material3（Icon/Text）、图标（FolderOpen/ChevronRight）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 folder_* 资源；依赖 ui.platform.LocalDensity、ui.components（AppClickableSurface、MediaRowStackPolicy、MediaTagChips、WatchStatusBadge、MediaListRow as SharedMediaListRow、interactivePointerIcon）、ui.theme（含 tabular、rememberAppFocusIndicationForShape 与 tvFocusScale）、data（MediaItemEntity、progressFraction）、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy、MediaWatchStatusPolicy、TagSummary）、同包 FolderMediaActionsMenu/SelectionMarker/MediaMoreActionsButton/FavoriteToggleButton
+[OUTPUT]: 导出内部 SubfolderGridTile、SubfolderListRow（可选 selected 声明列表选中态并经 selectable Role.Tab 暴露选中语义，默认 null 保持原 clickable Role.Button 行为）、MediaListRow（复用共享 MediaListRow 并传前导/长按/选中/尾操作插槽，含可选 sortField 与 stackActions 参数）、shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy）；文件内私有 FolderRowActions、FolderMediaMetaBlock、subfolderMetaText、folderListMetaText、mediaMetaText；导出 internal MediaMetaText（可选 sortMetaText）
+[POS]: ui/folder 的条目视觉层（网格媒体卡在 FolderMediaGridTile.kt，操作菜单与按钮原子在 FolderMediaItemMenu.kt）。子文件夹网格卡无描边、surface 底色与 shapes.large 16dp 圆角，图标置于 surfaceElevated 圆角瓦片，标题 titleMedium 按两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦，禁用时仅切换 textTertiary 文本色而不叠加手写透明度），计数文本大字号（字体倍率 ≥1.3）经 shouldWrapSubfolderMetaText 允许两行并按 bodySmall 两行行高预留 minHeight 保持同行等高，列表行带 Role.Button 与打开文件夹 onClickLabel，主点击目标经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环；SubfolderListRow 传入 optional selected 时改用 selectable(Role.Tab) 并绘制 accentContainer 底与紧凑 accent 描边高亮选中子文件夹，保持 48dp 最小触达与共享焦点环，默认 compact 列表仍走 clickable(Role.Button) 路径不变；媒体列表行复用共享 ui.components.MediaListRow（shared 提供 shapes.small 无描边缩略图、时长角标、续播进度条、两行高亮标题、共享焦点环与 48dp 最小行高），以 leading 槽承载多选 SelectionMarker、onLongClick 槽承载长按菜单/切换选择、selected 槽声明选中态（accentContainer 底与紧凑 accent 描边）、metadata 槽承载 FolderMediaMetaBlock 单个 FlowRow（MediaMetaText 合并类型与排序依据 + WatchStatusBadge + MediaTagChips），trailing 槽经 FolderRowActions 在非多选态固定显示收藏星标按钮（随 isFavorite 切换实心/描边）与 48dp 更多操作按钮（相邻间距 AppSpacing.controlGap 8dp，堆叠时移至正文下方并右对齐），行主体与缩略图统一 shapes.small 圆角；长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的触发 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、标签芯片仅作展示不嵌套可点击节点；类型与仅非名称排序时经 folderListMetaText 生成的排序依据合入 MediaMetaText 单个单行等宽文本（folder_list_meta_combined_format 连接，不可拆分换行），名称排序不重复显示相对路径；列表行紧凑标志由列表容器经 shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy，低于 308dp 或字体倍率 ≥1.3）计算传入，行内不逐行使用 BoxWithConstraints；递归搜索命中子目录媒体时在标题下展示其相对目录路径。子文件夹列表行与媒体列表行外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并经 interactivePointerIcon 显示桌面手型指针；SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -160,6 +161,7 @@ internal fun SubfolderListRow(
     subfolder: FolderDirectoryNode,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    selected: Boolean? = null,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shape = MaterialTheme.shapes.medium
@@ -169,19 +171,42 @@ internal fun SubfolderListRow(
         drawPressOverlay = true,
     )
     val focusScale = Modifier.tvFocusScale(interactionSource)
+    val openFolderLabel = stringResource(R.string.folder_action_open_folder)
+    val selectionVisual = if (selected == true) {
+        Modifier
+            .background(appColors.accentContainer, shape)
+            .border(AppComponentTokens.SelectionBorderWidthCompact, appColors.accent, shape)
+    } else {
+        Modifier
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .then(focusScale)
             .interactivePointerIcon()
+            .then(selectionVisual)
             .clip(shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = focusIndication,
-                enabled = enabled,
-                onClickLabel = stringResource(R.string.folder_action_open_folder),
-                role = Role.Button,
-                onClick = onClick,
+            .then(
+                if (selected != null) {
+                    Modifier.selectable(
+                        selected = selected,
+                        interactionSource = interactionSource,
+                        indication = focusIndication,
+                        enabled = enabled,
+                        role = Role.Tab,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = focusIndication,
+                        enabled = enabled,
+                        onClickLabel = openFolderLabel,
+                        role = Role.Button,
+                        onClick = onClick,
+                    )
+                },
             )
             .padding(horizontal = Spacing.s8, vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold/Surface/IconButton/Text）、图标、foundation（layout、padding）、runtime（SideEffect、DisposableEffect）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.layout.onGloballyPositioned、ui.platform（LocalContext、LocalDensity）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖同包状态、控制器、消息（toAppUndoSnackbarMessage）、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、initialFocusGroup、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、AppUndoSnackbarHost、showAppUndoSnackbar）、ui.navigation.AppTopBarObstruction、ui.player.PlaybackQueueHandoff、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
-[OUTPUT]: 导出 FolderRoute（含 onOpenHidden 前往隐藏媒体页回调）、internal FolderScreen（含仅在点击展开时置位的 searchAutoFocus 与处理回调，支持外部注入 searchButtonFocusRequester 作为关闭弹窗的持久锚点）与 internal FolderUiActions（收敛目录页全部交互回调含 onOpenHidden）与 internal shouldCollapseFolderSearch；文件内私有 buildBreadcrumbs、FolderScrollMemory 与空目录 @Preview
-[POS]: ui/folder 的目录浏览页顶层编排。顶栏标题取当前目录名、副标题计数取当前目录子树可见媒体数，空目录态在顶部保留完整面包屑并可滚动、仅当前目录无子目录无可见媒体且非搜索态时展示（隐藏/移除唯一直接媒体后停留当前目录且子目录仍正常展示）；加载失败/不存在/空目录全屏空态可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，空目录面包屑保留顶部与横向安全区，内容可滚到系统栏后且不叠加 imePadding；根路径顶栏返回描述与不存在/根目录空态返回按钮使用通用返回上一页文案（folder_back），加载失败错误态使用 EmptyState 默认中性图标样式。搜索展开状态与上次路径均经 rememberSaveable 保留，仅 currentPath 实际变化时收起搜索；输入与展开状态在旋转与返回后保持，searchAutoFocus 仅用户点击搜索图标展开时置位并在处理/关闭/收起/进入多选后清除，旋转恢复与已有搜索词不自动聚焦弹键盘。持有消息收集（collectLatest 避免串行阻塞，经 FolderMessage.toAppUndoSnackbarMessage 映射后调用共享 showAppUndoSnackbar 展示，Scaffold snackbarHost 复用共享 AppUndoSnackbarHost）、标签/标题弹层与确认弹窗状态，并承载单条媒体移除确认弹窗（按媒体 id 经 rememberSaveable 保留、归还实际行菜单触发 requester，旋转后回退搜索按钮持久锚点，确认调用 removeMedia）；系统返回经 PredictiveBackHandler 仅在存在弹层/多选/搜索/子目录时启用并消费完整进度后按待确认导入→标题编辑→标签弹层→多选→搜索→上级目录优先级处理，顶栏返回按钮只负责层级返回；顶栏副标题以复数资源传入当前目录子树可见媒体数，等宽数字由统一 AppTopBar 承接；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让显示开孔，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏搜索与视图切换图标按钮提供 tooltip 悬停/焦点提示，顶栏仅保留共享 AppPlayQueueMenu 播放队列与搜索，队列菜单仅在 folder 非空且非加载中/加载失败/不存在时展示（正常空目录保留导入入口），排序与视图切换收进顶栏下第二行的 surfaceElevated 胶囊分组工具栏（Row SpaceBetween，排序与视图切换按 AppSpacing.controlGap 间隔，行尾保留进入多选文本按钮，48dp 触达与焦点环不变）保证标题可读，排序复用共享 AppSortMenu（footer 承载文件夹按名称排序说明）并由其提供当前排序字段与方向 stateDescription；搜索展开或多选操作栏显示时经 onGloballyPositioned 测量实际追加高度换算 dp（多选栏扣除固定第二操作行基线）并经 SideEffect 写入 ui.navigation.AppTopBarObstruction.extraHeightDp 供更新横幅避让，关闭或离开页面重置 0；空目录态仅当当前目录直属 hiddenCount 大于 0 时展示隐藏说明与「前往隐藏的媒体」主按钮（onOpenHidden），否则保留原文件移走/空目录说明与返回动作，面包屑/筛选摘要/筛选芯片移入内容列表首项随列表滚动避免横屏与 IME 下顶栏过高挤压结果区；多选总时长在操作栏以等宽数字显示，进入多选时保留搜索上下文并聚焦操作栏，取消全选只清空选择保持多选，退出时按 searchFocused 聚焦搜索按钮或内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层关闭后经 rememberFocusReturnOnDismiss 归还焦点（选择模式归还操作栏标签触发 requester，单条行菜单入口归还菜单关闭的实际触发 requester，旋转后回退持久搜索按钮锚点），请求失败才兜底 moveFocusOrClear，不再在关闭时无条件移焦；单条重命名弹窗关闭归还至实际挂载的行菜单触发 requester 而批量重命名归还操作栏 requester；移除/标记已播完/标记未看确认弹窗状态经 rememberSaveable 旋转保留且选择清空时复位关闭并归还触发控件焦点；旋转后单条重命名、单条标签或单条移除触发 requester 丢失时由按选择模式切换的持久搜索按钮锚点承接归还焦点；单条菜单直出隐藏（onHideItem 调用 hideMedia）与移除确认（onRequestRemoveItem），无需先进入多选；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；业务 key 变化重新请求首项焦点（首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，以 rootHasFocus 实际焦点状态判定、失败时先重试再 moveFocus 回退，仅聚焦成功才写入 lastRequestedKey 使失败后同 key 仍可补焦），LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 持续保存、仅 scrollKey 实际变化时滚动恢复（配置重建由 LazyState Saver 保留），列表经 consumeWindowInsets 消费 Scaffold 内边距并接收 innerPadding 作为 contentPadding 叠加起止横向安全区与底部安全区使内容可滚到系统栏后；支持单条媒体长按菜单触发重命名/编辑标签/隐藏/移除；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
+[INPUT]: 依赖 Compose Material3（Scaffold/Surface/IconButton/Text）、图标、foundation（layout、padding）、runtime（SideEffect、DisposableEffect）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.layout.onGloballyPositioned、ui.platform（LocalContext、LocalDensity）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖同包状态、控制器、消息（toAppUndoSnackbarMessage）、控件、内容、搜索栏、弹窗、FolderDualPane、shouldUseFolderDualPane 与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、initialFocusGroup、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、AppUndoSnackbarHost、showAppUndoSnackbar、rememberAppWindowSize）、ui.navigation.AppTopBarObstruction、ui.player.PlaybackQueueHandoff、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
+[OUTPUT]: 导出 FolderRoute（含 onOpenHidden 前往隐藏媒体页回调）、internal FolderScreen（含仅在点击展开时置位的 searchAutoFocus 与处理回调，支持外部注入 searchButtonFocusRequester 作为关闭弹窗的持久锚点）与 internal FolderUiActions（收敛目录页全部交互回调含 onOpenHidden 与 onSelectDetailSubfolder）与 internal shouldCollapseFolderSearch；文件内私有 buildBreadcrumbs、FolderScrollMemory、空目录 @Preview 与展开宽度双窗格 @Preview
+[POS]: ui/folder 的目录浏览页顶层编排。顶栏标题取当前目录名、副标题计数取当前目录子树可见媒体数，空目录态在顶部保留完整面包屑并可滚动、仅当前目录无子目录无可见媒体且非搜索态时展示（隐藏/移除唯一直接媒体后停留当前目录且子目录仍正常展示）；加载失败/不存在/空目录全屏空态可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，空目录面包屑保留顶部与横向安全区，内容可滚到系统栏后且不叠加 imePadding；根路径顶栏返回描述与不存在/根目录空态返回按钮使用通用返回上一页文案（folder_back），加载失败错误态使用 EmptyState 默认中性图标样式。搜索展开状态与上次路径均经 rememberSaveable 保留，仅 currentPath 实际变化时收起搜索；输入与展开状态在旋转与返回后保持，searchAutoFocus 仅用户点击搜索图标展开时置位并在处理/关闭/收起/进入多选后清除，旋转恢复与已有搜索词不自动聚焦弹键盘。持有消息收集（collectLatest 避免串行阻塞，经 FolderMessage.toAppUndoSnackbarMessage 映射后调用共享 showAppUndoSnackbar 展示，Scaffold snackbarHost 复用共享 AppUndoSnackbarHost）、标签/标题弹层与确认弹窗状态，并承载单条媒体移除确认弹窗（按媒体 id 经 rememberSaveable 保留、归还实际行菜单触发 requester，旋转后回退搜索按钮持久锚点，确认调用 removeMedia）；系统返回经 PredictiveBackHandler 仅在存在弹层/多选/搜索/子目录/双窗格详情选中时启用并消费完整进度后按待确认导入→标题编辑→标签弹层→多选→搜索→双窗格详情选中→上级目录优先级处理（双窗格清空详情选中优先于返回上级），顶栏返回按钮只负责层级返回；顶栏副标题以复数资源传入当前目录子树可见媒体数，等宽数字由统一 AppTopBar 承接；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让显示开孔，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏搜索与视图切换图标按钮提供 tooltip 悬停/焦点提示，顶栏仅保留共享 AppPlayQueueMenu 播放队列与搜索，队列菜单仅在 folder 非空且非加载中/加载失败/不存在时展示（正常空目录保留导入入口），排序与视图切换收进顶栏下第二行的 surfaceElevated 胶囊分组工具栏（Row SpaceBetween，排序与视图切换按 AppSpacing.controlGap 间隔，行尾保留进入多选文本按钮，48dp 触达与焦点环不变）保证标题可读，排序复用共享 AppSortMenu（footer 承载文件夹按名称排序说明）并由其提供当前排序字段与方向 stateDescription；搜索展开或多选操作栏显示时经 onGloballyPositioned 测量实际追加高度换算 dp（多选栏扣除固定第二操作行基线）并经 SideEffect 写入 ui.navigation.AppTopBarObstruction.extraHeightDp 供更新横幅避让，关闭或离开页面重置 0；空目录态仅当当前目录直属 hiddenCount 大于 0 时展示隐藏说明与「前往隐藏的媒体」主按钮（onOpenHidden），否则保留原文件移走/空目录说明与返回动作，面包屑/筛选摘要/筛选芯片移入内容列表首项随列表滚动避免横屏与 IME 下顶栏过高挤压结果区；多选总时长在操作栏以等宽数字显示，进入多选时保留搜索上下文并聚焦操作栏，取消全选只清空选择保持多选，退出时按 searchFocused 聚焦搜索按钮或内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层关闭后经 rememberFocusReturnOnDismiss 归还焦点（选择模式归还操作栏标签触发 requester，单条行菜单入口归还菜单关闭的实际触发 requester，旋转后回退持久搜索按钮锚点），请求失败才兜底 moveFocusOrClear，不再在关闭时无条件移焦；单条重命名弹窗关闭归还至实际挂载的行菜单触发 requester 而批量重命名归还操作栏 requester；移除/标记已播完/标记未看确认弹窗状态经 rememberSaveable 旋转保留且选择清空时复位关闭并归还触发控件焦点；旋转后单条重命名、单条标签或单条移除触发 requester 丢失时由按选择模式切换的持久搜索按钮锚点承接归还焦点；单条菜单直出隐藏（onHideItem 调用 hideMedia）与移除确认（onRequestRemoveItem），无需先进入多选；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见媒体顺序写入 PlaybackQueueHandoff（紧凑宽度取 uiState.items，展开宽度取 uiState.detailItems；不在可见列表时清空）；业务 key 变化重新请求首项焦点（首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，以 rootHasFocus 实际焦点状态判定、失败时先重试再 moveFocus 回退，仅聚焦成功才写入 lastRequestedKey 使失败后同 key 仍可补焦），LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词（展开宽度追加详情子文件夹路径）并按 key 持续保存、仅 scrollKey 实际变化时滚动恢复（配置重建由 LazyState Saver 保留），列表经 consumeWindowInsets 消费 Scaffold 内边距并接收 innerPadding 作为 contentPadding 叠加起止横向安全区与底部安全区使内容可滚到系统栏后；展开宽度（rememberAppWindowSize 经 shouldUseFolderDualPane 判定 ScreenWidthClass.EXPANDED ≥840dp）在正常内容分支渲染 FolderDualPane 左右双窗格：左栏为面包屑/返回上级/子文件夹单选列表，右栏复用网格或列表渲染 uiState.detailItems 与 detailHeader 筛选行，详情选中变化不改变 initialFocusKey 因此不抢右栏焦点；点击子文件夹经 onSelectDetailSubfolder 更新 ViewModel detailSubfolderPath 而不导航，搜索、多选、队列、导出与播放交接统一使用当前可见媒体集合 visibleItems；宽度回落紧凑时经 LaunchedEffect 清空详情选中并保持原整页网格/列表路径零改动；支持单条媒体长按菜单触发重命名/编辑标签/隐藏/移除；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,10 +75,12 @@ import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.Breadcrumb
+import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.MediaSelectionPolicy
 import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
@@ -95,6 +97,7 @@ import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
+import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.rememberFocusReturnOnDismiss
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
@@ -119,6 +122,12 @@ fun FolderRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val tagState by viewModel.tagState.collectAsStateWithLifecycle()
     val titleEditState by viewModel.titleEditState.collectAsStateWithLifecycle()
+    val windowSize = rememberAppWindowSize()
+    val dualPane = shouldUseFolderDualPane(windowSize.widthClass)
+    val visibleItems = if (dualPane) uiState.detailItems else uiState.items
+    LaunchedEffect(dualPane) {
+        if (!dualPane) viewModel.clearDetailSubfolder()
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchAutoFocus by rememberSaveable { mutableStateOf(false) }
@@ -164,11 +173,13 @@ fun FolderRoute(
         resetKey = uiState.folder?.id to uiState.currentPath,
     )
 
+    val hasDetailSelection = dualPane && uiState.detailSubfolderPath.isNotEmpty()
     val canHandleBack = playlistImport.pendingImport != null ||
         titleEditState.visible ||
         tagState.visible ||
         uiState.selectionMode ||
         (uiState.folder != null && (searchExpanded || uiState.isSearchActive)) ||
+        hasDetailSelection ||
         (uiState.folder != null && uiState.currentPath.isNotEmpty())
     PredictiveBackHandler(enabled = canHandleBack) { progress ->
         progress.collect { }
@@ -187,6 +198,8 @@ fun FolderRoute(
                 searchAutoFocus = false
                 searchExpanded = false
             }
+        } else if (hasDetailSelection) {
+            viewModel.clearDetailSubfolder()
         } else if (!viewModel.navigateUp()) {
             onBack()
         }
@@ -194,7 +207,7 @@ fun FolderRoute(
 
     val startVisiblePlayback: (shuffle: Boolean) -> Unit = { shuffle ->
         val order = QueuePlaybackPolicy.buildPlayOrder(
-            mediaIds = uiState.items.map { item -> item.id },
+            mediaIds = visibleItems.map { item -> item.id },
             shuffle = shuffle,
         )
         val firstId = order.firstOrNull()
@@ -215,7 +228,7 @@ fun FolderRoute(
         }
         playlistExport.onExportRequested(
             playlistSourceName(sourceFolderName, uiState.currentPath),
-            uiState.items.map { item ->
+            visibleItems.map { item ->
                 M3uEntry(title = item.title, uri = item.uri, durationMs = item.durationMs)
             },
         )
@@ -277,8 +290,9 @@ fun FolderRoute(
             onClearFilters = viewModel::clearFilters,
             onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
             onOpenDirectory = viewModel::openDirectory,
+            onSelectDetailSubfolder = viewModel::selectDetailSubfolder,
             onItemClick = { mediaId ->
-                val visibleIds = uiState.items.map { item -> item.id }
+                val visibleIds = visibleItems.map { item -> item.id }
                 if (visibleIds.isNotEmpty() && mediaId in visibleIds) {
                     PlaybackQueueHandoff.set(visibleIds, initialMediaId = mediaId)
                 } else {
@@ -435,6 +449,9 @@ internal fun FolderScreen(
     val onBack = actions.onBack
     val onOpenHidden = actions.onOpenHidden
     val folder = uiState.folder
+    val windowSize = rememberAppWindowSize()
+    val dualPane = shouldUseFolderDualPane(windowSize.widthClass)
+    val visibleItems = if (dualPane) uiState.detailItems else uiState.items
     val notFoundShown = !uiState.isLoading && !uiState.loadFailed && (uiState.notFound || folder == null)
     val emptyDirectoryShown = !uiState.isLoading &&
         folder != null &&
@@ -493,8 +510,8 @@ internal fun FolderScreen(
     }
     val directoryTitle = folderDirectoryTitle(displayFolderName, uiState.currentPath)
     val directoryMediaCount = folderDirectoryMediaCount(uiState.allItems, uiState.currentPath)
-    val selectionTargets = remember(uiState.items) {
-        uiState.items.map { it.toSelectionTarget() }
+    val selectionTargets = remember(visibleItems) {
+        visibleItems.map { it.toSelectionTarget() }
     }
     val selectionSummary = remember(selectionTargets, uiState.selectedIds) {
         MediaSelectionPolicy.summary(uiState.selectedIds, selectionTargets)
@@ -520,6 +537,9 @@ internal fun FolderScreen(
         append(':').append(if (uiState.isSearchActive) "search" else "browse")
         append(':').append(uiState.searchRecursive)
         append(':').append(uiState.searchQuery)
+        if (dualPane) {
+            append(":dual:").append(uiState.detailSubfolderPath)
+        }
     }
     var showRemoveDialog by rememberSaveable { mutableStateOf(false) }
     var showMarkUnwatchedDialog by rememberSaveable { mutableStateOf(false) }
@@ -630,6 +650,42 @@ internal fun FolderScreen(
             }
         }
     }
+    val detailHeader: (@Composable () -> Unit)? = if (uiState.selectionMode || folder == null) {
+        null
+    } else {
+        {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (uiState.hasActiveFilters) {
+                    ActiveFiltersSummaryRow(
+                        playbackFilter = uiState.playbackFilter,
+                        mediaTypeFilter = uiState.mediaTypeFilter,
+                        onlyFavorites = uiState.onlyFavorites,
+                        tags = uiState.tags,
+                        selectedTagId = uiState.selectedTagId,
+                        onClearFilters = onClearFilters,
+                    )
+                }
+                if (
+                    uiState.isSearchActive ||
+                    uiState.mediaInDirectoryCount > 0 ||
+                    uiState.tagFilterActive ||
+                    visibleItems.isNotEmpty()
+                ) {
+                    FilterChipsRow(
+                        playbackFilter = uiState.playbackFilter,
+                        mediaTypeFilter = uiState.mediaTypeFilter,
+                        onlyFavorites = uiState.onlyFavorites,
+                        tags = uiState.tags,
+                        selectedTagId = uiState.selectedTagId,
+                        onPlaybackFilterChange = onPlaybackFilterChange,
+                        onMediaTypeFilterChange = onMediaTypeFilterChange,
+                        onOnlyFavoritesChange = onOnlyFavoritesChange,
+                        onTagFilterChange = onTagFilterChange,
+                    )
+                }
+            }
+        }
+    }
     Scaffold(
         modifier = Modifier
             .semantics { paneTitle = paneTitleText }
@@ -718,7 +774,7 @@ internal fun FolderScreen(
                                 !uiState.loadFailed &&
                                 !uiState.notFound
                             if (showQueueMenu) {
-                                val visibleMediaCount = uiState.items.size
+                                val visibleMediaCount = visibleItems.size
                                 val hasVisibleMedia = visibleMediaCount > 0
                                 val queueStateDescription = pluralStringResource(
                                     R.plurals.folder_play_queue_state_description,
@@ -886,7 +942,7 @@ internal fun FolderScreen(
                                     }
                                 }
                             }
-                            if (uiState.items.isNotEmpty()) {
+                            if (visibleItems.isNotEmpty()) {
                                 val enterSelectionState = stringResource(
                                     R.string.folder_enter_selection_state,
                                 )
@@ -1098,7 +1154,23 @@ internal fun FolderScreen(
                 val saveScroll: (String, Int, Int) -> Unit = { key, index, offset ->
                     scrollMemory.put(key, index, offset)
                 }
-                if (uiState.gridMode) {
+                if (dualPane) {
+                    FolderDualPane(
+                        uiState = uiState,
+                        visibleItems = visibleItems,
+                        crumbs = crumbs,
+                        detailHeader = detailHeader,
+                        actions = actions,
+                        scrollKey = scrollKey,
+                        initialScroll = initialScroll,
+                        onSaveScroll = saveScroll,
+                        innerPadding = padding,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .consumeWindowInsets(padding)
+                            .then(contentFocusModifier),
+                    )
+                } else if (uiState.gridMode) {
                     FolderGridContent(
                         uiState = uiState,
                         onOpenDirectory = onOpenDirectory,
@@ -1227,6 +1299,7 @@ internal data class FolderUiActions(
     val onHideItem: (Long) -> Unit = {},
     val onRequestRemoveItem: (Long, FocusRequester) -> Unit = { _, _ -> },
     val onOpenHidden: () -> Unit = {},
+    val onSelectDetailSubfolder: (String) -> Unit = {},
 )
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
@@ -1246,51 +1319,122 @@ private fun FolderScreenEmptyPreview() {
                 mediaInDirectoryCount = 0,
             ),
             searchExpanded = false,
-            actions = FolderUiActions(
-                onToggleViewMode = {},
-                onOpenSearch = {},
-                onCloseSearch = {},
-                onSearchQueryChange = {},
-                onToggleSearchRecursive = {},
-                onClearSearch = {},
-                onSortFieldChange = {},
-                onSortDirectionChange = {},
-                onPlaybackFilterChange = {},
-                onMediaTypeFilterChange = {},
-                onOnlyFavoritesChange = {},
-                onTagFilterChange = {},
-                onToggleFavorite = {},
-                onEditMediaTags = { _, _ -> },
-                onClearFilters = {},
-                onNavigateUp = {},
-                onOpenDirectory = {},
-                onItemClick = {},
-                onPlayAll = {},
-                onShuffleAll = {},
-                onExportPlaylist = {},
-                isExportingPlaylist = false,
-                onImportPlaylist = {},
-                isImportingPlaylist = false,
-                onEnterSelection = {},
-                onToggleSelection = {},
-                onSelectAll = {},
-                onDeselectAll = {},
-                onClearSelection = {},
-                onSetSelectedFavorite = {},
-                onRequestRenameTitle = {},
-                onRequestRenameItem = { _, _ -> },
-                onRequestTags = {},
-                onMarkSelectedWatched = {},
-                onMarkSelectedUnwatched = {},
-                onHideSelected = {},
-                onRemoveSelected = {},
-                onHideItem = {},
-                onRequestRemoveItem = { _, _ -> },
-                onBack = {},
-            ),
+            actions = folderPreviewActions(),
         )
     }
 }
+
+@Preview(showBackground = true, widthDp = 1280, heightDp = 800)
+@Composable
+private fun FolderScreenDualPanePreview() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+        val currentItems = listOf(
+            MediaItemEntity(
+                id = 1L,
+                folderId = 1L,
+                uri = "content://media/1",
+                title = "Alpha",
+                fileName = "alpha.mp4",
+                mediaType = MediaType.VIDEO,
+                durationMs = 60_000L,
+                sizeBytes = 1_000L,
+                relativePath = "alpha.mp4",
+                parentPath = "",
+                addedAt = 1L,
+            ),
+        )
+        val seasonItems = listOf(
+            MediaItemEntity(
+                id = 2L,
+                folderId = 1L,
+                uri = "content://media/2",
+                title = "Episode 1",
+                fileName = "ep1.mp4",
+                mediaType = MediaType.VIDEO,
+                durationMs = 50_000L,
+                sizeBytes = 700L,
+                relativePath = "Season/ep1.mp4",
+                parentPath = "Season",
+                addedAt = 2L,
+            ),
+        )
+        FolderScreen(
+            uiState = FolderUiState(
+                isLoading = false,
+                folder = ImportedFolderEntity(
+                    id = 1L,
+                    name = "Movies",
+                    sourcePath = "/storage/emulated/0/Movies",
+                    importedAt = 0L,
+                ),
+                subfolders = listOf(
+                    FolderDirectoryNode(
+                        path = "Season",
+                        name = "Season",
+                        mediaCount = 1,
+                        subfolderCount = 0,
+                    ),
+                    FolderDirectoryNode(
+                        path = "Extras",
+                        name = "Extras",
+                        mediaCount = 2,
+                        subfolderCount = 0,
+                    ),
+                ),
+                items = currentItems,
+                detailSubfolderPath = "Season",
+                detailItems = currentItems + seasonItems,
+                totalMediaCount = 2,
+                mediaInDirectoryCount = 1,
+            ),
+            searchExpanded = false,
+            actions = folderPreviewActions(),
+        )
+    }
+}
+
+private fun folderPreviewActions(): FolderUiActions = FolderUiActions(
+    onToggleViewMode = {},
+    onOpenSearch = {},
+    onCloseSearch = {},
+    onSearchQueryChange = {},
+    onToggleSearchRecursive = {},
+    onClearSearch = {},
+    onSortFieldChange = {},
+    onSortDirectionChange = {},
+    onPlaybackFilterChange = {},
+    onMediaTypeFilterChange = {},
+    onOnlyFavoritesChange = {},
+    onTagFilterChange = {},
+    onToggleFavorite = {},
+    onEditMediaTags = { _, _ -> },
+    onClearFilters = {},
+    onNavigateUp = {},
+    onOpenDirectory = {},
+    onItemClick = {},
+    onPlayAll = {},
+    onShuffleAll = {},
+    onExportPlaylist = {},
+    isExportingPlaylist = false,
+    onImportPlaylist = {},
+    isImportingPlaylist = false,
+    onEnterSelection = {},
+    onToggleSelection = {},
+    onSelectAll = {},
+    onDeselectAll = {},
+    onClearSelection = {},
+    onSetSelectedFavorite = {},
+    onRequestRenameTitle = {},
+    onRequestRenameItem = { _, _ -> },
+    onRequestTags = {},
+    onMarkSelectedWatched = {},
+    onMarkSelectedUnwatched = {},
+    onHideSelected = {},
+    onRemoveSelected = {},
+    onHideItem = {},
+    onRequestRemoveItem = { _, _ -> },
+    onBack = {},
+)
 
 
 /** 业务 key（如 currentPath）变化时重新请求首项焦点；同一 key 返回页面时保留焦点记忆。 */
