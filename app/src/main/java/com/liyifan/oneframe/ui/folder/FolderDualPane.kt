@@ -33,6 +33,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -167,8 +171,13 @@ internal fun FolderSubfolderPane(
     val listState = rememberLazyListState()
     val layoutDirection = LocalLayoutDirection.current
     val safeStart = innerPadding.calculateStartPadding(layoutDirection)
+    // 仅在路径真正变化时回到顶部；初始组合与配置重建交给 LazyListState 自身恢复滚动位置。
+    var handledPath by rememberSaveable { mutableStateOf(uiState.currentPath) }
     LaunchedEffect(uiState.currentPath) {
-        listState.scrollToItem(0)
+        if (handledPath != uiState.currentPath) {
+            handledPath = uiState.currentPath
+            listState.scrollToItem(0)
+        }
     }
     LazyColumn(
         state = listState,
