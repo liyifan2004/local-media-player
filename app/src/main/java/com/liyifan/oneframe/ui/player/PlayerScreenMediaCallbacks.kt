@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.Context、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_*、player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、PlayerMediaSharePolicy、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink、launchShareText、launchOpenUriInBrowser
-[OUTPUT]: 导出 internal capturePlayerFrame（成功可回调 onSuccess，失败 HUD）、shareCapturedImage、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数
-[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为截图、截图分享、分享时间点、分享文件与外部打开回调；分享时间点经 launchShareText 走统一外部动作守卫；经历 PlayerMediaSharePolicy 将网络直链分流为「分享链接」与「浏览器打开」，本地媒体的 ContentResolver.getType 查询下沉 Dispatchers.IO 后再回主线程启动分享/打开与 HUD 提示；全部外部 Action 经 PlayerMediaFileActions 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并标记应用内主动启动抑制；截图占用经 PlayerScreenState.setCapturing 更新；成功结果交由播放页 Snackbar 呈现分享下一步；不持有长期状态、不触碰播放引擎。
+[INPUT]: 依赖 android.app.Activity、android.content.Context、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、launch、withContext）、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_*、player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、PlayerMediaSharePolicy、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink、launchShareText、launchOpenUriInBrowser
+[OUTPUT]: 导出 internal capturePlayerFrame（成功可回调 onSuccess，失败 HUD）、shareCapturedImage（可选 scope）、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数
+[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为截图、截图分享、分享时间点、分享文件与外部打开回调；分享时间点经 launchShareText 走统一外部动作守卫；经历 PlayerMediaSharePolicy 将网络直链分流为「分享链接」与「浏览器打开」，本地媒体的 ContentResolver.getType 查询下沉 Dispatchers.IO，分享/外部打开经协程调用挂起函数 launchShareMediaFile/launchOpenMediaExternally 在 IO 线程完成 file:// 净化，不阻塞主线程，回主线程启动分享/打开与 HUD 提示；shareCapturedImage 在传入 scope 或文件级主线程作用域内协程调用；全部外部 Action 经 PlayerMediaFileActions 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并标记应用内主动启动抑制；截图占用经 PlayerScreenState.setCapturing 更新；成功结果交由播放页 Snackbar 呈现分享下一步；不持有长期状态、不触碰播放引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import com.liyifan.oneframe.domain.MediaFileSharePolicy
 import com.liyifan.oneframe.domain.MediaType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -71,22 +72,25 @@ internal fun shareCapturedImage(
     activity: Activity?,
     uri: Uri,
     showHud: (PlayerHud) -> Unit,
+    scope: CoroutineScope? = null,
 ) {
     val subject = context.getString(R.string.player_capture_share_subject)
-    val outcome = launchShareMediaFile(
-        context = context,
-        activity = activity,
-        uri = uri,
-        mimeType = "image/png",
-        subject = subject,
-    )
-    if (outcome == MediaFileActionOutcome.FAILED) {
-        showHud(
-            PlayerHud(
-                AppIcons.Share,
-                context.getString(R.string.player_hud_share_failed_open),
-            ),
+    (scope ?: mediaActionScope).launch {
+        val outcome = launchShareMediaFile(
+            context = context,
+            activity = activity,
+            uri = uri,
+            mimeType = "image/png",
+            subject = subject,
         )
+        if (outcome == MediaFileActionOutcome.FAILED) {
+            showHud(
+                PlayerHud(
+                    AppIcons.Share,
+                    context.getString(R.string.player_hud_share_failed_open),
+                ),
+            )
+        }
     }
 }
 
@@ -216,3 +220,5 @@ private fun resolveMediaMimeType(context: Context, uri: Uri, mediaType: MediaTyp
     val detectedMime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
     return MediaFileSharePolicy.resolveMimeType(detectedMime, mediaType)
 }
+
+private val mediaActionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

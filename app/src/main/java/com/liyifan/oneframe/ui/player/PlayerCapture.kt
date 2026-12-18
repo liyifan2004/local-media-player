@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.ContentValues/Context、android.graphics.Bitmap、android.os（Build、Environment、Handler、Looper）、android.provider.MediaStore、android.view（PixelCopy、SurfaceView）、androidx.annotation.RequiresApi、androidx.media3（UnstableApi、PlayerView）、R.string.player_capture_* 资源、kotlinx.coroutines（CancellationException、CoroutineScope、CoroutineStart、Dispatchers、isActive、launch、withContext）、java.io（File、IOException、OutputStream）、domain（CaptureImageFormat、MediaCapturePolicy）与 util.AppLog
-[OUTPUT]: 导出 CaptureResult（Success(message, shareUri)/Failure）与 PlayerCapture.captureFrame
-[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧（Bitmap 分配捕获 OutOfMemoryError 并返回友好失败），IO 线程按需等比缩放并立即回收原图、直接把 PNG 压缩流写入 MediaStore（API 29+）或 Pictures/OneFrame（API 26–28），不再经 ByteArrayOutputStream 复制整份编码结果；MediaStore 成功结果携带 shareUri 供播放页 Snackbar 一键分享；不全局持有 PlayerView。
+[OUTPUT]: 导出 CaptureResult（Success(message, shareUri)/Failure）、PlayerCapture.captureFrame 与纯规则 shouldPublishCapturedMediaStoreEntry(updatedRows)
+[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧（Bitmap 分配捕获 OutOfMemoryError 并返回友好失败），IO 线程按需等比缩放并立即回收原图、直接把 PNG 压缩流写入 MediaStore（API 29+）或 Pictures/OneFrame（API 26–28），不再经 ByteArrayOutputStream 复制整份编码结果；MediaStore 写入后经 resolver.update 置 IS_PENDING=0 并校验更新行数（shouldPublishCapturedMediaStoreEntry），更新失败时记录 AppLog、删除占位条目并返回失败，成功结果携带 shareUri 供播放页 Snackbar 一键分享；不全局持有 PlayerView。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+
+/** MediaStore 占位条目发布为可见是否成功：仅当 resolver.update 置 IS_PENDING=0 影响至少一行。 */
+internal fun shouldPublishCapturedMediaStoreEntry(updatedRows: Int): Boolean = updatedRows > 0
 
 internal sealed interface CaptureResult {
     data class Success(
@@ -232,7 +235,15 @@ internal object PlayerCapture {
             val completed = ContentValues().apply {
                 put(MediaStore.Images.Media.IS_PENDING, 0)
             }
-            resolver.update(uri, completed, null, null)
+            val updatedRows = resolver.update(uri, completed, null, null)
+            if (!shouldPublishCapturedMediaStoreEntry(updatedRows)) {
+                AppLog.w(TAG, "发布 MediaStore 截图失败 uri=$uri updatedRows=$updatedRows")
+                val deletedRows = runCatching { resolver.delete(uri, null, null) }.getOrNull()
+                if (deletedRows == null || deletedRows <= 0) {
+                    AppLog.w(TAG, "清理未发布截图占位失败 uri=$uri deletedRows=$deletedRows")
+                }
+                return CaptureResult.Failure(context.getString(R.string.player_capture_failed))
+            }
             CaptureResult.Success(
                 message = context.getString(R.string.player_capture_saved),
                 shareUri = uri,

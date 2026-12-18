@@ -4,7 +4,7 @@ parent: ../../../../../../../../CLAUDE.md
 members:
   GainAudioProcessorTest.kt: 软件增益处理器缓冲测试（PCM16/Float 增益放大、1x 原样透传，纯 JVM 不依赖 ExoPlayer）
   PlaybackQueueCommandsTest.kt: MediaSession 队列命令桥测试（未注册安全返回 false、上一首/下一首转发到处理器、只解除匹配处理器、多处理器后进先出与注销回退上一处理器、buildQueueAwarePlayerCommands 按可切性暴露/移除 NEXT/PREVIOUS 及 window 命令、PlaybackSessionLifecycle 广播并隔离监听异常）
-  PlaybackBackgroundPolicyTest.kt: 后台暂停纯规则测试（关闭后台播放的后台 STOP 暂停、配置重建与画中画不暂停、后台播放开启不暂停）
+  PlaybackBackgroundPolicyTest.kt: 后台暂停纯规则测试（关闭后台播放的后台 STOP 暂停、配置重建与画中画不暂停、后台播放开启不暂停、应用内主动启动外部 Activity 抑制期间不暂停、AppInitiatedActivityLaunchState mark/clear 共享状态，5 个用例）
   ExternalSubtitleAttachPolicyTest.kt: 外挂字幕附加目标校验与选中决策纯规则测试（mediaId/URI/代际匹配放行、引擎侧省略代际放行、切集 id 变化拒绝、同 id 换网络链接拒绝、代际推进拒绝、当前媒体为空拒绝；外挂轨一次性强制选中/等待轨道出现/已选中/尊重用户关闭字幕或内嵌轨道选择，轨道 id 识别，9 个用例）
   PlaybackServiceCommandAuthTest.kt: 播放服务命令授权与连接信任门禁（私有命令令牌匹配与动作白名单纯规则、未知动作拒绝、Media3 媒体会话可信动作 scheme 与 sessionId 匹配规则、Media3 空 action 无令牌前台自启纯规则、onStartCommand 在 super 前校验并在未授权时 stopSelf(startId) 返回 START_NOT_STICKY 且放行 Media3 自启的源码门禁、清单 exported=true 且无服务级签名权限并保留 MediaSessionService intent-filter、isTrustedPlaybackController 仅接受可信系统或本应用控制者、onGetSession/onConnect 信任校验与应用内启动统一经 createCommandIntent 注入令牌，7 个用例）
   PlaybackServiceProgressTest.kt: 播放服务兜底进度协程门禁（shouldServicePersistOnTick 仅播放中且满足无观察者/正媒体 id/已知时长/非无痕才落盘、5 秒节流间隔、去除 500ms 轮询与 startProgressObserver 源码门禁、暂停/IDLE/ENDED/销毁取消协程及暂停/seek 保留立即落盘、播放开始取消前台启动看门狗、Media3 自启经 super 直接返回且不取消进度协程）
