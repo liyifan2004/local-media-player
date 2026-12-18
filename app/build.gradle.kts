@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.Test
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -9,6 +10,32 @@ plugins {
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.kover)
+    alias(libs.plugins.roborazzi)
+}
+
+// golden 截图基线保存在源码树内，可在 record/verify 之间复用且随仓库提交。
+roborazzi {
+    outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))
+}
+
+// Roborazzi record/verify/compare 任务只执行截图测试，避免重复跑全量单测。
+gradle.taskGraph.whenReady {
+    val roborazziTaskPrefixes = listOf(
+        "recordRoborazzi",
+        "verifyRoborazzi",
+        "compareRoborazzi",
+        "verifyAndRecordRoborazzi",
+    )
+    val runsRoborazzi = allTasks.any { task ->
+        roborazziTaskPrefixes.any { prefix -> task.name.startsWith(prefix) }
+    }
+    if (runsRoborazzi) {
+        tasks.withType<Test>().configureEach {
+            filter {
+                includeTestsMatching("com.liyifan.oneframe.ui.screenshots.GoldenScreenshotTest")
+            }
+        }
+    }
 }
 
 kover {
@@ -105,6 +132,15 @@ android {
     testOptions {
         // 每个仪器测试用例使用独立进程，避免全局状态（单例、SharedPreferences、数据库）串扰。
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        unitTests {
+            // Roborazzi + Robolectric 截图回归需要读取合并后的 Android 资源与清单。
+            isIncludeAndroidResources = true
+            all {
+                it.systemProperties["robolectric.graphicsMode"] = "NATIVE"
+                it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware"
+                it.maxHeapSize = "2048m"
+            }
+        }
     }
 
     buildFeatures {
@@ -157,6 +193,13 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.androidx.arch.core.testing)
     testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)

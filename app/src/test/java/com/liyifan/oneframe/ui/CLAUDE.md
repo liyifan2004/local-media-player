@@ -14,6 +14,7 @@ members:
   importflow/CLAUDE.md: 导入页单元测试子包（文件夹行无障碍状态描述映射、ImportUiState 派生状态单测）
   settings/CLAUDE.md: 设置页单元测试子包（缩略图缓存大小格式化）
   search/CLAUDE.md: 搜索页单元测试子包（SearchViewModel 防抖/筛选/回滚/历史单测）
+  screenshots/CLAUDE.md: Roborazzi golden 截图回归子包（首页/目录网格/设置概览/音频播放页 × 400/600/840dp × 1.0/1.5 字号 golden 校验）
   tags/CLAUDE.md: 标签页单元测试子包（TagsViewModel 校验/防重/合并单测）
   update/CLAUDE.md: 更新错误映射单元测试子包（结构化错误详情解析与资源映射、更新提示决策矩阵）
   a11y/CLAUDE.md: 无障碍源码门禁子包（Icon contentDescription、图标按钮可访问名称与焦点环包装扫描）

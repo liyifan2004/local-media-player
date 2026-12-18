@@ -60,6 +60,9 @@ jobs:
       - name: Unit tests (debug)
         run: ./gradlew testDebugUnitTest --console=plain
 
+      - name: Verify golden screenshots (Roborazzi)
+        run: ./gradlew :app:verifyRoborazziDebug --console=plain
+
       - name: Unit tests (release)
         run: ./gradlew testReleaseUnitTest --console=plain
 

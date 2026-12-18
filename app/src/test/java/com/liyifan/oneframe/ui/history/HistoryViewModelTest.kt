@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.history
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderDao
 import com.liyifan.oneframe.data.ImportedFolderEntity
@@ -206,12 +207,16 @@ class HistoryViewModelTest {
             computationDispatcher = computationDispatcher,
             savedStateHandle = savedStateHandle,
         )
+        // ViewModelStore.clear 取消 viewModelScope，确保 WhileSubscribed(5s) 的停止超时不会在测试结束后残留。
+        val viewModelStore = ViewModelStore()
+        viewModelStore.put("history", viewModel)
         val messages = mutableListOf<HistoryMessage>()
         val messageScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         messageScope.launch { viewModel.messages.collect { message -> messages += message } }
         try {
             block(Fixture(viewModel, mediaDao, tagDao, messages))
         } finally {
+            viewModelStore.clear()
             messageScope.cancel()
             externalScope.cancel()
         }
