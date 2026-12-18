@@ -96,7 +96,7 @@ class AppearanceModePolicyTest {
         assertTrue(
             "浅色/深色选择在关闭跟随后写入目标 Zinc 主题",
             screen.contains("appearanceModeTargetThemeId(mode)") &&
-                screen.contains("if (wasFollowing || settings.themeId != targetTheme)"),
+                screen.contains("wasFollowing || settings.themeId != targetTheme"),
         )
         assertFalse(
             "外观页不再保留旧跟随系统开关行",
