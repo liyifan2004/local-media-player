@@ -17,3 +17,7 @@ local.properties
 /.tmp/
 
 /.smyw/
+
+# Local Claude Code project skills and lockfile
+.claude/
+skills-lock.json
