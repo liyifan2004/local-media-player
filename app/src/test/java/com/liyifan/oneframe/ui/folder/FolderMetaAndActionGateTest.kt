@@ -1,0 +1,108 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt 与 FolderMediaGridTile.kt
+[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录列表行与网格卡短信息块合并、收藏星标固定槽位与操作顺序源码门禁，2 个用例）
+[POS]: test/ui/folder 的目录条目设计原则回归门禁。锁定类型/状态/排序依据合入同一 FlowRow 短信息块，以及网格卡与列表行操作区固定显示收藏星标与更多按钮且位置不随收藏状态变化。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FolderMetaAndActionGateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun codeOf(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+
+    @Test
+    fun short_meta_fields_share_one_flow_row_block_in_list_row_and_grid_tile() {
+        val items = codeOf("ui/folder/FolderMediaItems.kt")
+        val bodyStart = items.indexOf("private fun RowScope.MediaListRowBody(")
+        val bodyEnd = items.indexOf("internal fun shouldStackFolderMediaRowActions(", bodyStart)
+        assertTrue("应找到 MediaListRowBody", bodyStart >= 0 && bodyEnd > bodyStart)
+        val body = items.substring(bodyStart, bodyEnd)
+        val flowStart = body.indexOf("FlowRow(")
+        assertTrue("列表行必须用 FlowRow 组织短信息块", flowStart >= 0)
+        val flowBlock = body.substring(flowStart, matchingBraceEnd(body, body.indexOf('{', flowStart)))
+        assertTrue(
+            "类型、排序依据、观看状态与标签芯片必须在同一短信息块内",
+            flowBlock.contains("MediaMetaText(item = item)") &&
+                flowBlock.contains("MetaSeparator()") &&
+                flowBlock.contains("sortMetaText") &&
+                flowBlock.contains("WatchStatusBadge(") &&
+                flowBlock.contains("MediaTagChips("),
+        )
+        assertTrue(
+            "长标题必须先于短信息块独立成行",
+            body.indexOf("HighlightedText(") in 0 until flowStart,
+        )
+        assertFalse(
+            "排序依据不得再单独占据第三行 Text 块",
+            body.substring(flowBlock.length + flowStart).contains("sortMetaText"),
+        )
+
+        val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
+        val gridFlowStart = grid.indexOf("FlowRow(")
+        assertTrue("网格卡必须用 FlowRow 组织短信息块", gridFlowStart >= 0)
+        val gridFlowBlock = grid.substring(
+            gridFlowStart,
+            matchingBraceEnd(grid, grid.indexOf('{', gridFlowStart)),
+        )
+        assertTrue(
+            "网格卡类型元信息与标签芯片合入同一 FlowRow 短信息块",
+            gridFlowBlock.contains("MediaMetaText(item = item)") &&
+                gridFlowBlock.contains("MediaTagChips("),
+        )
+    }
+
+    @Test
+    fun favorite_star_keeps_fixed_slot_in_grid_tile_and_list_rows() {
+        val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
+        assertFalse(
+            "网格卡收藏星标不得只在已收藏时出现",
+            grid.contains("if (item.isFavorite)"),
+        )
+        val gridActionsStart = grid.indexOf("FavoriteToggleButton(")
+        val gridMoreStart = grid.indexOf("MediaMoreActionsButton(", gridActionsStart)
+        assertTrue(
+            "网格卡底部操作行固定按星标在左、更多在右排列",
+            gridActionsStart >= 0 && gridMoreStart > gridActionsStart,
+        )
+
+        val items = codeOf("ui/folder/FolderMediaItems.kt")
+        assertFalse(
+            "列表行收藏星标不得只在已收藏时出现",
+            items.contains("if (item.isFavorite)"),
+        )
+        assertTrue(
+            "列表行堆叠与非堆叠两种布局都固定显示收藏星标按钮",
+            Regex("""FavoriteToggleButton\(""").findAll(items).count() == 2,
+        )
+        assertTrue(
+            "列表行正文尾部固定预留两个 48dp 操作位",
+            items.contains("AppComponentTokens.TouchTarget + AppComponentTokens.TouchTarget"),
+        )
+    }
+
+    private fun matchingBraceEnd(code: String, openIndex: Int): Int {
+        var depth = 0
+        for (index in openIndex until code.length) {
+            when (code[index]) {
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return index + 1
+                }
+            }
+        }
+        return code.length
+    }
+}

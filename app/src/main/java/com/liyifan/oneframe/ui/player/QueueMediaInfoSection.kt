@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/padding/widthIn）、Material3（MaterialTheme、Text）、ui.res.stringResource、同包 AppMediaActionRow、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
-[OUTPUT]: 导出 internal 可组合 MediaInfoSection（含 onStepFrame 逐帧步进回调，默认 null）与文件内私有 MediaInfoRow、ScreenRecordingAction、CaptureFrameAction、FrameStepAction、SharePositionAction、ShareFileAction、OpenExternallyAction（六个操作均委托 AppMediaActionRow）
-[POS]: ui/player 当前媒体信息区：标题行「媒体信息」带 heading 语义（不再用 paneTitle 标记子区块），FlowRow 操作区包含录制屏幕（视频时显示）、保存当前画面、逐帧步进（长按连续）、分享时间点、文件分享/链接分享与外部打开/浏览器打开（按 URI scheme 经 PlayerMediaSharePolicy 选择文案；分享动作的 onClickLabel 与可见「分享文件 / 分享链接」一致）；六个操作统一经 AppMediaActionRow 渲染，由可见文字提供可访问名称，仅用 stateDescription 补充状态；操作区 FlowRow 的可点操作水平/垂直间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范；媒体信息标签使用 widthIn 最小宽度允许大字号自适应换行；显示文件名/类型/时长/大小/相对路径/播放进度与本地化的画面/声音技术信息（声道数量经 plurals 资源）；可嵌入 PlayerSettingsSheetContent 折叠区（showTitle/showActions=false）。
+[INPUT]: 依赖 Compose（Composable、foundation Arrangement/BoxWithConstraints/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/padding/widthIn）、LocalDensity、Dp、Material3（MaterialTheme、Text）、ui.res.stringResource、同包 AppMediaActionRow、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
+[OUTPUT]: 导出 internal 可组合 MediaInfoSection（含 onStepFrame 逐帧步进回调，默认 null）与 internal 纯规则 MediaInfoGridPolicy（twoColumnMinWidth、largeFontScaleThreshold、shouldUseSingleColumn）；文件内私有 MediaInfoRow、MediaInfoField、MediaInfoShortGrid、MediaInfoCell、ScreenRecordingAction、CaptureFrameAction、FrameStepAction、SharePositionAction、ShareFileAction、OpenExternallyAction（六个操作均委托 AppMediaActionRow）
+[POS]: ui/player 当前媒体信息区：标题行「媒体信息」带 heading 语义（不再用 paneTitle 标记子区块），FlowRow 操作区包含录制屏幕（视频时显示）、保存当前画面、逐帧步进（长按连续）、分享时间点、文件分享/链接分享与外部打开/浏览器打开（按 URI scheme 经 PlayerMediaSharePolicy 选择文案；分享动作的 onClickLabel 与可见「分享文件 / 分享链接」一致）；六个操作统一经 AppMediaActionRow 渲染，由可见文字提供可访问名称，仅用 stateDescription 补充状态；操作区 FlowRow 的可点操作水平/垂直间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范；媒体信息标签使用 widthIn 最小宽度允许大字号自适应换行；文件名与相对路径等长内容各占一整行 MediaInfoRow，类型/时长/大小/播放进度四个短字段经 MediaInfoShortGrid 组成两列块（每格标签在上值在下、mergeDescendants 合并语义），可用宽度低于 MediaInfoGridPolicy.twoColumnMinWidth 或字体倍率 ≥ largeFontScaleThreshold 时退化为单列，画面/声音技术长行保持独立整行；显示文件名/类型/时长/大小/相对路径/播放进度与本地化的画面/声音技术信息（声道数量经 plurals 资源）；可嵌入 PlayerSettingsSheetContent 折叠区（showTitle/showActions=false）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,10 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -115,25 +118,37 @@ internal fun MediaInfoSection(
             label = stringResource(R.string.player_media_info_file_name),
             value = FileNameEllipsisPolicy.ellipsizeMiddle(item.fileName),
         )
-        MediaInfoRow(
-            label = stringResource(R.string.player_media_info_type),
-            value = if (item.mediaType == MediaType.VIDEO) {
-                stringResource(R.string.player_media_info_type_video)
-            } else {
-                stringResource(R.string.player_media_info_type_audio)
-            },
-        )
-        MediaInfoRow(
-            label = stringResource(R.string.player_media_info_duration),
-            value = formatDurationVerboseLocalized(
-                if (durationMs > 0L) durationMs else item.durationMs
-            ),
-        )
-        MediaInfoRow(
-            label = stringResource(R.string.player_media_info_size),
-            value = localizeUnknown(
-                MediaInfoPolicy.formatFileSize(item.sizeBytes),
-                unknownLabel,
+        MediaInfoShortGrid(
+            fields = listOf(
+                MediaInfoField(
+                    label = stringResource(R.string.player_media_info_type),
+                    value = if (item.mediaType == MediaType.VIDEO) {
+                        stringResource(R.string.player_media_info_type_video)
+                    } else {
+                        stringResource(R.string.player_media_info_type_audio)
+                    },
+                ),
+                MediaInfoField(
+                    label = stringResource(R.string.player_media_info_duration),
+                    value = formatDurationVerboseLocalized(
+                        if (durationMs > 0L) durationMs else item.durationMs
+                    ),
+                ),
+                MediaInfoField(
+                    label = stringResource(R.string.player_media_info_size),
+                    value = localizeUnknown(
+                        MediaInfoPolicy.formatFileSize(item.sizeBytes),
+                        unknownLabel,
+                    ),
+                ),
+                MediaInfoField(
+                    label = stringResource(R.string.player_media_info_progress),
+                    value = if (positionMs > 0L) {
+                        "${formatPlaybackTime(positionMs)} / ${formatPlaybackTime(if (durationMs > 0L) durationMs else item.durationMs)}"
+                    } else {
+                        stringResource(R.string.player_media_info_not_started)
+                    },
+                ),
             ),
         )
         if (item.relativePath.isNotBlank()) {
@@ -142,14 +157,6 @@ internal fun MediaInfoSection(
                 value = FileNameEllipsisPolicy.ellipsizeMiddle(item.relativePath, maxCodePoints = 56),
             )
         }
-        MediaInfoRow(
-            label = stringResource(R.string.player_media_info_progress),
-            value = if (positionMs > 0L) {
-                "${formatPlaybackTime(positionMs)} / ${formatPlaybackTime(if (durationMs > 0L) durationMs else item.durationMs)}"
-            } else {
-                stringResource(R.string.player_media_info_not_started)
-            },
-        )
         val videoTechLine = techInfo.video?.let {
             MediaInfoPolicy.formatVideoTechLine(it.width, it.height, it.mimeType, it.bitrateBps)
         }
@@ -297,6 +304,75 @@ private fun OpenExternallyAction(networkMedia: Boolean, onClick: () -> Unit) {
         stateDescription = stateText,
         onClick = onClick,
     )
+}
+
+/** 媒体信息短字段两列网格阈值：可用宽度不足两列最小宽度或字体倍率过大时退化为单列。 */
+internal object MediaInfoGridPolicy {
+    val twoColumnMinWidth: Dp = Spacing.s176 + Spacing.s128
+    const val largeFontScaleThreshold: Float = 1.3f
+
+    fun shouldUseSingleColumn(availableWidthDp: Float, fontScale: Float): Boolean =
+        availableWidthDp < twoColumnMinWidth.value || fontScale >= largeFontScaleThreshold
+}
+
+private data class MediaInfoField(
+    val label: String,
+    val value: String,
+)
+
+@Composable
+private fun MediaInfoShortGrid(fields: List<MediaInfoField>) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val singleColumn = MediaInfoGridPolicy.shouldUseSingleColumn(
+            availableWidthDp = maxWidth.value,
+            fontScale = LocalDensity.current.fontScale,
+        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (singleColumn) {
+                fields.forEach { field ->
+                    MediaInfoCell(field = field, modifier = Modifier.fillMaxWidth())
+                }
+            } else {
+                fields.chunked(2).forEach { rowFields ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap),
+                    ) {
+                        rowFields.forEach { field ->
+                            MediaInfoCell(field = field, modifier = Modifier.weight(1f))
+                        }
+                        if (rowFields.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaInfoCell(
+    field: MediaInfoField,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .padding(vertical = Spacing.s4)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Text(
+            text = field.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = field.value,
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = appColors.textSecondary,
+        )
+    }
 }
 
 @Composable

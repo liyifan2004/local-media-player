@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（combinedClickable、border、clip、布局）、Material3（Text）、runtime（mutableStateOf/remember）、semantics（Role/selected）、ui.res.stringResource 与 R.string.folder_* 资源、ui.components（DurationBadge、HighlightedText、MediaTagChips、MediaThumbnail、PlaybackProgressBar、WatchStatusBadge）、ui.theme（AppSpacing/Spacing/appColors/MediaOverlayTokens/AppComponentTokens）、data.MediaItemEntity、domain.TagSummary；依赖同包 FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
+[INPUT]: 依赖 Compose foundation（ExperimentalLayoutApi、combinedClickable、border、clip、Arrangement、FlowRow、布局）、Material3（Text）、runtime（mutableStateOf/remember）、semantics（Role/selected）、ui.res.stringResource 与 R.string.folder_* 资源、ui.components（DurationBadge、HighlightedText、MediaTagChips、MediaThumbnail、PlaybackProgressBar、WatchStatusBadge）、ui.theme（AppSpacing/Spacing/appColors/MediaOverlayTokens/AppComponentTokens）、data.MediaItemEntity、domain.TagSummary；依赖同包 FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
 [OUTPUT]: 导出 internal MediaGridTile（目录媒体网格卡）
-[POS]: ui/folder 的媒体网格卡视觉层。整卡 combinedClickable 声明 Role.Button，非多选态提供可见 48dp 更多操作按钮与长按快捷菜单，菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调与移除确认回调透出实际挂载的 requester 供弹窗关闭归还，隐藏动作经 onHide 直接触发；选中态叠加边框与选中标记；缩略图无描边、时长角标、续播进度条、类型元信息、标签芯片仅展示与搜索高亮两行标题；不持有业务状态。
+[POS]: ui/folder 的媒体网格卡视觉层。整卡 combinedClickable 声明 Role.Button，非多选态底部操作行固定显示收藏星标按钮（FavoriteToggleButton 随 isFavorite 切换实心/描边，位置不随收藏状态改变）与可见 48dp 更多操作按钮，与列表行尾操作顺序一致（星标在左、更多在右），长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调与移除确认回调透出实际挂载的 requester 供弹窗关闭归还，隐藏动作经 onHide 直接触发；选中态叠加边框与选中标记；缩略图无描边、时长角标、续播进度条、左上观看状态徽标、搜索高亮两行标题；标题下方以单个 FlowRow 短信息块把类型元信息与非多选态标签芯片就近成组展示，非多选态底部预留 48dp 操作行高度；不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,8 +10,11 @@ package com.liyifan.oneframe.ui.folder
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -50,7 +53,7 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MediaGridTile(
     item: MediaItemEntity,
@@ -179,10 +182,17 @@ internal fun MediaGridTile(
                 )
             }
             Spacer(Modifier.height(Spacing.s4))
-            MediaMetaText(item = item)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            ) {
+                MediaMetaText(item = item)
+                if (!isSelectionMode) {
+                    MediaTagChips(tags = tags, onEditTags = null)
+                }
+            }
             if (!isSelectionMode) {
-                Spacer(Modifier.height(Spacing.s4))
-                MediaTagChips(tags = tags, onEditTags = null)
                 Spacer(Modifier.height(AppComponentTokens.TouchTarget))
             }
         }
@@ -193,13 +203,11 @@ internal fun MediaGridTile(
                     .padding(horizontal = Spacing.s4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (item.isFavorite) {
-                    FavoriteToggleButton(
-                        title = item.title,
-                        isFavorite = item.isFavorite,
-                        onClick = onToggleFavorite,
-                    )
-                }
+                FavoriteToggleButton(
+                    title = item.title,
+                    isFavorite = item.isFavorite,
+                    onClick = onToggleFavorite,
+                )
                 MediaMoreActionsButton(
                     title = item.title,
                     onClick = {

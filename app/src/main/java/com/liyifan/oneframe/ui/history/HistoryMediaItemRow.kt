@@ -1,13 +1,15 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Text、Icon）、foundation 布局（Spacer/width/size）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton、MediaListRow）、图标 AppIcons.Star、ui.res.stringResource 与 R.string.history_* 资源、runtime（Composable/remember/mutableStateOf）、focus.FocusRequester、ui.semantics.heading、domain（HistoryPolicy、MediaSearchPolicy）、ui.formatDuration；依赖同包 HistoryEntry、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind
-[OUTPUT]: 导出 internal HistoryRow（经共享 MediaListRow 渲染历史媒体行，尾部挂 HistoryRowMenu，标记为已播完与重置进度均先经 AppAlertDialog 确认并归还行菜单触发按钮焦点）
-[POS]: ui/history 的历史媒体行层。HistoryScreen 的 HistoryList 逐条调用它；标题、位置、进度文案与收藏星标经共享 MediaListRow 统一渲染，长按菜单收纳收藏/标记（经确认弹窗）/重置（经确认弹窗）/隐藏/移除，紧凑堆叠由 HistoryList 计算的 stackActions 传入，首项焦点经 mainRowModifier 挂在可点击主体行上；HistoryScreen.kt 保留页面装配、首焦与清空弹窗逻辑。
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text、Icon）、foundation 布局（Alignment/Row/Spacer/fillMaxWidth/size/width）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppLinearProgress、AppTextButton、MediaListRow）、图标 AppIcons.Star、ui.res.stringResource 与 R.string.history_* 资源、runtime（Composable/remember/mutableStateOf）、focus.FocusRequester、ui.semantics.heading/semantics、domain（HistoryPolicy、MediaSearchPolicy）、ui.formatDuration、ui.theme（AppComponentTokens、Spacing、appColors、tabular）；依赖同包 HistoryEntry、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind
+[OUTPUT]: 导出 internal HistoryRow（经共享 MediaListRow 渲染历史媒体行，尾部挂 HistoryRowMenu，标记为已播完与重置进度均先经 AppAlertDialog 确认并归还行菜单触发按钮焦点）与文件内私有 HistoryProgressBlock
+[POS]: ui/history 的历史媒体行层。HistoryScreen 的 HistoryList 逐条调用它；标题、位置与收藏星标经共享 MediaListRow 统一渲染，续播进度不再叠加在缩略图底部，而是由 progressLabel 插槽的 HistoryProgressBlock 把 AppLinearProgress 进度条与等宽进度文案合成一个就近成组的块（未播完显示实际进度条与「看到 时间」，已播完显示满进度条与「已播完」，时长未知的已播放仅显示文案，块内 mergeDescendants 合并语义）；长按菜单收纳收藏/标记（经确认弹窗）/重置（经确认弹窗）/隐藏/移除，紧凑堆叠由 HistoryList 计算的 stackActions 传入，首项焦点经 mainRowModifier 挂在可点击主体行上；HistoryScreen.kt 保留页面装配、首焦与清空弹窗逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.history
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
@@ -18,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
@@ -29,14 +32,55 @@ import com.liyifan.oneframe.domain.HistoryPolicy
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppLinearProgress
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.MediaListRow
 import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+
+@Composable
+private fun HistoryProgressBlock(
+    progressKind: HistoryRowProgressKind,
+    progress: Float,
+    progressText: String,
+) {
+    val barProgress: Float? = when (progressKind) {
+        HistoryRowProgressKind.IN_PROGRESS -> progress
+        HistoryRowProgressKind.FINISHED -> 1f
+        HistoryRowProgressKind.PLAYED -> null
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (barProgress != null) {
+            AppLinearProgress(
+                progress = barProgress,
+                modifier = Modifier.weight(1f),
+                height = AppComponentTokens.ProgressThinHeight,
+            )
+            Spacer(Modifier.width(Spacing.s8))
+        }
+        Text(
+            text = progressText,
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = if (progressKind == HistoryRowProgressKind.IN_PROGRESS) {
+                appColors.textSecondary
+            } else {
+                appColors.textTertiary
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
 
 @Composable
 internal fun HistoryRow(
@@ -81,7 +125,6 @@ internal fun HistoryRow(
         onClick = onClick,
         modifier = modifier,
         durationMs = durationMs,
-        progressFraction = progress,
         stackActions = stackActions,
         onClickLabel = stringResource(R.string.history_play_action),
         titleAdornment = if (item.isFavorite) {
@@ -107,16 +150,10 @@ internal fun HistoryRow(
             )
         },
         progressLabel = {
-            Text(
-                text = progressText,
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = if (progressKind == HistoryRowProgressKind.IN_PROGRESS) {
-                    appColors.textSecondary
-                } else {
-                    appColors.textTertiary
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            HistoryProgressBlock(
+                progressKind = progressKind,
+                progress = progress,
+                progressText = progressText,
             )
         },
         trailing = {

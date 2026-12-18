@@ -26,4 +26,5 @@ members:
   FullScreenImePaddingGateTest.kt: 六页全屏空态/错误态不重复叠加 safeDrawing padding 与 imePadding 的源码门禁（1 个用例）
   FolderSearchAutoFocusTest.kt: 目录搜索自动聚焦纯规则与 FolderSearchInput/FolderRoute 源码门禁（仅点击展开、未处理、空搜索词且触屏时经 requestFocusBestEffort 聚焦弹键盘、失败 moveFocusOrClear，旋转恢复与返回不弹键盘，3 个用例）
   FolderPendingPlaylistImportResetTest.kt: 待确认 M3U 导入 resetKey 变化纯规则与 rememberSaveable lastResetKey 首帧/配置重建不清空源码门禁（2 个用例）
+  FolderMetaAndActionGateTest.kt: 目录列表行与网格卡类型/状态/排序依据合入同一 FlowRow 短信息块、收藏星标与更多按钮固定槽位且位置不随收藏状态改变、列表行固定预留两个 48dp 操作位的源码门禁（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
