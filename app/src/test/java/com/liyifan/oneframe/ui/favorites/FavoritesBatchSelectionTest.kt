@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/favorites 的 FavoritesComponents.kt、FavoritesScreen.kt 与 values/values-en strings_favorites.xml
-[OUTPUT]: 导出 FavoritesBatchSelectionTest（收藏多选集合切换、所选播放顺序按可见顺序过滤、RemovedBatch 映射为可撤销 Snackbar、收藏多选 UI 与中英资源源码门禁，4 个用例）
-[POS]: test/ui/favorites 的收藏批量操作纯规则与源码门禁。锁定长按/菜单进入多选、共享撤销 Snackbar、FlowRow 不横向滚动、48dp 触达、选中态视觉与目录一致及读屏语义。
+[OUTPUT]: 导出 FavoritesBatchSelectionTest（收藏多选集合切换、所选播放顺序按可见顺序过滤、RemovedBatch 映射为可撤销 Snackbar、收藏多选 UI 与中英资源源码门禁，6 个用例）
+[POS]: test/ui/favorites 的收藏批量操作纯规则与源码门禁。锁定长按/菜单进入多选、退出多选焦点归还、共享撤销 Snackbar、FlowRow 不横向滚动、48dp 触达、选中态视觉与目录一致、非危险主操作、读屏选择/取消选择语义及顶栏遮挡高度上报。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -154,6 +154,8 @@ class FavoritesBatchSelectionTest {
         val zh = resource("values/strings_favorites.xml")
         val en = resource("values-en/strings_favorites.xml")
         listOf(
+            "favorites_action_select",
+            "favorites_action_deselect",
             "favorites_action_enter_selection",
             "favorites_exit_selection",
             "favorites_select_all",
@@ -167,6 +169,62 @@ class FavoritesBatchSelectionTest {
             assertTrue("中文缺少 $key", zh.contains("\"$key\""))
             assertTrue("英文缺少 $key", en.contains("\"$key\""))
         }
+        assertTrue("中文取消选择文案必须存在", zh.contains("<string name=\"favorites_action_deselect\">取消选择</string>"))
+        assertTrue("英文取消选择文案必须存在", en.contains("<string name=\"favorites_action_deselect\">Deselect</string>"))
         assertFalse("收藏多选不得硬编码中文按钮标签", components.contains("\"取消收藏所选\""))
+    }
+
+    @Test
+    fun favorites_selection_exit_restores_focus_and_reports_bar_obstruction() {
+        val screen = source("ui/favorites/FavoritesScreen.kt")
+        val screenCode = KotlinSourceScanner.maskNonCode(screen)
+        assertTrue(
+            "退出多选时 TV/键盘输入必须等待一帧后以 requestFocusVerified 归还列表首项焦点",
+            screenCode.contains("selectionExitFocusRequested") &&
+                screenCode.contains("if (selectionMode) {") &&
+                screenCode.contains("initialFocusRequester.requestFocusVerified(") &&
+                screenCode.contains("hasFocus = { rootHasFocus }") &&
+                screenCode.contains("focusManager.moveFocusOrClear()"),
+        )
+        assertTrue(
+            "收藏多选操作栏测量高度并写入 AppTopBarObstruction，离开多选或页面重置为 0",
+            screenCode.contains("onGloballyPositioned { coordinates ->") &&
+                screenCode.contains("AppTopBarObstruction.extraHeightDp = topBarExtraHeightDp") &&
+                screenCode.contains("onDispose { AppTopBarObstruction.extraHeightDp = 0f }") &&
+                screenCode.contains("if (selectionMode) selectionActionBarHeightDp else 0f"),
+        )
+    }
+
+    @Test
+    fun favorites_selection_actions_use_non_destructive_accent_and_deselect_labels() {
+        val components = source("ui/favorites/FavoritesComponents.kt")
+        val code = KotlinSourceScanner.maskNonCode(components)
+        assertFalse("收藏多选操作栏不得再使用红色危险 AppSecondaryButton", components.contains("AppSecondaryButton"))
+        assertTrue(
+            "取消收藏所选改用 accent 主操作按钮并保留读屏状态描述",
+            Regex("""AppPrimaryButton\(\s*text = stringResource\(R\.string\.favorites_remove_selected_action\)""")
+                .containsMatchIn(code) &&
+                !code.contains("destructive = true") &&
+                code.contains("stateDescription = removeStateDescription"),
+        )
+        assertTrue(
+            "多选态点击与长按标签按 isSelected 在「选择」与「取消选择」间切换",
+            code.contains("favorites_action_deselect") &&
+                Regex("""if \(isSelected\) R\.string\.favorites_action_deselect else R\.string\.favorites_action_select""")
+                    .containsMatchIn(code) &&
+                code.contains("R.string.favorites_play_action") &&
+                code.contains("R.string.favorites_more_actions"),
+        )
+        assertTrue(
+            "播放所选收敛为 48dp 紧凑图标操作且读屏名称完整",
+            code.contains("AppFocusIconButton(") &&
+                code.contains("favorites_play_selected_action") &&
+                code.contains("contentDescription = playSelectedLabel") &&
+                code.contains("stateDescription = playStateDescription"),
+        )
+        val zh = resource("values/strings_favorites.xml")
+        val en = resource("values-en/strings_favorites.xml")
+        assertTrue("中文取消收藏按钮需缩短为单行", zh.contains("<string name=\"favorites_remove_selected_action\">取消收藏</string>"))
+        assertTrue("英文取消收藏按钮需缩短为单行", en.contains("<string name=\"favorites_remove_selected_action\">Unfavorite</string>"))
     }
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（FlowRow、LazyColumn、布局、combinedClickable、border/background/clip、interaction.MutableInteractionSource）、ui.focus.focusRestorer、Material3（Icon、MaterialTheme、Text）、图标 AppIcons（Star/StarBorder/VisibilityOff/Check/CheckBoxOutlineBlank/PlayArrow/MoreVert）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 favorites_* 字符串资源、semantics（selected/contentDescription/liveRegion/stateDescription）、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton、AppPrimaryButton、AppSecondaryButton、AppTextButton、ChoiceChip、MediaListRow、MediaRowStackPolicy、MediaTagChips、SectionHeader、TagFilterChip、WatchStatusBadge）、ui.theme（含 AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、appColors、rememberAppFocusIndicationForShape）、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random；标签筛选复用 ui.components 共享 TagFilterChip
+[INPUT]: 依赖 Compose foundation（FlowRow、LazyColumn、布局、combinedClickable、border/background/clip、interaction.MutableInteractionSource）、ui.focus.focusRestorer、Material3（Icon、MaterialTheme、Text）、图标 AppIcons（Star/StarBorder/VisibilityOff/Check/CheckBoxOutlineBlank/PlayArrow/MoreVert）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 favorites_* 字符串资源、semantics（selected/contentDescription/liveRegion/stateDescription）、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton、AppPrimaryButton、AppTextButton、ChoiceChip、MediaListRow、MediaRowStackPolicy、MediaTagChips、SectionHeader、TagFilterChip、WatchStatusBadge）、ui.theme（含 AppComponentTokens、AppIconSize、AppIcons、AppSpacing、Spacing、appColors、rememberAppFocusIndicationForShape）、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random；标签筛选复用 ui.components 共享 TagFilterChip
 [OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、FavoritesSelectionActionBar、资源化筛选标签 favoritesFilterLabel，以及纯函数 flattenVisibleFavoriteIds、toggleFavoriteSelection、buildSelectedFavoritePlayOrder、buildFavoritePlayOrder；文件内私有可组合 FavoriteRow、SelectionMarker 与 favoriteLocationText
-[POS]: ui/favorites 的筛选芯片行、分组列表层、多选操作栏与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行；Compose 文案全部取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行经 FlowRow 换行（横向/纵向间距 8dp）把标签下拉入口固定行首、类型计数芯片内层 selectableGroup；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点，contentPadding 底部叠加 bottomInset 使列表可滚到系统栏后，紧凑标志由 MediaRowStackPolicy 计算传入；FavoriteRow 经共享 MediaListRow 渲染无描边缩略图、时长角标、续播进度条、位置副标题、观看状态与标签芯片，主行经 combinedClickable 提供点按播放/选择与长按进入多选，选中态使用 accentContainer 底与 SelectionBorderWidthCompact accent 描边并叠加 SelectionMarker，尾部更多菜单（取消收藏/隐藏/进入多选）经 AppDropdownMenuItem 统一焦点环，多选态隐藏尾部菜单与菜单触发；FavoritesSelectionActionBar 以 FlowRow 换行（不横向滚动）、48dp 最小触达、独立已选数量 contentDescription + polite liveRegion 播报提供全选/取消全选、取消收藏所选与播放所选（按钮带 stateDescription 并在零选中禁用）；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列，用 buildSelectedFavoritePlayOrder 把已选媒体按当前可见顺序组成播放队列。
+[POS]: ui/favorites 的筛选芯片行、分组列表层、多选操作栏与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行；Compose 文案全部取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行经 FlowRow 换行（横向/纵向间距 8dp）把标签下拉入口固定行首、类型计数芯片内层 selectableGroup；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点，contentPadding 底部叠加 bottomInset 使列表可滚到系统栏后，紧凑标志由 MediaRowStackPolicy 计算传入；FavoriteRow 经共享 MediaListRow 渲染无描边缩略图、时长角标、续播进度条、位置副标题、观看状态与标签芯片，主行经 combinedClickable 提供点按播放/选择与长按进入多选，多选态 onClickLabel/onLongClickLabel 按 isSelected 在「选择」与「取消选择」间切换，选中态使用 accentContainer 底与 SelectionBorderWidthCompact accent 描边并叠加 SelectionMarker，尾部更多菜单（取消收藏/隐藏/进入多选）经 AppDropdownMenuItem 统一焦点环，多选态隐藏尾部菜单与菜单触发；FavoritesSelectionActionBar 以 FlowRow 换行（不横向滚动）、48dp 最小触达、独立已选数量 contentDescription + polite liveRegion 播报提供全选/取消全选、取消收藏（accent AppPrimaryButton，读屏状态描述完整）与播放所选（48dp 紧凑 AppFocusIconButton，contentDescription 与 tooltip 完整，带 stateDescription，零选中禁用）；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列，用 buildSelectedFavoritePlayOrder 把已选媒体按当前可见顺序组成播放队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,7 +11,6 @@ import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
-import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.MediaListRow
@@ -344,12 +343,21 @@ private fun FavoriteRow(
         shape = shape,
         drawPressOverlay = true,
     )
+    val selectionActionLabel = stringResource(
+        if (isSelected) R.string.favorites_action_deselect else R.string.favorites_action_select,
+    )
     val clickLabel = stringResource(
-        if (isSelectionMode) R.string.favorites_action_select else R.string.favorites_play_action,
+        if (isSelectionMode) {
+            if (isSelected) R.string.favorites_action_deselect else R.string.favorites_action_select
+        } else {
+            R.string.favorites_play_action
+        },
     )
-    val longClickLabel = stringResource(
-        if (isSelectionMode) R.string.favorites_action_select else R.string.favorites_more_actions,
-    )
+    val longClickLabel = if (isSelectionMode) {
+        selectionActionLabel
+    } else {
+        stringResource(R.string.favorites_more_actions)
+    }
     val selectionSurfaceModifier = Modifier
         .fillMaxWidth()
         .clip(shape)
@@ -472,6 +480,7 @@ internal fun FavoritesSelectionActionBar(
         selectedCount,
         selectedCount,
     )
+    val playSelectedLabel = stringResource(R.string.favorites_play_selected_action)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -511,25 +520,30 @@ internal fun FavoritesSelectionActionBar(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         ) {
-            AppSecondaryButton(
+            AppPrimaryButton(
                 text = stringResource(R.string.favorites_remove_selected_action),
                 leadingIcon = AppIcons.StarBorder,
-                destructive = true,
                 enabled = selectedCount > 0,
                 onClick = onRemoveSelected,
                 modifier = Modifier.semantics {
                     stateDescription = removeStateDescription
                 },
             )
-            AppPrimaryButton(
-                text = stringResource(R.string.favorites_play_selected_action),
-                leadingIcon = AppIcons.PlayArrow,
-                enabled = selectedCount > 0,
+            AppFocusIconButton(
                 onClick = onPlaySelected,
+                enabled = selectedCount > 0,
+                tooltip = playSelectedLabel,
                 modifier = Modifier.semantics {
                     stateDescription = playStateDescription
                 },
-            )
+            ) {
+                Icon(
+                    imageVector = AppIcons.PlayArrow,
+                    contentDescription = playSelectedLabel,
+                    tint = if (selectedCount > 0) appColors.accent else appColors.textTertiary,
+                    modifier = Modifier.size(AppIconSize.s24),
+                )
+            }
         }
     }
 }

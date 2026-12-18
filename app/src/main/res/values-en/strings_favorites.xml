@@ -102,11 +102,12 @@
     <string name="favorites_retry">Retry</string>
     <string name="favorites_more_actions">More actions</string>
     <string name="favorites_action_select">Select</string>
+    <string name="favorites_action_deselect">Deselect</string>
     <string name="favorites_action_enter_selection">Enter multi-select</string>
     <string name="favorites_exit_selection">Exit selection</string>
     <string name="favorites_select_all">Select all</string>
     <string name="favorites_deselect_all">Deselect all</string>
-    <string name="favorites_remove_selected_action">Remove selected from favorites</string>
+    <string name="favorites_remove_selected_action">Unfavorite</string>
     <string name="favorites_play_selected_action">Play selected</string>
     <plurals name="favorites_selected_count_title">
         <item quantity="one">%1$d selected</item>
