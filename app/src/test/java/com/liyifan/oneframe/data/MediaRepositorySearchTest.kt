@@ -112,8 +112,11 @@ class MediaRepositorySearchTest {
         val man = repository.searchItems("man")
         assertEquals("man 应同时命中 Man 与 Batman", listOf(6L, 7L), man.map { it.id })
 
+        val tar = repository.searchItems("tar")
+        assertEquals("tar 应命中 Star Wars 中的词中子串", listOf(8L), tar.map { it.id })
+
         val art = repository.searchItems("art")
-        assertEquals("art 应命中 Star Wars 中的子串", listOf(8L), art.map { it.id })
+        assertEquals("art 不是 Star Wars 的子串，不应命中", emptyList<Long>(), art.map { it.id })
 
         val midWord = repository.searchItems("lpha")
         assertEquals(listOf(2L, 1L), midWord.map { it.id })
@@ -121,7 +124,7 @@ class MediaRepositorySearchTest {
         val acrossFields = repository.searchItems("alpha mp3")
         assertEquals("词元可分别命中标题与文件名", listOf(2L), acrossFields.map { it.id })
 
-        assertEquals(4, mediaDao.searchCalls)
+        assertEquals(5, mediaDao.searchCalls)
     }
 
     @Test
