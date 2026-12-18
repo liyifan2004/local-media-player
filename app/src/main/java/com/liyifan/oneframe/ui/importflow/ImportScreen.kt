@@ -117,6 +117,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppLayout
 import kotlinx.coroutines.launch
+import com.liyifan.oneframe.ui.theme.errorContainerColor
 
 @Composable
 fun ImportRoute(
@@ -652,7 +653,7 @@ private fun ImportContent(
                         icon = AppIcons.ErrorOutline,
                         title = stringResource(R.string.import_scan_failed_title),
                         description = errorMessageText.orEmpty(),
-                        iconTint = appColors.error,
+                        iconTint = MaterialTheme.colorScheme.onErrorContainer,
                         iconContainer = appColors.errorContainerColor,
                         action = {
                             AppPrimaryButton(

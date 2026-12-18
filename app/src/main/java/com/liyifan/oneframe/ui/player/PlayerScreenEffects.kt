@@ -129,6 +129,11 @@ internal class PlaybackServiceSyncGate {
         lifecycleStarted: Boolean,
         serviceRunning: Boolean,
     ): Boolean {
+        if (!playWhenReady && syncedItemKey == itemKey &&
+            syncedForegroundGeneration == foregroundGeneration
+        ) {
+            syncedPlayWhenReady = false
+        }
         if (!lifecycleStarted || serviceRunning) return false
         val firstSync = syncedItemKey == null
         val itemChanged = syncedItemKey != itemKey

@@ -87,6 +87,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.liyifan.oneframe.ui.theme.errorContainerColor
 
 private sealed interface FavoritesSnackbarEvent {
     data class ActionMessage(val message: FavoritesMessage, val text: String) : FavoritesSnackbarEvent
@@ -419,7 +420,7 @@ private fun FavoritesScreen(
                     icon = AppIcons.ErrorOutline,
                     title = stringResource(R.string.favorites_load_failed_title),
                     description = stringResource(R.string.favorites_load_failed_description),
-                    iconTint = appColors.error,
+                    iconTint = MaterialTheme.colorScheme.onErrorContainer,
                     iconContainer = appColors.errorContainerColor,
                     action = {
                         AppPrimaryButton(

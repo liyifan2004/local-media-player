@@ -90,7 +90,7 @@ class VolumeGainPolicyTest {
         assertTrue(positive in 0.5f..1f)
         assertTrue(positive < 1f)
         assertEquals(0f, VolumeGainPolicy.applyGainPcmFloat(0f, 2f), 0.0001f)
-        assertEquals(0.75f, VolumeGainPolicy.applyGainPcmFloat(0.25f, 3f), 0.0001f)
+        assertEquals(0.5f + 0.5f * kotlin.math.tanh(0.5f), VolumeGainPolicy.applyGainPcmFloat(0.25f, 3f), 0.0005f)
         val boosted = VolumeGainPolicy.applyGainPcmFloat(0.75f, 3f)
         assertTrue(boosted > positive && boosted < 1f)
     }

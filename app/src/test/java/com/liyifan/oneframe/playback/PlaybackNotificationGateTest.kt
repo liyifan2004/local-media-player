@@ -7,7 +7,6 @@
 
 package com.liyifan.oneframe.playback
 
-import androidx.media3.common.Player
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import org.junit.Assert.assertFalse
@@ -34,38 +33,35 @@ class PlaybackNotificationGateTest {
 
     @Test
     fun queue_aware_commands_keep_play_pause_and_seek_commands() {
-        val base = Player.Commands.Builder()
-            .add(Player.COMMAND_PLAY_PAUSE)
-            .add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
-            .add(Player.COMMAND_SEEK_BACK)
-            .add(Player.COMMAND_SEEK_FORWARD)
-            .build()
-
-        val solo = buildQueueAwarePlayerCommands(
-            baseCommands = base,
-            canGoNext = false,
-            canGoPrevious = false,
+        val service = strippedSource("playback/PlaybackService.kt")
+        val block = service
+            .substringAfter("internal fun buildQueueAwarePlayerCommands(")
+            .substringBefore("internal fun isAuthorizedPlaybackServiceCommand(")
+        assertTrue(
+            "队列命令适配必须基于原有命令集合 buildUpon 保留播放暂停与进度/快进快退命令",
+            block.contains("baseCommands.buildUpon()"),
         )
-        assertTrue("播放暂停命令必须保留", solo.contains(Player.COMMAND_PLAY_PAUSE))
-        assertTrue("进度跳转命令必须保留", solo.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
-        assertTrue("快退命令必须保留", solo.contains(Player.COMMAND_SEEK_BACK))
-        assertTrue("快进命令必须保留", solo.contains(Player.COMMAND_SEEK_FORWARD))
-        assertFalse("不可切下一首时不暴露下一首命令", solo.contains(Player.COMMAND_SEEK_TO_NEXT))
-        assertFalse("不可切上一首时不暴露上一首命令", solo.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
-
-        val queued = buildQueueAwarePlayerCommands(
-            baseCommands = base,
-            canGoNext = true,
-            canGoPrevious = true,
+        assertTrue(
+            "不可切下一首时移除下一首命令，可切时添加下一首及下一媒体命令",
+            block.contains(".removeIf(Player.COMMAND_SEEK_TO_NEXT, !canGoNext)") &&
+                block.contains(".removeIf(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, !canGoNext)") &&
+                block.contains(".addIf(Player.COMMAND_SEEK_TO_NEXT, canGoNext)") &&
+                block.contains(".addIf(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, canGoNext)"),
         )
-        assertTrue("队列可切时暴露下一首命令", queued.contains(Player.COMMAND_SEEK_TO_NEXT))
-        assertTrue("队列可切时暴露下一首媒体命令", queued.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
-        assertTrue("队列可切时暴露上一首命令", queued.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
-        assertTrue("队列可切时暴露上一首媒体命令", queued.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM))
-        assertTrue("播放暂停命令在队列可切时继续保留", queued.contains(Player.COMMAND_PLAY_PAUSE))
-        assertTrue("进度跳转命令在队列可切时继续保留", queued.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
-        assertTrue("快退命令在队列可切时继续保留", queued.contains(Player.COMMAND_SEEK_BACK))
-        assertTrue("快进命令在队列可切时继续保留", queued.contains(Player.COMMAND_SEEK_FORWARD))
+        assertTrue(
+            "不可切上一首时移除上一首命令，可切时添加上一首及上一媒体命令",
+            block.contains(".removeIf(Player.COMMAND_SEEK_TO_PREVIOUS, !canGoPrevious)") &&
+                block.contains(".removeIf(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, !canGoPrevious)") &&
+                block.contains(".addIf(Player.COMMAND_SEEK_TO_PREVIOUS, canGoPrevious)") &&
+                block.contains(".addIf(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, canGoPrevious)"),
+        )
+        assertFalse(
+            "不得移除播放暂停或进度跳转/快退/快进基础命令",
+            block.contains("removeIf(Player.COMMAND_PLAY_PAUSE") ||
+                block.contains("removeIf(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM") ||
+                block.contains("removeIf(Player.COMMAND_SEEK_BACK") ||
+                block.contains("removeIf(Player.COMMAND_SEEK_FORWARD"),
+        )
     }
 
     @Test

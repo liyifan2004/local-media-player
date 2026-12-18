@@ -125,6 +125,7 @@ import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.liyifan.oneframe.ui.theme.errorContainerColor
 
 @Composable
 fun SearchRoute(
@@ -463,7 +464,7 @@ private fun SearchScreen(
                                 leadingIcon = AppIcons.Refresh,
                             )
                         },
-                        iconTint = appColors.error,
+                        iconTint = MaterialTheme.colorScheme.onErrorContainer,
                         iconContainer = appColors.errorContainerColor,
                         bottomInset = padding.calculateBottomPadding(),
                     )

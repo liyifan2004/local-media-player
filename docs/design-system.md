@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.10
+  version: 2.11
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -28,6 +28,15 @@ omitted: []
 # 设计系统规范（一格 OneFrame）
 
 > 本文件是一格 App 设计的唯一事实源。任何视觉、布局、组件状态或交互调整，先修改本规范，再同步 Compose 代码；代码是规范的渲染产物。
+
+## 0. 设计原则（分隔、位置、成块、匹配）
+
+这四条原则优先于局部样式偏好；新增或调整界面时先按此判断，再落到 token 与共享组件。
+
+1. **用够用的最弱方式分隔**：按「留白 → 分割线 → 底色 → 外框」由轻到重尝试，够用即止。留白用 `Spacing`/`AppSpacing`；分割线用 `HorizontalDivider` + `borderSubtle`；成组底色用 `surfaceElevated`/`surfaceHigh`；外框（`BorderStroke`/`CardBorderWidth`）只留给可单独操作的对象（`AppClickableSurface`、`AppCardClickableContainer`、`ChoiceChip` 与选中态 `SelectionBorderWidth`），静态 `AppCardContainer` 不描边。
+2. **让位置承担含义**：同一类信息跨页固定位置——卡片左上 `WatchStatusBadge`、右下 `DurationBadge`、底边 `PlaybackProgressBar`；行尾/卡片操作行固定放 `AppFocusIconButton` 与 `AppDropdownMenu`，不随收藏或状态改变位置。
+3. **把零散信息组织成块**：短小、同类、常一起看的信息用 `Row`/`FlowRow` 合成一行或两列块，内联用 `tightGap`/`inlineGap`，块间用 `blockGap` 或 `HorizontalDivider`；长标题、路径与文件名独占一行并配 `TextOverflow.Ellipsis`。
+4. **让组件匹配信息的类型**：比例用 `PlaybackProgressBar`/`AppLinearProgress`/`PlayerSeekBar`；可修改状态用 `SwitchRow`/`ChoiceChip`/`RadioButton` 或 `AppDropdownMenu` 选择器；操作按使用频率分主次，高频用 `AppPrimaryButton`/`AppSecondaryButton`，低频与破坏操作收进 `AppDropdownMenu` 并配 `AppAlertDialog`。
 
 ## 1. 整体设计与全局规则
 
@@ -386,6 +395,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.11 | verified | 用户追加设计原则：分隔由弱到强（外框只留给可操作对象）、位置固定承担含义、同类信息成块与长内容独占行、组件匹配信息类型；同步默认图标黑框白芯、音量上限 300%、更新下载与后台播放通知规范 |
 | 2.10 | verified | 第十三轮验收同步：TV 过扫描已由 `AppNavHost` 全局接入全部非播放页（播放器内部处理，独立窗口/弹层经安全区助手补齐），同步过扫描段落描述 |
 | 2.9 | verified | 第九轮复验修复：页面焦点成功判定改用 onFocusChanged 实际焦点状态并修正 requestFocus isSuccess 恒真；软件更新/关于页更新卡禁用态保留可聚焦状态行与 GitHub 回退并恢复重聚焦；帮助页条目补共享焦点环；目录页搜索展开经 rememberSaveable 保留且仅路径变化收起；导入已选文件夹清单使用相对根路径；目录排序按钮补 stateDescription；网络媒体清空最近确认改用 error 色；播放列表导入确认弹窗限高可滚动并折叠大字未匹配标题；六页全屏空态/错误态去除重复 imePadding；设置页应用图标切换移至 IO 线程并保留加载/回滚提示 |
 | 2.8 | verified | 第七轮复验修复：弹层 contentWindowInsets 仅底部安全区；导入受限空态补选择更多视频/去设置入口；liveRegion 迁至 Text/合并语义节点并加源码门禁；更新横幅阶段播报与计费网络重试确认；大字体主题卡单列与多行标题；目录筛选分组语义与面包屑/筛选行移入列表首项；导入权限页 safeDrawing；小字号统一 Medium；搜索历史位置撤销与订阅感知库观察；标签合并 mergeId 定向撤销与 Loading/Error 重试；历史/收藏 Error+重试与按状态 key 重聚焦；备份超限专门文案；隐藏空态返回设置；网络媒体删除撤销与标题保留；设置页离线模式重复同步早返回 |

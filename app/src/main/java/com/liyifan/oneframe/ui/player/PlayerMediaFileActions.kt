@@ -156,7 +156,7 @@ private fun resolveFileUriAsContentUriOnIo(context: Context, uri: Uri): Uri? {
 @Suppress("DEPRECATION")
 private fun queryFileMediaStoreContentUri(context: Context, path: String): Uri? {
     val collection = MediaStore.Files.getContentUri(MEDIA_STORE_EXTERNAL_VOLUME)
-    val lookup = PlayerMediaSharePolicy.resolveMediaStoreFileLookup(path)
+    val lookup = resolveMediaStoreFileLookup(path)
     val idOnAndroidQOrNewer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && lookup != null) {
         queryMediaStoreId(
             context = context,

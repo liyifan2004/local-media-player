@@ -182,7 +182,7 @@ class PlayerFifteenthRoundStructureTest {
             "PlayerErrorContent 继续复用 EmptyState 并保留其他参数",
             errorContent.contains("EmptyState(") &&
                 errorContent.contains("icon = AppIcons.ErrorOutline") &&
-                errorContent.contains("iconTint = appColors.error") &&
+                errorContent.contains("iconTint = MaterialTheme.colorScheme.onErrorContainer") &&
                 errorContent.contains("action = {"),
         )
     }

@@ -114,7 +114,7 @@ class SearchRowLayoutPolicyTest {
         assertTrue(
             "搜索错误态必须统一 ErrorOutline 与 error/errorContainer 语义 token EmptyState 样式",
             screen.contains("icon = AppIcons.ErrorOutline") &&
-                screen.contains("iconTint = appColors.error") &&
+                screen.contains("iconTint = MaterialTheme.colorScheme.onErrorContainer") &&
                 screen.contains("iconContainer = appColors.errorContainerColor"),
         )
     }

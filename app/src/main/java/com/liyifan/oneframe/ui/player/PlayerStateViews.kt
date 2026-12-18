@@ -80,6 +80,7 @@ import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.delay
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.errorContainerColor
 
 @Composable
 private fun PlayerOverlayScaffold(
@@ -490,7 +491,7 @@ fun PlayerErrorContent(
                 icon = AppIcons.ErrorOutline,
                 title = title,
                 description = message,
-                iconTint = appColors.error,
+                iconTint = MaterialTheme.colorScheme.onErrorContainer,
                 iconContainer = appColors.errorContainerColor,
                 modifier = Modifier.widthIn(max = AppLayout.singleColumnMaxWidth),
                 action = {

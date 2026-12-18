@@ -109,6 +109,7 @@ import com.liyifan.oneframe.ui.theme.appRadioButtonColors
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.launch
+import com.liyifan.oneframe.ui.theme.errorContainerColor
 
 @Composable
 fun TagsRoute(
@@ -400,7 +401,7 @@ private fun TagsScreen(
                             icon = AppIcons.ErrorOutline,
                             title = stringResource(R.string.tags_load_failed_title),
                             description = stringResource(R.string.tags_load_failed_description),
-                            iconTint = appColors.error,
+                            iconTint = MaterialTheme.colorScheme.onErrorContainer,
                             iconContainer = appColors.errorContainerColor,
                             action = {
                                 AppPrimaryButton(

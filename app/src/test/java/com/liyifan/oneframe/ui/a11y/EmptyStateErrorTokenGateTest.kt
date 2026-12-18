@@ -38,8 +38,8 @@ class EmptyStateErrorTokenGateTest {
                 code.contains("iconContainer = appColors.errorContainerColor"),
             )
             assertTrue(
-                "$path 错误态图标必须保留 appColors.error 语义色",
-                code.contains("iconTint = appColors.error"),
+                "$path 错误态图标必须在 errorContainer 上使用 onErrorContainer 前景色",
+                code.contains("iconTint = MaterialTheme.colorScheme.onErrorContainer"),
             )
             assertFalse(
                 "$path 不得绕过语义 token 读取 MaterialTheme.colorScheme.errorContainer",

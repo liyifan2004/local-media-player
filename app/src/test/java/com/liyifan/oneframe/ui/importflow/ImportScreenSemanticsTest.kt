@@ -227,19 +227,19 @@ class ImportScreenSemanticsTest {
         val en = File(resDir, "values-en/strings_import.xml").readText(Charsets.UTF_8)
         assertTrue(
             "中文单数 skipped 文案不得带「都」",
-            zh.contains("""<item quantity="one">%1$d 个媒体文件已在媒体库中</item>"""),
+            zh.contains("""<item quantity="one">%1${'$'}d 个媒体文件已在媒体库中</item>"""),
         )
         assertTrue(
             "中文复数 skipped 文案保留「都」",
-            zh.contains("""<item quantity="other">%1$d 个媒体文件都已在媒体库中</item>"""),
+            zh.contains("""<item quantity="other">%1${'$'}d 个媒体文件都已在媒体库中</item>"""),
         )
         assertTrue(
             "英文单数 skipped 文案使用单数谓语",
-            en.contains("""<item quantity="one">%1$d media file is already in your media library</item>"""),
+            en.contains("""<item quantity="one">%1${'$'}d media file is already in your media library</item>"""),
         )
         assertTrue(
             "英文复数 skipped 文案使用复数谓语",
-            en.contains("""<item quantity="other">%1$d media files are already in your media library</item>"""),
+            en.contains("""<item quantity="other">%1${'$'}d media files are already in your media library</item>"""),
         )
     }
 

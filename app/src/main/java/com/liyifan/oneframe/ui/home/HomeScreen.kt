@@ -112,6 +112,8 @@ import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.errorContainerColor
+import androidx.compose.material3.MaterialTheme
 
 @Composable
 fun HomeRoute(
@@ -698,7 +700,7 @@ internal fun HomeScreen(
                         icon = AppIcons.ErrorOutline,
                         title = stringResource(R.string.home_load_failed_title),
                         description = stringResource(R.string.home_load_failed_description),
-                        iconTint = appColors.error,
+                        iconTint = MaterialTheme.colorScheme.onErrorContainer,
                         iconContainer = appColors.errorContainerColor,
                         action = {
                             AppPrimaryButton(

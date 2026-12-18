@@ -107,6 +107,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import java.util.Locale
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import com.liyifan.oneframe.ui.theme.errorContainerColor
 
 /** 按标题或相对路径过滤隐藏媒体；空白查询返回原列表，匹配忽略大小写与首尾空白。 */
 internal fun filterHiddenMediaItems(
@@ -361,7 +362,7 @@ internal fun HiddenMediaScreen(
                         icon = AppIcons.ErrorOutline,
                         title = stringResource(R.string.hidden_load_failed_title),
                         description = errorMessage.orEmpty(),
-                        iconTint = appColors.error,
+                        iconTint = MaterialTheme.colorScheme.onErrorContainer,
                         iconContainer = appColors.errorContainerColor,
                         action = {
                             AppPrimaryButton(
