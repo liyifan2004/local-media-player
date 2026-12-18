@@ -171,8 +171,14 @@ class PlayerThirteenthRoundStructureTest {
     fun bottomControlsHeightIsReadInLayoutOffsetLambda() {
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "底栏测量仍写入高度状态",
-            layout.contains("bottomControlsHeightPx = size.height"),
+            "底栏测量写入非快照高度持有器",
+            layout.contains("BottomControlsHeightHolder") &&
+                layout.contains("bottomControlsHeight.heightPx = size.height"),
+        )
+        assertFalse(
+            "底栏高度不得使用快照状态造成布局期回写",
+            layout.contains("var bottomControlsHeightPx by remember") ||
+                layout.contains("bottomControlsHeightPx = size.height"),
         )
         assertFalse(
             "组合期不得提前计算竖屏中心控制组偏移",
@@ -183,8 +189,8 @@ class PlayerThirteenthRoundStructureTest {
         assertTrue("竖屏中心控制组偏移必须经 offset lambda 在布局期读取", offsetIndex >= 0)
         assertTrue("偏移计算必须位于 offset lambda 内部", helperIndex > offsetIndex)
         assertTrue(
-            "offset lambda 必须读取底栏实测高度换算 dp",
-            layout.contains("bottomControlsHeightPx.toDp().value"),
+            "offset lambda 必须读取持有器的底栏实测高度换算 dp",
+            layout.contains("bottomControlsHeight.heightPx.toDp().value"),
         )
     }
 

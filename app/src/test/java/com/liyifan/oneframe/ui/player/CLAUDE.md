@@ -39,5 +39,6 @@ members:
   PlayerThirteenthRoundStructureTest.kt: 第十三轮复验结构门禁与纯规则（新请求准备前清除错误态与结束态并保留配置重建 ENDED 复用、顶栏标题不可点击且保留设置弹层与音频目录明确打开入口、输入设备统一复用 rememberTelevisionOrKeyboardInput、底栏实测高度在 offset lambda 布局期读取、全屏旋转 State 下沉 graphicsLayer、chrome 快照下沉效果子组合，7 个用例）
   PlayerReenterUrlSubmitPolicyTest.kt: 重新输入链接弹窗 IME 完成提交判定纯规则（合法 HTTPS 提交、空/不安全/缺主机/格式错误给出具体错误）与非法保留焦点并 error 播报源码门禁（2 个用例）
   PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）、麦克风权限被拒弹窗重选决策与 saveable 状态/heading/returnFocusRequester 源码门禁、录音选择弹窗与麦克风被拒弹窗共用已挂载归还器的焦点门禁、player_recording_prefs 读写下沉 IO、初始 saveable 不读盘与 DeferredSharedPreferences 惰性获取源码门禁（5 个用例）
-  PlayerFourteenthRoundStructureTest.kt: 第十四轮复验结构门禁与纯规则（PlaybackServiceSyncGate 回前台/开播重建与去重、弹层同窗口 Snackbar 可聚焦、锁定捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距、队列 LazyColumn contentType、横屏音频预留 Spacing token，6 个用例）
+  PlayerFourteenthRoundStructureTest.kt: 第十四轮复验结构门禁与纯规则（PlaybackServiceSyncGate 回前台/开播重建与去重及仅 sync 成功提交、弹层同窗口 Snackbar 可聚焦、锁定捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距、队列 LazyColumn contentType、横屏音频预留 Spacing token，6 个用例）
+  PlayerFifteenthRoundStructureTest.kt: 第十五轮复验结构门禁与纯规则（底栏高度非快照持有器布局期读取、PlaybackServiceSyncGate 决策只读成功提交失败重试、播放页与叠加层 tween 缓动 token、弹窗按钮主题色与禁用色、错误容器 appColors.errorContainerColor，5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

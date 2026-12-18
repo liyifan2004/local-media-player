@@ -491,7 +491,7 @@ fun PlayerErrorContent(
                 title = title,
                 description = message,
                 iconTint = appColors.error,
-                iconContainer = MaterialTheme.colorScheme.errorContainer,
+                iconContainer = appColors.errorContainerColor,
                 modifier = Modifier.widthIn(max = AppLayout.singleColumnMaxWidth),
                 action = {
                     Column(

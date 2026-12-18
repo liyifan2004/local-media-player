@@ -290,14 +290,20 @@ class PlayerTwelfthRoundStructureTest {
         assertTrue(
             "ErrorOverlay 包在 AnimatedVisibility 中使用 MotionDuration.Entrance 淡入",
             wrapping.contains("AnimatedVisibility(") &&
-                wrapping.contains("fadeIn(tween(MotionDuration.Entrance))") &&
-                wrapping.contains("fadeOut(tween(MotionDuration.Standard))"),
+                wrapping.contains(
+                    "fadeIn(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate))",
+                ) &&
+                wrapping.contains(
+                    "fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate))",
+                ),
         )
         val endedIndex = layout.indexOf("EndedOverlay(")
         val endedWrapping = layout.substring((endedIndex - 400).coerceAtLeast(0), endedIndex)
         assertTrue(
             "ErrorOverlay 与 EndedOverlay 使用同一 Entry 动效 token",
-            endedWrapping.contains("fadeIn(tween(MotionDuration.Entrance))"),
+            endedWrapping.contains(
+                "fadeIn(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate))",
+            ),
         )
     }
 

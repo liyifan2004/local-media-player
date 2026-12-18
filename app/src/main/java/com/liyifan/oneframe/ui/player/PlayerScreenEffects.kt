@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/State/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（InteractionTiming、PlaybackResumePolicy、PlaybackTrackPolicy、SettingsCodec、TrackChoice、TrackDescriptor）、playback（PlaybackEngine、PlaybackService）、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、同包 PlayerNotificationPermissionEffect、isCompactDeviceConfiguration 与 buildPlayerTechInfoState
-[OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、ScreenProgressObserverLifecycleEffect、PlaybackServiceSyncGate 与 PlaybackServiceSyncEffect（回前台或 playWhenReady 变真时幂等重建前台服务与通知）、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerScreenState.toChromeState(isVideo)、PlayerSystemBarsEffect(activity, view, ui, isVideo, isInPip)、RestoreSystemBarsEffect、AutoHideControlsEffect(ui, isVideo, onAutoHide)、HudAutoHideEffect(ui, onHide)（在自身组合读取 hudVisible/hudRevision，按 InteractionTiming.HudVisibleMs 后隐藏 HUD）、PlaybackProgressEffect、PlaybackSnapshot、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
-[POS]: ui/player 的播放页副作用集合。ScreenProgressObserverLifecycleEffect 将前台进度观察者登记绑定到 STARTED 生命周期（不可见释放计数让服务兜底落盘，回前台重新登记）；PlaybackServiceSyncEffect 监听 ON_START 与 playWhenReady 变真，经 PlaybackServiceSyncGate 仅在服务未运行且首次/切集/回前台/开始播放时调用 PlaybackService.sync，避免服务被系统回收后返回页面再播丢失前台服务与通知或重复启动；KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 按 min(宽,高) 判定紧凑手机且排除 TV 并在非多窗口隐藏系统栏；RestoreSystemBarsEffect 离页按最新主题恢复；PlaybackProgressEffect 每 200ms 快照并节流落盘；PlayerChromeState.shouldAutoHideControls 仅视频页生效（音频控件常显）且在触摸探索（TalkBack）下禁用自动隐藏；AutoHideControlsEffect 与 PlayerSystemBarsEffect 直接接收 ui 与 isVideo 并在自身效果组合经 toChromeState 构建 chrome 快照，高频播放/控制层状态读取不驱动 PlayerScreen 顶层重组，AutoHideControlsEffect 与 HudAutoHideEffect 的停留时长统一取 InteractionTiming.ControlsAutoHideMs/HudVisibleMs；HudAutoHideEffect 直接接收 PlayerScreenState，在自身重组域读取 ui.hudVisible 与 ui.hudRevision，避免 HUD 高频更新驱动 PlayerScreen 整页重组；PlayerPlaybackLifecycleEffect 仅保留播放错误监听与离页清理，shouldStopPlaybackOnDispose 仅在用户退出或 Activity finishing 时停止（配置重建与系统回收后台 Activity 保留会话），后台暂停由 PlaybackEngine 的 Activity 生命周期回调负责、播完自动连播由 PlayerViewModel 持有的后台控制器负责；rememberPlayerTrackUiState 输出本地化选项、原始轨道描述与 sourceMediaId（供手动轨道选择恢复校验），字幕轨道描述过滤 EXTERNAL_SUBTITLE_TRACK_ID 避免与外挂字幕节重复展示。
+[OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、ScreenProgressObserverLifecycleEffect、PlaybackServiceSyncGate（decide 只读决策 / commit 仅 sync 成功后提交 / isSynced 判定）与 PlaybackServiceSyncEffect（回前台或 playWhenReady 变真时幂等重建前台服务与通知，失败后 ON_RESUME 或开播重试）、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerScreenState.toChromeState(isVideo)、PlayerSystemBarsEffect(activity, view, ui, isVideo, isInPip)、RestoreSystemBarsEffect、AutoHideControlsEffect(ui, isVideo, onAutoHide)、HudAutoHideEffect(ui, onHide)（在自身组合读取 hudVisible/hudRevision，按 InteractionTiming.HudVisibleMs 后隐藏 HUD）、PlaybackProgressEffect、PlaybackSnapshot、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
+[POS]: ui/player 的播放页副作用集合。ScreenProgressObserverLifecycleEffect 将前台进度观察者登记绑定到 STARTED 生命周期（不可见释放计数让服务兜底落盘，回前台重新登记）；PlaybackServiceSyncEffect 监听 ON_START 与 playWhenReady 变真，经 PlaybackServiceSyncGate 仅在服务未运行且首次/切集/回前台/开始播放时调用 PlaybackService.sync，仅 sync 返回成功才 commit 已同步状态，失败不提交并在 ON_RESUME 或再次开播时重试，避免服务被系统回收后返回页面再播丢失前台服务与通知或重复启动；KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 按 min(宽,高) 判定紧凑手机且排除 TV 并在非多窗口隐藏系统栏；RestoreSystemBarsEffect 离页按最新主题恢复；PlaybackProgressEffect 每 200ms 快照并节流落盘；PlayerChromeState.shouldAutoHideControls 仅视频页生效（音频控件常显）且在触摸探索（TalkBack）下禁用自动隐藏；AutoHideControlsEffect 与 PlayerSystemBarsEffect 直接接收 ui 与 isVideo 并在自身效果组合经 toChromeState 构建 chrome 快照，高频播放/控制层状态读取不驱动 PlayerScreen 顶层重组，AutoHideControlsEffect 与 HudAutoHideEffect 的停留时长统一取 InteractionTiming.ControlsAutoHideMs/HudVisibleMs；HudAutoHideEffect 直接接收 PlayerScreenState，在自身重组域读取 ui.hudVisible 与 ui.hudRevision，避免 HUD 高频更新驱动 PlayerScreen 整页重组；PlayerPlaybackLifecycleEffect 仅保留播放错误监听与离页清理，shouldStopPlaybackOnDispose 仅在用户退出或 Activity finishing 时停止（配置重建与系统回收后台 Activity 保留会话），后台暂停由 PlaybackEngine 的 Activity 生命周期回调负责、播完自动连播由 PlayerViewModel 持有的后台控制器负责；rememberPlayerTrackUiState 输出本地化选项、原始轨道描述与 sourceMediaId（供手动轨道选择恢复校验），字幕轨道描述过滤 EXTERNAL_SUBTITLE_TRACK_ID 避免与外挂字幕节重复展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -115,11 +115,12 @@ fun ScreenProgressObserverLifecycleEffect(
 /**
  * 前台服务同步准入：仅在生命周期 STARTED 且服务未运行时，对首次进入/切集、
  * 回前台（ON_START）与 playWhenReady 由假变真三类事件放行一次，避免重复启动。
+ * decide 为只读决策，仅 sync 成功后再经 commit 提交已同步状态，失败保持待重试。
  */
 internal class PlaybackServiceSyncGate {
-    private var lastItemKey: String? = null
-    private var lastForegroundGeneration: Int = -1
-    private var lastPlayWhenReady: Boolean = false
+    private var syncedItemKey: String? = null
+    private var syncedForegroundGeneration: Int = -1
+    private var syncedPlayWhenReady: Boolean = false
 
     fun decide(
         itemKey: String,
@@ -128,24 +129,39 @@ internal class PlaybackServiceSyncGate {
         lifecycleStarted: Boolean,
         serviceRunning: Boolean,
     ): Boolean {
-        if (!lifecycleStarted) return false
-        val firstSync = lastItemKey == null
-        val itemChanged = lastItemKey != itemKey
-        val foregroundRestarted = lastForegroundGeneration >= 0 &&
-            foregroundGeneration != lastForegroundGeneration
-        val startedPlaying = !lastPlayWhenReady && playWhenReady
-        lastItemKey = itemKey
-        lastForegroundGeneration = foregroundGeneration
-        lastPlayWhenReady = playWhenReady
-        if (serviceRunning) return false
+        if (!lifecycleStarted || serviceRunning) return false
+        val firstSync = syncedItemKey == null
+        val itemChanged = syncedItemKey != itemKey
+        val foregroundRestarted = syncedForegroundGeneration >= 0 &&
+            foregroundGeneration != syncedForegroundGeneration
+        val startedPlaying = !syncedPlayWhenReady && playWhenReady
         return firstSync || itemChanged || foregroundRestarted || startedPlaying
     }
+
+    fun commit(
+        itemKey: String,
+        foregroundGeneration: Int,
+        playWhenReady: Boolean,
+    ) {
+        syncedItemKey = itemKey
+        syncedForegroundGeneration = foregroundGeneration
+        syncedPlayWhenReady = playWhenReady
+    }
+
+    fun isSynced(
+        itemKey: String,
+        foregroundGeneration: Int,
+        playWhenReady: Boolean,
+    ): Boolean = syncedItemKey == itemKey &&
+        syncedForegroundGeneration == foregroundGeneration &&
+        syncedPlayWhenReady == playWhenReady
 }
 
 /**
  * 在 ON_START 与 playWhenReady 变真时重建被系统后台停止的 PlaybackService：
  * 首次进入/切集仍由 itemKey 驱动；生命周期恢复通过前台代际触发一次；
- * 经 PlaybackServiceSyncGate 与 PlaybackService.isRunning() 去重，服务已运行时不重复启动。
+ * 经 PlaybackServiceSyncGate 与 PlaybackService.isRunning() 去重，服务已运行时不重复启动；
+ * 仅 sync 返回成功才提交已同步状态，失败时在 ON_RESUME 或再次开播时重试。
  */
 @Composable
 internal fun PlaybackServiceSyncEffect(
@@ -156,18 +172,29 @@ internal fun PlaybackServiceSyncEffect(
     lifecycleOwner: LifecycleOwner,
 ) {
     val currentTitle by rememberUpdatedState(title)
+    val currentItemKey by rememberUpdatedState(itemKey)
+    val playWhenReady = ui.playWhenReady
+    val currentPlayWhenReady by rememberUpdatedState(playWhenReady)
     val gate = remember { PlaybackServiceSyncGate() }
     val foregroundGeneration = remember { mutableStateOf(0) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START) {
-                foregroundGeneration.value++
+            when (event) {
+                Lifecycle.Event.ON_START -> foregroundGeneration.value++
+                Lifecycle.Event.ON_RESUME -> if (!gate.isSynced(
+                        itemKey = currentItemKey,
+                        foregroundGeneration = foregroundGeneration.value,
+                        playWhenReady = currentPlayWhenReady,
+                    )
+                ) {
+                    foregroundGeneration.value++
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val playWhenReady = ui.playWhenReady
     LaunchedEffect(itemKey, foregroundGeneration.value, playWhenReady, lifecycleOwner) {
         val lifecycleStarted = lifecycleOwner.lifecycle.currentState
             .isAtLeast(Lifecycle.State.STARTED)
@@ -179,7 +206,14 @@ internal fun PlaybackServiceSyncEffect(
                 serviceRunning = PlaybackService.isRunning(),
             )
         ) {
-            PlaybackService.sync(context, currentTitle)
+            val synced = PlaybackService.sync(context, currentTitle)
+            if (synced) {
+                gate.commit(
+                    itemKey = itemKey,
+                    foregroundGeneration = foregroundGeneration.value,
+                    playWhenReady = playWhenReady,
+                )
+            }
         }
     }
 }

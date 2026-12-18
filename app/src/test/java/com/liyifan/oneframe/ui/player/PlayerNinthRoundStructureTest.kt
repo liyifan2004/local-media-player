@@ -65,9 +65,11 @@ class PlayerNinthRoundStructureTest {
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "底栏测量回调必须把实测高度写入状态供中心控制组布局读取",
-            layout.contains("bottomControlsHeightPx = size.height") &&
-                layout.contains("portraitCenterControlsBottomPaddingDp("),
+            "底栏测量回调必须把实测高度写入非快照持有器供中心控制组布局读取",
+            layout.contains("bottomControlsHeight.heightPx = size.height") &&
+                layout.contains("BottomControlsHeightHolder") &&
+                layout.contains("portraitCenterControlsBottomPaddingDp(") &&
+                !layout.contains("var bottomControlsHeightPx by remember"),
         )
         assertTrue(
             "竖屏中心控制组必须使用底栏实测驱动偏移而非固定预留",

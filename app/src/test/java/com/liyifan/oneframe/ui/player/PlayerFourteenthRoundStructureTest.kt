@@ -39,71 +39,107 @@ class PlayerFourteenthRoundStructureTest {
         return count
     }
 
+    private fun PlaybackServiceSyncGate.attemptSync(
+        itemKey: String,
+        foregroundGeneration: Int,
+        playWhenReady: Boolean,
+        lifecycleStarted: Boolean,
+        serviceRunning: Boolean,
+    ): Boolean {
+        val allowed = decide(
+            itemKey = itemKey,
+            foregroundGeneration = foregroundGeneration,
+            playWhenReady = playWhenReady,
+            lifecycleStarted = lifecycleStarted,
+            serviceRunning = serviceRunning,
+        )
+        if (allowed) commit(itemKey, foregroundGeneration, playWhenReady)
+        return allowed
+    }
+
     @Test
     fun playbackServiceSyncGateResyncsOnForegroundAndPlayWithoutDuplicates() {
         val firstGate = PlaybackServiceSyncGate()
         assertFalse(
             "未进入 STARTED 不请求同步",
-            firstGate.decide("1", 0, false, lifecycleStarted = false, serviceRunning = false),
+            firstGate.attemptSync("1", 0, false, lifecycleStarted = false, serviceRunning = false),
         )
         assertTrue(
             "首次进入 STARTED 必须同步启动服务",
-            firstGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false),
+            firstGate.attemptSync("1", 0, false, lifecycleStarted = true, serviceRunning = false),
         )
         assertFalse(
             "相同输入重复调用不得重复启动服务",
-            firstGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false),
+            firstGate.attemptSync("1", 0, false, lifecycleStarted = true, serviceRunning = false),
         )
 
         val foregroundGate = PlaybackServiceSyncGate()
-        assertTrue(foregroundGate.decide("1", 0, true, lifecycleStarted = true, serviceRunning = false))
-        assertFalse(foregroundGate.decide("1", 0, true, lifecycleStarted = true, serviceRunning = false))
+        assertTrue(foregroundGate.attemptSync("1", 0, true, lifecycleStarted = true, serviceRunning = false))
+        assertFalse(foregroundGate.attemptSync("1", 0, true, lifecycleStarted = true, serviceRunning = false))
         assertTrue(
             "ON_START 代际前进且服务未运行必须重建前台服务",
-            foregroundGate.decide("1", 1, true, lifecycleStarted = true, serviceRunning = false),
+            foregroundGate.attemptSync("1", 1, true, lifecycleStarted = true, serviceRunning = false),
         )
-        assertFalse(foregroundGate.decide("1", 1, true, lifecycleStarted = true, serviceRunning = false))
+        assertFalse(foregroundGate.attemptSync("1", 1, true, lifecycleStarted = true, serviceRunning = false))
 
         val runningGate = PlaybackServiceSyncGate()
         assertFalse(
             "服务已运行时不得重复启动",
-            runningGate.decide("1", 0, true, lifecycleStarted = true, serviceRunning = true),
+            runningGate.attemptSync("1", 0, true, lifecycleStarted = true, serviceRunning = true),
         )
         assertFalse(
             "服务已运行时回前台也不重复启动",
-            runningGate.decide("1", 1, true, lifecycleStarted = true, serviceRunning = true),
+            runningGate.attemptSync("1", 1, true, lifecycleStarted = true, serviceRunning = true),
         )
         assertTrue(
             "服务被系统停止后再次回前台必须重建",
-            runningGate.decide("1", 2, true, lifecycleStarted = true, serviceRunning = false),
+            runningGate.attemptSync("1", 2, true, lifecycleStarted = true, serviceRunning = false),
         )
-        assertFalse(runningGate.decide("1", 2, true, lifecycleStarted = true, serviceRunning = false))
+        assertFalse(runningGate.attemptSync("1", 2, true, lifecycleStarted = true, serviceRunning = false))
 
         val playGate = PlaybackServiceSyncGate()
-        assertTrue(playGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false))
-        assertFalse(playGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false))
+        assertTrue(playGate.attemptSync("1", 0, false, lifecycleStarted = true, serviceRunning = false))
+        assertFalse(playGate.attemptSync("1", 0, false, lifecycleStarted = true, serviceRunning = false))
         assertTrue(
             "playWhenReady 由假变真必须重建前台服务与通知",
-            playGate.decide("1", 0, true, lifecycleStarted = true, serviceRunning = false),
+            playGate.attemptSync("1", 0, true, lifecycleStarted = true, serviceRunning = false),
         )
-        assertFalse(playGate.decide("1", 0, true, lifecycleStarted = true, serviceRunning = false))
+        assertFalse(playGate.attemptSync("1", 0, true, lifecycleStarted = true, serviceRunning = false))
         assertFalse(
             "暂停（playWhenReady 变假）不触发同步",
-            playGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false),
+            playGate.attemptSync("1", 0, false, lifecycleStarted = true, serviceRunning = false),
         )
         assertTrue(
             "再次开播仍触发同步",
-            playGate.decide("1", 0, true, lifecycleStarted = true, serviceRunning = false),
+            playGate.attemptSync("1", 0, true, lifecycleStarted = true, serviceRunning = false),
         )
 
         val itemGate = PlaybackServiceSyncGate()
-        assertTrue(itemGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false))
-        assertFalse(itemGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false))
+        assertTrue(itemGate.attemptSync("1", 0, false, lifecycleStarted = true, serviceRunning = false))
+        assertFalse(itemGate.attemptSync("1", 0, false, lifecycleStarted = true, serviceRunning = false))
         assertTrue(
             "切集（媒体键变化）必须同步",
-            itemGate.decide("2", 0, false, lifecycleStarted = true, serviceRunning = false),
+            itemGate.attemptSync("2", 0, false, lifecycleStarted = true, serviceRunning = false),
         )
-        assertFalse(itemGate.decide("2", 0, false, lifecycleStarted = true, serviceRunning = false))
+        assertFalse(itemGate.attemptSync("2", 0, false, lifecycleStarted = true, serviceRunning = false))
+
+        val failedGate = PlaybackServiceSyncGate()
+        assertTrue(
+            "首次同步失败后未提交状态，相同输入必须可再次重试",
+            failedGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false) &&
+                failedGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false),
+        )
+        assertFalse(
+            "未提交前 isSynced 必须为假，供 ON_RESUME 触发重试",
+            failedGate.isSynced("1", 0, false),
+        )
+        failedGate.commit("1", 0, false)
+        assertFalse(failedGate.decide("1", 0, false, lifecycleStarted = true, serviceRunning = false))
+        assertTrue(failedGate.isSynced("1", 0, false))
+        assertTrue(
+            "失败后开播（playWhenReady 变真）必须重试同步",
+            failedGate.decide("1", 0, true, lifecycleStarted = true, serviceRunning = false),
+        )
 
         val screen = source("ui/player/PlayerScreen.kt")
         assertTrue(
@@ -127,13 +163,26 @@ class PlayerFourteenthRoundStructureTest {
         val effects = source("ui/player/PlayerScreenEffects.kt")
         val syncEffect = effects.substringAfter("internal fun PlaybackServiceSyncEffect")
         assertTrue(
-            "PlaybackServiceSyncEffect 监听 ON_START 与 playWhenReady 并经服务运行态去重",
+            "PlaybackServiceSyncEffect 监听 ON_START/ON_RESUME 与 playWhenReady 并经服务运行态去重",
             syncEffect.contains("Lifecycle.Event.ON_START") &&
+                syncEffect.contains("Lifecycle.Event.ON_RESUME") &&
+                syncEffect.contains("gate.isSynced(") &&
                 syncEffect.contains("foregroundGeneration") &&
                 syncEffect.contains("val playWhenReady = ui.playWhenReady") &&
                 syncEffect.contains("PlaybackService.isRunning()") &&
                 syncEffect.contains("gate.decide(") &&
-                syncEffect.contains("PlaybackService.sync(context, currentTitle)"),
+                syncEffect.contains("val synced = PlaybackService.sync(context, currentTitle)") &&
+                syncEffect.contains("if (synced)") &&
+                syncEffect.contains("gate.commit("),
+        )
+        val syncCallIndex = syncEffect.indexOf("PlaybackService.sync(context, currentTitle)")
+        val successGuardIndex = syncEffect.indexOf("if (synced)")
+        val commitIndex = syncEffect.indexOf("gate.commit(")
+        assertTrue(
+            "已同步状态提交必须位于 sync 成功分支之后",
+            syncCallIndex >= 0 &&
+                successGuardIndex > syncCallIndex &&
+                commitIndex > successGuardIndex,
         )
     }
 
