@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、android.content.res.Configuration、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components.resolveTelevisionUi；读取 ui/components、ui/settings/SettingsComponents.kt 与 ui/theme 源码
-[OUTPUT]: 导出 ComponentRound11GateTest（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppAlertDialog 默认形状与语义色 token、AppSnackbarHost liveRegion 与 AppTextButton 操作、ChoiceChip 禁用态、HighlightedText 无内联字重、InputDeviceFocus 输入模式不重跑首焦与 LaunchedEffect 仅 isReady/key 为键、TV 判定仅按 UI 模式/Leanback/电视特性、MediaStatusIndicators 添加入口使用 AppIcons.Add、AppWindowInsets TV 过扫描、SettingsComponents 禁用外观与等高与图标尺寸，10 个用例）
-[POS]: test/ui/components 的组件交互与无障碍源码门禁。锁定弹窗焦点安全、Snackbar 播报与焦点环、芯片禁用外观、高亮字重基线、输入模式翻转首焦、TV 设备分类、标签添加入口图标、TV 弹层过扫描与设置图标卡外观。
+[OUTPUT]: 导出 ComponentRound11GateTest（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppAlertDialog 默认形状与语义色 token、AppSnackbarHost 消息 Text 独立 polite liveRegion 与 AppTextButton 操作、ChoiceChip 禁用态、HighlightedText 无内联字重、InputDeviceFocus 输入模式不重跑首焦与 LaunchedEffect 仅 isReady/key 为键、TV 判定仅按 UI 模式/Leanback/电视特性、MediaStatusIndicators 添加入口使用 AppIcons.Add、AppWindowInsets TV 过扫描、SettingsComponents 禁用外观与等高与图标尺寸，10 个用例）
+[POS]: test/ui/components 的组件交互与无障碍源码门禁。锁定弹窗焦点安全、Snackbar 独立消息播报与焦点环、芯片禁用外观、高亮字重基线、输入模式翻转首焦、TV 设备分类、标签添加入口图标、TV 弹层过扫描与设置图标卡外观。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -80,9 +80,9 @@ class ComponentRound11GateTest {
     fun snackbar_host_announces_and_uses_focus_ring_action_button() {
         val snackbar = codeOf("ui/components/AppSnackbarHost.kt")
         assertTrue(
-            "Snackbar 根容器必须声明合并 polite liveRegion 使 TalkBack 播报撤销/导入",
-            snackbar.contains("Modifier.semantics(mergeDescendants = true)") &&
-                snackbar.contains("liveRegion = LiveRegionMode.Polite"),
+            "仅消息 Text 节点声明 polite liveRegion 播报撤销/导入，不得合并 Snackbar 操作与关闭按钮",
+            snackbar.contains("Modifier.semantics { liveRegion = LiveRegionMode.Polite }") &&
+                !snackbar.contains("mergeDescendants = true"),
         )
         assertTrue(
             "Snackbar 操作按钮必须使用带焦点环的 AppTextButton 并覆写反色焦点环配色",

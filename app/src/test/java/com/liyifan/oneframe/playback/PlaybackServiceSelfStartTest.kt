@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 playback.isMedia3SelfStartCommand、isAuthorizedPlaybackServiceCommand、isTrustedMediaSessionAction 与 playback/PlaybackService.kt 源码
 [OUTPUT]: 导出 PlaybackServiceSelfStartTest（Media3 前台自启与外部未授权启动组合判定纯规则回归、暂停态通知媒体键恢复放行回归、onStartCommand 自启放行顺序、受信任媒体会话动作不依赖播放进行中与授权命令隔离源码门禁）
-[POS]: test/playback 的 Media3 前台自启回归门禁。锁定 Media3 起前台时 startSelfIntent 不被误判为未授权而停服，暂停后通知/锁屏媒体键可经会话 URI 恢复播放，同时保持非播放中空 action 无令牌启动与外部未授权 startForegroundService 不调用 super 并立即 stopSelf 的安全边界。
+[POS]: test/playback 的 Media3 前台自启回归门禁。锁定 Media3 起前台时 startSelfIntent 不被误判为未授权而停服，暂停后通知/锁屏媒体键可经会话 URI 恢复播放，同时保持非播放中空 action 无令牌启动与外部未授权 startForegroundService 不调用 super 且仅无有效会话时 stopSelf 的安全边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

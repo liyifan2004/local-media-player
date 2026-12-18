@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（resolveTextFieldVisualState、AppTextFieldVisualState、shouldShowTextFieldLabel、textFieldEmptyHint）；读取 ui/components/AppOutlinedTextField.kt 源码
-[OUTPUT]: 导出 InputFieldVisualGateTest（resolveTextFieldVisualState 禁用优先于错误/聚焦的纯规则、空值仅显示 placeholder 与非空值才显示浮动 label 的纯规则，填充式输入框 surfaceElevated/1dp 描边/共享 interactionSource 焦点环/48dp 高度/error 语义/空值可访问名称与完整参数兼容、标签行始终预留高度与内置 releaseFocusOnBack 源码门禁，3 个用例）
+[OUTPUT]: 导出 InputFieldVisualGateTest（resolveTextFieldVisualState 禁用优先于错误/聚焦的纯规则、空值仅显示 placeholder 与非空值才显示浮动 label 的纯规则，填充式输入框 surfaceElevated/1dp 描边/共享 interactionSource 焦点环/48dp 高度/error 语义/空值可访问名称与完整参数兼容、标签行始终预留高度、空值输入区垂直居中校正与内置 releaseFocusOnBack 源码门禁，3 个用例）
 [POS]: test/ui/components 的输入框视觉与语义门禁。锁定 AppOutlinedTextField 保持填充式外观、紧凑触达、空值单行占位不重复显示 label、非空值浮动小标签与原有错误语义契约，防止回退到 M3 默认描边外观。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -110,6 +110,13 @@ class InputFieldVisualGateTest {
             code.contains("color = if (showFloatingLabel) labelColor else labelColor.copy(alpha = 0f)") &&
                 code.contains("Modifier.clearAndSetSemantics { }") &&
                 code.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+        )
+        assertTrue(
+            "空值态经测量标签行高用 textFieldEmptyInputOffsetPx 垂直居中校正，不改变固定高度",
+            code.contains("onTextLayout") &&
+                code.contains("textFieldEmptyInputOffsetPx(") &&
+                code.contains(".offset {") &&
+                code.contains("IntOffset("),
         )
         assertTrue(
             "输入框必须内置 releaseFocusOnBack，在 TV/键盘下先释放焦点与软键盘，触屏透传",

@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、FlowRow、布局）、Material3.MaterialTheme、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar）、ui.theme（AppSpacing、Spacing、AppList、AppIconSize、MediaOverlayTokens、appColors）
-[OUTPUT]: 导出 MediaListRow 共享平铺媒体行（112×63 无描边缩略图、行内边距、时长角标、续播进度条、标题高亮与尾部装饰、副标题/元数据/进度/状态徽标/标签插槽、尾部操作插槽、可访问名称与 onClickLabel、紧凑堆叠）
-[POS]: ui/components 的四页共享平铺媒体行。搜索、收藏、历史与隐藏页统一经由它渲染无描边缩略图、8dp 行内边距、Role.Button 点击语义与标题两行省略；progressFraction 大于 0 时在缩略图底部叠加 MediaOverlayTokens.ProgressTrack 进度条；stackActions 为 true 时尾部操作右对齐移至正文下方；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
+[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、FlowRow、heightIn、布局）、Material3.MaterialTheme、runtime.remember、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar）、ui.theme（AppSpacing、Spacing、AppComponentTokens、AppList、AppIconSize、MediaOverlayTokens、appColors、rememberAppFocusIndicationForShape）
+[OUTPUT]: 导出 MediaListRow 共享平铺媒体行（112×63 无描边缩略图、行内边距、时长角标、续播进度条、标题高亮与尾部装饰、副标题/元数据/进度/状态徽标/标签插槽、尾部操作插槽、可访问名称与 onClickLabel、共享形状焦点环、48dp 最小行高、紧凑堆叠）
+[POS]: ui/components 的四页共享平铺媒体行。搜索、收藏、历史与隐藏页统一经由它渲染无描边缩略图、8dp 行内边距、48dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape 按 small 圆角对齐的共享焦点环与标题两行省略；progressFraction 大于 0 时在缩略图底部叠加 MediaOverlayTokens.ProgressTrack 进度条；stackActions 为 true 时尾部操作右对齐移至正文下方；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +18,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,12 +32,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -126,10 +131,14 @@ private fun MediaListRowMain(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.small
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(shape)
     val interactionModifier = if (onClick != null) {
         Modifier
             .clip(shape)
             .clickable(
+                interactionSource = interactionSource,
+                indication = focusIndication,
                 onClickLabel = onClickLabel,
                 role = Role.Button,
                 onClick = onClick,
@@ -139,6 +148,7 @@ private fun MediaListRowMain(
     }
     Row(
         modifier = modifier
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .then(interactionModifier)
             .semantics(mergeDescendants = onClick != null) {
                 if (contentDescription != null) {

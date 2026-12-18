@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、Material3.SnackbarHostState、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.PredictiveBackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、LocalPlaybackEngineProvider、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext、flow.collect）与同包播放器组件/存储
-[OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
-[POS]: ui/player 的播放页编排入口。队列命令处理器与共享睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效，退出会话立即清理定时持久化）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；前台服务经 PlaybackServiceSyncEffect 在 ON_START 与 playWhenReady 变真时幂等重建（服务被系统后台停止后返回页面再播恢复通知，服务已运行时不重复启动）；SnackbarHostState 提升至本编排层并同时传入布局与弹层绑定，弹层打开时 Snackbar 在同一弹层窗口内渲染并由布局隐藏主窗口宿主；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止；END_OF_CURRENT 先结束播放再显示定时停止 HUD 避免被 showEndedState 隐藏）；打开所在目录经 shouldStopPlaybackWhenLeavingPlayer 先落盘并停止引擎与前台服务，避免播放页 ViewModel 销毁后孤儿播放；切集按 PlayerLockPolicy.resolveLockStateAfterMediaChange 真正解除锁定；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态、endedBySleepTimer 与 activeSheet）、rememberPlayerItemState 与单源 activeSheet；仅真正切集 mediaChanged 时关闭弹层、清除手动轨道覆盖与 A-B 回环跟踪并重置控制层可见，配置重建复用引擎时保留控制层/轨道/AB/弹层恢复并在旋转后保留 endedBySleepTimer（重置仅由 mediaChanged 守卫）；设置弹层内切到其他弹层经 pendingSheet 等旧弹层退场后再打开；经 LocalPlayerMediaType 向弹层提供媒体类型以隐藏不适用外挂入口；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 PredictiveBackHandler 在手势完成后经 resolvePlayerBackAction 仅视频按锁定→收起控制层（音频控件常显、触摸探索下跳过并直接退出）→退出分发，取消手势不触发返回；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试，网络直链错误遮罩提供修改链接入口复用重新输入链接对话框；进入新请求或切集准备前经 clearPlaybackError 清除旧错误态（同请求旋转 preservedError 仍提前返回），新准备分支清除 isEnded 与 endedBySleepTimer 而保留配置重建复用 ENDED 与后台已准备结束显示；内部媒体不可重试错误经 onRemoveCurrentMedia 回调 ViewModel 移除并在成功时退出播放页；字幕/歌词按 itemId+uri 重置与恢复（网络媒体修改链接同 id 换 URI 会重置并恢复新链接关联），外挂字幕控制器同时接收 mediaId 与 mediaUri 供附加前校验当前媒体目标，手动轨道选择恢复守卫同步使用真实媒体键；挂载亮度/轨道偏好存储；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；HudAutoHideEffect 直接传入 ui 并在自身组合读取 hudVisible/hudRevision，顶层不读取 HUD 状态；AutoHideControlsEffect 与 PlayerSystemBarsEffect 直接接收 ui 与 isVideo 在自身效果组合经 toChromeState 构建 chrome 快照，顶层不组装 PlayerChromeState；首次进入与每次 state.item.id 变化（切集/自动连播/队列切歌）经 announce 播报含「正在播放」前缀的媒体标题；退出清理仅在用户退出或 Activity finishing 时停止，配置重建与系统回收后台 Activity 保留会话。
+[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.focus.FocusRequester、Material3.SnackbarHostState、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.PredictiveBackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、LocalPlaybackEngineProvider、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（CancellationException、Dispatchers、withContext、flow.collect）、util.AppLog 与同包播放器组件/存储
+[OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态；向 FolderTagDialog 传入 tagDialogReturnFocusRequester 并按 activeSheet 与 pendingTagOpen 处理设置/标签弹层的焦点归还）
+[POS]: ui/player 的播放页编排入口。队列命令处理器与共享睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效，退出会话立即清理定时持久化）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；前台服务经 PlaybackServiceSyncEffect 在 ON_START 与 playWhenReady 变真时幂等重建（服务被系统后台停止后返回页面再播恢复通知，服务已运行时不重复启动）；SnackbarHostState 提升至本编排层并同时传入布局与弹层绑定，弹层打开时 Snackbar 在同一弹层窗口内渲染并由布局隐藏主窗口宿主；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止；END_OF_CURRENT 先结束播放再显示定时停止 HUD 避免被 showEndedState 隐藏）；打开所在目录经 shouldStopPlaybackWhenLeavingPlayer 先落盘并停止引擎与前台服务，避免播放页 ViewModel 销毁后孤儿播放；切集按 PlayerLockPolicy.resolveLockStateAfterMediaChange 真正解除锁定；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态、endedBySleepTimer 与 activeSheet）、rememberPlayerItemState 与单源 activeSheet；媒体切换判定改用 itemId|uri 媒体键（rememberPlayerItemState 的 rememberSaveable 键同步含 itemUri），仅真正切集或网络直链换 URI 时关闭弹层、清除手动轨道覆盖与 A-B 回环跟踪并重置播放态与控制层可见，配置重建复用引擎时保留控制层/轨道/AB/弹层恢复并在旋转后保留 endedBySleepTimer（重置仅由 mediaChanged 守卫）；设置弹层内切到其他弹层经 pendingSheet 等旧弹层退场后再打开；打开标签先关闭设置弹层并经 pendingTagOpen 等旧弹层退场后再打开 FolderTagDialog，保存并传入 returnFocusRequester，布局在标签弹层关闭后才按序归还主窗口设置触发或主播放键焦点；经 LocalPlayerMediaType 向弹层提供媒体类型以隐藏不适用外挂入口；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 PredictiveBackHandler 在手势完成后经 resolvePlayerBackAction 仅视频按锁定→收起控制层（音频控件常显、触摸探索下跳过并直接退出）→退出分发，取消手势不触发返回；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；同一媒体重播/重试时 resetTrackSelection 后同步清空 manualTrackOverride 与轨道恢复键使偏好恢复按新 playRequestId 重跑；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试，网络直链错误遮罩提供修改链接入口复用重新输入链接对话框；进入新请求或切集准备前经 clearPlaybackError 清除旧错误态（同请求旋转 preservedError 仍提前返回），新准备分支清除 isEnded 与 endedBySleepTimer 而保留配置重建复用 ENDED 与后台已准备结束显示；内部媒体不可重试错误经 onRemoveCurrentMedia 回调 ViewModel 移除并在成功时退出播放页；字幕/歌词按 itemId+uri 重置与恢复（网络媒体修改链接同 id 换 URI 会重置并恢复新链接关联），外挂字幕控制器同时接收 mediaId 与 mediaUri 供附加前校验当前媒体目标；轨道偏好恢复键收敛为 itemId+uri+playRequestId，descriptors 经 rememberUpdatedState 读取最新值，仅在 IO 完成且媒体仍匹配后写入 restoredTrackItemKey，IO 取消或失败不永久跳过；挂载亮度/轨道偏好存储；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；HudAutoHideEffect 直接传入 ui 并在自身组合读取 hudVisible/hudRevision，顶层不读取 HUD 状态；AutoHideControlsEffect 与 PlayerSystemBarsEffect 直接接收 ui 与 isVideo 在自身效果组合经 toChromeState 构建 chrome 快照，顶层不组装 PlayerChromeState；首次进入与每次 state.item.id 变化（切集/自动连播/队列切歌）经 announce 播报含「正在播放」前缀的媒体标题；退出清理仅在用户退出或 Activity finishing 时停止，配置重建与系统回收后台 Activity 保留会话。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -55,12 +56,14 @@ import com.liyifan.oneframe.ui.folder.FolderMessage
 import com.liyifan.oneframe.ui.folder.FolderTagController
 import com.liyifan.oneframe.ui.folder.FolderTagDialog
 import com.liyifan.oneframe.ui.folder.FolderTagUiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
+import com.liyifan.oneframe.util.AppLog
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -235,7 +238,12 @@ internal fun PlayerScreen(
     }
     val tagState by tagStateFlow.collectAsStateWithLifecycle()
     var awaitingTagToggle by remember(tagController) { mutableStateOf(false) }
-    LaunchedEffect(item.id) { tagController?.dismiss() }
+    var pendingTagOpen by remember { mutableStateOf(false) }
+    val tagDialogReturnFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(item.id) {
+        pendingTagOpen = false
+        tagController?.dismiss()
+    }
     LaunchedEffect(tagState.pendingTagIds, tagState.visible, tagState.error) {
         if (!tagState.visible) {
             awaitingTagToggle = false
@@ -265,6 +273,7 @@ internal fun PlayerScreen(
     }
     val itemUi = rememberPlayerItemState(
         itemId = item.id,
+        itemUri = item.uri,
         initialSpeed = SpeedScopePolicy.speedForNewMedia(settings.speedScope, settings.rememberedSpeed),
     )
     var restoredTrackItemKey by remember { mutableStateOf<String?>(null) }
@@ -301,7 +310,8 @@ internal fun PlayerScreen(
         mediaUri = item.uri,
         showHud = showHud,
     )
-    var lastPlayedItemId by remember { mutableStateOf(item.id) }
+    val itemMediaKey = playerMediaAssociationKey(item.id, item.uri)
+    var lastPlayedMediaKey by remember { mutableStateOf(itemMediaKey) }
     var hasPreparedOnce by remember { mutableStateOf(false) }
     val currentOnBack by rememberUpdatedState(onBack)
     val currentOnOpenDirectory by rememberUpdatedState(onOpenDirectory)
@@ -547,9 +557,10 @@ internal fun PlayerScreen(
     LaunchedEffect(item.id, item.uri, state.playRequestId) {
         val preservedError = ui.playbackErrorCategory != null &&
             ui.errorPlayRequestId == state.playRequestId &&
-            lastPlayedItemId == item.id &&
+            lastPlayedMediaKey == itemMediaKey &&
             player.mediaItemCount > 0 &&
-            player.currentMediaItem?.mediaId == item.id.toString()
+            player.currentMediaItem?.mediaId == item.id.toString() &&
+            player.currentMediaItem?.localConfiguration?.uri?.toString() == item.uri
         if (preservedError) {
             ui.applyControlsVisible(!ui.isControlsLocked)
             ui.noteInteraction()
@@ -563,13 +574,13 @@ internal fun PlayerScreen(
             ui.clearBackgroundPrepared()
         }
         if (preparedAndEnded) {
-            lastPlayedItemId = item.id
+            lastPlayedMediaKey = itemMediaKey
             viewModel.markPlayRequestHandled(state.playRequestId)
             ui.enterPreparedEndedState(item.durationMs)
             return@LaunchedEffect
         }
-        val mediaChanged = lastPlayedItemId != item.id
-        lastPlayedItemId = item.id
+        val mediaChanged = lastPlayedMediaKey != itemMediaKey
+        lastPlayedMediaKey = itemMediaKey
         val sessionPositionMs = if (!hasPreparedOnce) {
             viewModel.sessionResumePositionMs(item.id)
         } else {
@@ -642,6 +653,11 @@ internal fun PlayerScreen(
             )
         } else if (!treatAsPrepared) {
             resetTrackSelection(player)
+            if (!mediaChanged) {
+                // 同一媒体重播/重试：清空手动覆盖标记与恢复键，使轨道偏好恢复按新 playRequestId 重跑。
+                itemUi.applyManualTrackOverride(false)
+                restoredTrackItemKey = null
+            }
             applyTrackLanguagePreferences(
                 player = player,
                 preferredAudioLanguage = settings.preferredAudioLanguage,
@@ -688,6 +704,27 @@ internal fun PlayerScreen(
         }
     }
 
+    // 标签弹层先等设置弹层完全退场后再打开，避免两层弹层窗口同时争抢焦点。
+    LaunchedEffect(pendingTagOpen, ui.activeSheet, tagState.visible) {
+        if (!pendingTagOpen) return@LaunchedEffect
+        if (ui.activeSheet != null) return@LaunchedEffect
+        if (tagState.visible) {
+            pendingTagOpen = false
+            return@LaunchedEffect
+        }
+        while (sheetStates.anySheetVisible()) {
+            delay(16L)
+        }
+        withFrameNanos { }
+        withFrameNanos { }
+        val controller = tagController
+        if (controller == null) {
+            pendingTagOpen = false
+            return@LaunchedEffect
+        }
+        controller.open(listOf(item.id))
+    }
+
     LaunchedEffect(
         item.id,
         settings.preferredAudioLanguage,
@@ -707,25 +744,45 @@ internal fun PlayerScreen(
         item.uri,
         state.playRequestId,
         trackUiState.sourceMediaId,
-        trackUiState.audioDescriptors,
-        trackUiState.subtitleDescriptors,
+        trackUiState.sourceMediaUri,
+        trackUiState.hasTrackDescriptors,
     ) {
-        val itemKey = playerMediaAssociationKey(item.id, item.uri)
-        if (restoredTrackItemKey == itemKey) return@LaunchedEffect
-        if (trackUiState.sourceMediaId != item.id) return@LaunchedEffect
-        if (trackUiState.audioDescriptors.isEmpty() && trackUiState.subtitleDescriptors.isEmpty()) {
+        val restoreKey = playerTrackRestoreKey(item.id, item.uri, state.playRequestId)
+        if (restoredTrackItemKey == restoreKey) return@LaunchedEffect
+        val currentTracks = latestTrackUiState
+        if (currentTracks.sourceMediaId != item.id || currentTracks.sourceMediaUri != item.uri) {
             return@LaunchedEffect
         }
-        restoredTrackItemKey = itemKey
+        if (!currentTracks.hasTrackDescriptors) return@LaunchedEffect
         if (itemUi.manualTrackOverride) return@LaunchedEffect
         val preference = withContext(Dispatchers.IO) {
-            runCatching { trackPreferenceStore.load(item.uri) }.getOrNull()
-        } ?: return@LaunchedEffect
+            try {
+                trackPreferenceStore.load(item.uri)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.w(TAG, "读取轨道偏好失败 uri=${item.uri}", error)
+                null
+            }
+        }
+        val latestTracks = latestTrackUiState
+        if (latestTracks.sourceMediaId != item.id || latestTracks.sourceMediaUri != item.uri) {
+            return@LaunchedEffect
+        }
+        if (!latestTracks.hasTrackDescriptors) return@LaunchedEffect
+        if (itemUi.manualTrackOverride) return@LaunchedEffect
+        if (preference == null) {
+            restoredTrackItemKey = restoreKey
+            return@LaunchedEffect
+        }
         val resolved = preference.resolveAgainst(
-            audioDescriptors = trackUiState.audioDescriptors,
-            subtitleDescriptors = trackUiState.subtitleDescriptors,
+            audioDescriptors = latestTracks.audioDescriptors,
+            subtitleDescriptors = latestTracks.subtitleDescriptors,
         )
-        if (!resolved.applied) return@LaunchedEffect
+        if (!resolved.applied) {
+            restoredTrackItemKey = restoreKey
+            return@LaunchedEffect
+        }
         itemUi.applyManualTrackOverride(true)
         resolved.audioTrackId?.let { trackId -> selectAudioChoice(player, trackId) }
         if (resolved.subtitlesOff) {
@@ -733,6 +790,7 @@ internal fun PlayerScreen(
         } else {
             resolved.subtitleTrackId?.let { trackId -> selectSubtitleChoice(player, trackId) }
         }
+        restoredTrackItemKey = restoreKey
     }
 
     PlayerPlaybackLifecycleEffect(
@@ -880,6 +938,8 @@ internal fun PlayerScreen(
             null
         },
         onRemoveCurrentMedia = onRemoveCurrentMedia,
+        tagDialogVisible = tagState.visible || pendingTagOpen,
+        tagDialogReturnFocusRequester = tagDialogReturnFocusRequester,
     )
 
     val sheetCallbacks = PlayerSheetsCallbacks(
@@ -899,7 +959,7 @@ internal fun PlayerScreen(
         onOpenTags = if (tagController != null && item.id > 0L) {
             {
                 actions.closeSettingsSheet()
-                tagController.open(listOf(item.id))
+                pendingTagOpen = true
             }
         } else {
             null
@@ -952,6 +1012,7 @@ internal fun PlayerScreen(
                     }
                 }
             },
+            returnFocusRequester = tagDialogReturnFocusRequester,
         )
     }
 }
@@ -966,3 +1027,5 @@ private class PlayerSessionExitState {
     var exitRequested: Boolean = false
     var cleaned: Boolean = false
 }
+
+private const val TAG = "PlayerScreen"

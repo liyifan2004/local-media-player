@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 playback.isAuthorizedPlaybackServiceCommand、isTrustedMediaSessionAction、isMedia3SelfStartCommand、isTrustedPlaybackController、PlaybackService 命令常量与 AndroidManifest.xml、MainActivity.kt 源码
-[OUTPUT]: 导出 PlaybackServiceCommandAuthTest（命令令牌校验纯规则、动作白名单、Media3 媒体会话可信动作白名单与随机会话 URI 规则、Media3 前台自启纯规则、暂停态通知/锁屏媒体键恢复放行与非播放中空 action 拒绝回归、未授权启动在 super 前 stopSelf 并返回 START_NOT_STICKY 的源码门禁、进程随机会话 id、清单 exported=true 且不设服务级签名权限并保留 MediaSessionService intent-filter、可信控制器白名单纯规则与 onGetSession/onConnect 信任门禁、应用内启动统一经 createCommandIntent 注入令牌）
+[OUTPUT]: 导出 PlaybackServiceCommandAuthTest（命令令牌校验纯规则、动作白名单、Media3 媒体会话可信动作白名单与随机会话 URI 规则、Media3 前台自启纯规则、暂停态通知/锁屏媒体键恢复放行与非播放中空 action 拒绝回归、未授权启动仅在无已加载媒体且未播放时 stopSelf(startId) 而有效会话忽略且不停止服务的纯规则与源码门禁、进程随机会话 id、清单 exported=true 且不设服务级签名权限并保留 MediaSessionService intent-filter、可信控制器白名单纯规则与 onGetSession/onConnect 信任门禁、应用内启动统一经 createCommandIntent 注入令牌）
 [POS]: test/playback 的播放服务启动命令授权与媒体会话连接信任门禁。防止任意应用向 PlaybackService 发送暂停/seek/拉起动作或绑定控制，同时允许可信 MediaBrowser 控制器绑定与 Media3 自身通知媒体动作在暂停态经会话 URI 路由恢复，并锁定 MediaSession 系统回调所需清单组件与令牌注入路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -263,6 +263,56 @@ class PlaybackServiceCommandAuthTest {
                 commandToken = "",
                 isPlaybackOngoing = true,
             ),
+        )
+    }
+
+    @Test
+    fun unauthorized_start_only_stops_service_without_active_session() {
+        assertTrue(
+            "冷启动第三方 startForegroundService 无已加载媒体且未播放时必须 stopSelf 防超时",
+            shouldStopServiceOnUnauthorizedStart(hasLoadedMedia = false, isPlaying = false),
+        )
+        assertFalse(
+            "已加载媒体的暂停会话必须忽略未授权启动且不停止服务",
+            shouldStopServiceOnUnauthorizedStart(hasLoadedMedia = true, isPlaying = false),
+        )
+        assertFalse(
+            "正在播放的有效会话必须忽略未授权启动且不停止服务",
+            shouldStopServiceOnUnauthorizedStart(hasLoadedMedia = true, isPlaying = true),
+        )
+        assertFalse(
+            "播放标志为真时同样不得停止服务",
+            shouldStopServiceOnUnauthorizedStart(hasLoadedMedia = false, isPlaying = true),
+        )
+        val onStartCommand = strippedCode("playback/PlaybackService.kt")
+            .substringAfter("override fun onStartCommand(")
+            .substringBefore("private fun armForegroundStartWatchdog()")
+        assertTrue(
+            "未授权分支必须经 shouldStopServiceOnUnauthorizedStart 判定是否停止",
+            onStartCommand.contains("if (shouldStopServiceOnUnauthorizedStart(") &&
+                onStartCommand.contains("hasLoadedMedia = hasLoadedMedia") &&
+                onStartCommand.contains("isPlaying = isPlaying"),
+        )
+        val unauthBlock = onStartCommand
+            .substringAfter("if (!isAuthorizedCommand && !isTrustedMediaAction && !isMedia3SelfStart) {")
+            .substringBefore("val result = super.onStartCommand(")
+        assertTrue(
+            "存在有效会话时必须忽略未授权 Intent 并记录 AppLog，不调用 stopSelf",
+            unauthBlock.contains("忽略未授权启动且不停止服务") &&
+                unauthBlock.indexOf("if (shouldStopServiceOnUnauthorizedStart(") >
+                unauthBlock.indexOf("AppLog.w(TAG, \"忽略未授权的 PlaybackService 命令") &&
+                unauthBlock.indexOf("stopSelf(startId)") >
+                unauthBlock.indexOf("if (shouldStopServiceOnUnauthorizedStart("),
+        )
+        assertTrue(
+            "stopSelf(startId) 必须位于条件分支内而非无条件执行",
+            Regex("""if \(shouldStopServiceOnUnauthorizedStart\([\s\S]*?\)\s*\{\s*stopSelf\(startId\)\s*\}""")
+                .containsMatchIn(unauthBlock),
+        )
+        assertTrue(
+            "未授权分支无论是否停止服务都返回 START_NOT_STICKY 且不调用 super",
+            unauthBlock.contains("return START_NOT_STICKY") &&
+                !unauthBlock.contains("super.onStartCommand"),
         )
     }
 

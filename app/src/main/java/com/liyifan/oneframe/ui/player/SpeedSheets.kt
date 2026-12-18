@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/Surface/selectableGroup/interaction.MutableInteractionSource 与 CircleShape、图标 AppIcons.Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/BoxWithConstraints/Surface/selectableGroup/interaction.MutableInteractionSource 与 CircleShape、ui.platform.LocalDensity、图标 AppIcons.Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、同包 shouldStackSpeedScopeChips、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 SpeedSheetContent（倍速弹层内容）与文件内私有 RoundStepButton
-[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮（AppFocusIconButton，带当前倍速 stateDescription 使读屏反馈改值）、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆（contentDescription 与格式化 stateDescription 避免读原始浮点）、selectableGroup 预设 ChoiceChip 与恢复 1x/完成；标题与作用域标题带 heading 语义；滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮（AppFocusIconButton，带当前倍速 stateDescription 使读屏反馈改值）、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆（contentDescription 与格式化 stateDescription 避免读原始浮点）、selectableGroup 预设 ChoiceChip 与恢复 1x/完成；标题与作用域标题带 heading 语义；滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环；作用域 ChoiceChip 经 BoxWithConstraints 与 shouldStackSpeedScopeChips 在大字号或窄宽时改为单列 fillMaxWidth 等宽排布，常规宽度保持并排等宽两列且标签最多三行不截断。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -122,26 +124,56 @@ fun SpeedSheetContent(
         Spacer(Modifier.height(AppSpacing.sectionGap))
         PlayerSheetSectionTitle(text = stringResource(R.string.settings_speed_scope_title))
         Spacer(Modifier.height(Spacing.s8))
-        Row(
+        val fontScale = LocalDensity.current.fontScale
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
-            ChoiceChip(
-                text = stringResource(R.string.settings_speed_scope_current),
-                selected = speedScope == SpeedApplyScope.CURRENT_MEDIA,
-                onClick = { onSpeedScopeChange(SpeedApplyScope.CURRENT_MEDIA) },
-                expand = true,
-                modifier = Modifier.weight(1f),
+            val stackScopeChips = shouldStackSpeedScopeChips(
+                availableWidthDp = maxWidth.value,
+                fontScale = fontScale,
             )
-            ChoiceChip(
-                text = stringResource(R.string.settings_speed_scope_global),
-                selected = speedScope == SpeedApplyScope.REMEMBER_GLOBALLY,
-                onClick = { onSpeedScopeChange(SpeedApplyScope.REMEMBER_GLOBALLY) },
-                expand = true,
-                modifier = Modifier.weight(1f),
-            )
+            val currentScopeLabel = stringResource(R.string.settings_speed_scope_current)
+            val globalScopeLabel = stringResource(R.string.settings_speed_scope_global)
+            if (stackScopeChips) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                    ChoiceChip(
+                        text = currentScopeLabel,
+                        selected = speedScope == SpeedApplyScope.CURRENT_MEDIA,
+                        onClick = { onSpeedScopeChange(SpeedApplyScope.CURRENT_MEDIA) },
+                        expand = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ChoiceChip(
+                        text = globalScopeLabel,
+                        selected = speedScope == SpeedApplyScope.REMEMBER_GLOBALLY,
+                        onClick = { onSpeedScopeChange(SpeedApplyScope.REMEMBER_GLOBALLY) },
+                        expand = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                ) {
+                    ChoiceChip(
+                        text = currentScopeLabel,
+                        selected = speedScope == SpeedApplyScope.CURRENT_MEDIA,
+                        onClick = { onSpeedScopeChange(SpeedApplyScope.CURRENT_MEDIA) },
+                        expand = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChoiceChip(
+                        text = globalScopeLabel,
+                        selected = speedScope == SpeedApplyScope.REMEMBER_GLOBALLY,
+                        onClick = { onSpeedScopeChange(SpeedApplyScope.REMEMBER_GLOBALLY) },
+                        expand = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(AppSpacing.sectionGap))
         Row(

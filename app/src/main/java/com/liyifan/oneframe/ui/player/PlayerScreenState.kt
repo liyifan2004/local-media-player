@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
-[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展、PlayerSheetStates.anySheetVisible 扩展、savePlayerScreenState/restorePlayerScreenState 保存恢复纯函数与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet 与先关旧再开的 pendingSheet、弹层触发焦点（FocusRequestTarget）记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）、定时播完停止标志 endedBySleepTimer 与打开中的 activeSheet 随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个、弹层预览旋转丢失），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误、定时停止与 activeSheet UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
+[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展、PlayerSheetStates.anySheetVisible 扩展、savePlayerScreenState/restorePlayerScreenState 保存恢复纯函数与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState(itemId, itemUri, initialSpeed)、rememberPlayerSheetStates
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet 与先关旧再开的 pendingSheet、弹层触发焦点（FocusRequestTarget）记录与消费、HUD、手势、锁定与错误意图方法；条目级 PlayerItemState 以 playerMediaAssociationKey(itemId, itemUri) 为 rememberSaveable 键在切集或网络直链换 URI 时重建；错误态（类别、截断详情与关联 playRequestId）、定时播完停止标志 endedBySleepTimer 与打开中的 activeSheet 随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个、弹层预览旋转丢失），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误、定时停止与 activeSheet UI 状态；条目级 PlayerItemState 按 itemId+itemUri 媒体键重建并经方法更新倍速、轨道覆盖与 A-B 循环；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -674,6 +674,7 @@ internal fun rememberInitialPlayerScreenState(
 @Composable
 internal fun rememberPlayerItemState(
     itemId: Long,
+    itemUri: String,
     initialSpeed: Float,
 ): PlayerItemState {
     val saver = remember {
@@ -701,7 +702,8 @@ internal fun rememberPlayerItemState(
             },
         )
     }
-    return rememberSaveable(itemId, saver = saver) { PlayerItemState(initialSpeed) }
+    val mediaKey = playerMediaAssociationKey(itemId, itemUri)
+    return rememberSaveable(mediaKey, saver = saver) { PlayerItemState(initialSpeed) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerExternalMediaProvenance/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话）
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话、显式用户退出释放共享会话）
 [POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -620,6 +620,21 @@ class PlayerViewModelTest {
                 afterFinishCoordinator,
             )
             PlaybackSessionHolder.releaseSleepTimer(afterFinishOwner)
+
+            val exitStore = ViewModelStore()
+            val exitViewModel = newStoreViewModel(exitStore)
+            exitViewModel.awaitLoaded()
+            val exitCoordinator = exitViewModel.sleepTimer
+            exitViewModel.markUserExit()
+            exitStore.clear()
+            val afterExitOwner = Any()
+            val afterExitCoordinator = acquireSleepTimer(afterExitOwner)
+            assertNotSame(
+                "错误页返回或系统返回显式登记用户退出后，onCleared 必须清理共享睡眠定时会话",
+                exitCoordinator,
+                afterExitCoordinator,
+            )
+            PlaybackSessionHolder.releaseSleepTimer(afterExitOwner)
         } finally {
             PlaybackSessionHolder.resetForTest()
         }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Snackbar、SnackbarHost、SnackbarHostState、MaterialTheme、ButtonDefaults、Icon、Text）、runtime（Composable、CompositionLocalProvider）、ui.Modifier、semantics（LiveRegionMode、liveRegion、semantics）、ui.res.stringResource 与 R.string.components_dismiss；依赖同包 AppTextButton、AppFocusIconButton 与 ui.theme（AppIcons、LocalAppColors、appColors）
 [OUTPUT]: 导出 AppSnackbarHost 可组合函数（主题化 SnackbarHost）
-[POS]: ui/components 的轻提示容器。所有页面 Snackbar 统一使用 Material3 inverseSurface 反色容器、inverseOnSurface 文本、inversePrimary 操作色与 small 圆角，宿主四周内缩 Spacing.s12/s8 呈浮动轻提示形态；根容器声明 mergeDescendants + polite liveRegion，使 TalkBack 一次播报消息与撤销/导入操作，操作按钮改用带焦点环的 AppTextButton 并在局部 LocalAppColors 中把焦点环设为 inversePrimary/inverseSurface 以在反色底上保持可见，关闭按钮改用带焦点环的 AppFocusIconButton；inversePrimary 由 Color.kt 按主题 accent 混色推导至对 inverseSurface ≥4.5:1，与正文区分明确且九套主题均通过对比断言。
+[POS]: ui/components 的轻提示容器。所有页面 Snackbar 统一使用 Material3 inverseSurface 反色容器、inverseOnSurface 文本、inversePrimary 操作色与 small 圆角，宿主四周内缩 Spacing.s12/s8 呈浮动轻提示形态；仅消息 Text 节点声明 polite liveRegion 且根容器不合并后代，操作按钮与关闭按钮保持独立可聚焦语义节点，操作按钮改用带焦点环的 AppTextButton 并在局部 LocalAppColors 中把焦点环设为 inversePrimary/inverseSurface 以在反色底上保持可见，关闭按钮改用带焦点环的 AppFocusIconButton；inversePrimary 由 Color.kt 按主题 accent 混色推导至对 inverseSurface ≥4.5:1，与正文区分明确且九套主题均通过对比断言。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,9 +75,6 @@ fun AppSnackbarHost(
             null
         }
         Snackbar(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                liveRegion = LiveRegionMode.Polite
-            },
             action = action,
             dismissAction = dismissAction,
             shape = MaterialTheme.shapes.small,
@@ -89,6 +86,7 @@ fun AppSnackbarHost(
                     text = data.visuals.message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.inverseOnSurface,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             },
         )

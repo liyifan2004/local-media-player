@@ -1,0 +1,104 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components 源码与 ui/theme 源码
+[OUTPUT]: 导出 ComponentRound19GateTest（MediaListRow 接入共享形状焦点环并保留 Role.Button/onClickLabel/48dp、AppSnackbarHost 仅消息节点 polite liveRegion 且不合并操作与关闭按钮、AppOutlinedTextField 空值垂直居中校正与固定高度稳定、ChoiceChip 允许三行不截断，4 个用例）
+[POS]: test/ui/components 的第十九轮验收修复门禁。锁定共享媒体行焦点环、Snackbar 独立操作语义、输入框空值对齐与芯片三行展示不回退。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.components
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ComponentRound19GateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun codeOf(path: String): String {
+        val file = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun media_list_row_uses_shared_focus_ring_and_keeps_click_semantics() {
+        val row = codeOf("ui/components/MediaListRow.kt")
+        assertTrue(
+            "MediaListRow 主点击目标必须接入共享 interactionSource 与 rememberAppFocusIndicationForShape 焦点环",
+            row.contains("val interactionSource = remember { MutableInteractionSource() }") &&
+                row.contains("val focusIndication = rememberAppFocusIndicationForShape(shape)") &&
+                row.contains("interactionSource = interactionSource,") &&
+                row.contains("indication = focusIndication,"),
+        )
+        assertTrue(
+            "主点击目标保留 clickable 的 Role.Button、onClickLabel 与合并语义",
+            row.contains("onClickLabel = onClickLabel,") &&
+                row.contains("role = Role.Button,") &&
+                row.contains("semantics(mergeDescendants = onClick != null)"),
+        )
+        assertTrue(
+            "主点击目标保持 48dp 最小触达与 small 形状圆角裁切",
+            row.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
+                row.contains("val shape = MaterialTheme.shapes.small"),
+        )
+    }
+
+    @Test
+    fun snackbar_keeps_action_and_dismiss_as_independent_semantic_nodes() {
+        val snackbar = codeOf("ui/components/AppSnackbarHost.kt")
+        assertTrue(
+            "liveRegion 仅挂在消息 Text 节点上",
+            snackbar.contains("modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },") &&
+                snackbar.contains("text = data.visuals.message,"),
+        )
+        assertFalse(
+            "Snackbar 根节点不得 mergeDescendants，操作与关闭按钮保持独立语义节点",
+            snackbar.contains("mergeDescendants = true"),
+        )
+        assertTrue(
+            "操作与关闭按钮继续使用带焦点环的 AppTextButton/AppFocusIconButton",
+            snackbar.contains("AppTextButton(") &&
+                snackbar.contains("AppFocusIconButton("),
+        )
+    }
+
+    @Test
+    fun text_field_empty_state_centers_input_with_fixed_height() {
+        val field = codeOf("ui/components/AppOutlinedTextField.kt")
+        assertTrue(
+            "空值态通过标签行高测量与 textFieldEmptyInputOffsetPx 上移输入区对齐前置图标且不改变高度",
+            field.contains("internal fun textFieldEmptyInputOffsetPx(") &&
+                field.contains("var labelHeightPx by remember(accessibleLabel) { mutableIntStateOf(0) }") &&
+                field.contains(".onTextLayout { layoutResult ->") &&
+                field.contains("labelHeightPx = layoutResult.size.height") &&
+                field.contains(".offset {") &&
+                field.contains("textFieldEmptyInputOffsetPx(") &&
+                field.contains("IntOffset("),
+        )
+        assertTrue(
+            "透明标签槽仍参与布局且清空语义，空值/有值切换高度稳定",
+            field.contains("labelColor.copy(alpha = 0f)") &&
+                field.contains("Modifier.clearAndSetSemantics { }") &&
+                Regex("""\.then\(\s*if \(showFloatingLabel\)""").containsMatchIn(field),
+        )
+        assertTrue(
+            "非空值时才显示浮动标签并保持原语义关联",
+            field.contains("shouldShowTextFieldLabel(label, value)") &&
+                field.contains("textFieldEmptyHint(label, placeholder)"),
+        )
+    }
+
+    @Test
+    fun choice_chip_allows_three_lines_for_full_option_labels() {
+        val chip = codeOf("ui/components/ChoiceChip.kt")
+        assertTrue(
+            "ChoiceChip 文本最多三行并以 Ellipsis 兜底，配合 heightIn 自适应高度",
+            chip.contains("maxLines = 3,") &&
+                chip.contains("overflow = TextOverflow.Ellipsis,") &&
+                chip.contains("heightIn(min = AppComponentTokens.ChipMinHeight)"),
+        )
+    }
+}

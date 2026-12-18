@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.unit.dp 与 Dp
-[OUTPUT]: 导出 Spacing（4dp 基础间距阶梯）、AppSpacing（按格式塔关系定义的产品语义间距）
+[OUTPUT]: 导出 Spacing（4dp 基础间距阶梯）、AppSpacing（按格式塔关系定义的产品语义间距，含紧凑控件组间距 compactControlGap）
 [POS]: ui/theme 的全局间距唯一真相源。所有 padding / 间距 / Spacer 只引用 Spacing 或 AppSpacing，禁止界面散落任意 dp 间距。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -82,6 +82,9 @@ object AppSpacing {
 
     /** 按钮组/控件组之间（8） */
     val controlGap: Dp = Spacing.s8
+
+    /** 窄宽播放器中心控制组紧凑按钮间距（4） */
+    val compactControlGap: Dp = Spacing.s4
 
     /** 底部弹层左右内边距（20） */
     val sheetHorizontal: Dp = Spacing.s20

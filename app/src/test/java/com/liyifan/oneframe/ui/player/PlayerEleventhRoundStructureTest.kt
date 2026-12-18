@@ -398,7 +398,7 @@ class PlayerEleventhRoundStructureTest {
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "弹层焦点归还记录按 activeSheet 更新 lastOpenSheet",
-            layout.contains("LaunchedEffect(item.id, anySheetVisible, ui.activeSheet, keyboardOrTelevisionInput)"),
+            layout.contains("LaunchedEffect(item.id, anySheetVisible, ui.activeSheet, keyboardOrTelevisionInput, tagDialogVisible)"),
         )
     }
 }
