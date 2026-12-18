@@ -93,7 +93,7 @@ echo "==> 单元测试与 Lint"
 mkdir -p build
 if [ "$WITH_DEVICE_TESTS" = "1" ]; then
   echo "==> 仪器测试（./gradlew connectedDebugAndroidTest）"
-  ./gradlew connectedDebugAndroidTest --console=plain
+  ./gradlew :app:connectedDebugAndroidTest --console=plain
   echo "==> 主题巡检像素对比（./scripts/theme-audit.sh --compare）"
   ./scripts/theme-audit.sh --compare
   rm -f build/preflight-skip-reason.txt

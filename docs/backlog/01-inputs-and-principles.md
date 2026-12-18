@@ -197,7 +197,7 @@ LED Matrix（90×90 LED 网格 + 正弦波，含自适应 5 色主题）、Fluid
 | 14 | **dnd-kit**（clauderic/dnd-kit） | React 拖拽/排序库：列表/网格/看板排序、传感器抽象（指针/键盘/触控）、碰撞检测、无障碍键盘拖拽、拖动覆盖层 | 不安装；若未来做**播放列表排序/队列重排/目录自定义顺序**，Compose 侧可用 `detectDragGesturesAfterLongPress` + `animateItem` + 自定义拖拽把手/自动滚动；借鉴其 **长按启动拖拽避免与滚动冲突、键盘/按钮替代拖动（WCAG dragging alternative）、拖动占位与实时落点反馈、边界自动滚动** | 拖动必须有非拖动替代（上移/下移按钮）；长按阈值；拖动中实时反馈落点；列表虚拟化下重排要稳定 key |
 | 15 | **Recharts**（recharts/recharts） | 基于 React + D3 的声明式图表库：折线/柱/饼/面积/雷达等，响应式容器、tooltip、图例 | 不安装；OneFrame 当前无图表需求，低优先；若未来做“存储占用/观看时长/媒体统计”，需遵循 dataviz 规范：图形可缩放、颜色非唯一编码、有数据表替代、坐标/图例可读、减弱动态；Compose 可用 Canvas 自绘或轻量图表库 | 数据可视化服务于读数而非装饰；颜色 + 形状/标签冗余编码；可访问数据表替代；动效不遮挡数据 |
 | 16 | **Storybook**（storybookjs/storybook） | 组件驱动开发与隔离预览：每个组件/状态/主题/尺寸独立 story，交互测试、视觉回归、文档站点 | 不安装；Compose 侧对应 **`@Preview` 多状态集 + `androidx.compose.ui.test` 仪器测试 + 截图测试（Paparazzi/Roborazzi 或设备截图）**；把 `ui/components` 每个组件建立“默认/按压/禁用/加载/错误/长文案/大字体/浅深主题/RTL”预览矩阵 | 组件独立于页面被检视；每个状态都可复现；视觉回归防改坏；设计与开发共享同一份状态清单 |
-| 17 | **Playwright**（microsoft/playwright） | 真实浏览器端到端自动化：打开页面、交互、截图、录屏、追踪、多视口/设备模拟、可访问性 | 不安装；Android 侧对应 **`./gradlew connectedDebugAndroidTest` + adb screencap/录屏 + 模拟器/真机矩阵**（impeccable android.md 明确截图来自模拟器/真机而非浏览器）；可借鉴其“真实渲染环境验证 + 交互回放 + 多设备矩阵 + 截图归档”流程 | 自动化在真实运行环境跑主流程；每个修复最好有前后截图/视频证据；多尺寸/多主题/多语言矩阵验证；不靠“代码看起来对”验收 |
+| 17 | **Playwright**（microsoft/playwright） | 真实浏览器端到端自动化：打开页面、交互、截图、录屏、追踪、多视口/设备模拟、可访问性 | 不安装；Android 侧对应 **`./gradlew :app:connectedDebugAndroidTest` + adb screencap/录屏 + 模拟器/真机矩阵**（impeccable android.md 明确截图来自模拟器/真机而非浏览器）；可借鉴其“真实渲染环境验证 + 交互回放 + 多设备矩阵 + 截图归档”流程 | 自动化在真实运行环境跑主流程；每个修复最好有前后截图/视频证据；多尺寸/多主题/多语言矩阵验证；不靠“代码看起来对”验收 |
 
 ---
 

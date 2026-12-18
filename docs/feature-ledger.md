@@ -1,7 +1,7 @@
 # 功能账簿（Feature Ledger）
 
 > 与代码同步维护。每次提交前更新状态、测试覆盖与待办；状态说明：✅ 已完成（有测试/验证） · 🧪 已实现（待自动化 UI 测试或真机细化） · ⬜ 待办。
-> 验证命令：`./gradlew testDebugUnitTest`、`./gradlew connectedDebugAndroidTest`；当前仓库静态统计为 **1334** 个单元测试（`@Test`）+ **89** 个 Compose UI / 端到端 / 系统集成 / TV 焦点 / 状态恢复 / 窗口尺寸仪器测试（CI `instrumented` job 在 API 34 模拟器执行 `connectedDebugAndroidTest`，最新结果以 CI 与本地执行输出为准）。
+> 验证命令：`./gradlew testDebugUnitTest`、`./gradlew :app:connectedDebugAndroidTest`；当前仓库静态统计为 **1334** 个单元测试（`@Test`）+ **89** 个 Compose UI / 端到端 / 系统集成 / TV 焦点 / 状态恢复 / 窗口尺寸仪器测试（CI `instrumented` job 在 API 34 模拟器执行 `connectedDebugAndroidTest`，最新结果以 CI 与本地执行输出为准）。
 
 ## 1. 工程与环境
 

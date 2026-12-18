@@ -27,6 +27,13 @@ android {
     targetProjectPath = ":app"
     experimentalProperties["android.experimental.self-instrumenting"] = true
 
+    // 基准只在 benchmark 变体运行；禁用 debug 变体，避免根任务 connectedDebugAndroidTest 误跑本模块。
+    androidComponents {
+        beforeVariants(selector().withBuildType("debug")) { variantBuilder ->
+            variantBuilder.enable = false
+        }
+    }
+
     buildTypes {
         create("benchmark") {
             isDebuggable = true

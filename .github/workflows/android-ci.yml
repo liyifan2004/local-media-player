@@ -165,7 +165,7 @@ jobs:
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
             -camera-back none -camera-front none
-          script: ./gradlew connectedDebugAndroidTest --console=plain
+          script: ./gradlew :app:connectedDebugAndroidTest --console=plain
 
       - name: Upload instrumented test reports
         if: always()

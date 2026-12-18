@@ -39,13 +39,13 @@
 ```bash
 ./gradlew testDebugUnitTest
 ./gradlew lintDebug assembleDebug compileDebugAndroidTestKotlin
-./gradlew connectedDebugAndroidTest
+./gradlew :app:connectedDebugAndroidTest
 ./scripts/theme-audit.sh --compare
 python3 scripts/ux-static-audit.py --check
 ```
 
 - 仪器测试经 `testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"` 使用 AndroidX Test Orchestrator（`androidx.test:orchestrator:1.6.1`），每个用例独立进程且 `clearPackageData=true`；Gradle 自动安装 Orchestrator APK。
-- **CI 设备回归**：`.github/workflows/android-ci.yml` 的 `instrumented` job 在 ubuntu-24.04 上经 `reactivecircus/android-emulator-runner`（固定 commit SHA，v2.38.0）启动 API 34 Google APIs x86_64 模拟器并执行 `./gradlew connectedDebugAndroidTest`，覆盖 `pull_request`、`main` push、每日 nightly `schedule` 与 `workflow_dispatch`；始终上传 `app/build/reports/androidTests/connected/` 与 `app/build/outputs/androidTest-results/connected/` 为 `android-instrumented-test-reports` artifact。`build` job 仍保留 `compileDebugAndroidTestKotlin` 快速编译门禁。
+- **CI 设备回归**：`.github/workflows/android-ci.yml` 的 `instrumented` job 在 ubuntu-24.04 上经 `reactivecircus/android-emulator-runner`（固定 commit SHA，v2.38.0）启动 API 34 Google APIs x86_64 模拟器并执行 `./gradlew :app:connectedDebugAndroidTest`，覆盖 `pull_request`、`main` push、每日 nightly `schedule` 与 `workflow_dispatch`；始终上传 `app/build/reports/androidTests/connected/` 与 `app/build/outputs/androidTest-results/connected/` 为 `android-instrumented-test-reports` artifact。`build` job 仍保留 `compileDebugAndroidTestKotlin` 快速编译门禁。
 - **端到端与系统集成套件**：`flow/SystemJourneyTest`（深链、快捷方式、外部分享临时 WAV、未授权导入引导）、`flow/AppPlayerFlowTest`、`system/SystemComponentsInstrumentedTest`（Manifest 入口/服务类型/挂件广播边界 + `androidx.test.uiautomator:uiautomator:2.3.0` 启动目录深链）、`ui/tv/TvFocusTest`（D-pad 首焦点/方向移动/中心键激活/弹窗焦点归还）、`ui/navigation/ScreenStateRestorationTest`（`StateRestorationTester` 模拟重建恢复设置二级页与搜索词，运行于仪器测试以避免引入 Robolectric）与 `ui/adaptive/WindowSizeTest`（`DeviceConfigurationOverride` 多尺寸/字体倍率/深色模式）。
 - `flow/AppPlayerFlowTest`、`ui/settings/SettingsScreenTest`、`ui/player/PlayerAudioLayoutTest` 以及新增的 `flow/SystemJourneyTest`、`ui/tv/TvFocusTest`、`ui/navigation/ScreenStateRestorationTest`、`ui/adaptive/WindowSizeTest` 使用 `createAndroidComposeRule<ComponentActivity>()` 提供真实 Activity 宿主与重建能力，其余既有组合测试保持 `createComposeRule()`。
 - Compose 编译器指标与稳定性报告输出在 `app/build/reports/compose/`（被 gitignore），查看方式见 `docs/release.md`「构建诊断与仪器测试隔离」。
