@@ -62,6 +62,9 @@ class PlayerViewModelTest {
         PlaybackQueueHandoff.clear()
         ExternalMediaHandoff.clear()
         PlayerExternalMediaProvenance.clearForTest()
+        // 释放共享睡眠定时会话：否则其 IO 恢复协程可能在 resetMain 之后回到主调度器，
+        // 触发协程机制致命异常并污染后续测试（UncaughtExceptionsBeforeTest）。
+        PlaybackSessionHolder.resetForTest()
     }
 
     private data class Fixture(

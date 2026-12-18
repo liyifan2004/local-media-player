@@ -51,6 +51,8 @@ class PlayerSessionSnapshotTest {
     fun clearAfter() {
         PlaybackQueueHandoff.clear()
         ExternalMediaHandoff.clear()
+        // 释放共享睡眠定时会话，避免其 IO 恢复协程在 resetMain 之后回到主调度器污染后续测试。
+        PlaybackSessionHolder.resetForTest()
     }
 
     private fun internalItems(): List<MediaItemEntity> = listOf(
