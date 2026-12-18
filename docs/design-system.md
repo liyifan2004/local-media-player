@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.18
+  version: 2.19
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -403,6 +403,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.19 | verified | 无障碍与 Compose 收口：填充输入框叠加共享焦点环、选中芯片补勾选标记与紧凑内边距、底部导航/侧栏大字号 heightIn 与两行、设置摘要大字号两行、关于页隐私标题 heading、设置根焦点改非快照持有器、弹层媒体信息展开旋转保留、横屏音频安全区与预算 |
 | 2.18 | verified | 设计/验收收口：音量 ≤100% 直通不改写采样、应用级与启动页图标统一黑框白芯、更新通知权限引导与失败重试/取消复位、播放服务随机会话 ID 与活跃校验、外观三段单一选中模型、输入框空值仅占位提示、标签删除图标中性、多选操作栏 FlowRow、隐私说明去术语 |
 | 2.17 | verified | 设计收口：更新安装不兼容自动静默与中性文案、隐藏后目录状态修正、历史筛选分组换行、浅色 accentContainer 区分 tonal 选中态、目录筛选分组排版、播放器工具两列等宽/菜单图标槽对齐/音量增益中性色/音频封面 256dp 居中 |
 | 2.16 | verified | 细节打磨：英文分隔符尾随空格修正、外观主题/图标文案精简防截断、Snackbar 四周内缩浮动呈现 |
