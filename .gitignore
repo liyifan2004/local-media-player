@@ -21,3 +21,7 @@ local.properties
 # Local Claude Code project skills and lockfile
 .claude/
 skills-lock.json
+
+# Python 字节码缓存
+__pycache__/
+*.pyc
