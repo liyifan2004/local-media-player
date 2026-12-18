@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、首页首焦记录时机源码门禁，12 个用例）
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、首页首焦记录时机、历史行操作间距、SharedPreferences 懒获取、首页可撤销快照隔离与系统设置外部启动守卫源码门禁，16 个用例）
 [POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、历史写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -235,6 +235,82 @@ class NetworkMediaDialogUxGateTest {
         assertTrue(
             "文件夹移除菜单统一使用 DeleteOutline",
             components.contains("imageVector = AppIcons.DeleteOutline"),
+        )
+    }
+
+    @Test
+    fun home_removed_folder_undo_is_targeted_and_new_snackbar_replaces_old() {
+        val home = codeOf("ui/home/HomeScreen.kt")
+        val viewModel = codeOf("ui/home/HomeViewModel.kt")
+        assertTrue(
+            "新的可撤销消息展示前必须 dismiss 当前 Snackbar 并取消旧展示协程",
+            home.contains("snackbarHostState.currentSnackbarData?.dismiss()") &&
+                home.contains("snackbarJobHolder.job?.cancel()") &&
+                home.contains("snackbarJobHolder.job = snackbarScope.launch"),
+        )
+        assertTrue(
+            "文件夹撤销必须按 message.undoFolderId 定向调用 undoRemovedFolder(folderId)",
+            home.contains("HomeUndoAction.RESTORE_FOLDER -> message.undoFolderId?.let { folderId ->") &&
+                home.contains("viewModel.undoRemovedFolder(folderId)"),
+        )
+        assertTrue(
+            "HomeViewModel 必须按 folderId 保存快照并在可撤销消息携带目标 id",
+            viewModel.contains("removedFolderUndoSnapshots") &&
+                viewModel.contains("fun undoRemovedFolder(folderId: Long)") &&
+                viewModel.contains("removedFolderUndoSnapshots[folderId] = snapshot") &&
+                viewModel.contains("undoFolderId = undoFolderId"),
+        )
+    }
+
+    @Test
+    fun network_history_store_defers_shared_preferences_parse_until_first_access() {
+        val store = codeOf("ui/home/NetworkMediaHistoryStore.kt")
+        assertTrue(
+            "SharedPreferences 句柄必须经 by lazy 首次读写时获取，组合期 remember 构造不读盘",
+            store.contains("private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED)") &&
+                store.contains("appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)"),
+        )
+        assertFalse(
+            "不得在构造期同步调用 getSharedPreferences",
+            store.contains("private val preferences = context.applicationContext"),
+        )
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        assertTrue(
+            "历史首次加载必须在 Dispatchers.IO 中调用 load",
+            dialog.contains("withContext(Dispatchers.IO)") && dialog.contains("historyStore.load()"),
+        )
+    }
+
+    @Test
+    fun network_history_row_actions_keep_control_gap_and_48dp_targets() {
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        val start = dialog.indexOf("private fun NetworkMediaHistoryActions(")
+        assertTrue("找不到 NetworkMediaHistoryActions", start >= 0)
+        val actions = dialog.substring(start)
+        assertTrue(
+            "历史行相邻图标操作按钮间距必须为 AppSpacing.controlGap (8dp)",
+            actions.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)"),
+        )
+        assertTrue(
+            "编辑/收藏/删除三个图标按钮保持 48dp 热区",
+            Regex("""Modifier\s*\.?\s*size\(Spacing\.s48\)""").findAll(actions).count() >= 3,
+        )
+    }
+
+    @Test
+    fun home_settings_launch_marks_app_initiated_external_intent() {
+        val home = codeOf("ui/home/HomeScreen.kt")
+        val start = home.indexOf("private fun Context.openAppSettings()")
+        assertTrue("找不到 openAppSettings", start >= 0)
+        val block = home.substring(start)
+        assertTrue(
+            "系统设置 Intent 必须叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经启动守卫标记",
+            block.contains("markAppInitiatedExternalIntent(") &&
+                block.contains("launchAppInitiatedExternalActivity { startActivity(intent) }"),
+        )
+        assertFalse(
+            "不得直接裸调用 startActivity 启动外部 Activity",
+            block.contains("startActivity(\n        Intent("),
         )
     }
 

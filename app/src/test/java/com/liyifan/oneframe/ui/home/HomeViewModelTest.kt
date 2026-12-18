@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess、domain.MediaType/SubtitleAssociation、util.AppLog/AppLogWriter、R.string 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、文件夹重命名成功消息与失败仅回调、删除文件夹清理与撤销恢复快照及冲突失败提示、删除对话框与撤销文案中英资源、清空最近播放、重扫分类权限缺失提示）
-[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局 Snackbar 消息；文件夹移除后撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，路径冲突时记录 AppLog 并提示撤销失败。
+[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、文件夹重命名成功消息与失败仅回调、删除文件夹清理与按 folderId 定向撤销恢复快照及冲突失败提示、删除对话框与撤销文案中英资源、清空最近播放、重扫分类权限缺失提示）
+[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局 Snackbar 消息；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -334,11 +334,12 @@ class HomeViewModelTest {
         assertEquals(listOf("Show"), removedMessage?.args)
         assertEquals(true, removedMessage?.undoable)
         assertEquals(HomeUndoAction.RESTORE_FOLDER, removedMessage?.undoAction)
+        assertEquals(1L, removedMessage?.undoFolderId)
 
         // 模拟生产数据库对 media_tags 的级联删除，验证撤销会写回标签关联。
         tagDao.deleteCrossRefsByMedia(listOf(1L, 2L, 3L, 4L))
         fixture.viewModel.consumeRescanMessage()
-        fixture.viewModel.undoRemovedFolder()
+        fixture.viewModel.undoRemovedFolder(1L)
 
         val restoredFolder = fixture.folderDao.currentFolders().single()
         assertEquals(1L, restoredFolder.id)
@@ -373,7 +374,7 @@ class HomeViewModelTest {
             AppLogWriter { _, tag, message, _ -> logs += "$tag:$message" },
         )
         try {
-            fixture.viewModel.undoRemovedFolder()
+            fixture.viewModel.undoRemovedFolder(1L)
         } finally {
             AppLog.installWriterForTest(null)
         }
@@ -388,6 +389,34 @@ class HomeViewModelTest {
             "撤销写库失败必须记录 AppLog",
             logs.any { line -> line.contains("MediaRepository") && line.contains("恢复已移除文件夹失败") },
         )
+    }
+
+    @Test
+    fun removed_folder_undo_snapshots_are_keyed_by_folder_id() = runBlocking {
+        val fixture = createFixture()
+        val secondId = fixture.folderDao.insert(
+            ImportedFolderEntity(name = "Second", sourcePath = "Second", importedAt = 2L),
+        )
+
+        fixture.viewModel.deleteFolder(1L)
+        val firstMessage = fixture.viewModel.rescanState.value.message
+        assertEquals(R.string.home_delete_folder_success_format, firstMessage?.resId)
+        assertEquals(1L, firstMessage?.undoFolderId)
+        fixture.viewModel.deleteFolder(secondId)
+        val secondMessage = fixture.viewModel.rescanState.value.message
+        assertEquals(R.string.home_delete_folder_success_format, secondMessage?.resId)
+        assertEquals(secondId, secondMessage?.undoFolderId)
+        assertTrue(fixture.folderDao.currentFolders().isEmpty())
+
+        // 旧提示条（folderId=1）与新提示条（folderId=2）各自按 id 恢复对应文件夹，互不覆盖。
+        fixture.viewModel.undoRemovedFolder(1L)
+        assertEquals(listOf("Show"), fixture.folderDao.currentFolders().map { it.name })
+        fixture.viewModel.consumeRescanMessage()
+        fixture.viewModel.undoRemovedFolder(secondId)
+        assertEquals(setOf("Show", "Second"), fixture.folderDao.currentFolders().map { it.name }.toSet())
+        val restoredMessage = fixture.viewModel.rescanState.value.message
+        assertEquals(R.string.home_delete_folder_restore_success_format, restoredMessage?.resId)
+        assertNull(restoredMessage?.undoFolderId)
     }
 
     @Test

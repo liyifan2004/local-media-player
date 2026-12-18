@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.OpenDocument、Compose LaunchedEffect/rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaItemEntity；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 java.io.ByteArrayOutputStream；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）
+[INPUT]: 依赖 android.content.Context/Uri、Compose LaunchedEffect/rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 ui.player.AppInitiatedOpenDocumentContract/launchAppInitiatedExternalActivity；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaItemEntity；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 java.io.ByteArrayOutputStream；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）
 [OUTPUT]: 导出 FolderPlaylistImport、rememberFolderPlaylistImport、PlaylistImportQueue、PendingPlaylistImport、encodePendingPlaylistImport/decodePendingPlaylistImport、matchPlaylistToLibrary、shouldConfirmPlaylistImport、pendingPlaylistImportFor、shouldClearPendingPlaylistImport、playlistImportSummaryMessage、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_INVALID_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_CONFIRM_NOTE、isValidM3uDocument
-[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有 OpenDocument 文件选择器、导入中标记、待确认导入状态（经 rememberSaveable 编码保存恢复，损坏视为缺失）与最新库/播放回调；lastResetKey 经 rememberSaveable 保存并在 resetKey 实际变化时才清空待确认状态，配置重建首帧不误清弹窗；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U，先按媒体 URI 精确匹配，未命中时按文件名/相对路径末段与标题进行二级兜底匹配并统计文件名命中数；全部匹配直接按播放列表顺序回传媒体 id 播放，存在未匹配或重复条目时置入待确认状态（含未匹配条目标题摘要）由 FolderPlaylistImportDialog 确认后才回传；无匹配、文件过大、内容不以 #EXTM3U 开头判为无效播放列表，读取或解析失败经 onMessage 回传按当前语言资源化的提示；离开目录（resetKey 变化）或重新触发导入时清空待确认状态；取消选择不提示。
+[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有经 AppInitiatedOpenDocumentContract 叠加 FLAG_ACTIVITY_NO_USER_ACTION 的 OpenDocument 文件选择器，启动经 launchAppInitiatedExternalActivity 标记应用内主动启动以抑制自动画中画误暂停；导入中标记、待确认导入状态（经 rememberSaveable 编码保存恢复，损坏视为缺失）与最新库/播放回调；lastResetKey 经 rememberSaveable 保存并在 resetKey 实际变化时才清空待确认状态，配置重建首帧不误清弹窗；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U，先按媒体 URI 精确匹配，未命中时按文件名/相对路径末段与标题进行二级兜底匹配并统计文件名命中数；全部匹配直接按播放列表顺序回传媒体 id 播放，存在未匹配或重复条目时置入待确认状态（含未匹配条目标题摘要）由 FolderPlaylistImportDialog 确认后才回传；无匹配、文件过大、内容不以 #EXTM3U 开头判为无效播放列表，读取或解析失败经 onMessage 回传按当前语言资源化的提示；离开目录（resetKey 变化）或重新触发导入时清空待确认状态；取消选择不提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.folder
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +24,8 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
+import com.liyifan.oneframe.ui.player.AppInitiatedOpenDocumentContract
+import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import java.io.ByteArrayOutputStream
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -295,7 +296,7 @@ internal fun rememberFolderPlaylistImport(
     }
 
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
+        AppInitiatedOpenDocumentContract,
     ) { uri ->
         if (uri == null) {
             isImporting = false
@@ -350,8 +351,10 @@ internal fun rememberFolderPlaylistImport(
             if (!isImporting && pendingImport == null) {
                 setPendingImport(null)
                 isImporting = true
-                val launched = runCatching { launcher.launch(PLAYLIST_IMPORT_MIME_TYPES) }
-                if (launched.isFailure) {
+                val launched = launchAppInitiatedExternalActivity {
+                    launcher.launch(PLAYLIST_IMPORT_MIME_TYPES)
+                }
+                if (!launched) {
                     isImporting = false
                     latestOnMessage(context.getString(R.string.folder_playlist_import_failed))
                 }

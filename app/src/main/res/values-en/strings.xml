@@ -17,6 +17,10 @@
     <string name="playlist_fallback_file_stem">Playlist</string>
     <string name="external_media_no_progress">Media opened from another app plays temporarily and does not save playback progress</string>
     <string name="external_media_unsupported">Unable to open: only local video or audio files are supported</string>
+    <plurals name="external_media_dropped_over_limit_format">
+        <item quantity="one">Ignored %1$d file beyond the limit</item>
+        <item quantity="other">Ignored %1$d files beyond the limit</item>
+    </plurals>
     <string name="deep_link_invalid">Unable to open link</string>
     <string name="widget_continue_watching_label">Continue playing</string>
     <string name="widget_continue_watching_description">Shows recently played but unfinished media and playback progress. Tap to open OneFrame.</string>

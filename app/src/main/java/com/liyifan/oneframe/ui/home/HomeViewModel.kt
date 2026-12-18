@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
-[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目）、ContinueCardState、HomeUndoAction（CLEAR_RECENT / RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本与去设置标记）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed/undoRemovedFolder；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText；构造支持注入本地化根目录名与未命名文件夹回退名
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后保存返回的 RemovedFolderSnapshot 并以可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder 经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
+[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目）、ContinueCardState、HomeUndoAction（CLEAR_RECENT / RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText；构造支持注入本地化根目录名与未命名文件夹回退名
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -117,6 +117,8 @@ data class HomeMessage(
     val openSettingsAction: Boolean = false,
     /** 可撤销消息对应的撤销动作；默认沿用清空最近播放撤销。 */
     val undoAction: HomeUndoAction = HomeUndoAction.CLEAR_RECENT,
+    /** 撤销恢复文件夹时按 folderId 定向取快照，避免旧提示条恢复错对象。 */
+    val undoFolderId: Long? = null,
 )
 
 /** 按当前 Context 语言解析 HomeMessage 文案。 */
@@ -201,7 +203,7 @@ class HomeViewModel(
     private val deletingFolderIds = mutableSetOf<Long>()
     private var clearRecentInFlight = false
     private var clearRecentUndoEntries: List<RemovedHistoryEntry> = emptyList()
-    private var removedFolderUndo: RemovedFolderSnapshot? = null
+    private val removedFolderUndoSnapshots = mutableMapOf<Long, RemovedFolderSnapshot>()
     private var undoRemovedFolderInFlight = false
 
     /** 移除导入文件夹并保存撤销快照；同一文件夹移除进行中时忽略重复请求，成功与失败均写入提示消息。 */
@@ -221,8 +223,11 @@ class HomeViewModel(
             }
             try {
                 val snapshot = repository.deleteFolder(folderId)
-                removedFolderUndo = snapshot
+                if (snapshot != null) {
+                    removedFolderUndoSnapshots[folderId] = snapshot
+                }
                 val undoable = snapshot != null
+                val undoFolderId = if (snapshot != null) folderId else null
                 _rescanState.update {
                     it.copy(
                         message = if (displayName != null) {
@@ -231,12 +236,14 @@ class HomeViewModel(
                                 listOf(displayName),
                                 undoable = undoable,
                                 undoAction = HomeUndoAction.RESTORE_FOLDER,
+                                undoFolderId = undoFolderId,
                             )
                         } else {
                             HomeMessage(
                                 R.string.home_delete_folder_success_generic,
                                 undoable = undoable,
                                 undoAction = HomeUndoAction.RESTORE_FOLDER,
+                                undoFolderId = undoFolderId,
                             )
                         },
                     )
@@ -252,16 +259,16 @@ class HomeViewModel(
         }
     }
 
-    /** 撤销最近一次文件夹移除：按快照事务恢复目录、条目、标签与外挂关联；失败记录 AppLog 并提示重试。 */
-    fun undoRemovedFolder() {
-        val snapshot = removedFolderUndo ?: return
+    /** 按 folderId 撤销对应文件夹移除：取对应快照事务恢复目录、条目、标签与外挂关联；失败记录 AppLog 并提示重试。 */
+    fun undoRemovedFolder(folderId: Long) {
+        val snapshot = removedFolderUndoSnapshots[folderId] ?: return
         if (undoRemovedFolderInFlight) return
         undoRemovedFolderInFlight = true
         viewModelScope.launch {
             try {
                 val restored = repository.restoreRemovedFolder(snapshot)
                 if (restored) {
-                    removedFolderUndo = null
+                    removedFolderUndoSnapshots.remove(folderId)
                     val displayName = FolderAliasPolicy.displayName(
                         snapshot.folder.name,
                         snapshot.folder.sourcePath,

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences；依赖 domain.MediaSortField、domain.SortDirection；仅使用 Kotlin 标准库与 java.util.Locale
 [OUTPUT]: 导出 FolderPreferences 数据模型、FolderPreferencesStore 接口、SharedPreferencesFolderPreferencesStore（prefs 名 folder_preferences，键 sort_field/sort_direction/grid_mode）与纯编解码对象 FolderPreferencesCodec
-[POS]: ui/folder 的浏览偏好持久化边界。保存排序字段、排序方向与网格/列表视图；FolderPreferencesStore 供 FolderViewModel 注入与单元测试替换；SharedPreferencesFolderPreferencesStore 读写三键，解析未知或非法值回退默认，load/save 异常静默回退不影响目录页主流程。
+[POS]: ui/folder 的浏览偏好持久化边界。保存排序字段、排序方向与网格/列表视图；FolderPreferencesStore 供 FolderViewModel 注入与单元测试替换；SharedPreferencesFolderPreferencesStore 的 SharedPreferences 句柄经 by lazy 在首次读写时才获取，构造期不触发磁盘 XML 解析，load/save 由调用方在 IO 或挂起路径调用，解析未知或非法值回退默认，load/save 异常静默回退不影响目录页主流程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,8 +59,10 @@ object FolderPreferencesCodec {
 }
 
 class SharedPreferencesFolderPreferencesStore(context: Context) : FolderPreferencesStore {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    }
 
     override fun load(): FolderPreferences = runCatching {
         FolderPreferencesCodec.decode(

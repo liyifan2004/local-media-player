@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 ui.folder（PLAYLIST_IMPORT_CONFIRM_NOTE、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_INVALID_MESSAGE、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、isValidM3uDocument、PendingPlaylistImport、PlaylistImportQueue、matchPlaylistToLibrary、pendingPlaylistImportFor、playlistImportSummaryMessage、shouldConfirmPlaylistImport）；依赖 data.MediaItemEntity、domain.MediaType 与 domain.M3uPlaylistPolicy
-[OUTPUT]: 导出 FolderPlaylistImportTest（导入 MIME、上限与文案常量、确认条件、待确认数据转换、摘要文案、匹配媒体 id 队列顺序与解析集成测试）
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.folder（PLAYLIST_IMPORT_CONFIRM_NOTE、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_INVALID_MESSAGE、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、isValidM3uDocument、PendingPlaylistImport、PlaylistImportQueue、matchPlaylistToLibrary、pendingPlaylistImportFor、playlistImportSummaryMessage、shouldConfirmPlaylistImport）与 ui/folder/FolderPlaylistImporter.kt 源码；依赖 data.MediaItemEntity、domain.MediaType 与 domain.M3uPlaylistPolicy
+[OUTPUT]: 导出 FolderPlaylistImportTest（导入 MIME、上限与文案常量、确认条件、待确认数据转换、摘要文案、匹配媒体 id 队列顺序与解析集成测试、无匹配文案去 URI 术语与文件选择器启动守卫源码门禁）
 [POS]: ui/folder 的单元测试。锁定 M3U 播放列表导入的文件选择 MIME 列表、读取上限、无匹配/过大/失败/无效提示、#EXTM3U 头校验、需确认条件、摘要文案与播放列表到媒体 id 的顺序映射去重规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,8 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -158,5 +160,41 @@ class FolderPlaylistImportTest {
         assertFalse(isValidM3uDocument("content://a\ncontent://b"))
         assertFalse(isValidM3uDocument(""))
         assertFalse(isValidM3uDocument("#EXTINF:1,A\ncontent://a"))
+    }
+
+    @Test
+    fun no_match_hint_avoids_uri_jargon_in_both_languages() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_folder.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_folder.xml").readText(Charsets.UTF_8)
+        val zhLine = zh.lines().first { it.contains("name=\"folder_playlist_import_no_match\"") }
+        val enLine = en.lines().first { it.contains("name=\"folder_playlist_import_no_match\"") }
+        assertTrue("中文导入提示不得暴露 URI 术语", !zhLine.contains("URI"))
+        assertTrue("英文导入提示不得暴露 URI 术语", !enLine.contains("URI"))
+        assertTrue("中文提示改为用户可懂的文件位置表述", zhLine.contains("文件位置"))
+        assertTrue("英文提示改为用户可懂的文件位置表述", enLine.contains("file location"))
+    }
+
+    @Test
+    fun playlist_picker_uses_app_initiated_external_launch_guard() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val code = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderPlaylistImporter.kt" }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        assertTrue(
+            "文件选择器必须使用叠加 FLAG_ACTIVITY_NO_USER_ACTION 的 AppInitiatedOpenDocumentContract",
+            code.contains("AppInitiatedOpenDocumentContract") &&
+                !code.contains("ActivityResultContracts.OpenDocument()"),
+        )
+        assertTrue(
+            "选择器启动必须经 launchAppInitiatedExternalActivity 标记抑制自动画中画误暂停",
+            Regex("""launchAppInitiatedExternalActivity\s*\{\s*launcher\.launch\(PLAYLIST_IMPORT_MIME_TYPES\)\s*\}""")
+                .containsMatchIn(code),
+        )
     }
 }

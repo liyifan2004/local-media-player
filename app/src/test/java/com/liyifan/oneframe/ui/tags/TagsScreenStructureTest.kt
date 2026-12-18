@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt 与 ui/tags/TagsComponents.kt
-[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary 仅删除确认按钮使用 error 错误色、删除确认显示关联媒体数与删除撤销 Snackbar、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点的源码门禁，7 个用例）
-[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、计数等宽、标签行删除图标常态中性色（仅确认弹窗保留错误红）、输入错误 polite liveRegion 播报、删除确认关联媒体数文案与撤销动作接线、输入模式翻转不重跑首焦/补焦，以及旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点。
+[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数与合并目标媒体计数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary 仅删除确认按钮使用 error 错误色、删除确认显示关联媒体数与删除撤销 Snackbar、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点的源码门禁，8 个用例）
+[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、命中数与合并目标媒体计数等宽、标签行删除图标常态中性色（仅确认弹窗保留错误红）、输入错误 polite liveRegion 播报、删除确认关联媒体数文案与撤销动作接线、输入模式翻转不重跑首焦/补焦，以及旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,22 @@ class TagsScreenStructureTest {
         assertTrue(
             "搜索命中数必须使用等宽数字样式",
             code.contains("bodySmall.tabular()") && rawSource.contains("tags_search_result_count_format"),
+        )
+    }
+
+    @Test
+    fun merge_target_media_count_uses_tabular_numbers_and_top_bar_keeps_plural_subtitle() {
+        val countAnchor = code.indexOf("R.plurals.tags_media_count_format")
+        assertTrue("应找到合并目标标签媒体计数", countAnchor >= 0)
+        val countBlock = code.substring(countAnchor, (countAnchor + 500).coerceAtMost(code.length))
+        assertTrue(
+            "合并目标标签媒体计数必须使用等宽数字样式",
+            countBlock.contains("bodySmall.tabular()"),
+        )
+        assertTrue(
+            "顶栏副标题仍传递复数标签数交给统一 AppTopBar（由 AppTopBar 统一等宽数字样式）",
+            code.contains("R.plurals.tags_count_subtitle_format") &&
+                Regex("""AppTopBar\([\s\S]{0,400}?R\.plurals\.tags_count_subtitle_format""").containsMatchIn(code),
         )
     }
 

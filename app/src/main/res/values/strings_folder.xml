@@ -246,7 +246,7 @@
     </plurals>
     <string name="folder_playlist_import_failed">读取播放列表失败，请重试</string>
     <string name="folder_playlist_import_too_large">播放列表文件过大</string>
-    <string name="folder_playlist_import_no_match">播放列表中没有匹配当前文件夹的媒体。外部设备导出的列表仅支持按文件名匹配，本应用导出的列表可通过 URI 精确匹配。</string>
+    <string name="folder_playlist_import_no_match">播放列表中没有匹配当前文件夹的媒体。外部设备导出的列表仅支持按文件名匹配，本应用导出的列表可按文件位置精确匹配。</string>
     <string name="folder_tag_filter_removed">该标签已被删除，已清除筛选</string>
     <string name="folder_filter_empty_no_direct_description">当前筛选下没有直属媒体，可进入子文件夹查看，或清除筛选。</string>
     <plurals name="folder_mark_watched_partial_format">
@@ -359,8 +359,8 @@
     </plurals>
 
     <plurals name="folder_tag_dialog_subtitle">
-        <item quantity="one">已选 %1$d 个媒体。点击标签切换：全部未选中时全部添加，部分选中时点击也会全部添加，全部选中时点击全部移除。</item>
-        <item quantity="other">已选 %1$d 个媒体。点击标签切换：全部未选中时全部添加，部分选中时点击也会全部添加，全部选中时点击全部移除。</item>
+        <item quantity="one">已选 %1$d 个媒体 · 点按标签添加或移除，部分选中时点按会全部添加</item>
+        <item quantity="other">已选 %1$d 个媒体 · 点按标签添加或移除，部分选中时点按会全部添加</item>
     </plurals>
     <string name="folder_favorite_add_title_format">收藏「%1$s」</string>
     <string name="folder_favorite_remove_title_format">取消收藏「%1$s」</string>

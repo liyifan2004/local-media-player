@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 test/testing.makeMediaItem；读取 ui/home/HomeComponents.kt、ui/home/HomeRails.kt、ui/home/HomeDialogs.kt 与 ui/home/HomeScreen.kt
-[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、空态限宽与 Hero 按钮层级统一、轨道头复用 SectionHeader 与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮，7 个用例）
+[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、空态限宽、多按钮空态动作全宽等宽与 Hero 按钮层级统一、轨道头复用 SectionHeader 与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮，7 个用例）
 [POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片去描边改底色分层、标题元信息层级、封面比例与拼图规则、空态说明宽度上限、Hero 次级按钮底色统一、轨道头统一 SectionHeader、清空操作克制配色与合并操作内联到分组头。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -66,6 +66,14 @@ class HomeVisualModernizationTest {
         assertTrue(
             "EmptyHome 主按钮保留强调层级、次按钮使用 secondary 样式",
             empty.contains("AppPrimaryButton(") && empty.contains("AppSecondaryButton("),
+        )
+        assertTrue(
+            "多按钮空态动作容器与主次按钮全宽等宽，单按钮仍保持紧凑居中",
+            empty.contains("val hasSecondaryAction = onNetworkMediaClick != null") &&
+                empty.contains("modifier = Modifier.fillMaxWidth()") &&
+                empty.contains("actionModifier.fillMaxWidth()") &&
+                empty.contains("modifier = Modifier.fillMaxWidth(),") &&
+                empty.contains("horizontalAlignment = Alignment.CenterHorizontally"),
         )
     }
 

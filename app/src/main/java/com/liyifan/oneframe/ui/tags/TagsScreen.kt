@@ -841,7 +841,7 @@ private fun MergeTagDialog(
                                             target.mediaCount,
                                             target.mediaCount,
                                         ),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.tabular(),
                                         color = appColors.textTertiary,
                                     )
                                 }

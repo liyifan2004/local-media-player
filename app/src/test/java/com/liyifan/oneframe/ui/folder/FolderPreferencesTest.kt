@@ -1,13 +1,15 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖 domain.MediaSortField、domain.SortDirection 与 ui.folder（FolderPreferences、FolderPreferencesCodec）
-[OUTPUT]: 导出 FolderPreferencesTest（偏好默认值、枚举编解码往返、大小写与空白容忍、非法/未知/空值回退、网格模式解析测试）
-[POS]: ui/folder 的单元测试。锁定 FolderPreferencesCodec 的存储格式与回退规则，保证未知或损坏的偏好值总是回退到名称升序与网格视图。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖 domain.MediaSortField、domain.SortDirection 与 ui.folder（FolderPreferences、FolderPreferencesCodec）；读取 ui/folder/FolderPreferences.kt
+[OUTPUT]: 导出 FolderPreferencesTest（偏好默认值、枚举编解码往返、大小写与空白容忍、非法/未知/空值回退、网格模式解析、SharedPreferences 句柄懒获取源码门禁）
+[POS]: ui/folder 的单元测试。锁定 FolderPreferencesCodec 的存储格式与回退规则，保证未知或损坏的偏好值总是回退到名称升序与网格视图，并锁定 SharedPreferencesFolderPreferencesStore 构造期不触发 getSharedPreferences 同步解析。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
 import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
 import com.liyifan.oneframe.domain.SortDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -118,6 +120,29 @@ class FolderPreferencesTest {
             gridModeRaw = null,
         )
         assertEquals(FolderPreferences(), decoded)
+    }
+
+    @Test
+    fun shared_preferences_store_defers_handle_until_first_access() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderPreferences.kt" }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        assertTrue(
+            "SharedPreferences 句柄必须经 by lazy 首次读写时才获取",
+            source.contains("private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED)") &&
+                source.contains("appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)"),
+        )
+        assertFalse(
+            "构造期不得同步调用 getSharedPreferences 解析磁盘 XML",
+            source.contains("private val preferences = context.applicationContext") ||
+                source.contains("private val preferences = appContext\n                .getSharedPreferences"),
+        )
+        assertTrue(
+            "懒获取句柄之前不得出现 getSharedPreferences 调用",
+            source.indexOf("private val preferences by lazy") in 0 until source.indexOf("getSharedPreferences("),
+        )
     }
 
     @Test

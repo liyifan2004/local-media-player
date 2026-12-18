@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui/search/SearchScreen.kt 源码
-[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口 + 输入模式翻转不重跑首焦/补焦 + 返回清理会话恢复自动聚焦、Snackbar Job 非快照与空库导入直达门禁，5 个用例）
+[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口 + 输入模式翻转不重跑首焦/补焦 + 返回清理会话恢复自动聚焦、Snackbar Job 非快照与空库导入直达、多按钮空态全宽等宽与 PredictiveBackHandler 返回门禁，7 个用例）
 [POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求，锁定首焦与 LifecycleResume 不因输入模式翻转重跑，并锁定返回清会话、空查询自动聚焦门、Snackbar Job 非快照持有与空库导入直达接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -153,6 +153,38 @@ class SearchFocusGateTest {
         assertTrue(
             "AppNavHost 的搜索路由必须注入导入路由跳转",
             nav.contains("onImportClick = { navController.navigate(Routes.IMPORT) }"),
+        )
+    }
+
+    @Test
+    fun multi_action_empty_state_uses_full_width_equal_buttons() {
+        val code = KotlinSourceScanner.maskNonCode(rawCode())
+        assertTrue(
+            "清除筛选与清除搜索双按钮空态动作容器必须全宽",
+            Regex("""Column\(\s*modifier = Modifier\.fillMaxWidth\(\),\s*horizontalAlignment = Alignment\.CenterHorizontally,?\s*\)\s*\{\s*AppPrimaryButton\(\s*text = stringResource\(R\.string\.search_clear_filters\),\s*onClick = onClearFilters,\s*modifier = Modifier\.fillMaxWidth\(\),\s*\)\s*Spacer\(Modifier\.height\(AppSpacing\.controlGap\)\)\s*AppSecondaryButton\(\s*text = stringResource\(R\.string\.search_clear_query\),\s*onClick = clearAndFocus,\s*modifier = Modifier\.fillMaxWidth\(\),\s*\)""")
+                .containsMatchIn(code),
+        )
+        assertTrue(
+            "单按钮无结果空态保持默认紧凑居中宽度",
+            Regex("""AppPrimaryButton\(\s*text = stringResource\(R\.string\.search_clear_query\),\s*onClick = clearAndFocus,\s*leadingIcon = AppIcons\.Close,?\s*\)""")
+                .containsMatchIn(code),
+        )
+    }
+
+    @Test
+    fun search_back_uses_predictive_back_handler_and_preserves_back_entry() {
+        val source = rawCode()
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "搜索页必须使用 PredictiveBackHandler 并消费完整返回进度后调用统一 onBack",
+            code.contains("import androidx.activity.compose.PredictiveBackHandler") &&
+                Regex("""PredictiveBackHandler\s*\{\s*progress ->\s*progress\.collect\s*\{\s*\}\s*onBack\(\)\s*\}""")
+                    .containsMatchIn(code),
+        )
+        assertFalse(
+            "搜索页不得残留旧 BackHandler 导入或调用",
+            source.contains("import androidx.activity.compose.BackHandler") ||
+                Regex("""(?<!Predictive)BackHandler\s*[({]""").containsMatchIn(code),
         )
     }
 }

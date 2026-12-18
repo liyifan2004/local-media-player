@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt 与 FolderMediaGridTile.kt
-[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录列表行与网格卡短信息块合并、收藏星标固定槽位与操作顺序源码门禁，2 个用例）
+[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录列表行与网格卡短信息块合并、收藏星标固定槽位与操作顺序、相邻操作按钮间距 >= AppSpacing.controlGap 源码门禁，3 个用例）
 [POS]: test/ui/folder 的目录条目设计原则回归门禁。锁定类型/状态/排序依据合入同一 FlowRow 短信息块，以及网格卡与列表行操作区固定显示收藏星标与更多按钮且位置不随收藏状态变化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -89,6 +89,30 @@ class FolderMetaAndActionGateTest {
         assertTrue(
             "列表行正文尾部固定预留两个 48dp 操作位",
             items.contains("AppComponentTokens.TouchTarget + AppComponentTokens.TouchTarget"),
+        )
+    }
+
+    @Test
+    fun adjacent_action_buttons_keep_control_gap_spacing() {
+        val items = codeOf("ui/folder/FolderMediaItems.kt")
+        assertTrue(
+            "列表行收藏与更多按钮间距必须为 AppSpacing.controlGap (8dp)",
+            Regex("""horizontalArrangement = Arrangement\.spacedBy\(\s*AppSpacing\.controlGap,\s*Alignment\.End,?\s*\)""")
+                .containsMatchIn(items),
+        )
+        assertFalse(
+            "列表行操作按钮不得再用 4dp 间距",
+            Regex("""horizontalArrangement = Arrangement\.spacedBy\(\s*Spacing\.s4,\s*Alignment\.End,?\s*\)""")
+                .containsMatchIn(items),
+        )
+        val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
+        assertTrue(
+            "网格卡收藏与更多按钮间距必须为 AppSpacing.controlGap (8dp)",
+            grid.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)"),
+        )
+        assertTrue(
+            "网格卡仍保留 48dp 触达组件调用",
+            grid.contains("FavoriteToggleButton(") && grid.contains("MediaMoreActionsButton("),
         )
     }
 

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.folder.shouldCollapseFolderSearch
-[OUTPUT]: 导出 FolderSearchStatePolicyTest（仅目录路径实际变化时收起搜索的纯规则、rememberSaveable 搜索状态、输入模式翻转不重跑首焦/补焦与仅聚焦成功才记录 lastRequestedKey 源码门禁，4 个用例）
+[OUTPUT]: 导出 FolderSearchStatePolicyTest（仅目录路径实际变化时收起搜索的纯规则、rememberSaveable 搜索状态、输入模式翻转不重跑首焦/补焦、仅聚焦成功才记录 lastRequestedKey 与 PredictiveBackHandler 优先级源码门禁，5 个用例）
 [POS]: test/ui/folder 的目录搜索状态保持测试。锁定旋转或从播放页返回同一路径时不收起搜索栏且保留输入展开状态，首焦与 LifecycleResume 不因输入模式翻转重跑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -92,6 +92,40 @@ class FolderSearchStatePolicyTest {
             "仅在聚焦成功后才写入 lastRequestedKey，失败后同 key 仍可补焦",
             code.contains("if (focused) lastRequestedKey = targetKey") &&
                 !code.contains("lastRequestedKey = targetKey\n        withFrameNanos"),
+        )
+    }
+
+    @Test
+    fun folder_back_uses_predictive_back_handler_with_existing_priority() {
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt"
+        }.readText(Charsets.UTF_8)
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "目录页必须使用 PredictiveBackHandler 且按 canHandleBack 启用",
+            code.contains("import androidx.activity.compose.PredictiveBackHandler") &&
+                Regex("""PredictiveBackHandler\(enabled = canHandleBack\) \{ progress ->\s*progress\.collect\s*\{\s*\}\s*if \(playlistImport\.pendingImport != null\)""")
+                    .containsMatchIn(code),
+        )
+        val handlerStart = code.indexOf("PredictiveBackHandler(enabled = canHandleBack)")
+        val handlerEnd = code.indexOf("val startVisiblePlayback", handlerStart)
+        assertTrue("应找到目录返回处理块", handlerStart >= 0 && handlerEnd > handlerStart)
+        val handler = code.substring(handlerStart, handlerEnd)
+        val priorities = listOf(
+            "playlistImport.pendingImport != null",
+            "titleEditState.visible",
+            "tagState.visible",
+            "uiState.selectionMode",
+            "viewModel.navigateUp()",
+        ).map { token -> handler.indexOf(token) }
+        assertTrue(
+            "返回优先级保持待确认导入 → 标题编辑 → 标签弹层 → 多选 → 搜索 → 上级目录",
+            priorities.all { it >= 0 } && priorities == priorities.sorted() && priorities.distinct().size == priorities.size,
+        )
+        assertFalse(
+            "目录页不得残留旧 BackHandler 导入或调用",
+            source.contains("import androidx.activity.compose.BackHandler") ||
+                Regex("""(?<!Predictive)BackHandler\s*[({]""").containsMatchIn(code),
         )
     }
 }

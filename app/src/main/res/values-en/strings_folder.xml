@@ -246,7 +246,7 @@
     </plurals>
     <string name="folder_playlist_import_failed">Failed to read playlist. Try again.</string>
     <string name="folder_playlist_import_too_large">Playlist file is too large</string>
-    <string name="folder_playlist_import_no_match">No media in this folder matched the playlist. Lists from other devices match by file name; lists exported by this app match by URI.</string>
+    <string name="folder_playlist_import_no_match">No media in this folder matched the playlist. Lists from other devices match by file name; lists exported by this app match by exact file location.</string>
     <string name="folder_tag_filter_removed">That tag was deleted. Filter cleared.</string>
     <string name="folder_filter_empty_no_direct_description">No direct media matches the current filters. Open a subfolder or clear filters.</string>
     <plurals name="folder_mark_watched_partial_format">
@@ -359,8 +359,8 @@
     </plurals>
 
     <plurals name="folder_tag_dialog_subtitle">
-        <item quantity="one">%1$d media selected. Tap a tag to toggle: adds to all when none or some are selected, removes from all when all are selected.</item>
-        <item quantity="other">%1$d media selected. Tap a tag to toggle: adds to all when none or some are selected, removes from all when all are selected.</item>
+        <item quantity="one">Selected %1$d item · Tap a tag to add or remove; tapping a partially selected tag adds it to all</item>
+        <item quantity="other">Selected %1$d items · Tap a tag to add or remove; tapping a partially selected tag adds it to all</item>
     </plurals>
     <string name="folder_favorite_add_title_format">Add %1$s to favorites</string>
     <string name="folder_favorite_remove_title_format">Remove %1$s from favorites</string>

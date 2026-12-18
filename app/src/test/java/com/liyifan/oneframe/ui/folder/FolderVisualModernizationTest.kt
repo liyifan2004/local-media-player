@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt、ui/folder/FolderMediaGridTile.kt 与 ui/folder/FolderScreen.kt
-[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组，2 个用例）
+[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组、多按钮空态等宽全宽按钮与顶栏复数计数副标题，4 个用例）
 [POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定排序与视图切换收进顶栏下方胶囊分组工具栏。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -53,6 +53,43 @@ class FolderVisualModernizationTest {
             "媒体网格卡仅选中态使用 accent 边框",
             Regex("""if \(isSelected\) \{\s*Modifier\.border\(""").containsMatchIn(grid) &&
                 !grid.contains("BorderStroke(AppComponentTokens.CardBorderWidth"),
+        )
+    }
+
+    @Test
+    fun folder_multi_action_empty_state_uses_full_width_equal_buttons() {
+        val content = codeOf("ui/folder/FolderContent.kt")
+        val searchStart = content.indexOf("private fun SearchEmptyState(")
+        val searchEnd = content.indexOf("@OptIn(ExperimentalComposeUiApi::class)", searchStart)
+        assertTrue("应找到 SearchEmptyState", searchStart >= 0 && searchEnd > searchStart)
+        val searchEmpty = content.substring(searchStart, searchEnd)
+        assertTrue(
+            "清除搜索与清除筛选双按钮空态动作容器必须全宽",
+            searchEmpty.contains("modifier = Modifier.fillMaxWidth(),") &&
+                searchEmpty.contains("horizontalAlignment = Alignment.CenterHorizontally"),
+        )
+        assertTrue(
+            "双按钮时主按钮与次按钮均全宽等宽，单按钮保持紧凑居中",
+            searchEmpty.contains("modifier = if (hasActiveFilters) Modifier.fillMaxWidth() else Modifier") &&
+                searchEmpty.contains("modifier = Modifier.fillMaxWidth(),"),
+        )
+        val filterStart = content.indexOf("private fun FilterEmptyState(")
+        val filterEnd = content.indexOf("private fun SearchEmptyState(", filterStart)
+        assertTrue("应找到 FilterEmptyState", filterStart >= 0 && filterEnd > filterStart)
+        val filterEmpty = content.substring(filterStart, filterEnd)
+        assertFalse(
+            "单按钮筛选空态保持紧凑居中，不强制全宽",
+            filterEmpty.contains("fillMaxWidth()"),
+        )
+    }
+
+    @Test
+    fun folder_top_bar_media_count_uses_plural_subtitle() {
+        val screen = codeOf("ui/folder/FolderScreen.kt")
+        assertTrue(
+            "顶栏副标题必须传递当前目录子树可见媒体数复数资源给统一 AppTopBar",
+            screen.contains("R.plurals.folder_media_total_format") &&
+                Regex("""AppTopBar\([\s\S]{0,500}?subtitle = topBarSubtitle""").containsMatchIn(screen),
         )
     }
 

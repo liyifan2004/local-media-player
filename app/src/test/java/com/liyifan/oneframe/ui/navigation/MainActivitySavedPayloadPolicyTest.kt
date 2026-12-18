@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 com.liyifan.oneframe（SAVED_PAYLOAD_* 上限、boundPendingExternalMediaForState、restorePendingExternalMediaFromState、boundPendingDeepLinkForState、restorePendingDeepLinkFromState、intentFingerprintForState）与 ui.navigation（PendingExternalMedia、PendingDeepLink）；读取 MainActivity.kt
-[OUTPUT]: 导出 MainActivitySavedPayloadPolicyTest（外部媒体载荷数量/单条/总字符上限与 MIME 收敛、深链 raw 上限、SHA-256 指纹收敛边界、SavedState 恢复过滤非法与超限载荷、MainActivity 保存/恢复入口使用纯策略，4 个用例）
-[POS]: test/ui/navigation 的 MainActivity SavedState 载荷限额纯 JVM 测试。防止 200×4096 URI 或超长深链写入 Bundle 导致旋转时 Binder 事务超限崩溃，并验证恢复时安全处理。
+[OUTPUT]: 导出 MainActivitySavedPayloadPolicyTest（外部媒体载荷数量/单条/总字符上限与 MIME 收敛及 droppedCount 默认 0/保存恢复、深链 raw 上限、SHA-256 指纹收敛边界、SavedState 恢复过滤非法与超限载荷、MainActivity 保存/恢复入口与 droppedCount 透传使用纯策略，4 个用例）
+[POS]: test/ui/navigation 的 MainActivity SavedState 载荷限额纯 JVM 测试。防止 200×4096 URI 或超长深链写入 Bundle 导致旋转时 Binder 事务超限崩溃，并验证恢复时安全处理以及外部分享截断计数 droppedCount 的默认兼容与保存恢复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -76,6 +76,11 @@ class MainActivitySavedPayloadPolicyTest {
 
         val longMime = valid.copy(mimeType = "m".repeat(SAVED_PAYLOAD_MAX_MIME_CHARS + 1))
         assertEquals(valid.copy(mimeType = null), boundPendingExternalMediaForState(longMime))
+
+        val dropped = valid.copy(droppedCount = 12)
+        assertEquals(dropped, boundPendingExternalMediaForState(dropped))
+        assertEquals(0, boundPendingExternalMediaForState(dropped.copy(droppedCount = -3))?.droppedCount)
+        assertEquals(0, PendingExternalMedia(listOf("content://media/1"), null, 1L).droppedCount)
     }
 
     @Test
@@ -138,6 +143,32 @@ class MainActivitySavedPayloadPolicyTest {
                 requestId = 4L,
             ),
         )
+        assertEquals(
+            PendingExternalMedia(listOf("content://a"), null, 5L, droppedCount = 8),
+            restorePendingExternalMediaFromState(
+                uris = listOf("content://a"),
+                mimeType = null,
+                requestId = 5L,
+                droppedCount = 8,
+            ),
+        )
+        assertEquals(
+            0,
+            restorePendingExternalMediaFromState(
+                uris = listOf("content://a"),
+                mimeType = null,
+                requestId = 6L,
+            )?.droppedCount,
+        )
+        assertEquals(
+            0,
+            restorePendingExternalMediaFromState(
+                uris = listOf("content://a"),
+                mimeType = null,
+                requestId = 7L,
+                droppedCount = -2,
+            )?.droppedCount,
+        )
 
         assertNull(restorePendingDeepLinkFromState(null, 1L))
         assertNull(restorePendingDeepLinkFromState("   ", 1L))
@@ -170,6 +201,12 @@ class MainActivitySavedPayloadPolicyTest {
             mainActivitySource.contains("restorePendingExternalMediaFromState(") &&
                 mainActivitySource.contains("restorePendingDeepLinkFromState(") &&
                 mainActivitySource.contains("intentFingerprintForState(incomingIntentFingerprint(intent))"),
+        )
+        assertTrue(
+            "外部分享截断计数必须传入 PendingExternalMedia 并随 SavedState 保存恢复",
+            mainActivitySource.contains("droppedCount = selection.droppedCount") &&
+                saveBody.contains("outState.putInt(STATE_PENDING_EXTERNAL_DROPPED, pending.droppedCount)") &&
+                mainActivitySource.contains("savedInstanceState.getInt(STATE_PENDING_EXTERNAL_DROPPED, 0)"),
         )
     }
 }

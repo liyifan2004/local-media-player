@@ -17,6 +17,10 @@
     <string name="playlist_fallback_file_stem">播放列表</string>
     <string name="external_media_no_progress">外部打开的媒体为临时播放，不记录播放进度</string>
     <string name="external_media_unsupported">无法打开：仅支持本地视频或音频文件</string>
+    <plurals name="external_media_dropped_over_limit_format">
+        <item quantity="one">已忽略 %1$d 个超出上限的文件</item>
+        <item quantity="other">已忽略 %1$d 个超出上限的文件</item>
+    </plurals>
     <string name="deep_link_invalid">无法打开链接</string>
     <string name="widget_continue_watching_label">继续播放</string>
     <string name="widget_continue_watching_description">显示最近未播完的媒体与播放进度，点击打开一格</string>
