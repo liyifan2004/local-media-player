@@ -6318,7 +6318,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：手写 schema 与历史 schema 漂移时测试仍可能通过，无法发现 schema JSON 与迁移 SQL 的细微差异；只跑仪器测试也无法在 CI 反馈。
 - 优化建议：接入 `androidx.room:room-testing` + `MigrationTestHelper`，使用导出的 schema JSON 对每个版本对（v1→v5、v2→v5…）写迁移测试；确保新增迁移同时纳入 `addMigrations` 与测试；将该测试放 Robolectric 或 CI 设备任务。
 - 技能依据：`testing-setup`（数据库测试与内存库）；honest-engineering 数据迁移安全。
-- 状态：未修复（v0.9.33 复核：迁移测试仍只覆盖手写 1→5 全链）
+- 状态：已修复（v0.9.42 迁移仪器测试覆盖 1→8、5→8、6→7→8 链路并在模拟器 connectedDebugAndroidTest 通过）
 
 ## [ENG-56] README 验证状态停留在早期版本
 - 优先级：P2
