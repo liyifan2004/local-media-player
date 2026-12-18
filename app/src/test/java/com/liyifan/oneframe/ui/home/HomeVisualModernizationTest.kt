@@ -1,13 +1,16 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/home/HomeComponents.kt、ui/home/HomeRails.kt 与 ui/home/HomeScreen.kt
-[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例、空态限宽与 Hero 按钮层级统一、轨道头复用 SectionHeader 与 medium 圆角卡片，4 个用例）
-[POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片去描边改底色分层、标题元信息层级、封面比例、空态说明宽度上限、Hero 次级按钮底色统一与轨道头统一 SectionHeader。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 test/testing.makeMediaItem；读取 ui/home/HomeComponents.kt、ui/home/HomeRails.kt、ui/home/HomeDialogs.kt 与 ui/home/HomeScreen.kt
+[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、空态限宽与 Hero 按钮层级统一、轨道头复用 SectionHeader 与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮，7 个用例）
+[POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片去描边改底色分层、标题元信息层级、封面比例与拼图规则、空态说明宽度上限、Hero 次级按钮底色统一、轨道头统一 SectionHeader、清空操作克制配色与合并操作内联到分组头。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.testing.makeMediaItem
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -100,6 +103,86 @@ class HomeVisualModernizationTest {
             "轨道卡片标题与封面间距收敛为 8dp",
             rails.contains("Spacer(Modifier.height(Spacing.s8))") &&
                 !rails.contains("Spacer(Modifier.height(AppSpacing.sectionHeaderGap))"),
+        )
+    }
+
+    @Test
+    fun folder_cover_layout_uses_single_surface_for_single_type_and_mosaic_for_mixed() {
+        val audioOnly = listOf(
+            makeMediaItem(id = 1L, mediaType = MediaType.AUDIO, fileName = "a.mp3"),
+            makeMediaItem(id = 2L, mediaType = MediaType.AUDIO, fileName = "b.mp3"),
+        )
+        val videoOnly = listOf(
+            makeMediaItem(id = 3L, mediaType = MediaType.VIDEO, fileName = "a.mp4"),
+            makeMediaItem(id = 4L, mediaType = MediaType.VIDEO, fileName = "b.mp4"),
+        )
+        val mixed = listOf(
+            makeMediaItem(id = 5L, mediaType = MediaType.AUDIO, fileName = "a.mp3"),
+            makeMediaItem(id = 6L, mediaType = MediaType.VIDEO, fileName = "b.mp4"),
+        )
+        assertEquals(FolderCoverLayout.SINGLE_AUDIO, folderCoverLayoutFor(audioOnly))
+        assertEquals(FolderCoverLayout.SINGLE_VIDEO, folderCoverLayoutFor(videoOnly))
+        assertEquals(FolderCoverLayout.MOSAIC, folderCoverLayoutFor(mixed))
+        assertEquals(FolderCoverLayout.SINGLE_AUDIO, folderCoverLayoutFor(emptyList()))
+
+        val code = codeOf("ui/home/HomeComponents.kt")
+        val mosaic = functionBlock(code, "internal fun FolderCoverMosaic(", "internal fun EmptyHome(")
+        val singleAudio = functionBlock(
+            mosaic,
+            "FolderCoverLayout.SINGLE_AUDIO ->",
+            "FolderCoverLayout.SINGLE_VIDEO ->",
+        )
+        assertTrue(
+            "全音频文件夹显示单一居中大音符图标与柔和底色，不再重复 4 个音符",
+            singleAudio.contains("AppIcons.MusicNote") &&
+                singleAudio.contains("appColors.thumbnailPlaceholderIcon") &&
+                singleAudio.contains("AppIconSize.s48") &&
+                !singleAudio.contains("repeat("),
+        )
+        assertTrue(
+            "混合类型保留 2x2 拼图",
+            mosaic.contains("FolderCoverLayout.MOSAIC") &&
+                mosaic.contains("items.take(4).chunked(2)"),
+        )
+    }
+
+    @Test
+    fun recent_clear_uses_regular_color_while_confirm_dialog_keeps_error() {
+        val rails = codeOf("ui/home/HomeRails.kt")
+        val actions = functionBlock(rails, "private fun RecentRailActions(", "internal fun FavoritesRail(")
+        assertTrue(
+            "最近播放「清空」入口使用常规次级色",
+            actions.contains("color = appColors.textSecondary"),
+        )
+        assertFalse(
+            "最近播放「清空」入口不得使用危险错误色",
+            actions.contains("color = appColors.error"),
+        )
+        val dialogs = codeOf("ui/home/HomeDialogs.kt")
+        val clearDialog = functionBlock(dialogs, "internal fun ClearRecentDialog(", "internal fun DeleteFolderDialog(")
+        assertTrue(
+            "清空最近确认弹窗的确认按钮保留危险错误色",
+            clearDialog.contains("color = appColors.error"),
+        )
+    }
+
+    @Test
+    fun folder_group_header_uses_compact_inline_merge_action() {
+        val code = codeOf("ui/home/HomeComponents.kt")
+        val header = functionBlock(code, "internal fun FolderGroupHeader(", "internal fun FolderCoverMosaic(")
+        assertTrue(
+            "合并动作位于分组标题行尾并使用紧凑短文案",
+            header.contains("AppTextButton(") &&
+                header.contains("R.string.home_merge_short") &&
+                header.contains("R.string.home_merge_to_parent_format"),
+        )
+        assertTrue(
+            "紧凑合并按钮通过语义保留完整目标与仅调整分组说明",
+            header.contains("contentDescription = mergeDescription"),
+        )
+        assertFalse(
+            "分组头不得再渲染占满整行的合并卡片 Surface",
+            header.contains("Surface("),
         )
     }
 }

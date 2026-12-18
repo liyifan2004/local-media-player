@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player 纯规则 portraitCenterControlsBottomPaddingDp、resolvePortraitAudioContentBudget；读取 ui/player 与 MainActivity.kt 源码
-[OUTPUT]: 导出 PlayerNinthRoundStructureTest（竖屏中心控制组按底栏实测高度偏移、加载失败页可滚动与安全区/IME 避让、音频竖屏预算约束与固定底栏、重新输入链接预填与禁用色、PiP 隐藏全局更新 UI、外挂字幕/歌词/录屏/通知入口抑制自动画中画的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerNinthRoundStructureTest（竖屏中心控制组按底栏实测高度偏移、加载失败页可滚动与安全区/IME 避让、音频竖屏预算约束与固定底栏及宽度自适应封面请求/占位徽章纯规则、重新输入链接预填与禁用色、PiP 隐藏全局更新 UI、外挂字幕/歌词/录屏/通知入口抑制自动画中画的结构门禁与纯规则断言）
 [POS]: test/ui/player 的第九轮复验结构门禁。锁定布局/导航/平台问题的真实接线与纯规则，防止大字号、水印弹窗与 PiP 误触发回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -172,6 +172,36 @@ class PlayerNinthRoundStructureTest {
             "AudioLyricsView 必须支持可选的 maxLines 参数",
             lyrics.contains("maxLines: Int = Int.MAX_VALUE") &&
                 lyrics.contains("maxLines = maxLines"),
+        )
+    }
+
+    @Test
+    fun portraitAudioArtworkRequestsWidthBoundSizeAndUsesTonalPlaceholder() {
+        assertEquals(196, portraitArtworkRequestDp(0f, 24f, 196))
+        assertEquals(320, portraitArtworkRequestDp(411f, 24f, 196))
+        assertEquals(312, portraitArtworkRequestDp(360f, 24f, 196))
+        assertEquals(252, portraitArtworkRequestDp(300f, 24f, 196))
+        assertEquals(152, portraitArtworkRequestDp(200f, 24f, 196))
+        assertEquals(48, portraitArtworkMedallionSizeDp(72))
+        assertEquals(67, portraitArtworkMedallionSizeDp(160))
+        assertEquals(134, portraitArtworkMedallionSizeDp(320))
+        assertEquals(144, portraitArtworkMedallionSizeDp(400))
+
+        val portrait = source("ui/player/PlayerAudioLayout.kt")
+        assertTrue(
+            "竖屏音频必须先把宽度约束后的封面请求交内容预算收缩",
+            portrait.contains("portraitArtworkRequestDp(") &&
+                portrait.contains("resolvePortraitAudioContentBudget(") &&
+                portrait.contains("baseArtworkSizeDp = artworkSizeDp"),
+        )
+        assertTrue(
+            "无封面时必须使用柔和 tonal 占位与居中徽章图标",
+            portrait.contains("LocalThumbnailStore") &&
+                portrait.contains("AudioArtworkPlaceholder(") &&
+                portrait.contains("background(appColors.surfaceElevated)") &&
+                portrait.contains("background(appColors.accentContainer)") &&
+                portrait.contains("AppIcons.MusicNote") &&
+                portrait.contains("portraitArtworkMedallionSizeDp("),
         )
     }
 

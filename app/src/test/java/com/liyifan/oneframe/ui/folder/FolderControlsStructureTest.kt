@@ -1,14 +1,17 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、标记已播完确认弹窗与可访问性源码门禁）
-[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定窄屏筛选芯片行以 FlowRow 换行且相邻可点控件间距 8dp、PlaybackFilter/MediaTypeFilter 分组语义可区分，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案及多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、标记已播完确认弹窗与可访问性源码门禁）
+[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定筛选默认折叠为单行紧凑入口且展开状态可保存、展开后筛选芯片行以 FlowRow 换行且相邻可点控件间距 8dp、PlaybackFilter/MediaTypeFilter 分组语义可区分，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案及多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.domain.MediaTypeFilter
+import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -122,16 +125,85 @@ class FolderControlsStructureTest {
         val functionBody = code.substring(start, code.indexOf("internal fun ActiveFiltersSummaryRow(", start))
         assertTrue(
             "播放状态分组 selectableGroup 必须带播放分组标题 contentDescription",
-            functionBody.contains(".selectableGroup()\n                .semantics { contentDescription = playbackGroupLabel }"),
+            Regex("""\.selectableGroup\(\)\s*\.semantics \{ contentDescription = playbackGroupLabel \}""")
+                .containsMatchIn(functionBody),
         )
         assertTrue(
             "媒体类型分组 selectableGroup 必须带类型分组标题 contentDescription",
-            functionBody.contains(".selectableGroup()\n                .semantics { contentDescription = mediaTypeGroupLabel }"),
+            Regex("""\.selectableGroup\(\)\s*\.semantics \{ contentDescription = mediaTypeGroupLabel \}""")
+                .containsMatchIn(functionBody),
         )
         assertTrue(
             "分组标题取自 folder_filter_group_playback 与 folder_filter_group_type 资源",
             functionBody.contains("R.string.folder_filter_group_playback") &&
                 functionBody.contains("R.string.folder_filter_group_type"),
+        )
+    }
+
+    @Test
+    fun filter_chips_collapse_to_single_compact_trigger_and_expand_with_saved_state() {
+        val code = codeOf("ui/folder/FolderControls.kt")
+        val start = code.indexOf("internal fun FilterChipsRow(")
+        assertTrue("应找到 FilterChipsRow", start >= 0)
+        val functionBody = code.substring(start, code.indexOf("internal fun ActiveFiltersSummaryRow(", start))
+        assertTrue(
+            "筛选默认折叠并以 rememberSaveable 保存展开状态",
+            functionBody.contains("var filtersExpanded by rememberSaveable { mutableStateOf(false) }"),
+        )
+        assertTrue(
+            "折叠入口为单行紧凑筛选按钮并显示激活筛选计数",
+            functionBody.contains("AppClickableSurface(") &&
+                functionBody.contains("AppIcons.FilterList") &&
+                functionBody.contains("R.string.folder_filter_expand") &&
+                functionBody.contains("R.string.folder_filter_expand_with_count"),
+        )
+        assertTrue(
+            "折叠入口提供 Button 角色、48dp 触达与展开/收起 stateDescription",
+            functionBody.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
+                functionBody.contains(".semantics { stateDescription = filterToggleState }") &&
+                functionBody.contains("R.string.folder_filter_expanded") &&
+                functionBody.contains("R.string.folder_filter_collapsed"),
+        )
+        assertTrue(
+            "仅在展开后渲染完整 FlowRow 筛选芯片组",
+            functionBody.contains("if (filtersExpanded) {") &&
+                functionBody.indexOf("FlowRow(") > functionBody.indexOf("if (filtersExpanded) {"),
+        )
+        assertEquals(
+            0,
+            activeFolderFilterCount(
+                playbackFilter = PlaybackFilter.ALL,
+                mediaTypeFilter = MediaTypeFilter.ALL,
+                onlyFavorites = false,
+                selectedTagId = null,
+            ),
+        )
+        assertEquals(
+            1,
+            activeFolderFilterCount(
+                playbackFilter = PlaybackFilter.UNWATCHED,
+                mediaTypeFilter = MediaTypeFilter.ALL,
+                onlyFavorites = false,
+                selectedTagId = null,
+            ),
+        )
+        assertEquals(
+            2,
+            activeFolderFilterCount(
+                playbackFilter = PlaybackFilter.ALL,
+                mediaTypeFilter = MediaTypeFilter.VIDEO,
+                onlyFavorites = true,
+                selectedTagId = null,
+            ),
+        )
+        assertEquals(
+            3,
+            activeFolderFilterCount(
+                playbackFilter = PlaybackFilter.WATCHED,
+                mediaTypeFilter = MediaTypeFilter.AUDIO,
+                onlyFavorites = false,
+                selectedTagId = 7L,
+            ),
         )
     }
 

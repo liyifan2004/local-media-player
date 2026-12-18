@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player（GestureHintItem、gestureHintItems）与 ui.theme（MediaOverlayTokens）；读取 ui/player 的 PlayerScreenLayout、PlayerOverlays、PlayerControls、PlayerLockOverlay、PlayerAudioLayout、PlayerStateViews、SpeedSheets、TrackSelectionSheet、BrightnessTimerSheets、VolumeSheets、PlayerSettingsSheet 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerUiRefinementTest（手势提示顶栏槽位与逐项卡片样式、音频封面无描边与标题层级、控制层统一 48dp 次级按钮与等宽时间工具行、终态/错误遮罩图标容器、弹层分区标题与间距统一的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerUiRefinementTest（手势提示顶栏槽位与逐项卡片样式、音频封面无描边与标题层级及 tonal 占位徽章、视频顶栏两行单行元数据、控制层统一 48dp 次级按钮与等宽时间工具行、终态/错误遮罩图标容器、弹层分区标题与间距统一的结构门禁与纯规则断言）
 [POS]: test/ui/player 的新版播放页视觉精修结构门禁。锁定顶栏手势提示不再遮挡中央控制、音频封面去边框、控制层尺寸与排版统一、遮罩图标容器和弹层分区标题复用，防止后续视觉回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -138,6 +138,38 @@ class PlayerUiRefinementTest {
         assertTrue(
             "音频目录行使用次级文字色保持标题与辅助信息层级",
             artwork.contains("color = appColors.textSecondary"),
+        )
+        assertTrue(
+            "音频无封面占位使用柔和 tonal 圆形徽章与单一居中大图标",
+            artwork.contains("AudioArtworkPlaceholder(") &&
+                audio.contains("background(appColors.surfaceElevated)") &&
+                audio.contains("background(appColors.accentContainer)") &&
+                audio.contains("AppIcons.MusicNote"),
+        )
+    }
+
+    @Test
+    fun videoTopBarMetadataUsesTitleAndPathSingleLineRows() {
+        val controls = source("ui/player/PlayerControls.kt")
+        val titleBlock = controls
+            .substringAfter("private fun TopBarTitleBlock")
+            .substringBefore("private fun PlayerIconButton")
+        assertFalse("顶栏标题块不得再渲染重复文件名行", titleBlock.contains("item.fileName"))
+        assertTrue(
+            "顶栏标题保持 titleMedium 且标题与路径均为单行省略",
+            titleBlock.contains("MaterialTheme.typography.titleMedium") &&
+                Regex("""maxLines = 1,""").findAll(titleBlock).count() >= 2 &&
+                !titleBlock.contains("maxLines = 2"),
+        )
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        val persistent = layout
+            .substringAfter("private fun BoxScope.PersistentTitleOverlay")
+            .substringBefore("private fun BoxScope.PersistentProgressBar")
+        assertFalse("常驻标题不得再渲染重复文件名行", persistent.contains("item.fileName.isNotBlank()"))
+        assertTrue(
+            "常驻标题与相对路径均为单行省略",
+            Regex("""maxLines = 1,""").findAll(persistent).count() >= 2 &&
+                !persistent.contains("maxLines = 2"),
         )
     }
 

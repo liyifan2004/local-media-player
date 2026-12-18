@@ -133,6 +133,10 @@
     <string name="folder_filter_empty_description">No items match the current playback status, media type, or favorites filters. Clear filters to see all media.</string>
     <string name="folder_filter_empty_title">No matching media</string>
     <string name="folder_clear_filters">Clear filters</string>
+    <string name="folder_filter_expand">Filters</string>
+    <string name="folder_filter_expand_with_count">Filters · %1$d</string>
+    <string name="folder_filter_expanded">Expanded</string>
+    <string name="folder_filter_collapsed">Collapsed</string>
     <string name="folder_search_empty_recursive_description">Searched this folder and all subfolders. No media matches “%1$s”. Check the tags, playback status, type, or favorites filters, or clear the search to return to the folder (turning off “Include Subfolders” only narrows the search further).</string>
     <string name="folder_search_empty_description">No media in this folder matches “%1$s”. Turn on “Include Subfolders” to widen the search, check the tags or other filters, or clear the search to return to the folder.</string>
     <string name="folder_search_empty_title">No matching media found</string>

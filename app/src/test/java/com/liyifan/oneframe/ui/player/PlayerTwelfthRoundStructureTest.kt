@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 domain（DoubleTapAction、EqualizerPreset、PlayerGesturePolicy）、ui.player（PlayerChromeState、PlayerScreenState、shouldStopPlaybackOnDispose、GestureHintItem、gestureHintItems）；读取 ui/player 源码与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerTwelfthRoundStructureTest（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题层级、ErrorOverlay 淡入与唤出层 contentDescription 结构门禁）
+[OUTPUT]: 导出 PlayerTwelfthRoundStructureTest（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题两行层级、ErrorOverlay 淡入与唤出层 contentDescription 结构门禁）
 [POS]: test/ui/player 的第十二轮复验结构门禁与纯规则。经纯函数断言与词法遮蔽源码扫描锁定本轮修复的接线，防止回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -274,9 +274,10 @@ class PlayerTwelfthRoundStructureTest {
         val persistent = layout.substringAfter("private fun BoxScope.PersistentTitleOverlay")
             .substringBefore("private fun BoxScope.PersistentProgressBar")
         assertTrue(
-            "常驻标题使用 OverlayTextPrimary、文件名与路径使用 OverlayTextSecondary",
+            "常驻标题使用 OverlayTextPrimary、相对路径使用 OverlayTextSecondary 且不再单列重复文件名",
             persistent.contains("color = MediaOverlayTokens.OverlayTextPrimary") &&
-                Regex("""color = MediaOverlayTokens\.OverlayTextSecondary""").findAll(persistent).count() >= 2 &&
+                Regex("""color = MediaOverlayTokens\.OverlayTextSecondary""").findAll(persistent).count() >= 1 &&
+                !persistent.contains("item.fileName.isNotBlank()") &&
                 !persistent.contains("color = Color.White"),
         )
     }
