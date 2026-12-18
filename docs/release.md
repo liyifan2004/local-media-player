@@ -33,7 +33,16 @@
   keyPassword=...
   ```
 - 请将这两个文件与密码另行安全备份；丢失后无法再向已安装用户推送可覆盖更新。
-- 没有 `keystore.properties` 时，`assembleRelease` 会回退使用 debug 签名（仅供本地/公开仓库构建验证）；正式发布必须存在 release 密钥配置。
+- 没有 `keystore.properties` 时，`app/build.gradle.kts` 的 release 构建会回退使用 debug 签名。该构建**仅用于本地/CI 构建校验，产物不可分发**，不得上传为发布资产或安装分发给用户。
+- 正式签名只在本地或受保护环境（具备受保护的 `keystore.properties` 与 `keystore/release.jks`）进行，通过 `scripts/release.sh` 发布；发布前必须用 `apksigner verify` 校验签名。
+
+### CI 中的 Release 构建校验
+
+- `.github/workflows/android-ci.yml` 的 `build` job 运行 `testReleaseUnitTest`、`lintRelease` 与 `assembleRelease`，用于提前暴露 Release 专属问题（R8 keep 规则、资源精简、release 变体编译/单测/Lint）。
+- CI 环境不提供 `keystore.properties`，因此 `assembleRelease` 产物使用 debug 签名回退；CI **只把该产物当作构建校验结果**，成功即止，**不上传 APK、不创建 Release、不冒充正式签名产物**。
+- 可追溯产物由 `release-build-metadata` artifact 上传：`release-build-summary.txt`（应用版本号 `versionName`/`versionCode`、提交 SHA、APK 路径/字节大小/SHA256、签名状态说明）与 R8 `mapping.txt`（混淆映射，用于还原 release 崩溃堆栈）；摘要同时写入 GitHub Step Summary。
+- 需要安装验证或仪器测试时使用 debug 变体（`./gradlew assembleDebug`、`./gradlew connectedDebugAndroidTest` 与 CI `instrumented` job），不使用 CI 的 release 校验产物。
+- 正式签名的 release APK 仅通过上述本地/受保护环境流程生成并上传 GitHub Releases。
 
 ## 发布新版本
 

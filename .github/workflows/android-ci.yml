@@ -67,7 +67,11 @@ jobs:
       - name: Compile instrumentation tests
         run: ./gradlew compileDebugAndroidTestKotlin --console=plain
 
-      - name: Assemble release APK (R8 enabled; debug signing fallback without keystore.properties)
+      # CI 没有 keystore.properties（gitignore），assembleRelease 会回退 debug 签名。
+      # 本步骤只做 Release 构建校验：R8 混淆、资源精简与 release 变体编译通过即止。
+      # 产物不可分发，CI 不上传 APK、也不作为发布资产；需安装验证时使用 debug 变体
+      # （assembleDebug / connectedDebugAndroidTest）。正式签名只在本地或受保护环境执行。
+      - name: Assemble release APK (verification build only; debug-signed fallback; not distributable)
         run: ./gradlew assembleRelease --console=plain
 
       - name: Upload Compose compiler reports
@@ -78,26 +82,45 @@ jobs:
           path: app/build/reports/compose/
           if-no-files-found: ignore
 
-      - name: Record release APK metadata
+      - name: Record release build summary (version, APK size, R8 mapping)
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
+          MAPPING=app/build/outputs/mapping/release/mapping.txt
+          VERSION_NAME="$(sed -n 's/^appVersionName *= *"\([^"]*\)".*/\1/p' gradle/libs.versions.toml | head -n 1)"
+          VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode *= *\([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)"
+          APK_SIZE_BYTES="$(stat -c%s "$APK")"
+          APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          if [ -f keystore.properties ]; then
+            SIGNING_NOTE="release keystore configured (protected environment)"
+          else
+            SIGNING_NOTE="debug signing fallback (keystore.properties absent); verification build only, not distributable"
+          fi
           ls -lh "$APK"
-          sha256sum "$APK" | tee release-apk-sha256.txt
-          SIZE_BYTES="$(stat -c%s "$APK")"
-          SHA256="$(sha256sum "$APK" | awk '{print $1}')"
           {
-            echo "### Release APK metadata"
-            echo "- Path: \`$APK\`"
-            echo "- Size: ${SIZE_BYTES} bytes"
-            echo "- SHA256: \`${SHA256}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+            echo "### Release build summary (verification only, not distributable)"
+            echo "- Version: ${VERSION_NAME} (versionCode ${VERSION_CODE})"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Variant: release (R8 minify + resource shrink)"
+            echo "- Signing: ${SIGNING_NOTE}"
+            echo "- APK path: \`$APK\`"
+            echo "- APK size: ${APK_SIZE_BYTES} bytes"
+            echo "- APK SHA256: \`${APK_SHA256}\`"
+            echo "- Note: this APK is a CI build-verification output only and is intentionally NOT uploaded or published."
+          } | tee release-build-summary.txt >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$MAPPING" ]; then
+            MAPPING_SIZE_BYTES="$(stat -c%s "$MAPPING")"
+            MAPPING_SHA256="$(sha256sum "$MAPPING" | awk '{print $1}')"
+            echo "- R8 mapping: \`$MAPPING\` (${MAPPING_SIZE_BYTES} bytes, SHA256 \`${MAPPING_SHA256}\`)" | tee -a release-build-summary.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- R8 mapping: missing at \`$MAPPING\`" | tee -a release-build-summary.txt >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-      - name: Upload release build metadata
+      - name: Upload release build metadata (R8 mapping + APK size/version summary)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-build-metadata
           path: |
-            release-apk-sha256.txt
+            release-build-summary.txt
             app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: ignore
 

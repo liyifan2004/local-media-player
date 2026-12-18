@@ -118,6 +118,7 @@ domain（纯 Kotlin，无 Android 依赖）
 | 休眠定时用 `elapsedRealtime` | 不受系统时间调整影响，息屏休眠后仍准确 | 进程被杀后定时不保留（随播放会话存在） |
 | 前台服务仅在播放时持唤醒锁 | 保证息屏播放不断播，暂停即释放避免耗电 | 厂商省电策略仍需真机验证 |
 | 桌面小组件保留 `RemoteViews` + 高度阈值响应式刷新（AND-32） | 复用九套主题背景 drawable、现有配色/预览/私有广播令牌与测试门禁，避免在工具链升级窗口外引入 Glance 依赖线与组合运行时 | 仅按高度分 compact/regular 两档（非多尺寸响应式布局系统）；依赖升级窗口或小组件形态扩展时按 ADR-AND-32 重新评估 Glance |
+| Material 3 原语按需采用 + 交互控件保留自建共享组件（DSAD-20） | 复用 M3 的布局骨架、文本/图标、浮层与表单原语；交互控件统一走 `AppFocusIndication` 焦点环/按压覆盖层与 TV/键盘焦点规则，禁用 M3 ripple | 不引入 Material You 动态取色；不全面迁移 Button/Chip/ListItem/SearchBar/NavigationBar；按 ADR-DSAD-20 触发条件重新评估 |
 
 ### ADR-AND-32：桌面小组件保留 RemoteViews（不迁移 Glance）
 
@@ -132,6 +133,24 @@ domain（纯 Kotlin，无 Android 依赖）
   5. **降级兜底（对应 Glance `onCompositionError` 的等价约束）**：挂件不使用 bitmap 图片，仅文本、矢量图标、进度条与纯色背景（未触达 Android 17 `RemoteViews` bitmap 内存上限）；查询历史异常回退空态文案，主题解析异常回退 `ZINC_LIGHT`，`buildViews` 异常跳过该实例更新并记录 `AppLog`，`updateAppWidget` 异常记录日志，`onReceive`/刷新均在共享 `workScope` 中受 8 秒 `withTimeoutOrNull` 保护并最终 `finish()` `goAsync`。不虚构 `onCompositionError` API，因为当前路径不存在 Glance 组合。
 - **触发重新评估条件**：满足任一条件时重开 ADR 并评估迁移 Glance：(a) 进入 `ENG-36` 季度依赖/工具链升级窗口（Compose、Kotlin、AGP 或 SDK 36/37 升级），且 Glance 稳定版与窗口内工具链兼容；(b) 产品需要多尺寸响应式布局系统、多种桌面挂件/卡片形态或 DataStore/组合式状态同步；(c) 现有 `RemoteViews` 无法满足新的启动器/系统 Widget 行为变更或加入图片后触及 bitmap 内存上限且下采样方案不足。
 - **若触发迁移的验收底线**：九套主题背景与对比度（`PaletteContrastTest`/`ThemeResourceConsistencyTest`）、compact/regular 尺寸切换与更新时间刷新、`previewLayout`/`previewImage` 选择器预览、私有令牌播放广播、`updateAll` 防抖与 8 秒超时语义、空态与异常降级均需有等价实现与测试；同时给出 APK 体积与冷启动对比数据。
+
+### ADR-DSAD-20：Material 3 原语采用边界与自建共享组件（不全面迁移 M3 组件）
+
+- **状态**：已接受（2026-12-19，决策/文档记录，不改业务代码）；不启用 Material You 动态配色，交互控件保留自建共享组件，M3 仅在原语与主题映射层按需采用。
+- **背景**：DSAD-20 指出按钮、芯片、列表行、搜索框、导航等控件为自建，Material 3 组件采用度低，Material You 只停留在配色层。核对当前代码：`androidx.compose.material3` 已被主题层与多种原语实际使用；交互控件（按钮、文本按钮、图标按钮、芯片、输入框、列表行、导航项、进度条等）由 `ui/components/` 共享组件与 `ui/home/HomeNavigationRail.kt` 自定义导航项承载；`Button`、`FilledTonalButton`、`OutlinedButton`、`TextButton`、`IconButton`、`FilterChip`、`ListItem`、`SearchBar`、`NavigationBar`、`NavigationRail`、`OutlinedTextField`、`TabRow`、`LinearProgressIndicator` 在 `ui/` 中均无调用。
+- **决策**：
+  1. **保留并继续使用 M3 原语与主题映射**：页面骨架 `Scaffold`（首页/设置/目录/收藏/搜索/标签/导入/历史/隐藏/关于与播放器状态视图共 11 处）；`Surface`（含 `AppButtons`/`AppTextButton`/`AppClickableSurface`/`AppAlertDialog`/`MediaStatusIndicators` 等容器）；`Text` 与 `Icon` 为全部文本与图标渲染原语；`HorizontalDivider`；表单原语 `Switch`（设置、音量弹层、录屏设置）、`Slider`（音量/亮度/倍速弹层）、`RadioButton`（标签排序弹层）、`Checkbox`（导入文件夹选择）；浮层与导航原语 `ModalBottomSheet`（网络媒体弹窗、目录标签弹层、播放器弹层，配 `BottomSheetDefaults.DragHandle`）、`AlertDialog`/`BasicAlertDialog`（经 `AppAlertDialog` 包装）、`TooltipBox`/`PlainTooltip`（经 `AppTooltip` 包装）、`TopAppBar`（经 `AppTopBar` 包装）、`DropdownMenu`（经 `AppDropdownMenu` 包装）、`SnackbarHost`/`SnackbarHostState`（经 `AppSnackbarHost`/`AppUndoSnackbarHost` 包装）、`CircularProgressIndicator`（经 `AppSpinner` 包装）。主题层用 `MaterialTheme` 注入九套自建 `ColorScheme`（`Color.kt` 的 `toColorScheme()`）、`Typography`（`Type.kt`）与 `Shapes`，表单控件配色统一走 `ui/theme/ControlColors.kt` 的 `SwitchDefaults`/`SliderDefaults`/`RadioButtonDefaults`/`CheckboxDefaults` 颜色规格。
+  2. **交互控件保留自建共享组件**：`AppPrimaryButton`/`AppSecondaryButton`（`AppButtons.kt`）、`AppTextButton`、`AppFocusIconButton`、`AppClickableSurface`、`ChoiceChip` 与 `FilterToggleChip`/`TagFilterChip`（`ChoiceChip.kt`/`FilterChips.kt`）、`AppOutlinedTextField`（`BasicTextField` + `decorationBox`）、`MediaListRow`、`AppMediaCard`/`AppCardContainer`、首页底部与侧栏导航项 `HomeNavigationBarItem`/`HomeNavigationRailItem`（`HomeNavigationRail.kt`，非 M3 `NavigationBar`/`NavigationRail`）、`AppLinearProgress`/`PlaybackProgressBar` 与 `PlayerSeekBar`。M3 的 `AlertDialog`/`TooltipBox`/`TopAppBar`/`DropdownMenu`/`SnackbarHost`/`CircularProgressIndicator` 只作为上述包装组件的内部原语。
+- **决策理由**：
+  1. **统一焦点环与按压覆盖层、禁用 Material3 ripple**：`OneFrameTheme` 向 `LocalIndication` 注入 `AppFocusIndication`，作为全局唯一按压反馈策略（16% accent + 12% onAccent 按压覆盖层、按 `MaterialTheme.shapes` 推导圆角、TV/键盘下 3dp accent 外圈 + 2dp onAccent 内圈），交互控件经 `clickable/selectable/indication = focusIndication` 复用且不叠加 M3 ripple。M3 `Button`/`FilterChip`/`NavigationBar*` 等自带 ripple/state layer 与固定指示机制，直接替换会破坏统一的按压覆盖层与焦点环门禁。
+  2. **TV/键盘可达性**：自建控件统一接入 `tvFocusScale`（TV/键盘输入下 1.05× 焦点放大）、`interactivePointerIcon`（桌面临界手型指针）、确定性初始焦点（`initialFocusGroup`/`rememberInitialScreenFocusRequester`）、弹窗/菜单/弹层关闭后的焦点归还与兜底（`restoreFocusOrFallback`/`moveFocusOrClear`），以及 TV 增强焦点环。M3 默认组件不提供这组焦点契约，需要在每个调用点重新包装。
+  3. **跨页面一致性门禁与视觉语言**：九套自建主题（shadcn 式发丝描边、平铺无阴影、自定义圆角/字距）与 `PaletteContrastTest`（文本 ≥4.5:1、非文本 ≥3:1、色觉与表面 ΔL）、`ThemeResourceConsistencyTest`、`DesignSystemGateTest`、`AccessibilityGateTest`、`design-adoption-audit.py`（`bare_alert_dialog`/`bare_outlined_text_field`/`bare_icon_button` 计数与设计 token 棘轮）共同约束跨页面一致性；M3 组件默认色调/形状/字阶/触达尺寸需要逐参数覆盖且难与九套主题的对比度门禁同源，自建共享组件已把 48dp 触达、Role 语义、stateDescription/liveRegion 与焦点环集中在一处维护。
+  4. **Material You 动态配色未启用**：沿用 `docs/design-system.md` §9.6（VIS-A23）的评估结论，不启用系统动态取色（代码中无 `dynamicLightColorScheme`/`dynamicDarkColorScheme` 调用）。原因：壁纸派生色可能引入蓝色/青色系（与既有配色偏好和无蓝门禁冲突）且对比度不可控；九套人工校准主题（含纯黑 OLED）是品牌资产，必须整体通过 `PaletteContrastTest` 的对比度、色弱与表面 ΔL 门禁；当前 Material 3 仅使用九套主题到 `ColorScheme`/`Typography`/`Shapes` 的映射。
+- **触发重新评估条件**：满足任一条件时重开本 ADR 并评估将特定控件迁移或试点 M3 组件：
+  - (a) 进入 `ENG-36` 季度工具链/依赖升级窗口（Compose BOM / Material3 / Kotlin / AGP 升级），且新版 M3 组件提供稳定的无 ripple 指示/焦点环定制钩子、TV/键盘焦点与弹窗焦点管理能力；
+  - (b) 自建共享组件在多个页面反复暴露缺陷、无障碍语义缺口或维护成本明显高于 M3 等价组件，或出现不要求 TV/键盘一体的新交互页面；
+  - (c) 设计系统调整视觉语言（允许 M3 色调/抬升/形状体系，或决定提供受门禁约束的动态中性色）。
+- **若触发迁移的验收底线**：先在单一页面试点（如设置列表行、主按钮或筛选芯片），保持 `AppFocusIndication`/按压覆盖层与禁用 ripple 策略；必须通过 `PaletteContrastTest`、`ThemeResourceConsistencyTest`、`DesignSystemGateTest`、`AccessibilityGateTest`、TV/焦点仪器测试（`TvFocusTest`、各页焦点归还用例）与 42 张主题/字号巡检基线，并记录维护面、APK 体积与冷启动对比数据。
 
 ## Android SDK 升级评估（API 36 / API 37）
 

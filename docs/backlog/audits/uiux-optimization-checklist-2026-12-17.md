@@ -56,7 +56,7 @@
 
 ## 目录与快速筛选（R2A-03）
 
-> 本清单当前 657 条（2026-12-18 收口后：已修复 609 / 部分修复 22 / 未修复 25 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
+> 本清单当前 657 条（2026-12-19 收口后：已修复 641 / 部分修复 4 / 未修复 11 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
 
 ### 按域锚点（01–11）
 
@@ -4289,7 +4289,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：全 `ui/**` 未使用 `Button` / `FilledTonalButton` / `OutlinedButton` / `ListItem` / `FilterChip` / `SegmentedButton` / `SearchBar` / `FloatingActionButton` / `NavigationBar`；`Surface` 自建按钮、自建 `ChoiceChip`、`Row` 自建列表行、`OutlinedTextField` 自建搜索框、顶部栏承担导航。Material You 目前只体现在调色板，平台组件的 state layer、disabled/elevation、无障碍语义、大字号适配都需要自己重新实现并持续维护。
 - 优化建议：在保留「shadcn 表面语言（圆角/描边/无阴影）」的视觉前提下，改用 M3 组件 + 主题参数化（`Button(shape=shapes.small, colors=ButtonDefaults.buttonColors(...))`、`FilterChip`、`ListItem`、`NavigationBar`、`SearchBar`）；或至少让自建组件复用 M3 `ButtonDefaults`/`ChipDefaults`/`ListItem` 内部布局，减少自维护面积。先试点设置页列表与首页底栏。
 - 技能依据：material-you.md Components（Jetpack Compose 指定组件清单）；impeccable `reference/android.md`（Material components）；design-system-adoption Phase 3（native re-implementations 统计）。
-- 状态：部分修复（v0.9.33 复核：仅底部导航采用 M3 NavigationBar，其余仍自建）
+- 状态：已修复（决策/流程记录：`docs/architecture.md` 新增 ADR-DSAD-20，如实记录 M3 原语采用边界（Scaffold/Surface/Text/Icon/Switch/Slider/ModalBottomSheet/AlertDialog/Tooltip 等）、自建共享组件原因（统一焦点环与按压覆盖层、TV/键盘可达性、禁用 M3 ripple、跨页面一致性门禁）与 Material You 动态配色未启用理由及重新评估条件；核对当前底部/侧栏导航项均为自建 HomeNavigationBarItem/HomeNavigationRailItem，未使用 M3 NavigationBar/NavigationRail）
 
 ## [DSAD-21] `appColors.*.copy(alpha = …)` 11 处临时派生色，容器语义透明度未 token 化
 - 优先级：P3
@@ -6181,7 +6181,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：Release 专属问题（R8 keep 规则、release 资源裁剪、签名配置读取）不会在 CI 暴露；debug 签名回退让没有 keystore 的 CI 也能「成功」构建 release，削弱发布产物可信度。
 - 优化建议：CI 增加 `testReleaseUnitTest`、`lintRelease`，并在开启 minify 后运行 `assembleRelease`；把 release 签名仅限本地/受保护密钥库，CI 默认只做 `assembleRelease` 的配置校验但不冒充正式签名产物；上传 release APK 体积与 mapping 摘要作为构建产物。
 - 技能依据：`gradle-run`（多变体验证）；testing-setup（release 质量门禁）；r8-analyzer 方法论。
-- 状态：部分修复（v0.9.33 复核：CI 已跑 Release 单测/Lint，仍保留 Debug 签名回退）
+- 状态：已修复（决策/流程记录：CI Release 仅作构建校验（`testReleaseUnitTest`/`lintRelease`/`assembleRelease` 成功即止），不上传或发布 debug 签名 APK，上传 R8 `mapping.txt` 与版本/APK 大小/SHA256 摘要作为可追溯产物；`docs/release.md` 与 `docs/release-checklist.md` 明确无 keystore 时 release 产物不可分发、正式签名仅本地/受保护环境；安装验证使用 debug 变体）
 
 ## [ENG-40] 无测试覆盖率统计与门槛
 - 优先级：P2
