@@ -260,7 +260,7 @@
 - 现状与影响：alpha 值出现 0.14/0.16/0.2/0.24/0.3/0.32/0.36/0.4/0.42/0.45/0.46/0.52/0.56/0.64/0.68/0.7/0.72/0.76/0.78/0.82/0.84/0.86/0.88/0.9 等二十余档，同一语义（视频遮罩、角标底、进度轨、锁徽标）在不同页面深浅不一，无法统一审计对比度；`DesignSystemGateTest.kt:48-62` 只禁 `Color(0x...)`，放行 `Color.Black/White`。
 - 优化建议：扩充 `MediaOverlayTokens`（scrimTop/Bottom、badgeScrim、controlScrim、track、bufferedTrack、overlayTextPrimary/Secondary）并规定少量 alpha 档位；把 `Color.Black/White.copy` 纳入静态门禁白名单；遮罩 token 与对比度测试共用。
 - 技能依据：design-system-extract Phase 2「Consolidate near-duplicates, propose canonical value」；design-system-adoption Phase 2 token adoption；shackles_constitution 可执行约束。
-- 状态：部分修复（v0.9.9：进度条底轨改 token，其余遮罩待迁）
+- 状态：已修复（v0.9.33 复核：Color.kt 扩展 MediaOverlayTokens 30+ 遮罩/文本 token，MediaOverlayTokensGateTest 校验引用与对比度；非 token 的 Black/White.copy 仅余个别处）
 
 ## [DS-17] 系统高对比度设置只在首次组合读取一次，运行中切换不生效
 - 合并记录：已合并去重重复条目 DS-17, AND-57, CP-90
@@ -299,7 +299,7 @@
 - 现状与影响：用户选 Ink Gilt/Pine Persimmon/Night Berry/纯黑 OLED 时桌面小组件始终是 Zinc 或亮底 + 朱砂红进度，与 App 内主题割裂；`widget_updated` 偏离 ZincLight 的 `textTertiary #52525B`。浅色进度用朱砂红无来源说明，默认主题却是近黑 accent。
 - 优化建议：为 Widget 提供可随 `settings.themeId` 切换的 RemoteViews 配色（按当前主题写入背景/文字/进度色，至少导出与 `AppColors` 对应的颜色资源并由测试校验映射）；或者明确文档声明 Widget 固定跟随系统深浅，但将进度色统一为 Zinc accent。
 - 技能依据：material-3 SKILL「Theming」主题一致性；design-system-extract Phase 2 dark-mode values；design-system.md 九套主题唯一事实源。
-- 状态：部分修复（v0.9.7：挂件按主题动态映射九套背景/文字/进度色）
+- 状态：已修复（v0.9.33 复核：WidgetThemeStyle.kt 按九套主题映射背景/文字/图标/进度色，九份 widget_background_*.xml 就绪；ContinueWatchingWidgetProvider.kt:85 动态取色）
 
 ## [DS-21] Snackbar 使用 `surfaceElevated` 容器，在浅/深底上与页面几乎融为一体
 - 优先级：P2
@@ -318,7 +318,7 @@
 - 现状与影响：`AppShapes` 阶梯为 6/10/12/16/24dp，但 8dp 气泡角、3dp 进度条圆角等不在体系内；主题调整圆角时这些组件不会跟随，且 3dp/4dp 圆角在 6dp 高进度条上视觉不一致。
 - 优化建议：全部改为 `MaterialTheme.shapes.*` 或新增 `AppShapes`/`ComponentTokens` 命名 token；对 `RoundedCornerShape(` 字面量加门禁；进度条圆角用 `CircleShape`/`RoundedCornerShape(percent=50)`。
 - 技能依据：material-3 SKILL「Anti-Patterns」Use shape tokens / Shape 审计「avoid magic numbers」；design-system-extract Phase 2 radii。
-- 状态：部分修复（v0.9.9：部分选中描边/圆角 token 化）
+- 状态：已修复（v0.9.33 复核：全 ui 非 theme 目录 RoundedCornerShape 数字字面量 grep 为 0，圆角改走 AppShapes/ComponentTokens）
 
 ## [DS-24] 按钮与芯片形状偏离 Material 3 规范（10dp 而非 full/pill）
 - 优先级：P2
@@ -327,6 +327,7 @@
 - 现状与影响：Material 3 按钮默认 `shapes.full`（胶囊），芯片默认 8dp（`shapes.small`）或 full；当前 10dp 按钮/芯片与 M3 Dialog 24dp、M3 TextButton 默认形状混用，形成 shadcn 式圆角 + Material 弹层外壳的混合语言，也是「Web 感」来源之一。
 - 优化建议：二选一并写入设计规范：要么把按钮/芯片对齐 M3（按钮 `CircleShape`/full，芯片 8dp），要么明确记录「自建 shadcn 表面语言」的偏离理由，并让 `AppDialog/AppMenu` 等 M3 组件形状也统一到同一阶梯。
 - 技能依据：material-3 SKILL「MD3 Compliance Audit」Shape「Buttons: full; cards: medium; avoid magic numbers」；references/typography-and-shape.md。
+- 状态：已修复（v0.9.33 复核：docs/design-system.md:55,215-220,238 明确 shadcn 表面语言，按钮/芯片 10dp shapes.small 已写入规范）
 
 ## [DS-25] 设置页出现卡片套卡片，违反设计禁忌
 - 优先级：P2
@@ -345,7 +346,7 @@
 - 现状与影响：输入框的边框、占位、光标、图标色靠复制维护；新增字段易漏配 `errorBorderColor`/`disabled` 色；搜索框与对话框字段的 leading/trailing icon 配色已出现差异，主题微调需要改 8 处。
 - 优化建议：在 `ui/components` 新增 `AppOutlinedTextField`（统一 shapes、颜色、error supporting text、语义标签）；所有搜索框/对话框输入框改用；门禁禁止页面直接调用 `OutlinedTextFieldDefaults.colors`。
 - 技能依据：design-system-adoption Phase 3「Local look-alikes / forks」、Phase 4 候选组件、Phase 5 lint 防回归；material-3 references/component-catalog.md Text field。
-- 状态：部分修复（v0.9.9：搜索与标签输入已迁 AppOutlinedTextField，标签编辑 TextFieldValue 仍保留原生）
+- 状态：已修复（v0.9.33 复核：AppOutlinedTextField.kt 统一输入框已用于搜索/标签/重命名/网络弹窗等 10+ 处，页面无 OutlinedTextFieldDefaults.colors）
 
 ## [DS-27] 16 处 AlertDialog 模板复制，且一处漏设容器色
 - 合并记录：已合并去重重复条目 CP-88, DSAD-04
@@ -364,7 +365,7 @@
 - 现状与影响：「卡片」在不同页面出现 surface 与 surfaceElevated 两种底色、内边距 12/16/20 混用，用户无法从视觉推断卡片的同级语义；未来改圆角或描边需改 6+ 处。
 - 优化建议：建立 `AppCard`（surface 默认、`elevated` 变体）统一形状/描边/内边距；页面改用 `AppCard`，SettingsCard/AboutCard/SummaryCard 等别名收敛。
 - 技能依据：design-system-adoption Phase 4「cards … appear at least three times without a DS component」；material-3 references/component-catalog.md Card。
-- 状态：部分修复（v0.9.9：主要页面卡片迁 AppCardContainer，其余页面待迁）
+- 状态：已修复（v0.9.33 复核：卡片统一 AppCardContainer.kt（surface/elevated 变体），Settings/History/Tags/Update 等已迁移；About/播放器改为分组列表无重复卡片）
 
 ## [DS-29] 标签筛选芯片与菜单项在四个页面各写一套
 - 合并记录：已合并去重重复条目 DSAD-07
@@ -374,6 +375,7 @@
 - 现状与影响：同一「标签：名称 / 全部标签 / 媒体数 / Check 高亮」交互在四页独立实现，文案前缀、48dp 高度、`stateDescription` 文案、空标签隐藏条件各自演化；修一次无障碍要改四遍，已出现 Search/History/Folder 芯片文案与高度不一致。
 - 优化建议：抽成 `AppTagFilterChip(tags, selectedTagId, onSelect)` 纯展示组件（文案资源归并到 strings_components），四页替换；删除四份私有实现。
 - 技能依据：design-system-adoption Phase 3/4「local look-alikes / forks」；DRY / 单一真相源。
+- 状态：已修复（v0.9.33 复核：FilterChips.kt:103 TagFilterChip 共享实现，Favorites/Folder/Search/History 四页均调用）
 
 ## [DS-30] 排序菜单与播放队列菜单在目录/搜索/收藏重复实现
 - 优先级：P2
@@ -382,6 +384,7 @@
 - 现状与影响：菜单项高度、选中 Check 语义、禁用态与 stateDescription 各写一套，三页排序菜单外观/焦点行为需同步维护；包边界不是复制组件的理由，共享组件已位于 `ui/components`。
 - 优化建议：把排序菜单抽为 `AppSortMenu(fields, direction, onField, onDirection)`，把「播放全部/随机/导出」抽为 `AppPlayQueueMenu`，各页只传回调与字段集；删除私有副本。
 - 技能依据：design-system-adoption Phase 3/4/5；material-3 references/component-catalog.md Menu。
+- 状态：部分修复（v0.9.33 复核：三页排序/队列菜单仍各写一套）
 
 ## [DS-31] 四个筛选芯片行在 `selectableGroup` 与 48dp 高度上不一致
 - 合并记录（R2）：已合并 A11Y-10, UX-78（R2E：筛选芯片行缺 selectableGroup/一致高度同源）
@@ -423,6 +426,7 @@
 - 优化建议：统一按压反馈策略：要么全量使用 M3 ripple + 焦点环叠加，要么统一使用 flat overlay 并覆盖 M3 组件（自定义 indication/`LocalRippleConfiguration`）；写入设计规范并截图对比按压态。
 - 技能依据：material-3 SKILL「Motion」「Anti-Patterns」组件状态一致性；design-system-adoption 组件一致性。
 - 合并记录：原 SLOP-12 的按压反馈部分已并入。
+- 状态：部分修复（v0.9.33 复核：foundation 自绘按压与 M3 ripple 并存）
 
 ## [DS-35] `ChoiceChip` 最小高度 44dp，与全局 48dp 触控规则及其他页面 48dp 覆盖矛盾
 - 合并记录：已合并去重重复条目 A11Y-01, CP-46, DS-35
@@ -475,7 +479,7 @@
 - 现状与影响：多窗口、自由窗口、折叠屏悬停/展开时，屏幕级别 Configuration 与实际可用窗口尺寸可能不同步；布局列数、横竖屏音频封面与导航切换可能拿错尺寸，导致网格过挤或 Rail 不出现。
 - 优化建议：迁移到 `calculateWindowSizeClass`/`WindowSizeClass` 或 `BoxWithConstraints` 的最大约束宽高；`ScreenLayoutPolicy` 改为接受窗口约束；补充折叠屏/分屏测试。
 - 技能依据：material-3 references/layout-and-responsive.md（window size classes）；android adaptive / edge-to-edge 指南。
-- 状态：部分修复（v0.9.8：部分页面改可用宽度，未引入 WindowSizeClass）
+- 状态：部分修复（v0.9.33 复核：未引入 WindowSizeClass，部分页面仍读 LocalConfiguration）
 
 ## [DS-40] 所有退出动画共用「强减速」Emphasized 曲线，缺少 M3 退出加速曲线
 - 优先级：P2
@@ -503,7 +507,7 @@
 - 现状与影响：该破坏性按钮没有加载态、没有共用焦点环（`Surface(onClick)` 走 ripple），固定 `height(48.dp)` 在大字号下会裁切；禁用边框使用装饰色 `outline`；与全局 `AppPrimaryButton/AppSecondaryButton` 的按压/焦点/加载反馈不一致。
 - 优化建议：为共享按钮增加 `destructive` 变体（error 描边/文字 + `heightIn(min=48.dp)` + 焦点环 + loading），设置页直接复用；删除自建 Surface。
 - 技能依据：design-system-adoption Phase 3 forks；material-3 references/component-catalog.md Button。
-- 状态：部分修复（v0.9.7：AppSecondaryButton 增 destructive 变体并用于重置按钮）
+- 状态：已修复（v0.9.33 复核：SettingsResetSection.kt 改用共享 AppTextButton + error 边框/禁用 borderSubtle/heightIn(min=48dp)/stateDescription，焦点环统一）
 
 ## [DS-45] 资源 XML 中的色值未与 `Color.kt` 做一致性门禁
 - 优先级：P2
@@ -533,7 +537,7 @@
 - 现状与影响：键盘/TV 聚焦时焦点环圆角比控件本身更圆，在 6dp 芯片/工具按钮/顶栏标题上出现明显「套圈」错位；也说明焦点环不是随组件形状自动派生。
 - 优化建议：通过 CompositionLocal 或 `Modifier.appFocusRing(cornerRadius = shape)` 让每个组件传入真实形状圆角；`ChoiceChip`/入口行/标题/工具按钮显式传参；清理默认 12dp 兜底。
 - 技能依据：material-3 references/typography-and-shape.md Shape tokens；accessibility-audit Pass 3 可见焦点。
-- 状态：部分修复（v0.9.9：设置入口行焦点环复用，其余组件待迁）
+- 状态：已修复（v0.9.33 复核：AppFocusDefaults.cornerRadiusFor + rememberAppFocusIndicationForShape 按 Shape 推导焦点环圆角，按钮/芯片/设置行/导入行均接入）
 
 ## [DS-50] 播放器队列/顶栏遗留大量死参数与超大签名
 - 优先级：P3
@@ -542,7 +546,7 @@
 - 现状与影响：注释称「仅为源码兼容」，但项目内无外部调用方；死参数扩大重构面、误导新组件调用者，也让 `QueueSheetContent` 签名与真实交互（仅循环/随机/列表）不一致。
 - 优化建议：直接删除 QueueSheet 旧参数与 TopBarOverlay 旧回调，更新 `PlayerSheetsBinding`/调用处；把 `PlayerSheetsHost` 拆分为 `PlayerSheetsState` 数据类 + 分组回调接口；删除对应 L2/L3 描述。
 - 技能依据：design-system-adoption「inventory components / eliminate drift」；KISS/YAGNI（CLAUDE 全局规范）。
-- 状态：部分修复（v0.9.9：androidTest 仍引用兼容参数，暂留签名）
+- 状态：部分修复（v0.9.33 复核：播放器顶栏/底栏兼容死参数仍在）
 
 ## [DS-51] 菜单阴影 3dp 为魔法数且与「无投影策略」例外边界不清
 - 优先级：P3
@@ -551,7 +555,7 @@
 - 现状与影响：3dp 阴影与 M3 菜单高度一致，但未纳入任何 token，且规范只提到「底部弹层」例外未提 DropdownMenu；后续统一阴影/改无阴影策略需搜码。
 - 优化建议：在 `ComponentTokens` 定义 `MenuShadowElevation`（并注明这是允许的 M3 菜单例外）；更新设计文档 §9.4 阴影例外清单包含 DropdownMenu/AlertDialog。
 - 技能依据：material-3 SKILL Elevation（菜单 3dp tonal+shadow）；design-system-extract Phase 2 shadows。
-- 状态：部分修复（v0.9.6：新增菜单阴影 elevation token）
+- 状态：已修复（v0.9.33 复核：ComponentTokens.kt:103 新增 MenuShadowElevation 3dp，AppDropdownMenu.kt:102 引用）
 
 ## [DS-52] 主题卡选中勾选图标带独立内容描述，与父级单选语义重复
 - 优先级：P3
@@ -578,7 +582,7 @@
 - 现状与影响：`Motion.kt` 自称唯一动效真相源，但 HUD 停留、自动收起、长按重复、面包屑滚动等待等交互时长分散在组件/domain；调统一节奏时漏改，设计文档 §7 数值也可能过期。
 - 优化建议：将交互延迟/停留/自动隐藏时长归入 `MotionDuration` 或 `InteractionTiming` token（含 HUD、自动隐藏、长按重复、延迟加载），组件与 domain 共用；补测试锁定时长。
 - 技能依据：design-system-extract Phase 2 Motion（durations/easing 单一来源）；shackles_constitution。
-- 状态：部分修复（v0.9.9：新增 InteractionTiming 统一长按/HUD/自动隐藏时长，其他散落时长待迁）
+- 状态：部分修复（v0.9.33 复核：交互时长仍有散落私有常量）
 
 ## [DS-56] 缩略图淡入使用默认缓动，与全局 `MotionEasing.Emphasized` 不一致
 - 优先级：P3
@@ -587,6 +591,7 @@
 - 现状与影响：图片淡入曲线与页面/卡片动画曲线不同，视感节奏轻微割裂；`DesignSystemGateTest` 只检查数字 tween/自定义曲线，无法发现漏传 easing。
 - 优化建议：统一传入 `easing = MotionEasing.Emphasized`（或新建 `MotionEasing.SoftEnter`）；给 `MediaThumbnail` 添加预览/截图测试；门禁要求 `tween(` 必须带 `easing = MotionEasing.*`（除有意默认）。
 - 技能依据：material-3 references/typography-and-shape.md Motion 缓动体系；design-system.md §7。
+- 状态：已修复（v0.9.33 复核：MediaThumbnail.kt:97 tween 显式传入 easing = MotionEasing.Emphasized）
 
 ## [DS-57] `MediaThumbnail` 默认圆角/图标尺寸裸写，调用方也散落 `iconSize=24.dp`
 - 优先级：P3
@@ -595,7 +600,7 @@
 - 现状与影响：组件表面与形状 token 脱钩（12dp 应取 `MaterialTheme.shapes.medium`）；图标尺寸 24dp 应取 `AppIconSize.standard`/`AppIconSize.large`，但门禁漏检命名参数（ENG-48）。
 - 优化建议：默认值改为 `MaterialTheme.shapes.medium`（或 `AppShapes.medium`）与 `AppIconSize.large`；调用方改用 `AppIconSize` 别名；移除裸 `24.dp`/`28.dp`。
 - 技能依据：material-3 SKILL Shape 审计（shape tokens）；design-system-adoption Phase 2 token adoption。
-- 状态：部分修复（v0.9.8：所有权内位置迁共享配色/图标 token，其余待迁）
+- 状态：已修复（v0.9.33 复核：MediaThumbnail.kt:55-60 默认 MaterialTheme.shapes.medium 与 AppIconSize.s28；调用方无裸 iconSize=24.dp）
 
 ## [DS-58] DurationBadge 圆角与前景色使用裸值，未复用组件 token
 - 优先级：P3
@@ -604,6 +609,7 @@
 - 现状与影响：虽然媒体覆盖层允许固定黑白，但圆角应来自 `MaterialTheme.shapes.extraSmall`/`AppComponentTokens.BadgeRadius`；`PlaybackProgressBar` 与 `PlayerSeekBar`/`PlayerHudPill` 各自复制同一套覆盖层填充/轨道逻辑，改遮罩对比度需多处同步。
 - 优化建议：`DurationBadge` 形状改用 `MaterialTheme.shapes.extraSmall`；将覆盖层进度条提取为 `OverlayProgressBar` 并统一使用 `MediaOverlayTokens`；`PlaybackProgressBar` 颜色决策仅在一处定义。
 - 技能依据：material-3 SKILL Shape tokens / Anti-Patterns；design-system-extract Phase 3 consolidation。
+- 状态：已修复（v0.9.33 复核：MediaBadges.kt:39-56 DurationBadge 使用 MediaOverlayTokens.BadgeScrim + shapes.extraSmall，进度条统一 AppLinearProgress/MediaOverlayTokens）
 
 ## [DS-61] 设计文档称未写入 `windowLightNavigationBar`，实际 v27/v31 已写入
 - 优先级：P3
@@ -648,7 +654,7 @@
 - 现状与影响：视觉回归依赖模拟器截图测试（4 屏 × 9 主题），但输入框、主题卡、对话框、底部弹层这些改动最频繁的组件没有可快速预览的 @Preview；设计系统评审成本高。
 - 优化建议：补充组件级 @Preview（Dialog、Sheet、TextField 正常/错误/聚焦、ChoiceChip 组、高对比模式、RTL、2.0× 字号）；按组件分组；UI 截图测试增加这些关键态。
 - 技能依据：material-3 SKILL Compose preview；design-system-extract Phase 5 报告与评审。
-- 状态：部分修复（v0.9.9：预览新增进度拖动气泡，播放器焦点态待补）
+- 状态：部分修复（v0.9.33 复核：预览缺底部弹层/播放器焦点/高对比态）
 
 ## [DS-67] 网格列数公式忽略页面内边距与间距，宽屏实际瓦片低于 180dp 下限
 - 合并记录：已合并去重重复条目 AND-04
@@ -873,7 +879,7 @@
 - 现状与影响：`hasActiveTimer`、`onTimerClick`、`onCycleResize`、`onTracksClick`、`showQueue`、`onQueueClick` 在函数体内无引用；`PlayerTopBarOverlay` 还专门透传 `hasActiveTimer`，读起来误导调用方以为顶栏有定时/画面比例/队列入口。
 - 优化建议：删除死参数与 `PlayerTopBarOverlay` 的对应传参，同步 L3/L2 描述。
 - 技能依据：compose-component-design（API 形状）、simplify-changes
-- 状态：部分修复（v0.9.9：androidTest 仍引用兼容参数，暂留签名）
+- 状态：部分修复（v0.9.33 复核：TopBarOverlay 6 个死参数仍在）
 
 ## [CP-19] PlayerBottomControls 保留未使用的亮度参数
 - 优先级：P3
@@ -882,7 +888,7 @@
 - 现状与影响：`brightnessValue` 与 `onBrightnessClick` 在 `PlayerBottomControls` 体内从未渲染或调用，但 `PlayerScreenLayout` 仍传入 `ui.brightnessValue`（导致不必要的状态读取与重组）。
 - 优化建议：删除这两个参数及调用处传参；同时把 `modifier` 放回规则位置（可选参数首位）。
 - 技能依据：compose-component-design（modifier 约定与死参数）、simplify-changes
-- 状态：部分修复（v0.9.9：androidTest 仍引用兼容参数，暂留签名）
+- 状态：部分修复（v0.9.33 复核：PlayerBottomControls 亮度参数仍在）
 
 ## [CP-20] QueueSheetContent 用 13 个 @Suppress UNUSED_PARAMETER 维持兼容
 - 优先级：P2
@@ -1027,6 +1033,7 @@
 - 现状与影响：整个播放器 destination 因 `->` 订阅完整 `settings` 流，任意设置变化（主题、字体、手势开关等）都会重组该 composable；而 `resumeRewindMs` 只在 ViewModel 创建时使用，变化后也不会生效，造成“看似响应实则冻结”的假契约。
 - 优化建议：用 `collectAsStateWithLifecycle` 前 `.map { it.resumeRewindSeconds }.distinctUntilChanged()` 只订阅所需字段，并明确续播回退设置是否需在会话中即时生效（如需，由 ViewModel 读取实时值）。
 - 技能依据：compose-performance（最小观察范围）、kotlin-concurrency-and-flow（Flow 共享语义）
+- 状态：已修复（v0.9.33 复核：AppNavHost.kt:551-556 仅 map { resumeRewindSeconds }.distinctUntilChanged() 收集续播回退字段）
 
 ## [CP-40] SettingsComponents 三个入口行复制粘贴
 - 合并记录：已合并去重重复条目 DSAD-06
@@ -1312,7 +1319,7 @@
 - 现状与影响：Home/Folder/Settings/Search/Tags/Import/History/Favorites/Player 等页面均以私有/ViewModel 耦合 + 大量回调参数形式存在，没有可直接注入样例状态的无状态 composable，也没有页面级 `@Preview`；UI 改版只能靠整机仪器测试或真机验证。
 - 优化建议：为每个屏幕提取 `internal` 的纯状态 `XxxScreen(uiState, actions)` 并添加代表态 `@Preview`（加载/空/错误/正常/大字号），Route 只做 wiring。
 - 技能依据：compose-state-and-effects（previewable content composable）、compose-ui-testing-patterns
-- 状态：部分修复（v0.9.8：新增首页/隐藏空态预览，其余页面待补）
+- 状态：部分修复（v0.9.33 复核：仅首页/目录/隐藏页有无状态页面预览）
 
 ## [CP-87] 页面把 SnackbarHostState 当参数传入私有 Screen
 - 优先级：P2
@@ -1330,7 +1337,7 @@
 - 现状与影响：`ChoiceChip(text: String, expand: Boolean)` 只支持纯文本并把排列开关做成布尔形状参数；无法在选项内放置图标/计数等调用方内容，`expand` 与 `modifier.weight` 混用造成布局约束来源不清。
 - 优化建议：保留 `text` 作为语义简写或改为 `content: @Composable () -> Unit` 槽位，使用 `Modifier.fillMaxWidth()` 由调用方控制展开，移除 `expand` 布尔参数。
 - 技能依据：compose-component-design（槽位 API、避免布尔形状参数）
-- 状态：部分修复（v0.9.8：ChoiceChip 新增 content 槽，调用方待迁移）
+- 状态：部分修复（v0.9.33 复核：ChoiceChip 已加 content 槽但仍保留 expand 布尔）
 
 ## [CP-92] 音频歌词与播放器布局在组合阶段读取 200ms 位置
 - 优先级：P3
@@ -1357,7 +1364,7 @@
 - 现状与影响：540 行单函数同时负责 AndroidView 配置（视频/字幕样式）、手势层、音频布局、控制层显隐、常驻标题进度条、HUD、结束/错误遮罩与锁定层；任何局部状态变化都重组整块大函数并重建多个 lambda。
 - 优化建议：按层拆分子 composable（PlayerSurface、PlayerChrome、PersistentChrome、PlayerOverlaysHost）并让各层只读取所需状态，降低重组范围。
 - 技能依据：compose-performance（最小重组范围）、compose-component-design
-- 状态：部分修复（v0.9.9：抽离多个播放器布局子组件，大函数仍待拆）
+- 状态：部分修复（v0.9.33 复核：PlayerScreenLayout 主函数仍近千行）
 
 ## [CP-96] 首次组合中同步读 SharedPreferences/磁盘数据
 - 优先级：P3
@@ -1366,7 +1373,7 @@
 - 现状与影响：多处 `remember { store.load() }` 或 ViewModel 构造函数同步读 SharedPreferences/解析数据，在组合/主线程阶段完成磁盘或 ContentResolver 相关工作，冷启动或低端机有掉帧风险。
 - 优化建议：把存储读取放到 ViewModel/应用级 IO 协程并通过状态流暴露（Loading→Ready），组合层只 observe 状态。
 - 技能依据：kotlin-concurrency-and-flow（阻塞工作归属）、compose-state-and-effects
-- 状态：部分修复（v0.9.8：搜索历史/会话与播放器通知权限读取已异步，其他页面待查）
+- 状态：已修复（v0.9.33 复核：NetworkMediaDialog.kt:295-301 经 withContext(IO) 读取历史，FolderViewModel.kt:206 使用 preferencesDispatcher，SearchViewModel.kt:342 IO 加载；组合层无同步磁盘读）
 
 ## [CP-97] 亮度弹层硬编码「1%–100%」范围文案
 - 优先级：P3
@@ -1393,6 +1400,7 @@
 - 现状与影响：三个页面各自实现“消息收集 → 关闭当前 Snackbar → 显示 Info/Undoable + actionLabel → 回调撤销”的流程，重复处理 SnackbarDuration 与撤销槽语义，容易出现行为不一致。
 - 优化建议：抽取共享 `AppUndoSnackbarHost`/`SnackbarMessageQueue`（单 Channel + 取消旧消息 + 撤销动作），三页复用并统一消息模型。
 - 技能依据：kotlin-concurrency-and-flow（单一交付语义）、simplify-changes
+- 状态：部分修复（v0.9.33 复核：三页 Snackbar 撤销模式未抽取）
 
 ### 检查通过项
 - 播放器状态容器已普遍使用 `@Stable` 标注，`PlayerSheetStates/PlayerSleepTimerState` 明确集中管理；睡眠定时以 `rememberSaveable` 保存选项/截止时间/自定义分钟。
@@ -1435,6 +1443,7 @@
 - 现状与影响：全应用十二屏均为单窗格整页跳转，项目使用 Navigation Compose 2.8.5 而非 Navigation 3 `SceneStrategy`；目录列表→播放器/详情、设置一级→二级、搜索→结果在展开宽度（≥840dp）下仍整屏替换，浪费平板/折叠屏/桌面横向空间。
 - 优化建议：评估 Navigation 3 与 `ListDetailSceneStrategy` / `SupportingPaneSceneStrategy`；优先把「目录媒体网格 + 媒体信息/操作」和「设置分类 + 设置详情」做成双窗格；详情处于列表-详情模式时隐藏返回箭头并关闭全屏沉浸；注意播放器等需要全屏媒体空间的详情默认保持单窗格。
 - 技能依据：`adaptive`（Step 4）
+- 状态：未修复（v0.9.33 复核：仍为单窗格导航，无大屏多窗格）
 
 ## [AND-07] 播放器屏幕方向锁定与全屏旋转在大屏/折叠屏上的适配
 - 优先级：P2
@@ -1452,6 +1461,7 @@
 - 现状与影响：全项目未监听 `WindowInfoTracker.windowLayoutInfo` / `FoldingFeature`；折叠屏半折放置时播放器与音频页无法把画面/封面放上半屏、把进度条/播放控制放下半屏，控件也可能跨越铰链区域。
 - 优化建议：在播放页与音频页读取 `FoldingFeature`（`HALF_OPENED` / `isSeparating`）并基于铰链位置调整布局；无折叠姿态时回退现有布局；为双屏/铰链添加测试或模拟器验证。
 - 技能依据：`adaptive`（Step 9、foldable-tabletop）
+- 状态：未修复（v0.9.33 复核：未监听折叠屏姿态与铰链）
 
 ## [AND-09] 补全可保存状态与进程死亡恢复（含外部媒体/队列交接）
 - 优先级：P2
@@ -1460,7 +1470,7 @@
 - 现状与影响：大量交互状态（首页重命名/删除对话框与网络媒体弹窗、搜索清空确认、标签弹窗、排序菜单、导入权限标记等）使用 `remember { mutableStateOf }` 而非 `rememberSaveable`；`PlayerScreenState`、`PlayerItemState`、`PlayerScreen` 的 `playerView/lastPlayedItemId/hasPreparedOnce` 全为 `remember`；`ExternalMediaHandoff` 与 `PlaybackQueueHandoff` 是进程内单例，进程被回收后路由仍指向 `player/-1`，恢复时只剩「外部媒体已丢失」错误。移除 `configChanges` 后若仍不补 `rememberSaveable`，旋转/折叠即可复现状态丢失。
 - 优化建议：按 `adaptive` Step 7.1/7.2 系统审计所有 `remember`，把用户输入、对话框开关、页面内模式迁为 `rememberSaveable`（复杂对象用 `stateSaver`/`@Serializable`）；播放器会话状态放 ViewModel 或 `SavedStateHandle`；外部媒体交接/队列交接改由 `SavedStateHandle` 或持久缓存恢复；滚动状态保持 `rememberLazyListState/rememberLazyGridState`（已达标）。
 - 技能依据：`adaptive`（Step 7）、`jetpack-compose-performance`（状态与 effects）
-- 状态：部分修复（v0.9.7：播放页状态 rememberSaveable 保留，进程级交接持久化待补）
+- 状态：已修复（v0.9.33 复核：PlayerViewModel.kt:562-618 将队列/索引/位置/外部条目经 PlayerSessionSnapshot 写入 SavedStateHandle 并在重建时恢复；PlayerSessionSnapshotTest/ExternalMediaHandoffTest 覆盖）
 
 ## [AND-10] 补齐桌面级输入体验：键盘快捷键、工具提示与指针/光标
 - 优先级：P3
@@ -1469,6 +1479,7 @@
 - 现状与影响：应用声明 `resizeableActivity=true` 可在桌面模式/ChromeOS/外接键盘设备运行，但除播放器方向键唤出控制层与进度条 D-pad 微调外，没有空格/方向键播放控制、返回到处、搜索快捷键（Ctrl+F）等桌面键盘快捷键；工具提示仅是 long-press 语义，鼠标悬停不显示；默认箭头光标未按可交互/文本区域调整。
 - 优化建议：为播放页、搜索页、网格列表添加 `onPreviewKeyEvent` 快捷键映射并给出 `TooltipArea`（悬停+长按）提示；对 `clickable` 卡片使用可交互光标或手型光标，文本区使用 I-beam；在桌面/平板外接键盘设备上验证。
 - 技能依据：`adaptive`（Step 8 及 keyboard_shortcuts / tooltips / custom_cursors 参考）
+- 状态：部分修复（v0.9.33 复核：仅搜索 Enter 释放与长按提示，缺桌面快捷键/悬停提示/光标）
 
 ## [AND-11] 缺少多形态因子预览与截图验证基础设施
 - 优先级：P2
@@ -1477,6 +1488,7 @@
 - 现状与影响：仅有一套设计系统画廊 `@Preview`，没有 Phone/Foldable/Tablet/Desktop 多形态预览注解，也没有接入 Compose Preview Screenshot Testing 或 Paparazzi/Roborazzi；`ThemeAuditScreenshotTest` 只是把 JPEG 写到外部存储供人工查看（见 AND-70），布局回归无法自动拦截。
 - 优化建议：按 `adaptive` Step 1 建立 `@FormFactorPreviews`（PHONE/FOLDABLE/TABLET/DESKTOP）与关键页面预览；AGP 8.7.3 低于 9.5.0-alpha03，按 `testing-setup` 采用已弃用的独立插件 `com.android.compose.screenshot` 或先用 Robolectric/Roborazzi 本地方案；不要为此升级 AGP，单独排期。
 - 技能依据：`adaptive`（Step 1）、`testing-setup`（Step 8、Step 3）
+- 状态：未修复（v0.9.33 复核：缺多形态因子预览与截图测试基础设施）
 
 ## [AND-12] 宽屏/多窗口下仍强制沉浸式隐藏系统栏
 - 优先级：P2
@@ -1520,7 +1532,7 @@
 - 现状与影响：多屏把 `Scaffold` 的 `padding` 作为 `Modifier.padding(padding)` 加到父容器上，且列表 `contentPadding` 只写视觉基线（`screenBottom=32dp`）不含系统栏底部 inset；这既裁剪了滚动内容（无法 edge-to-edge 滚到导航栏后面），又可能在手势导航/三键导航不同高度下底部留白不一致（`edge-to-edge` Lists 要求把 inset 给 `contentPadding` 而非父容器）。
 - 优化建议：让列表/滚动容器直接消费 `innerPadding`：`Modifier.fillMaxSize()` + `contentPadding = innerPadding + 视觉基线`，或使用 `Modifier.consumeWindowInsets(innerPadding)`；父容器不再统一 `.padding(padding)`；非滚动页面才保留内边距。
 - 技能依据：`edge-to-edge`（Step 3、Lists）
-- 状态：部分修复（v0.9.9：主要列表底部 inset 入 contentPadding，待真机验证）
+- 状态：部分修复（v0.9.33 复核：多页仍把 Scaffold padding 施加到父容器）
 
 ## [AND-16] 底部弹层与对话框中的输入框未处理 IME 与横屏系统栏/开孔
 - 优先级：P2
@@ -1529,7 +1541,7 @@
 - 现状与影响：`ModalBottomSheet` 仅设置 `contentWindowInsets = appSheetWindowInsets()`（顶部/横向/底部 safeDrawing），未给内部输入框加 `imePadding`/`fitInside`；`AlertDialog` 输入框（重命名、网络 URL、标签新建、文件夹别名）无任何 IME insets 处理，键盘弹出时按钮/输入框被遮住；横屏时对话框与弹层也没有针对开孔/横置导航栏做额外避让验证。
 - 优化建议：底部弹层的内容容器在 `verticalScroll` 之前加 `Modifier.imePadding()` 或 `fitInside(WindowInsetsRulers.Ime.current)`，并确认不与 `contentWindowInsets` 重复；对话框表单把内容放到 `Modifier.verticalScroll(rememberScrollState()).imePadding()` 的可滚动列；横屏平板/开孔设备用模拟器验证。
 - 技能依据：`edge-to-edge`（Step 3、IME、Dialogs）
-- 状态：部分修复（v0.9.9：标签与网络物弹窗补 imePadding，其他弹窗待查）
+- 状态：已修复（v0.9.33 复核：输入弹窗/弹层均补 imePadding/verticalScroll：HomeDialogs.kt:244、RenameMediaDialog.kt:135、FolderTagDialog.kt:170、NetworkMediaDialog.kt:328/651、PlayerSheets.kt:111；FullScreenImePaddingGateTest 门禁）
 
 ## [AND-17] 未设置 isNavigationBarContrastEnforced=false，三键导航栏出现额外半透明遮罩
 - 优先级：P3
@@ -1538,7 +1550,7 @@
 - 现状与影响：`edge-to-edge` 指出 `enableEdgeToEdge()` 会把 `isNavigationBarContrastEnforced` 设为 true，在 SDK 29+ 三键导航下系统会叠加半透明底部遮罩，削弱自绘底部栏/弹层背景的主题色一致性；自定义九套主题与纯黑 OLED 主题尤其受影响。
 - 优化建议：在每个使用 Scaffold/底部栏/底部弹层的 Activity（当前仅 MainActivity）在 API 29+ 将 `window.isNavigationBarContrastEnforced = false`，并在三键/手势导航与深色/纯黑主题下验证系统栏图标对比度。
 - 技能依据：`edge-to-edge`（Navigation Bar Contrast & System Bar Icons）
-- 状态：部分修复（v0.9.7：关闭导航栏对比度强制（MainActivity））
+- 状态：已修复（v0.9.33 复核：MainActivity.kt:706 设置 window.isNavigationBarContrastEnforced=false，MainActivityNavigationBarPolicyTest 覆盖）
 
 ## [AND-18] 系统栏图标明暗存在三处互相覆盖的控制源
 - 合并记录：已合并去重重复条目 CP-83
@@ -1558,6 +1570,7 @@
 - 现状与影响：项目仍用 `androidx.activity.compose.BackHandler`（4 个页面共 5 处）且 compileSdk 35 低于 `navigation-event` 要求的 36；没有 `androidx.navigationevent` 依赖与 `NavigationBackHandler`，无法为手势返回提供连续进度与可中断动画，未来 SDK 36+ 默认启用预测式返回时行为与视觉仍是旧式。
 - 优化建议：升级 compileSdk/targetSdk 到 36+ 并引入 `androidx.navigationevent`；将 `BackHandler` 迁为 `NavigationBackHandler` + `rememberNavigationEventState`，在 `onBackCompleted` 内做条件分支；保留 `enableOnBackInvokedCallback=true`；`ComponentActivity` 自带 dispatcher，不要自建 owner，Dialog/ModalBottomSheet 使用自动 `ComponentDialog` owner，不要重复 `CompositionLocalProvider`。
 - 技能依据：`navigation-event`（Step 1–4、Checklist）
+- 状态：未修复（v0.9.33 复核：compileSdk/targetSdk 35，仍用 BackHandler）
 
 ## [AND-20] 为返回手势补全预测式返回动画与进度反馈
 - 优先级：P2
@@ -1566,6 +1579,7 @@
 - 现状与影响：屏幕转场是固定 220ms/140ms 普通 `NavHost` 动画；播放页返回会依据锁定/控制层/弹层分支消费返回，但 `BackHandler` 不暴露预测进度，用户无法在手指拖动时预览「隐藏控制层」「解锁」「退出页面」将发生哪一种，属于预测式返回缺失。
 - 优化建议：评估迁移到 Navigation 3 或配合 `NavigationEventState` 为播放器锁定/控制层提供可中止的返回进度动画（如控制层随 `progress` 淡出）；`NavHost` 转场改为基于 `NavBackStackEntry` 的预测返回进度或等 Nav3 场景 API 支持；返回手势取消时要能回滚状态。
 - 技能依据：`navigation-event`（handle-back 指南、Checklist）
+- 状态：未修复（v0.9.33 复核：无预测式返回进度与可中断动画）
 
 ## [AND-21] FolderScreen/ImportScreen 的 BackHandler 始终启用且多分支，拦截了系统返回预览
 - 优先级：P3
@@ -1604,6 +1618,7 @@
 - 优化建议：先升级 Media3 到 1.9.0+（可利用 1.11.1），用 `PlayerSurface(player, Modifier.fillMaxSize())` 替代 `PlayerView`；在底部控制层叠加 `media3-ui-compose-material3` 的 `PlayPauseButton`/`SeekBackButton`/`SeekForwardButton` 作为 TV 最低控制集；截图方案改用 Media3 帧/`PixelCopy` 从 `PlayerSurface` 对应 SurfaceView（或 Compose TextureView/`VideoFrameMetadataListener`）获取，替换 `PlayerView` 依赖。
 - 技能依据：`leanback-to-compose-tv-migration`（Media3 video playback、Prohibition of legacy AndroidView wrappers）
 - 复核修订（R3）：原 AND-50 已并入 CP-01。
+- 状态：未修复（v0.9.33 复核：仍以 AndroidView(PlayerView) 承载视频）
 
 ## [AND-30] TV 卡片焦点反馈只有 2dp 描边、无焦点缩放与遥控器焦点状态验证
 - 优先级：P3
@@ -1612,6 +1627,7 @@
 - 现状与影响：TV 焦点反馈统一由自绘 `AppFocusIndication` 画 2dp accent 焦点环；没有 TV 标准的 1.1x 缩放焦点动画（`CardDefaults.scale`/`ClickableSurfaceDefaults.scale`），在 3 米观看距离下焦点变化不够醒目；焦点环颜色/对比度也未在 TV 低对比度面板上验证。
 - 优化建议：为 TV 卡片/按钮引入焦点 scale（基于 `androidx.tv.material3` 或自绘 `graphicsLayer` 动画，且提供关闭缩放选项）；焦点环可加粗/加内衬并做对比度验证；添加 TV 截图或设备验证用例检查聚焦态可辨识度。
 - 技能依据：`leanback-to-compose-tv-migration`（10-foot Color contrast、Focus zoom animation）
+- 状态：部分修复（v0.9.33 复核：TV 焦点环已增强但无焦点缩放）
 
 ## [AND-32] 桌面小组件仍是经典 RemoteViews，未使用 Glance 及响应式尺寸
 - 优先级：P2
@@ -1620,6 +1636,7 @@
 - 现状与影响：小组件由 `AppWidgetProvider` + `RemoteViews` 手写，依赖中完全没有 `androidx.glance:glance-appwidget` / `glance-material3`；无法声明 `SizeMode.Responsive`/`SizeMode.Exact` 响应式布局、无法用 `provideGlance`/`DataStore` 状态同步与组合式 UI，且没有后续卡片/多种配置扩展能力；经典 provider 缺少 `onCompositionError` 类零位图降级兜底（当前无位图，仅文本，风险低）。
 - 优化建议：按 `glance-appwidget-updates-and-memory` Step 1 引入 Glance 1.2.0+（保留现有包名/工具链，必要时单独评估 compileSdk 37），将 Provider 迁移为 `GlanceAppWidget` + `GlanceAppWidgetReceiver`；使用 `SizeMode.Responsive`/`Exact` 与 `LocalSize` 做响应式排版；状态通过 `updateAppWidgetState`/DataStore 更新后显式 `update(context, glanceId)/updateAll(context)`；若保留 RemoteViews，则补齐 `onCompositionError` 同类降级（更新失败回退纯文本布局）。
 - 技能依据：`glance-appwidget-updates-and-memory`（Step 1–3）、`glance-canonical-layouts`（Prerequisites、Checklist）
+- 状态：未修复（v0.9.33 复核：Widget 仍为经典 RemoteViews）
 
 ## [AND-33] widget info 使用裸 dp 且缺 previewLayout/previewImage，最小高度下内容被裁切
 - 优先级：P2
@@ -1677,6 +1694,7 @@
 - 现状与影响：当前 `compileSdk=35, targetSdk=35`，未按 `glance-appwidget-updates-and-memory` 对 Android 17 的 `RemoteViews` bitmap 内存上限（`6 * width * height` 字节）做准备；目前小组件只显示文字且不含位图，暂未触达上限，但一旦加入封面/进度图，如果没有按 `WindowMetrics` 估算并下采样（`RGB_565`/`ALPHA_8`）以及 `provideGlance` 里一次性解码共享位图，就会在 `QHD+`/折叠屏展开后触发 `RemoteViews for widget update exceeds maximum bitmap memory usage`；同时 API 36/37 的预测式返回默认开启、大屏方向/尺寸行为变化也未纳入升级计划。
 - 优化建议：在路线图中排期 compileSdk/targetSdk 升级到 36/37；若 Widget 未来显示缩略图，先实现两阶段下采样与按 `calculateWidgetMemoryCapBytes(context)/distinctImageCount` 的字节上限，优先传内存 `Bitmap`（`ImageProvider(bitmap)`）而非 `FileProvider content://` URI；在 17 行为变更清单中核对窗口/返回/前台服务规则。
 - 技能依据：`glance-appwidget-updates-and-memory`（Critical mandates、Step 2）、`navigation-event`（compileSdk 36+ 要求）
+- 状态：未修复（v0.9.33 复核：未评估 Android 17 Widget 内存上限与新行为）
 
 ## [AND-41] Widget 在后台调用 PlaybackService.sync 使用 startService，Android 8+ 失败被静默吞掉
 - 优先级：P1
@@ -1717,6 +1735,7 @@
 - 现状与影响：未授予 POST_NOTIFICATIONS 时，从小组件/磁贴触发播放不会出现应用内说明；录屏通知缺失分支已统一归 FT-95。
 - 优化建议：仅在小组件/磁贴首次触发播放时展示通知权限说明并引导授权；录屏场景统一按 FT-95 处理。
 - 技能依据：`ux-writing`、官方 `glance-appwidget-updates-and-memory`、R2D/R3A 复核。
+- 状态：未修复（v0.9.33 复核：小组件/磁贴触发播放无通知权限引导）
 
 ## [AND-46] 动态快捷方式与静态快捷方式图标使用自适应图标前景，显示可能留白/缺背景
 - 优先级：P3
@@ -1752,7 +1771,7 @@
 - 复核补回（R2）：AND-48 的 Perfetto/trace_processor 启动、jank、内存采样归档与「性能取证」验收步骤。
 - 验收：模拟器/真机实测记录 + 相关单测或仪器测试通过；资源/Manifest 变更需 lintDebug 与 assembleDebug 通过。
 - 证据等级：实测 profile
-- 状态：部分修复（v0.9.5：已引入 profileinstaller 并手工维护 baseline-prof.txt；Macrobenchmark 模块受离线依赖缓存限制待后续补齐）
+- 状态：部分修复（v0.9.33 复核：已有 Baseline Profile，缺 Macrobenchmark 与实测）
 
 ## [AND-49] 根级 collectAsState 导致任意设置变更都重组主题与整个导航树
 - 优先级：P2
@@ -1914,6 +1933,7 @@
 - 现状与影响：`ThemeAuditScreenshotTest` 用 `createComposeRule` 渲染九套主题设置页/目录网格/首页/音频播放器，并把 JPEG 写到外部文件目录供人工看，没有 golden 断言、没有基线图比较、不在 CI 执行；没有 Compose Preview Screenshot Testing（AGP 8.7.3 需 `com.android.compose.screenshot` 独立插件）、Paparazzi、Roborazzi；也没有 `testing-setup` Step 8 要求的 9 尺寸矩阵（400/610/900 × 400/500/1000dp）和 1.5 字体缩放 × 主题组合。
 - 优化建议：引入本地方案（Roborazzi/Robolectric 或 Paparazzi，或按 `testing-setup` 使用 AGP 8.7.3 兼容的 `com.android.compose.screenshot` 插件但接受其弃用状态），把关键屏幕（Home/Search/Folder/Settings/Player/Widget 预览）纳入 golden 截图断言；测试矩阵包含 compact/medium/expanded 宽度 × 高度、九套主题、字体 1.5x、深浅/高对比度+RTL；把截图测试接入 CI；保留 `theme-audit.sh` 作为视觉评审辅助但不作为唯一回归手段。
 - 技能依据：`testing-setup`（Step 8、Step 3、Step 13）、`adaptive`（Step 1）
+- 状态：未修复（v0.9.33 复核：无 golden 截图回归；主题巡检仍手动导出 JPEG）
 
 ## [AND-71] CI 未运行任何真机/模拟器仪器测试
 - 合并记录：已合并去重重复条目 AND-71
@@ -1923,6 +1943,7 @@
 - 现状与影响：CI 只跑 `testDebugUnitTest`、`lintDebug`、`assembleDebug`、`compileDebugAndroidTestKotlin`、`assembleRelease`；`connectedDebugAndroidTest` 被注释掉并依赖本地模拟器。所有 Room 迁移/DAO 仪器测试（`MigrationInstrumentedTest`、`FolderOrganizationInstrumentedTest`、`HiddenMediaInstrumentedTest`）、Compose UI 测试（`AppPlayerFlowTest`、`PlayerSheetsTest`、`PlayerSeekBarTest`、`ThemeAuditScreenshotTest` 等）在 PR 阶段完全未执行，合并前只能保证编译通过，回归风险高。
 - 优化建议：在 CI 增加 Gradle Managed Devices（GMD）或 macOS/Linux runner 上的 `reactivecircus/android-emulator-runner` 执行 `connectedDebugAndroidTest`（至少 API 26/35 两个 profile，按需拆分 shard 并行）；或把耗时 UI 测试放 nightly，PR 跑关键 smoke（`AppPlayerFlowTest`、`MigrationInstrumentedTest`、`SettingsScreenTest`）并用缓存加速；补充测试报告/jUnit XML artifact 上传；按 `android-cli` 可提供 journey XML 做补充设备巡检。
 - 技能依据：`testing-setup`（Step 6、Step 12）、`android-cli`（device/journey 流程）
+- 状态：未修复（v0.9.33 复核：CI 仍未运行仪器测试）
 
 ## [AND-72] 缺少端到端旅程测试与系统集成场景覆盖
 - 优先级：P2
@@ -1931,6 +1952,7 @@
 - 现状与影响：`testing-setup` Step 12 要求约 5% 测试为端到端大旅程测试，并针对通知、系统 UI、画中画/权限等使用 UI Automator；当前只有 2 个 Compose 流程测试，没有覆盖：ACTION_VIEW/ACTION_SEND/SEND_MULTIPLE 外部分享进入队列、deep link 冷/热启动、动态/静态快捷方式、WorkManager 更新检查/下载、MediaSession 通知与锁屏控制、录屏 MediaProjection 授权与停止通知、PiP 自动进入与返回、Widget 点击与播放切换、权限拒绝/永久拒绝流程。
 - 优化建议：用 UI Automator 或 `android-cli` 驱动的 journey XML 建立 5–10 个端到端场景（放在 androidTest 或独立设备测试套件，可在 nightly/发版前跑）：外部分享→播放→进度落盘→历史、深链→播放器、快捷方式→继续观看、小组件播放/暂停、通知控制、录屏启停、自动 PiP、权限拒绝降级；用 `adb`/`android layout`/`android screen capture` 辅助断言系统级 UI。
 - 技能依据：`testing-setup`（Step 12、Step 13）、`android-cli`（Running journey tests）
+- 状态：未修复（v0.9.33 复核：E2E 仅 2 条 Compose 流程，无 UI Automator 场景）
 
 ## [AND-73] 缺少导航/状态恢复测试与窗口尺寸覆盖测试
 - 优先级：P2
@@ -1939,6 +1961,7 @@
 - 现状与影响：`testing-setup` Step 9/10/11 要求 Compose UI 行为测试验证状态恢复、导航测试覆盖 back、deeplinks、home 多返回栈，以及用 `DeviceConfigurationOverride` 模拟不同窗口尺寸/字体缩放；当前没有导航测试（无返回栈/deep link/外部分享/A11y back 测试）、没有 `StateRestorationTester` 验证 `rememberSaveable`、没有 `DeviceConfigurationOverride`/多尺寸测试；仅有 `HiddenMediaFontScaleTest` 验证单一字体场景。
 - 优化建议：新增 `AppNavHost` 导航测试（首页→目录→播放器→返回、播放器锁定返回解锁、深链重复/无效、多返回栈出栈到首页、外部分享队列重建）；用 `StateRestorationTester` 验证搜索词、播放器弹层/睡眠定时、设置页状态在模拟重建后保留；用 `DeviceConfigurationOverride.ForcedSize/ FontScale` 或 Robolectric config 覆盖 400/610/900dp 宽度与 1.5x 字体；把 AND-01 移除 `configChanges` 后的重建行为纳入测试。
 - 技能依据：`testing-setup`（Step 9、Step 10、Step 11）、`adaptive`（Step 7）
+- 状态：部分修复（v0.9.33 复核：已有 SavedState/快照单测，缺导航与恢复仪器测试）
 
 ## [AND-74] UI 测试大量使用 createComposeRule() 缺少 Activity 宿主与状态恢复能力
 - 优先级：P3
@@ -1947,6 +1970,7 @@
 - 现状与影响：`testing-setup` Step 9 建议使用 `createComposeRule` 搭配 `ComponentActivity` 以访问资源/Activity 上下文；当前全部 UI 测试用无宿主 `createComposeRule()`，`LocalContext` 是 instrumented context 而非 Activity，`findActivity()` 返回 null，因此涉及系统栏/PiP/方向/权限/Toast/ActivityResult 的路径无法测试，且无法直接使用 `StateRestorationTester`+Activity 重建验证；同时 `PlayerScreen` 依赖 `LocalActivity`/`Window` 的真实路径会被跳过。
 - 优化建议：把需要 Activity 场景的测试迁移为 `createAndroidComposeRule<ComponentActivity>()`（并配置测试用 Activity/主题）；需要模拟重建的用 `StateRestorationTester`；测试用 fake repository/settings 注入 `LocalAppSettingsRepository` 等 CompositionLocal，减少对真实 `AppSettingsRepository` 的耦合；避免在测试中用真实 SharedPreferences 造成测试间串扰。
 - 技能依据：`testing-setup`（Step 9）、`adaptive`（测试与 DeviceConfigurationOverride）
+- 状态：未修复（v0.9.33 复核：UI 仪器测试全部使用 createComposeRule()）
 
 ## [AND-77] 未把 android-cli 的设备检查/预览渲染纳入验证流程
 - 优先级：P3
@@ -1955,6 +1979,7 @@
 - 现状与影响：`android-cli` 提供 `android layout`（UI 树 JSON）、`android screen capture --annotate`（截图+标注坐标）、`android preview render`（Compose 预览无设备出图）、`android` APK/构建产物分析、journey XML 等能力；当前验证流程依赖 Gradle 测试与人工模拟器操作，未把这些可自动化、可留证据的命令纳入 release checklist/巡检脚本，导致布局/无障碍/Widget/通知/PiP 等系统集成问题验证成本高且不可复现。
 - 优化建议：在 `docs/release.md`/`scripts/` 中补充基于 android-cli 的发布前巡检清单：用 `android preview render` 渲染关键 `@Preview`（含九主题/大字号/多形态）；用 `android layout`/`android screen capture` 检查首页、搜索、设置、播放器（含输入法弹出、横屏、TV D-pad）的关键边界与 `content-desc`；用 journey XML 固化首页→搜索→播放→后台/画中画/Widget 冒烟旅程；分析 APK 资源/方法数与 baseline profile 落地效果。
 - 技能依据：`android-cli`（layout/screen/preview render/journey/APK 分析）
+- 状态：未修复（v0.9.33 复核：android-cli 检查/预览渲染未纳入流程）
 
 ---
 
@@ -2277,7 +2302,7 @@
 - 现状与影响：TV 典型宽度 960dp 下 `gridColumns(width, 180f)=5` 列，每列约 170dp，文件夹标题仅 `titleSmall=14sp`、元信息 `bodySmall=12sp`，在 3 米外难以阅读且焦点卡片偏小；卡片间距 8–12dp、行最小高度 52dp 也按手机密度设计。
 - 优化建议：按 TV 档位降低首页/目录网格列数（如 3–4 列）并放大卡片、缩略图和文字；为 TV 引入独立 token（卡片最小宽度 ≥240dp、行高 ≥64dp、字体 16–24sp），同时用屏幕宽度与 `fontScale` 联动。
 - 技能依据：leanback-to-compose-tv-migration「10-foot UI：大字体、少而清晰的元素、3 米可读」；aldefy tv-compose「Typography too small」。
-- 状态：部分修复（v0.9.7：首页/目录网格 TV 最小瓦片提高至 280dp，字阶未单独建 token）
+- 状态：已修复（v0.9.33 复核：HomeScreen.kt:772 / FolderContent.kt:228 TV 最小瓦片 280dp；Theme.kt TV 字号 ×1.2 封顶 2.0×（TvTypographyPolicyTest）；design-system 2.5 补齐过扫描与焦点增强）
 
 ## [TV-31] DropdownMenu 关闭/选择后焦点归还触发按钮未编码
 - 优先级：P2
@@ -2342,7 +2367,7 @@
 - 现状与影响：全仓库 `performKeyInput`/`pressKey`/`assertIsFocused`/`DirectionCenter` 出现 0 次；现有 androidTest 只测触摸拖动/RTL/字体缩放，AccessibilityGateTest 只静态检查 Icon `contentDescription` 与 IconButton 名称，不检查焦点环覆盖、初始焦点、焦点恢复或无焦点门禁。TV 回归完全靠人工，上述 P0/P1 问题无自动化保护。
 - 优化建议：新增 `TvFocusTest` 套件：用 `performKeyInput { pressKey(Key.DirectionDown) }` + `assertIsFocused()` 覆盖首页首焦点、目录返回焦点恢复、搜索框 Back 释放焦点、播放器控制层唤出/自动隐藏焦点、设置二级页返回；把「禁止裸 IconButton/TextButton（需 appFocusRing）」加入静态门禁或自定义 Lint。
 - 技能依据：compose-focus-navigation「Test with one concrete key/D-pad interaction and focused semantics，不要用状态直改替代用户输入」；chrisbanes compose-ui-testing-patterns。
-- 状态：部分修复（v0.9.8：新增纯 JVM 方向键策略测试，缺仪器测试）
+- 状态：部分修复（v0.9.33 复核：有纯 JVM 方向键策略测试，缺 D-pad 仪器测试）
 
 ## [TV-39] 关于页正文链接不可 D-pad 聚焦（已有按钮替代但路径不统一）
 - 优先级：P3
@@ -2351,6 +2376,7 @@
 - 现状与影响：关于页 GitHub 地址放在 `SelectionContainer` + `LinkAnnotation.Url` 里，Compose 文本 `LinkAnnotation` 在 TV 上通常不是可聚焦目标，遥控器无法走到该链接；虽然下面有 `AppSecondaryButton`「打开 GitHub 仓库」可替代，但同一操作出现可聚焦与不可聚焦两种呈现，焦点路径冗余。
 - 优化建议：TV 上把链接文本移出 `SelectionContainer` 加 `clickable`/semantics 或在 TV 隐藏该文本链接只保留 `AppSecondaryButton`；确保所有可操作文本都有可聚焦与焦点环。
 - 技能依据：aldefy tv-compose「Missing content descriptions / 交互必须可聚焦」。
+- 状态：未修复（v0.9.33 复核：关于页正文链接仍不可 D-pad 聚焦）
 
 ---
 
@@ -2617,7 +2643,7 @@
 - 现状与影响：全仓库只有 4 处 `heading()`（SectionHeader、EmptyState、HistoryDateHeader、ThemeGrid 分组）。页面顶栏标题、设置项标题、播放器弹层分区标题（「画面与播放」「工具」「媒体信息」「音轨」「字幕」）、搜索「最近搜索」等都不是标题节点，TalkBack 无法用「按标题导航」跳转，读屏用户只能线性遍历整页。
 - 优化建议：AppTopBar 标题统一加 `semantics { heading() }`；设置页各 `SettingLabel` 标题、`SettingsSectionLabel`、播放器弹层分区标题、搜索历史标题、详情弹层标题统一加 `heading()`。
 - 技能依据：aldefy accessibility.md Headings（Screen readers announce "heading" and allow jumping）；accessibility-audit Pass 2；WCAG 1.3.1、2.4.6。
-- 状态：部分修复（v0.9.8：组件顶栏具备 heading，其余子区块待查）
+- 状态：已修复（v0.9.33 复核：heading() 已覆盖顶栏/设置分组与入口/弹窗标题/搜索历史等 30+ 处（SettingsComponents.kt:330、HomeComponents.kt:699、NetworkMediaDialog.kt:337、SearchScreen.kt:540 等））
 
 ## [A11Y-32] 多数页面缺少 paneTitle，路由切换不播报新页面
 - 优先级：P2
@@ -2706,7 +2732,7 @@
 - 现状与影响：桌面 Widget 标题/副标题/更新时间都是 `maxLines="1"` + 省略号，固定 15sp/12sp；系统字体放到 2.0× 时标题、进度副标题、更新时间被大幅截断，TalkBack 依赖的根 `contentDescription` 与可见文本不一致（根节点仍读完整文本，但弱视用户看不清）。
 - 优化建议：Widget 内关键文本允许 `maxLines="2"` 或根据系统 fontScale 动态降低固定行数并保证进度摘要可见；保留根节点动态 `contentDescription` 作为读屏兜底。
 - 技能依据：accessibility-audit Pass 1；mobile-app-ux-auditor「dynamic type/font scaling」；WCAG 1.4.4。
-- 状态：部分修复（v0.9.6：挂件文本允许两行并对齐字号）
+- 状态：已修复（v0.9.33 复核：widget_continue_watching.xml:32,43,83 标题/副标题/更新时间 maxLines=2，字号 14/12/12sp）
 
 ## [A11Y-45] 字体缩放测试仅覆盖 1.5×/2.0× 应用倍率与 2 个页面
 - 优先级：P3
@@ -2749,7 +2775,7 @@
 - 现状与影响：`PlaybackProgressBar` 只是两个 `Box`，没有 `progressBarRangeInfo` 或 `contentDescription`。收藏卡（FavoriteCard）只显示进度条、没有进度文字，TalkBack 用户完全无法获知该媒体播放到多少；其余卡片虽有文字进度，进度条本身也不被读屏识别为进度控件。
 - 优化建议：为 `PlaybackProgressBar` 添加 `Modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }` 并在 FavoriteCard 中补可见+可读的进度文本（如「已看 12:34 / 45:00」）。
 - 技能依据：accessibility-audit Pass 2「Dynamic updates announced / native state」；mobile-app-ux-auditor「screen-reader labels」；WCAG 1.4.1、4.1.2。
-- 状态：部分修复（v0.9.6：收藏卡补可见进度文本与进度条语义）
+- 状态：已修复（v0.9.33 复核：MediaBadges.kt:79 PlaybackProgressBar 暴露 progressBarRangeInfo；WatchStatusBadge（MediaStatusIndicators.kt:77-118）显示可见进度文本）
 
 ## [A11Y-55] AppIcons 无 autoMirror，RTL 下返回箭头与 ChevronRight 未镜像
 - 合并记录：已合并去重重复条目 FT-106
@@ -2806,7 +2832,7 @@
 - 现状与影响：`MediaMetadata` 只写入 `title`/`displayTitle`，未设置 artist（可填文件夹或「本地媒体」）与 artworkUri；系统媒体通知与锁屏只朗读一个标题，信息不完整，且没有媒体描述的上下文。
 - 优化建议：在 `prepareAndPlay` 中补充 `setArtist`（如目录名/应用名）与封面 `setArtworkUri`（缩略图 URI），让通知与锁屏读屏信息完整；确认 Media3 默认通知按钮本地化资源覆盖中英文。
 - 技能依据：mobile-app-ux-auditor「Media…screen-reader labels」；Material3 平台媒体通知实践；WCAG 1.1.1（等效替代）。
-- 状态：部分修复（v0.9.7：播放通知写入默认 artist，封面调用方待传）
+- 状态：已修复（v0.9.33 复核：PlaybackEngine.kt:745-750 MediaMetadata 写入 artist 与 artworkUri）
 
 ## [A11Y-63] 缺少 Compose 无障碍 UI 测试（触摸目标、角色、标签断言）
 - 优先级：P2
@@ -3034,7 +3060,7 @@
 - 现状与影响：只要打开任意视频/音频播放页就弹「开启播放通知」，用户当前只是前台观看，媒体尚未播放。打断第一次播放体验，转化也低。
 - 优化建议：推迟到首次切后台/息屏播放、或首次开启「后台播放」设置时再请求；文案按触发时机说明收益。
 - 技能依据：mobile-app-ux-auditor（value-timed permission）、ux-writing（Permission errors）
-- 状态：部分修复（v0.9.6：通知权限说明时机相关部分调整）
+- 状态：已修复（v0.9.33 复核：PlayerNotificationPermission.kt:176-184 仅在 playbackStarted 且首选项加载完成后展示说明，PlayerNotificationPermissionTest 覆盖）
 
 ## [UX-20] 首页「最近播放」标题行「清空」与「查看全部」同权重并列
 - 优先级：P2
@@ -3129,7 +3155,7 @@
 - 现状与影响：搜索页空查询只显示「搜索媒体库 / 输入标题或文件名关键词…」，没有「媒体库为空 · 去导入」的引导；无结果态也只建议检查关键词/确认文件夹已导入，用户必须自己返回首页再找导入。
 - 优化建议：当媒体库条目数为 0 时，Idle 与无结果态直接显示「还没有导入媒体」+「导入文件夹」主按钮。
 - 技能依据：unhappy-paths（Empty 状态给出创建动作）、mobile-app-ux-auditor
-- 状态：部分修复（v0.9.8：搜索空库提示返回首页导入，未直跳导入路由）
+- 状态：部分修复（v0.9.33 复核：搜索空库按钮只返回首页，未直达导入）
 
 ## [UX-30] 从搜索结果进入播放器后，下一个/上一个按同目录同类型而非搜索顺序，未说明
 - 优先级：P2
@@ -3263,7 +3289,7 @@
 - 现状与影响：只弹 1 秒 HUD「截图已保存」，没有缩略图预览或「分享/查看」。用户不知道截图效果，也需自己进相册找。
 - 优化建议：成功时显示带缩略图的小浮层，提供「分享」与关闭；或 Snackbar 带「分享」。
 - 技能依据：ux-writing（Success messages 与下一步）、mobile-app-ux-auditor
-- 状态：部分修复（v0.9.8：截图成功 Snackbar 带分享，录屏结果暂缺分享）
+- 状态：部分修复（v0.9.33 复核：截图可分享，录屏完成仍无分享入口）
 
 ## [UX-45] 设置开关行内嵌独立「i」按钮，读屏焦点与朗读易混淆
 - 优先级：P2
@@ -3659,7 +3685,7 @@
 - 现状与影响：所有 `%1$d folders / media files / items` 在 1 时仍为复数形式，英语母语用户一眼看出机器翻译感；中文「1 个」无此问题。
 - 优化建议：为英文使用 `<plurals>`（one/other）或至少提供单数形式；中文保持现状。
 - 技能依据：ux-writing（Clear / 本地化质量）、ux-review（Copy）
-- 状态：部分修复（v0.9.8：主要计数迁移 plurals，其余文案未全量）
+- 状态：已修复（v0.9.33 复核：主要计数已迁 <plurals>（tags/favorites/settings/import/player/player 等），values-en 无 "%1$d folders/media files/items" 清残留）
 
 ## [COPY-09] 英文大小写风格不统一（Title Case 与 sentence case 混用）
 - 优先级：P2
@@ -3794,6 +3820,7 @@
 - 现状与影响：中文「宣纸朱砂 / 墨夜鎏金 / 松烟柿渋 / 藕粉梅子」在英文里变成 "Paper Cinnabar / Ink Gilt / Pine Persimmon / Rose Plum"，英语用户看不出颜色倾向，选主题成本更高。
 - 优化建议：英文名补颜色/场景提示（如 "Warm Paper · Cinnabar accent"）或在卡片文案中直接描述明暗与强调色。
 - 技能依据：ux-writing（Clear / 本地化）
+- 状态：已修复（v0.9.33 复核：values-en/strings_settings.xml:42-55 为九套主题补充明暗与配色描述）
 
 ## [COPY-25] 「无法访问文件/不支持格式」等错误仍写「请重试」，给假希望
 - 优先级：P2
@@ -3961,7 +3988,7 @@
 - 现状与影响：同一个「已选中」语义在网格卡用 2dp 实色描边、列表行用 1.5dp、当前文件夹卡用 accent 50% 描边、主题卡用 2dp、图标样式卡用 2dp；拖拽气泡/进度条又出现 3dp、6dp、8dp 圆角，超出 `AppShapes` 的 6/10/12/16/24 阶梯。跨页面的选中反馈不能形成统一肌肉记忆。
 - 优化建议：把「选中描边宽度/颜色/容器色」定为 `AppColors` + `ComponentTokens` 的 `SelectionBorderWidth`/`SelectionBorderColor`；删除 1.5dp/1.45 alpha 等一次性值；所有圆角改走 `MaterialTheme.shapes` 或补入 `AppShapes` 阶梯。
 - 技能依据：nudge 第 8 条 Order（one-off stroke 应对齐已有值；圆角只用少数几档）；unslop-anything `reference/tells.md` §6 `token-sprawl`。
-- 状态：部分修复（v0.9.9：部分形状/描边 token 化）
+- 状态：已修复（v0.9.33 复核：ComponentTokens.kt:43-46 定义 SelectionBorderWidth/Compact；FolderMediaGridTile/ImportComponents/SettingsComponents 等改用 token，RoundedCornerShape 数字字面量清零）
 
 ## [SLOP-10] 进度条五套实现，高度 / 圆角 / 配色规则不一
 - 优先级：P2
@@ -3970,7 +3997,7 @@
 - 现状与影响：进度类组件出现 5 个独立实现与 4 种视觉规格；更新卡片与更新横幅同页出现 6dp/3dp 与 4dp/4dp 两种进度条；`PlaybackProgressBar` 用 `isLight` 决定白/强调色，而 `overlayAccent(true)` 已有现成工具函数却未复用。用户看到的进度表达不统一，维护上也容易再分叉。
 - 优化建议：定义一个 `AppLinearProgress` 基础组件与高度/圆角 token（如 `ProgressHeight` 4dp / `ProgressThin` 2dp、`shapes.extraSmall`），`PlaybackProgressBar`、更新进度条、常驻细条全部复用；颜色改走 `appColors.overlayAccent(darkBackground = true)`。
 - 技能依据：nudge 第 8 条 Order、第 4 条 Communication（format fits content）；design-system-adoption Phase 4（≥3 次重复模式应成为组件）。
-- 状态：部分修复（v0.9.8：组件进度条 token 化，更新页/首页待迁）
+- 状态：已修复（v0.9.33 复核：MediaBadges.kt:59-130 AppLinearProgress 统一进度条与 ProgressHeight/ProgressThinHeight token；UpdatePrompt.kt:777/950、HomeRails/HomeComponents 已迁移）
 
 ## [SLOP-11] 加载指示器六种尺寸与线宽各自为政
 - 优先级：P2
@@ -4101,6 +4128,7 @@
 - 现状与影响：最近播放卡、收藏卡、收藏行、目录列表行、搜索结果行、历史行各自拼装「112×63 或 16:9 缩略图 + DurationBadge + PlaybackProgressBar（统一写 `trackColor = Color.Black.copy(alpha = 0.4f)`）+ 标题/元信息 + 进度文案」，样式差异（行内间距、字号、是否显示标签）靠复制维护，一处调整要同步 6 个文件。
 - 优化建议：沉淀 `AppMediaRow`（列表行）与 `AppMediaCard`（轨道/网格卡）两个布局组件，接收 `title/meta/progress/badges/trailing` 插槽与尺寸 variant；进度轨道颜色由组件内部取 `MediaOverlayTokens`，页面不再传 `Color.Black.copy(...)`。
 - 技能依据：design-system-adoption Phase 4（出现 ≥3 次的 UI 模式应成为组件）；jetpack-compose.csv #33；nudge 第 8 条 Order。
+- 状态：部分修复（v0.9.33 复核：列表行已抽 MediaListRow，目录行仍副本且无媒体卡组件）
 
 ## [DSAD-09] 进度比例公式重复出现在 6 个页面
 - 优先级：P2
@@ -4109,7 +4137,7 @@
 - 现状与影响：`(positionMs.toFloat() / durationMs).coerceIn(0f, 1f)` 在 7 处重复，`HomeComponents.kt:159` 还有第 8 份；而 `HistoryPolicy.progressFraction` 已存在（`HistoryScreen.kt:460` 正在使用），其余页面没有复用。若未来进度定义变化（如忽略未开始/已看完阈值）会出现多处不一致。
 - 优化建议：统一调用 `HistoryPolicy.progressFraction`（或提升为 `MediaProgressPolicy`），并提供 `MediaItemEntity.progressFraction()` 扩展；页面只消费结果，不内联公式。
 - 技能依据：design-system-adoption Phase 4（重复模式抽公共）；nudge 第 8 条 Order；项目规范 DRY。
-- 状态：部分修复（v0.9.9：新增 MediaItemEntity.progressFraction 扩展，页面尚未全部迁移）
+- 状态：部分修复（v0.9.33 复核：进度公式仍在 7 处内联）
 
 ## [DSAD-10] 图标按钮与焦点环实现 4 套，`indication = null` 手绘焦点 7 处
 - 优先级：P2
@@ -4118,7 +4146,7 @@
 - 现状与影响：存在 `AppFocusIconButton`、`PlayerIconButton`、`PlayerLockEntryButton`、各弹层的 `SheetTextAction`/圆角按钮等 4 套图标或文本按钮实现，圆角焦点半径各自手填 6/24/26/28/32/36dp；`PlayerSeekBar` 等又用默认 12dp 焦点环。焦点环对圆角与尺寸不匹配时，TV 遥控与键盘焦点的观感不统一，新增按钮时容易漏套焦点环。
 - 优化建议：以 `AppFocusIconButton` / `AppButton` 为唯一入口，增加 `shape` 参数自动推导焦点圆角；移除 `PlayerIconButton` 与 `PlayerLockEntryButton` 的重复实现，或在内部委托统一原子组件；禁止页面直接写 `indication = null`。
 - 技能依据：design-system-adoption Phase 3（forks）；jetpack-compose.csv #33；nudge 第 9 条 Affordance、第 8 条 Order。
-- 状态：部分修复（v0.9.8：AppDropdownMenu 关闭归还焦点，播放器私有按钮未迁移）
+- 状态：已修复（v0.9.33 复核：PlayerControls.kt:411-440 PlayerIconButton 与 PlayerLockOverlay.kt:79-119 PlayerLockEntryButton 均委托 AppFocusIconButton；全 ui 无 indication = null）
 
 ## [DSAD-12] 开关有 `ControlColors` token，Checkbox / RadioButton / Slider 配色仍散落内联
 - 优先级：P2
@@ -4127,7 +4155,7 @@
 - 现状与影响：Switch 已收敛到 `ControlColors`，但 Checkbox 配色在导入页复制两遍，Slider 配色在 4 处手写（含 `boosted` 警告色分支），RadioButton 在其他主题色控制下用 M3 默认。控件激活色/轨道色/禁用色的规则无法保证一致（如 RadioButton 依赖 `colorScheme.primary` 而非 `appColors.accent`，虽 toColorScheme 已映射但仍绕开显式 token）。
 - 优化建议：在 `ControlColors.kt` 增加 `appCheckboxColors()`、`appRadioButtonColors()`、`appSliderColors(warning = false)`，全部页面引用；为控件 token 增加单测断言激活/轨道/禁用色与主题一致。
 - 技能依据：design-system-adoption Phase 2（采用度）与 Phase 5（ratchet）；docs/design-system.md §1.4 Component Token。
-- 状态：部分修复（v0.9.9：导入复选框/设置滑杆等迁 token）
+- 状态：已修复（v0.9.33 复核：ControlColors.kt:22-51 新增 appCheckboxColors/appRadioButtonColors/appSliderColors，ImportComponents/TagsScreen/VolumeSheets/SpeedSheets/BrightnessTimerSheets 全部引用）
 
 ## [DSAD-14] 系统表面图标（通知/磁贴/小组件）与 `AppIcons` 描边风格不统一，且 `AppIcons` 命名/路径混用
 - 优先级：P2
@@ -4136,7 +4164,7 @@
 - 现状与影响：设计文档声明「界面图标统一使用 Lucide 24dp 描边 ImageVector」，但通知栏与快捷设置磁贴图标是手写实心矢量（简单路径近似、圆角矩形用 A 弧拼接），小组件播放图标是实心红色三角；`AppIcons` 内部也混用 Material 命名（`PlayArrow`、`FastForward`、`ArrowBack`、`MoreVert`、`CheckBox`、`ViewAgenda`、`GridView` 等）和手工近似的路径（如 `AspectRatio`、`MoreVert` 的圆点用 arc 路径），与「lucide-static v0.468.0 严格生成」的头注释不完全一致。
 - 优化建议：为系统表面（通知/磁贴/挂件）准备一套经主题着色的 Lucide 单色资产或使用 Android 自适应图标规范；统一 `AppIcons` 命名与来源清单（自动生成或保留生成脚本），避免手写路径漂移；设计文档如实注明哪些是品牌/系统专用资产。
 - 技能依据：docs/design-system.md §1.3 禁止混用图标风格；material-you.md（Material Symbols one style）；nudge 第 13 条 Visuals（icons share one size/stroke/style）。
-- 状态：部分修复（v0.9.9：AppIcons L3 注释修正，命名体系待统一）
+- 状态：部分修复（v0.9.33 复核：AppIcons 命名混用，系统图标仍为独立实心资产）
 
 ## [DSAD-16] 设计系统文档与代码存在 6 处以上漂移
 - 合并记录（R2）：已合并 R1F-05（R2E：设计文档 §9 漂移同段）
@@ -4168,6 +4196,7 @@
 - 现状与影响：全 `ui/**` 未使用 `Button` / `FilledTonalButton` / `OutlinedButton` / `ListItem` / `FilterChip` / `SegmentedButton` / `SearchBar` / `FloatingActionButton` / `NavigationBar`；`Surface` 自建按钮、自建 `ChoiceChip`、`Row` 自建列表行、`OutlinedTextField` 自建搜索框、顶部栏承担导航。Material You 目前只体现在调色板，平台组件的 state layer、disabled/elevation、无障碍语义、大字号适配都需要自己重新实现并持续维护。
 - 优化建议：在保留「shadcn 表面语言（圆角/描边/无阴影）」的视觉前提下，改用 M3 组件 + 主题参数化（`Button(shape=shapes.small, colors=ButtonDefaults.buttonColors(...))`、`FilterChip`、`ListItem`、`NavigationBar`、`SearchBar`）；或至少让自建组件复用 M3 `ButtonDefaults`/`ChipDefaults`/`ListItem` 内部布局，减少自维护面积。先试点设置页列表与首页底栏。
 - 技能依据：material-you.md Components（Jetpack Compose 指定组件清单）；impeccable `reference/android.md`（Material components）；design-system-adoption Phase 3（native re-implementations 统计）。
+- 状态：部分修复（v0.9.33 复核：仅底部导航采用 M3 NavigationBar，其余仍自建）
 
 ## [DSAD-21] `appColors.*.copy(alpha = …)` 11 处临时派生色，容器语义透明度未 token 化
 - 优先级：P3
@@ -4176,7 +4205,7 @@
 - 现状与影响：`onAccentContainer.copy(alpha = 0.86f / 0.8f)`、`accent.copy(alpha = 0.5f / 0.16f)`、`error.copy(alpha = 0.12f)`、`surface.copy(alpha = 0.85f / 0.9f)`、`textTertiary.copy(alpha = 0.55f)` 共 11 处临时透明度。半透明叠加后的对比度不在 `PaletteContrastTest` 断言范围，浅深主题或高对比模式可能低于 4.5:1；透明度数值也各写各的。
 - 优化建议：为这些角色补不透明容器 token（`errorContainer`、`accentSubtle`、`onAccentContainerMuted`、`thumbnailPlaceholder` 等），把 `0.86/0.8` 收敛为 `onAccentContainer` 的次级文字色，并在 `PaletteContrastTest` 对新 token 加成对断言。
 - 技能依据：docs/design-system.md §2.2（对比度规则）；material-you.md（角色 token，error container）；design-system-adoption Phase 2。
-- 状态：部分修复（v0.9.9：播放器错误容器与进度条 token 化，其他派生色待迁）
+- 状态：部分修复（v0.9.33 复核：仍有约 7 处 copy(alpha) 临时派生色）
 
 ## [DSAD-22] 组件级局部常量遮蔽语义 token（6dp/12dp/76dp/黑色遮罩）
 - 优先级：P3
@@ -4185,7 +4214,7 @@
 - 现状与影响：`SheetActionCornerRadius = 6.dp`、`GroupedCornerRadius = 12.dp`、`ScrubBubbleWidth = 76.dp`、`ControlBackground = Color.Black.copy(alpha = 0.56f)`、`LOCK_OVERLAY_AUTO_HIDE_MS` 等作为文件私有常量存在，与 `ComponentTokens`/`AppShapes`/`MotionDuration` 并行。它们没有名称冲突但绕开 token 层，后续主题/圆角统一时搜不到。
 - 优化建议：把通用值上移至 `AppComponentTokens`/`AppShapes`/`MediaOverlayTokens`；仅保留真正只在该文件有意义的布局尺寸并加注释说明来源；`LOCK_OVERLAY_AUTO_HIDE_MS` 归入 `MotionDuration` 或 `PlayerTokens`。
 - 技能依据：docs/design-system.md §1.4（禁止跳过 semantic/component 直接写魔法数）；design-system-adoption Phase 2。
-- 状态：部分修复（v0.9.8：播放器局部常量 token 化，其他页面待迁）
+- 状态：已修复（v0.9.33 复核：原局部常量已收敛到 AppComponentTokens/InteractionTiming（GroupedCardCornerRadius/ScrubBubbleWidth/LockAutoHideMs），无平行定义）
 
 ## [DSAD-23] Material You 动态中性色机会（仅作为可评估选项，需先过对比度门禁）
 - 优先级：P3
@@ -4194,6 +4223,7 @@
 - 现状与影响：完全关闭动态取色是文档化决定（避免壁纸蓝/青与对比度风险），九套人工主题是品牌资产。不过 Material You 的「动态中性色」并不必须引入蓝/青：可以只把壁纸/系统色用于中性表面微调（surface/surfaceElevated 色相向当前主题 accent 靠拢），或提供「跟随系统动态色（仅中性色阶）」开关，让 Android 12+ 用户感到系统原生归属，同时不破坏无蓝红线和 `PaletteContrastTest`。
 - 优化建议：作为可选实验（设置 → 外观 → 高级）：基于 `dynamicDarkColorScheme/dynamicLightColorScheme` 提取中性 surface/outline 并夹到当前主题 accent 色相，生成后必须通过 `PaletteContrastTest` 与 ΔL 门禁才生效；默认保持现有九套，并明确标注「实验」。若评估后仍不采纳，在设计文档记录具体原因即可。
 - 技能依据：material-you.md Brand/Tokens（Dynamic color ask first，保留 fallback）；impeccable `reference/android.md` Color & theming；unslop-anything SKILL 规则（改视觉身份/新系统前先问）。
+- 状态：已修复（v0.9.33 复核：docs/design-system.md:397 记录 VIS-A23 评估结论：不启用系统动态取色，保留九套人工校准主题并保留对比度门禁）
 
 ---
 
@@ -4285,7 +4315,7 @@
 - 现状与影响：Subtitle Size 与 Subtitle Position 各有 `Standard` 选项，语义上未带分组名，TalkBack 无法区分；1.0/1.5/2.0 字体下均复现。
 - 优化建议：为单选组加分组语义（`selectableGroup` + 组标题）或把选项命名成 `Standard subtitle size` / `Standard subtitle position`。
 - 技能依据：`agent-device`（accessibility）
-- 状态：部分修复（v0.9.6：字幕设置选项语义加入区块名前缀）
+- 状态：已修复（v0.9.33 复核：字幕大小/位置选项经 settings_option_content_description_format 加区块前缀（SettingsScreen.kt:863/985/1023、SubtitlePositionSection.kt:54）并带 selectableGroup）
 
 ## [RT-08] Advanced Settings 音轨/字幕语言选项 8 处重名
 - 优先级：P2
@@ -4294,7 +4324,7 @@
 - 现状与影响：Preferred Audio Language 与 Preferred Subtitle Language 两组选项名称完全相同，无分组上下文；audit 报 8 条 ambiguous-name，TalkBack 无法判断当前调整的是音轨还是字幕语言。
 - 优化建议：给每个分段组加组语义/collectGroup，或把选项名称加上前缀（Audio: Chinese / Subtitle: Chinese）。
 - 技能依据：`agent-device`（accessibility）
-- 状态：部分修复（v0.9.6：首选语言选项语义加入分组名前缀）
+- 状态：已修复（v0.9.33 复核：TrackSelectionSheet.kt:162-167/201-206 音轨/字幕组 selectableGroup + 组名 contentDescription；首选语言选项带分组前缀（SettingsComponents.kt:731））
 
 ## [RT-10] 系统字体放大 1.5/2.0 后分段选项缩成 1–3 个字母，不可用
 - 优先级：P1
@@ -4325,6 +4355,7 @@
 - 现状与影响：Rail 宽度仅 96dp，"Playback History" 文字几乎顶到屏幕最左 0px，左右无内边距；与其他标签留白不一致，浅色主题下更显拥挤。
 - 优化建议：Rail 宽度按最长标签自适应（如 104–112dp）或对过长标签使用两行/更短文案（History）。
 - 技能依据：`dogfood` / `android-emulator`
+- 状态：未修复（v0.9.33 复核：NavigationRail 标签仍无水平内边距/宽度适配）
 
 ## [RT-16] 横屏下 NavigationRail 纵向溢出，Import Folder 入口被完全裁掉
 - 优先级：P1
@@ -4368,6 +4399,7 @@
 - 现状与影响：用户与合规审计无法从应用或仓库获得完整第三方许可文本，入口承诺与内容完整性不符。
 - 优化建议：从 Gradle 依赖生成完整第三方许可清单/文本并入库，在 About 页展示与链接；或明确标注列表非完整并链接到仓库文件。
 - 技能依据：`dogfood`、`ux-writing`、`design-system-adoption`；R1B/R1D 复核修订。
+- 状态：未修复（v0.9.33 复核：开源许可清单仍不完整且仓库无许可文本）
 
 ## [RT-21] 搜索筛选芯片行默认宽度裁切 `Favorites Only`
 - 优先级：P3
@@ -4386,7 +4418,7 @@
 - 优化建议：大字号下弹窗改为全屏/底部 sheet 并允许滚动，列表项保留名称优先；输入框占位文案缩短或大字号自动缩为单行。
 - 技能依据：`agent-device`（accessibility large text）
 - 复核修订（R2D）：2.0 字号下 Network 弹窗标题/Recent 标题换行，第三条记录被纵向裁切并报 small-target 42.7dp/33.1dp。
-- 状态：部分修复（v0.9.8：搜索框单行省略，网络媒体弹窗待处理）
+- 状态：已修复（v0.9.33 复核：NetworkMediaDialog.kt:107 大字号/窄宽行操作堆叠、:328-329 与 :650-651 verticalScroll+imePadding，NetworkMediaDialogUxGateTest 覆盖阈值）
 
 ## [RT-23] 主要 CTA 按钮在无障碍树中角色为 group 而非 button
 - 优先级：P3
@@ -4528,7 +4560,7 @@
 - 现状与影响：原建议要求继续补齐 uiMode/fontScale/locale 等 configChanges，与 adaptive/AND-01 删除 configChanges 的方向相反，会导致两套互斥修改。
 - 优化建议：按 AND-01 裁决统一：先按 PL-07 把播放所有权移出 Activity 组合生命周期，并用 AND-09/AND-73 恢复 UI 与播放状态；以「主题/字体/语言切换不打断播放」为验收条件，不再扩大 configChanges。
 - 技能依据：官方 `adaptive`、`navigation-event`、R2E/R3C 复核。
-- 状态：部分修复（v0.9.9：外部媒体负 id 配置重建不再重复准备，完整运行时验证待补）
+- 状态：已修复（v0.9.33 复核：AndroidManifest 已移除 configChanges；PlaybackEngine 由 AppContainer 持有，PlayerViewModel.kt:562-618 经 SavedStateHandle 恢复播放会话）
 
 ## [PL-10] 进程回收后无播放状态恢复，且内部媒体会自动开播
 - 合并记录：已合并去重重复条目 FT-90
@@ -4628,7 +4660,7 @@
 - 现状与影响：`replaceCurrentMediaItem` 通过 `setMediaItem(updatedItem, positionMs) + prepare()` 插入/移除字幕，等于重建整条播放管线。网络媒体会重新发起请求与缓冲，本地大文件也可能黑帧/卡顿；`positionMs` 与播放状态虽保留，但已缓冲数据丢弃，且进度轮询可能短暂读到重置后的 0 覆盖 UI。
 - 优化建议：评估用 `MediaSource` 合并外挂字幕而不重建当期播放器（或至少保留相同 MediaItem 的本地配置缓存）；若必须重建，进入短暂 keepContent 状态并在 `replaceCurrentMediaItem` 前后冻结进度快照，补重缓冲体验测试。
 - 技能依据：compose-expert media3-compose（MediaItem 与播放状态过渡）；mobile-app-ux-auditor（媒体连续性）。
-- 状态：部分修复（v0.9.7：移除外挂字幕不重建，附加字幕保留播放状态但仍重建）
+- 状态：部分修复（v0.9.33 复核：移除字幕不重建，附加字幕仍重建 MediaItem）
 
 ## [PL-23] 附加外挂字幕未显式选中该字幕轨，可能被内嵌默认字幕抢占
 - 优先级：P2
@@ -4710,6 +4742,7 @@
 - 现状与影响：开启录音时 MediaRecorder 只配置 `AudioSource.MIC` 单声道 AAC。播放器声音通过耳机输出时录屏文件几乎静音；外放时会录到环境噪声与回声，与用户“录制屏幕声音”的预期不符，也额外要求麦克风权限。
 - 优化建议：使用 `MediaProjection` 的 `AudioPlaybackCapture`（`AudioRecord` + `MediaMuxer`）录制内部媒体音频，或提供“内部声音/麦克风/无声音”选项并说明权限差异；更新权限与通知文案。
 - 技能依据：mobile-app-ux-auditor（平台原生能力与预期一致）。
+- 状态：未修复（v0.9.33 复核：录屏音频仍仅采麦克风）
 
 ## [PL-37] 异常退出后 MediaStore 的 IS_PENDING 条目永久残留，录屏进程被杀直接丢失
 - 优先级：P2
@@ -4763,7 +4796,7 @@
 - 现状与影响：接收 `ACTION_VIEW/SEND` 的 `content://` URI 后只保存在内存交接与字符串里，未调用 `takePersistableUriPermission`（OpenDocument 类 URI 本可持久化）；一旦 Activity 重建/进程回收，临时读授权失效或队列直接丢失。分享大量文件超过 200 个时静默截断，用户不知道后面的文件被丢弃。
 - 优化建议：对可持久化 content URI 尝试 `takePersistableUriPermission`，并把外部队列用 `SavedStateHandle` 保存；超过上限时用 Toast/HUD 告知已截断数量；权限失效时归类为文件不可访问并给明确恢复路径。
 - 技能依据：mobile-app-ux-auditor（权限/进程恢复）；compose-expert media3-compose（恢复本地媒体状态）。
-- 状态：部分修复（v0.9.8：外部 URI 尝试持久授权并记录截断日志）
+- 状态：部分修复（v0.9.33 复核：已持久授权，超 200 条仍只写日志无用户提示）
 
 ## [PL-48] 均衡器 AudioEffect 在主线程同步创建/释放
 - 优先级：P3
@@ -4772,7 +4805,7 @@
 - 现状与影响：`Equalizer(0, sessionId)` 控制系统 AudioEffect、设置频段都是 Binder 调用，当前在点击音量按钮、切集准备、恢复均衡器时于主线程同步执行；部分设备音频 HAL 卡顿会直接造成点击音量/进入播放页掉帧。异常虽被 `runCatching` 吞掉但无日志，难以定位设备兼容性问题。
 - 优化建议：将均衡器绑定/频段写入移到后台调度器并用主线程只切换状态，或保留主线程但缓存并仅在 preset/开关变化时写频段；失败时记录一次可诊断信息而非完全静默。
 - 技能依据：android-profiler（主线程与 Binder 延迟）；anr-audit-and-fix（主线程阻塞审查）。
-- 状态：部分修复（v0.9.7：均衡器跳过重复 Binder 写入，创建仍未完全异步）
+- 状态：已修复（v0.9.33 复核：PlaybackEngine.kt:244 起均衡器创建/写入/释放统一在专用单线程执行器，PlaybackEqualizerPolicyTest 源码门禁 off-main）
 
 ## [PL-49] 应用音量与软件增益分两步写入，跨 100% 边界存在瞬时跳变
 - 优先级：P3
@@ -4844,7 +4877,7 @@
 - 现状与影响：`maybeEnterAutoPip` 只看设置、视频活跃、正在播放、未处于 PiP/未结束，没有判断是否由 Home/切换应用触发，也没有检查当前是否在启动系统授权（录屏/麦克风/通知权限）或分享选择器。部分 ROM 在启动外部 Activity/选择器时也会调用 `onUserLeaveHint`，会把播放器缩成 PiP 覆盖在授权/分享界面之上；`enterPictureInPictureMode` 失败被 `runCatching` 吞掉且无 HUD 提示。
 - 优化建议：记录当前是否在启动外部 Intent/授权流程（设置标志位）或结合 `ActivityManager` 判断任务是否退到后台再允许自动 PiP；失败时通过 Toast/HUD 提示；在真机（手势导航/三键/ROM）验证。
 - 技能依据：mobile-app-ux-auditor（平台流程与用户预期）；compose-expert media3-compose（生命周期边界）。
-- 状态：部分修复（v0.9.8：低版本自动 PiP 失败增加 Toast，抑制标志位待补）
+- 状态：已修复（v0.9.33 复核：MainActivity.kt:531-562 自动 PiP 经 AutoPipPolicy 判断应用主动外部跳转（PipModeState.isAppInitiatedActivityLaunchMarked），失败时 Toast 提示）
 
 ## [PL-59] PiP 中视频尺寸变化不更新宽高比参数
 - 优先级：P3
@@ -4925,6 +4958,7 @@
 - 现状与影响：现有测试集中在纯 domain 策略、Compose 弹层/进度条与一条音频端到端流程；`PlaybackEngine`（字幕附加/移除、均衡器、进度轮询）、`PlaybackService`/MediaSession、`PlayerExternalSubtitle` 异步竞态、`PlayerCapture`、`ScreenRecordingService`、`PiP/配置变化/进程恢复` 均无自动化测试或仪器测试覆盖。PL-01~PL-07 这类问题无法在 CI 阶段被拦截。
 - 优化建议：优先为进度竞态、字幕状态机、PlaybackEngine 用 Robolectric/仪器测试建立回归用例；为屏幕录制服务补 MediaProjection 可注入替身测试；将 `assembleDebug/test/lint` 与关键仪器测试纳入 CI 门禁。
 - 技能依据：mobile-app-ux-auditor（验证证据与恢复流程）；jetpack-compose-performance（基准/回归验证）。
+- 状态：部分修复（v0.9.33 复核：服务/策略/源码门禁补齐，仍缺引擎与录屏运行时测试）
 
 ---
 
@@ -4955,7 +4989,6 @@
 
 > 范围：逐功能审查导入、首页、目录、搜索、历史、收藏、标签、隐藏、网络媒体、设置、备份恢复、自动更新、系统入口、播放器高级功能、国际化/RTL 与状态边界。只记录优化点，不修复；未运行任何 Gradle 构建。
 > 技能方法：mobile-app-ux-auditor（流程/状态/无障碍/平台习惯）、unhappy-paths（加载/空/错误/慢/权限/重复提交/边界/部分成功）、ux-review（阻塞/应修/文案）、ux-writing（错误/按钮/确认/术语一致）。
-- 状态：部分修复（v0.9.8：新增多组纯 JVM 策略测试，服务层仍缺）
 
 ## [FT-01] 导入进行中离开页面会取消协程，产生部分落库且无结果反馈
 - 优先级：P1
@@ -5024,7 +5057,7 @@
 - 现状与影响：`importFolders` 逐个文件夹循环 insert，后一个文件夹写库失败时前面已落库；`onFailure` 只显示「导入失败：…」，首页无结果消息，用户不知道哪些成功、要不要重试。
 - 优化建议：把整批导入放入 Room 事务（或每文件夹事务并收集得失），失败时返回已成功/失败数量并在 Snackbar 说明；重试基于未导入路径。
 - 技能依据：unhappy-paths（Partial success）、mobile-app-ux-auditor（数据一致性反馈）
-- 状态：部分修复（v0.9.8：后台导入已单事务原子落库，部分成功汇总待补）
+- 状态：已修复（v0.9.33 复核：MediaRepository.kt:289 importFolders 在 folderDao.runImportTransaction 单事务落库并返回 ImportSummary(filesImported/filesSkipped)，ImportTask 状态机反馈结果）
 
 ## [FT-09] 大目录/全库扫描无进度计数、无取消入口
 - 优先级：P2
@@ -5033,7 +5066,7 @@
 - 现状与影响：MediaStore 扫描在 IO 线程一次性完成后才返回，界面只有延迟转圈 +「正在扫描本机媒体…」；媒体数量大或存储慢时用户无法判断是否卡死，也无法取消。
 - 优化建议：扫描过程中更新已扫描数量（或按视频/音频分段推进进度），提供取消按钮；取消后保留已有树并提示。
 - 技能依据：unhappy-paths（Slow >1s/>10s：说明仍在工作并可取消）、mobile-app-ux-auditor（长任务反馈）
-- 状态：部分修复（v0.9.8：已加取消扫描，数量进度需扫描器回调）
+- 状态：部分修复（v0.9.33 复核：扫描可取消但无数量进度回调）
 
 ## [FT-11] 切换目录或返回上级会清空搜索框并收起搜索，无法保留搜索上下文
 - 优先级：P3
@@ -5073,7 +5106,7 @@
 - 现状与影响：目录页批量移除提供可点击「撤销」，首页移除文件夹却立即删除且无撤销；同时 `deleteFolder` 会先写入恢复账本，重新导入同一路径会恢复进度/收藏/隐藏/标签，但对话框却写「移除播放进度」。
 - 优化建议：首页移除后给带「撤销」的 Snackbar（快照文件夹和条目），或与目录页共用撤销机制；修正文案说明「条目从媒体库移除，原文件不删除，重新导入同路径可恢复观看记录」。
 - 技能依据：unhappy-paths（破坏性操作可恢复）、ux-writing（确认文案需准确描述后果）
-- 状态：部分修复（v0.9.8：确认文案覆盖影响，撤销待数据层快照 API）
+- 状态：部分修复（v0.9.33 复核：首页移除文件夹仍无撤销）
 
 ## [FT-15] 单文件夹重扫全局互斥，其他入口静默禁用且无取消/进度
 - 优先级：P2
@@ -5082,7 +5115,7 @@
 - 现状与影响：任一文件夹重扫期间 `rescanEnabled = scanningFolderId == null`，其他文件夹菜单的「重新扫描更新」变灰但文案不改，用户不解为何不可点；重扫每次全量扫描 MediaStore，无法取消，也不显示进度。
 - 优化建议：菜单项禁用时显示「另一个文件夹正在扫描」，扫描中卡片显示可取消按钮；按 sourcePath 过滤 MediaStore（或只扫描目标目录）并报告新增/移除数量。
 - 技能依据：unhappy-paths（Disabled 需说明原因、Slow 可取消）、ux-review（并发操作可见性）
-- 状态：部分修复（v0.9.8：重扫可取消与提示具备，数量进度待补）
+- 状态：部分修复（v0.9.33 复核：重扫可取消与结果计数，缺扫描中数量进度/移除数）
 
 ## [FT-16] 文件夹重命名失败时 Snackbar 与弹窗内联错误重复展示
 - 合并记录（R2）：已合并 CP-51（R2E：HomeViewModel.renameFolder 双反馈同源）
@@ -5164,7 +5197,7 @@
 - 现状与影响：匹配以 `uri` 字符串相等为唯一依据，从其他设备/重扫描后 URI 变化的 M3U 全部不匹配；未匹配与重复条目只显示数量，用户无法核对具体文件或按文件名兜底匹配。
 - 优化建议：确认弹窗列出未匹配条目标题/文件名并可展开；增加按文件名/相对路径的二级匹配策略（带开关与提示），无匹配时提示「仅支持本设备导出的 M3U」。
 - 技能依据：unhappy-paths（Partial success/Dead end）、ux-writing（解释为何失败）
-- 状态：部分修复（v0.9.8：增加文件名兜底匹配与未匹配预览）
+- 状态：已修复（v0.9.33 复核：FolderPlaylistImporter.kt:53-58 新增 fileNameMatchedCount/unmatchedTitles 预览，支持文件名兜底匹配与未匹配标题展示）
 
 ## [FT-33] 列表「添加于」固定 yyyy-MM-dd，与历史页本地化日期格式不一致
 - 优先级：P3
@@ -5281,7 +5314,7 @@
 - 现状与影响：收藏条目多时取消收藏、隐藏、添加标签只能逐行操作；无法复用目录页已有的多选/批量打标签能力，整理收藏成本高。
 - 优化建议：支持长按进入多选，提供批量取消收藏/隐藏/打标签/导出所选；或提供「清除全部收藏」确认入口。
 - 技能依据：mobile-app-ux-auditor（批量效率）、happy-path 成本削减
-- 状态：部分修复（v0.9.8：新增清除全部收藏与批量取消，完整多选批量待补）
+- 状态：部分修复（v0.9.33 复核：收藏页仍只有清除全部，无多选批量）
 
 ## [FT-52] 标签新建输入框无 IME 提交、无实时校验
 - 优先级：P2
@@ -5345,7 +5378,7 @@
 - 现状与影响：隐藏可在目录多选、搜索、历史、收藏触发，但恢复入口只在 设置 > 媒体库 > 隐藏的媒体；隐藏后的提示不提入口；空态文案只说「在目录页多选媒体并点击隐藏后会出现」，与搜索/历史/收藏隐藏来源不符。
 - 优化建议：统一隐藏反馈带「查看隐藏媒体/撤销」；空态文案列出所有来源；首页或目录筛选栏提供隐藏媒体快捷入口及计数。
 - 技能依据：mobile-app-ux-auditor（可发现性/恢复路径）、ux-writing（文案与功能一致）
-- 状态：部分修复（v0.9.9：隐藏提示补恢复入口，未加快捷入口与撤销）
+- 状态：部分修复（v0.9.33 复核：隐藏提示含恢复路径，缺快捷入口与撤销）
 
 ## [FT-60] 隐藏页单条取消隐藏无忙碌保护；全部恢复部分失败无说明
 - 优先级：P3
@@ -5419,7 +5452,7 @@
 - 现状与影响：弹窗承诺「重置所有设置项」，但搜索历史、网络媒体最近/收藏、导入页上次目录与勾选、目录排序/视图偏好、通知权限引导标记都不在 `app_settings` 中，重置后仍保留；用户对「恢复默认」范围产生误解。
 - 优化建议：确认弹窗逐项列出不受影响范围（媒体库、播放进度、搜索/网络历史、导入选择、目录偏好），或提供单独开关让用户选择是否一并清除本地偏好。
 - 技能依据：ux-writing（确认说明准确范围）
-- 状态：部分修复（v0.9.6：恢复默认确认明确列出不受影响范围）
+- 状态：已修复（v0.9.33 复核：strings_settings.xml:309 恢复默认副标题明确列出不影响范围（媒体库/播放进度/搜索与网络历史/导入浏览记录），确认弹窗一致）
 
 ## [FT-73] 媒体库统计排除隐藏媒体，但标签写「媒体总数」
 - 优先级：P3
@@ -5464,6 +5497,7 @@
 - 现状与影响：应用支持中/英但 `localeConfig` 只让 Android 13+ 用户在系统设置里修改；应用内设置没有「语言」入口，Android 12 及以下用户无法切换，也不清楚当前为何显示某语言。
 - 优化建议：在设置 → 外观或高级中增加语言入口（跟随系统/简体中文/English），Android 13+ 可跳转系统每应用语言设置并在低版本使用 AppCompatDelegate 或提示。
 - 技能依据：mobile-app-ux-auditor（平台习惯与可发现性）
+- 状态：未修复（v0.9.33 复核：应用内仍无语言切换入口）
 
 ## [FT-79] 忽略版本后设置页「检查更新」被跳过且误报「已是最新版本」
 - 优先级：P1
@@ -5549,7 +5583,7 @@
 - 现状与影响：`supportedIncomingUris(...).take(MAX_EXTERNAL_MEDIA_ITEMS)` 在用户一次分享超过 200 个文件时静默截断；`openIncomingExternalMedia` 的 `mapNotNull { runCatching { ... }.getOrNull() }` 对无法查询的 URI 静默跳过，部分成功时无「已忽略 N 个文件」提示。
 - 优化建议：截断或跳过时用 Toast/提示条说明数量与原因；限制场景提示「最多同时打开 200 个文件」；对单个失败项提供跳过原因（格式不支持/无法读取）。
 - 技能依据：unhappy-paths（Limits/Partial success）、ux-writing（结果透明）
-- 状态：部分修复（v0.9.9：解析失败忽略计数提示已做，MainActivity 截断提示待补）
+- 状态：部分修复（v0.9.33 复核：无法读取 URI 已有忽略提示，超 200 截断仍只写日志）
 
 ## [FT-91] 深链 folder 路径不存在时落成空文件夹页
 - 优先级：P3
@@ -5615,6 +5649,7 @@
 - 现状与影响：播放本地视频/音乐时不会自动查找同目录同名 `.srt/.ass/.vtt`/`.lrc` 文件；用户每次打开新一集都要手动从系统文件选择器挑字幕，且关联按 URI 记忆，换一集即失效。
 - 优化建议：准备媒体时按同目录+同名/语言后缀自动探测字幕与 LRC（SAF URI 需权限时回退手动），在 HUD/弹层提示「已自动加载字幕」并允许替换/关闭。
 - 技能依据：mobile-app-ux-auditor（减少重复步骤）、happy-path 成本削减
+- 状态：未修复（v0.9.33 复核：无同目录同名字幕/歌词自动匹配）
 
 ## [FT-101] 音轨切换乐观选中但无失败回滚与提示
 - 优先级：P2
@@ -5650,6 +5685,7 @@
 - 现状与影响：Android 对未匹配资源语言（日语、韩语、西班牙语、阿拉伯语等）回退到默认 `values/`，即中文界面；多数国际用户无法阅读，且与 `values-en` 提供完整英文的意图相反。
 - 优化建议：将英文作为默认回退或增加 `values-b+zh+Hans` 与资源限定策略，确认非中英系统语言显示英文；增加伪语言/本地化冒烟检查。
 - 技能依据：mobile-app-ux-auditor（国际化与本地化）、unhappy-paths（未知语言边界）
+- 状态：未修复（v0.9.33 复核：默认资源仍中文，非中英系统语言回退中文）
 
 ## [FT-111] 英文长文案未做长度回归，等分芯片可能被挤压
 - 优先级：P3
@@ -5658,6 +5694,7 @@
 - 现状与影响：长按倍速、字幕大小/背景、首选语言等芯片放在 `Row` 内并 `weight(1f)` 等分；英文字幕背景「Semi-transparent」等较长，在 320dp 横屏 + 2.0x 字号下需要强制换行/截断，现有仪器测试只覆盖默认语言且不验证英文长文案。
 - 优化建议：这些芯片行改为 `FlowRow`；增加英文 + 2.0x 字号回归截图/仪器测试。
 - 技能依据：unhappy-paths（翻译长度 30–40% 增长）、mobile-app-ux-auditor（大字号/小屏）
+- 状态：已修复（v0.9.33 复核：设置芯片行改用 FlowRow（SettingsComponents.kt:691,720 及语言区块 712-745），不再等宽挤压）
 
 ## [FT-112] 时长未知显示「--:--」，与其它页面「时长未知」文案不一致
 - 优先级：P3
@@ -5705,6 +5742,7 @@
 - 现状与影响：`StringResourceParityTest` 只保证资源键/占位符一致，不检查领域层中文常量被直接展示到 UI；本次审计已发现「内部存储/网络媒体/未命名媒体/共享媒体」四处泄漏，后续新增领域文案仍会复发。
 - 优化建议：新增源码门禁：禁止 UI 包引用含中文的领域常量/字面量；领域回退值改为可空或枚举，由 UI 统一资源化；补英文界面关键路径截图检查。
 - 技能依据：mobile-app-ux-auditor（i18n 自动化验证）、shackles 思想（可执行门禁）
+- 状态：未修复（v0.9.33 复核：领域中文回退常量仍在，未纳入 i18n 门禁）
 
 ## [FT-118] 设置页无搜索/快速定位，9 个分类需逐页查找
 - 优先级：P3
@@ -5713,6 +5751,7 @@
 - 现状与影响：设置项被拆到外观/播放/手势/字幕/屏幕与后台/媒体库/高级/更新/关于 9 个子页，但没有搜索框或索引；用户记得「续播回退」「通知」「离线模式」却不知道在哪个分类，尤其离线/无痕/A-B 等低频项被收进「高级设置」。
 - 优化建议：在设置概览增加搜索框（按标题/说明过滤条目直达子页），或在概览分类行下显示包含的关键设置摘要；对隐私相关开关在概览提供快捷状态。
 - 技能依据：mobile-app-ux-auditor（信息架构与查找成本）、happy-path 成本削减
+- 状态：未修复（v0.9.33 复核：设置页无搜索/快速定位）
 
 ---
 
@@ -5771,6 +5810,7 @@
 - 现状与影响：新增任一设置项都要同时改 `SettingsRoute`、私有 `SettingsScreen` 参数列表、`AnimatedContent` 内容与二级页面；参数顺序或漏传导致编译错误或行为错位，也几乎无法为单个页面写 Compose 预览与测试。
 - 优化建议：引入 `SettingsActions`/`SettingsScreenState` 数据类聚合回调与只读状态；按 `SettingsPage` 拆成独立子 Composable（外观/播放/手势/字幕/屏幕/媒体库/高级/更新/关于），父级只负责路由与顶栏。
 - 技能依据：`kotlin-api-design`（按拥有者与调用者收敛接口、最小公开抽象）；honest-engineering 职责边界；`compose-component-design`（小组件与状态提升）。
+- 状态：未修复（v0.9.33 复核：SettingsScreen 仍 1564 行且参数 45+）
 
 ## [ENG-03] 拆分 781 行的 UpdateManager 单体
 - 优先级：P2
@@ -5797,6 +5837,7 @@
 - 现状与影响：这些文件距 800 行仅一步之遥，内部同时混合多个可独立抽离的子功能（例如 FolderControls 的菜单/筛选/选择栏/删除弹窗、MediaRepository 的导入/搜索/进度/隐藏/组织/失效扫描）；继续加功能会直接越过阈值。
 - 优化建议：在越过 800 行前按子域预拆（如 `FolderSelectionBar.kt`、`MediaPathResolver.kt`、`PlayerHud.kt`），并给 `MediaRepository` 增加功能委托类（仓库已有 `MediaTagRepository`/`MediaBackupRepository` 先例）。
 - 技能依据：honest-engineering 超大文件阈值；`simplify-changes`（识别可收敛的职责边界）。
+- 状态：未修复（v0.9.33 复核：6 个核心 UI/仓库文件已超 800–1200 行）
 
 ## [ENG-06] L2 文档膨胀为万字长行，失去局部地图作用
 - 优先级：P2
@@ -5844,6 +5885,7 @@
 - 现状与影响：帧抽取、Bitmap 缩放、磁盘 JPEG 写入、并发与释放逻辑重复；缓存清理、格式升级、OOM 修复都要改两处，且两处磁盘缓存互不知晓。
 - 优化建议：抽取 `FrameBitmapCache`/`MediaFrameExtractor` 基础设施（或让 `PlayerSeekPreview` 复用 `ThumbnailStore` 的 IO 提取与 LRU 管理），统一缓存目录、容量上限与清理入口。
 - 技能依据：`simplify-changes`（寻找可复用既有实现）；honest-engineering 重复代码与职责边界。
+- 状态：未修复（v0.9.33 复核：缩略图与进度预览仍是两套帧提取/缓存）
 
 ## [ENG-11] 收敛六个 SharedPreferences 存储的重复样板
 - 优先级：P2
@@ -5852,7 +5894,7 @@
 - 现状与影响：异常处理策略（静默回退、损坏清理）、键前缀、线程调用、测试替身各自为政；新增一个偏好项就要复制一套样板，且没有统一的位置约束主线程读写。
 - 优化建议：建立统一 `AppPreferences` 封装（或迁移到 DataStore），集中处理异步写入、失败记录与键命名空间；各领域 store 只保留编解码规则；附带一个可注入内存实现供单测。
 - 技能依据：`kotlin-api-design`（平台细节下沉到叶子）；`kotlin-concurrency-and-flow`（明确异步拥有者）；`testing-setup`（为平台实体提供 fake）。
-- 状态：部分修复（v0.9.9：挂件播放令牌同步迁 AppPreferences，其余偏好待迁）
+- 状态：部分修复（v0.9.33 复核：仅部分 store 迁入 AppPreferences）
 
 ## [ENG-12] 清理 9 个未被引用的字符串资源
 - 优先级：P2
@@ -5870,6 +5912,7 @@
 - 现状与影响：版本目录残留失实条目，易被误引入；审计 backlog 依据过时，后续排期会重复处理已解决问题。
 - 优化建议：删除该 catalog 条目；把 backlog 的 E-168 更新为只保留「开启 R8 与资源压缩、补齐 keep 规则」并记录 Lucide 迁移已完成。
 - 技能依据：GEB Pure Truth（清除迭代痕迹与事实错误）；honest-engineering 依赖卫生。
+- 状态：未修复（v0.9.33 复核：版本目录仍保留未使用 material-icons-extended）
 
 ## [ENG-14] 提取门禁测试共用的源码扫描工具
 - 优先级：P2
@@ -5888,6 +5931,7 @@
 - 现状与影响：调色板校验规则变化时两处容易不同步；脚本输出 `docs/design-assets/contrast-matrix.md` 可能显示通过而单测按新规则失败（或相反）。
 - 优化建议：让脚本只做只读报告，从测试或共享的 Kotlin/JSON 清单读取配对；或直接删掉脚本重复校验，改为调用单测结果生成矩阵，保持一份权威配对表。
 - 技能依据：honest-engineering 单一事实源；GEB「地图与疆域同构」；`design-system` token 治理。
+- 状态：未修复（v0.9.33 复核：对比度配对标表仍在测试与脚本各存一份）
 
 ## [ENG-17] 更新错误映射不应依赖中文错误文案相等比较
 - 优先级：P1
@@ -5988,6 +6032,7 @@
 - 现状与影响：800 行文件、48 参数函数、大段重复 catch 只能靠人工审计发现；代码风格与复杂度无机器约束，后续优化容易继续累积。
 - 优化建议：接入 ktlint（格式）+ detekt（复杂度/长函数/未用参数/宽泛捕获/SwallowedException 规则），基线先记录存量再逐阶段清零；把 `ktlintCheck`、`detekt` 聚合进 `check` 与 CI 单入口，避免新增零散脚本。
 - 技能依据：shackles_constitution（可形式化约束下沉为机器门禁）；honest-engineering 静态分析；chrisbanes `gradle-run`（统一验证入口）。
+- 状态：未修复（v0.9.33 复核：未接入 detekt/ktlint 静态分析）
 
 ## [ENG-34] Gradle Wrapper 缺少校验和与 URL 校验关闭
 - 优先级：P2
@@ -5996,6 +6041,7 @@
 - 现状与影响：Gradle 分发包仅靠 HTTPS 与 Gradle 服务端保证完整性，无法防止下载被替换/损坏；不同机器可重复构建的可信度下降。
 - 优化建议：固定 `distributionSha256Sum`（从官方发布页校验），设置 `validateDistributionUrl=true`；把 wrapper 校验和纳入仓库审查清单。
 - 技能依据：可重复构建最佳实践；chrisbanes `gradle-run`（Gradle 环境可靠性）。
+- 状态：未修复（v0.9.33 复核：Gradle Wrapper 无校验和且关闭 URL 校验）
 
 ## [ENG-35] 版本号硬编码并在发布脚本中被正则改写
 - 优先级：P2
@@ -6004,7 +6050,7 @@
 - 现状与影响：版本信息与 `docs/release.md`、tag、Release notes 需要人工保持四处一致；脚本正则基于文本替换，若文件格式或出现同名标识符可能改错；构建源里混入发布流程副作用。
 - 优化建议：将版本号移入独立 `version.properties`/Gradle 属性或版本目录，构建与脚本只读该源；脚本校验 `versionName` 递增（语义化）与 tag 一致性，而非正则改写 Kotlin DSL。
 - 技能依据：`to-plan`（版本契约与验收点）；chrisbanes `gradle-run` / `release-kotlin-library`（版本发布一致性）。
-- 状态：部分修复（v0.9.9：release.sh 校验版本递增值，单一版本源待改 build.gradle）
+- 状态：部分修复（v0.9.33 复核：release.sh 已校验递增，版本号仍硬编码并被正则改写）
 
 ## [ENG-36] 构建工具链与依赖版本停留在 2024 年末
 - 优先级：P2
@@ -6013,6 +6059,7 @@
 - 现状与影响：近两年的安全修复、Compose 稳定性与性能改进、Media3 缺陷修复均未获得；targetSdk 35 落后于当前平台要求，未来升级跨越多个大版本时迁移成本集中爆发。虽有 `.github/dependabot.yml`，但依赖更新未落到仓库。
 - 优化建议：建立季度升级窗口，先升 Compose BOM/Kotlin/AGP，再评估 Room 2.7+/Media3 最新稳定与 targetSdk 36；每次升级单独提交并跑全量单测、仪器测试与主题截图；把依赖更新纳入待办跟踪而非仅靠 Dependabot 静默 PR。
 - 技能依据：`gradle-run`（版本化验证）；testing-setup（升级后的测试回归策略）；honest-engineering 依赖卫生。
+- 状态：未修复（v0.9.33 复核：构建工具链与依赖仍停留在 2024 年末）
 
 ## [ENG-37] 测试依赖缺失导致 ViewModel/协程难以单测
 - 优先级：P1
@@ -6033,7 +6080,7 @@
 - 现状与影响：Release 专属问题（R8 keep 规则、release 资源裁剪、签名配置读取）不会在 CI 暴露；debug 签名回退让没有 keystore 的 CI 也能「成功」构建 release，削弱发布产物可信度。
 - 优化建议：CI 增加 `testReleaseUnitTest`、`lintRelease`，并在开启 minify 后运行 `assembleRelease`；把 release 签名仅限本地/受保护密钥库，CI 默认只做 `assembleRelease` 的配置校验但不冒充正式签名产物；上传 release APK 体积与 mapping 摘要作为构建产物。
 - 技能依据：`gradle-run`（多变体验证）；testing-setup（release 质量门禁）；r8-analyzer 方法论。
-- 状态：部分修复（v0.9.9：CI 增加 Release 单测/Lint/元数据上传，签名 fallback 待改）
+- 状态：部分修复（v0.9.33 复核：CI 已跑 Release 单测/Lint，仍保留 Debug 签名回退）
 
 ## [ENG-40] 无测试覆盖率统计与门槛
 - 优先级：P2
@@ -6042,6 +6089,7 @@
 - 现状与影响：无法量化「测试很多但关键层没覆盖」的结构性偏差，也无法在重构时评估保护网。
 - 优化建议：接入 JaCoCo/Kover，生成按包覆盖率并设置渐进门禁（先记录基线，至少防止 data/update/ui ViewModel 覆盖率继续下降）；报告中区分 domain 与 Android 层，避免总量掩盖风险点。
 - 技能依据：`testing-setup`（覆盖率工具与测试策略）；honest-engineering 测试度量。
+- 状态：未修复（v0.9.33 复核：无测试覆盖率统计与门槛）
 
 ## [ENG-41] 无 Git hooks 与仓库一致性门禁，账簿声明的校验脚本不存在
 - 优先级：P2
@@ -6151,7 +6199,7 @@
 - 现状与影响：媒体库导入去重、路径合并/拆分、标签合并、备份恢复、进度继承、设置持久化等核心数据规则主要靠人工与间接测试；数据库关闭/IO 异常等边界行为未被锁定。
 - 优化建议：用 Robolectric + 内存 Room 或纯 DAO 测试为 Repository 建立测试集；优先覆盖 `importFolders` 去重/恢复账本、`removeMediaByIds` 快照、`MediaBackupRepository` 导入合并、`AppSettingsRepository.applyBackup/resetToDefaults`；为 `ThumbnailStore` 的并发生成、清理代数加可控 fake。
 - 技能依据：`testing-setup`（Repository/DAO 单测与内存数据库）；honest-engineering 风险覆盖。
-- 状态：部分修复（v0.9.8：新增最近历史查询单测，整体覆盖仍低）
+- 状态：部分修复（v0.9.33 复核：新增若干数据层单测，Room/Repository/Settings 覆盖仍低）
 
 ## [ENG-53] 服务、播放内核与小组件缺少直接测试
 - 优先级：P2
@@ -6160,7 +6208,7 @@
 - 现状与影响：录屏旋转分段、MediaRecorder 降级、ExoPlayer 音量/均衡器与小组件播放控制是高风险平台集成点，回归只能靠真机手工；出现问题难以定位是策略还是平台绑定层。
 - 优化建议：为 `GainAudioProcessor` 写缓冲区处理单测；为 `PlaybackEngine` 的均衡器映射与字幕 MediaItem 构造抽纯函数测试；用 Robolectric/仪器测试覆盖 Widget Provider 的 `WidgetPlaybackPolicy` 分支与 RemoteViews 构建（不依赖真实桌面），录屏服务用可注入 `ScreenRecordingDevice` fake 测状态机。
 - 技能依据：`testing-setup`（平台组件 fake 与测试替身）；android-profiler / anr-audit-and-fix（平台行为验证）。
-- 状态：部分修复（v0.9.8：新增多项纯 JVM 测试，服务内核覆盖仍有限）
+- 状态：部分修复（v0.9.33 复核：已补策略与源码门禁，PlaybackEngine/录屏服务仍缺直接运行测试）
 
 ## [ENG-55] 数据库迁移测试只覆盖单条 1→5 链且手写旧 schema
 - 优先级：P3
@@ -6169,6 +6217,7 @@
 - 现状与影响：手写 schema 与历史 schema 漂移时测试仍可能通过，无法发现 schema JSON 与迁移 SQL 的细微差异；只跑仪器测试也无法在 CI 反馈。
 - 优化建议：接入 `androidx.room:room-testing` + `MigrationTestHelper`，使用导出的 schema JSON 对每个版本对（v1→v5、v2→v5…）写迁移测试；确保新增迁移同时纳入 `addMigrations` 与测试；将该测试放 Robolectric 或 CI 设备任务。
 - 技能依据：`testing-setup`（数据库测试与内存库）；honest-engineering 数据迁移安全。
+- 状态：未修复（v0.9.33 复核：迁移测试仍只覆盖手写 1→5 全链）
 
 ## [ENG-56] README 验证状态停留在早期版本
 - 优先级：P2
@@ -6215,6 +6264,7 @@
 - 现状与影响：失败提示、防重复提交、忙碌态与消息消费逻辑在六处近似复制，新增动作容易漏掉取消重抛或忙碌保护；消息模型不统一使 UI 侧也要各自解析。
 - 优化建议：抽象通用 `UiMessage`/`AsyncAction` 执行器（统一取消重抛、忙碌态、错误日志与资源映射），ViewModel 只声明业务动作与成功/失败文案；保留各页面特有参数但合并消息协议。
 - 技能依据：`simplify-changes`（复用 helper、删除重复模板）；`kotlin-concurrency-and-flow`（统一结构化并发模板）；honest-engineering DRY。
+- 状态：未修复（v0.9.33 复核：六个 ViewModel 仍各自定义消息与 try/catch 模板）
 
 ---
 
@@ -6255,7 +6305,7 @@
 - 优化建议：在现有 `androidx.compose.ui.test` 仪器测试上封装轻量 UxMeter（统计真实点击 / 输入 / 页面切换次数），对核心旅程写 `expectWithin(clicks=n, fields=m, navigations=k)` 上界断言（首版预算取当前值，只允许下降）；先接入 `connectedDebugAndroidTest` 与 nightly，再按 CI 成本决定是否进 PR。
 - 技能依据：`flow-test` Phase 1–3（UxMeter / ux-budget / `expectWithin`）；`happy-path-audit`（与 `flow-test` 共用点击与字段计数定义）。
 - 复核修订（R3）：原「主清单第3057行」改为「06 域头部」。
-- 状态：部分修复（v0.9.9：预算基线文档化完成，UxMeter 仪器断言待做）
+- 状态：部分修复（v0.9.33 复核：预算基线文档化，UxMeter 断言未落地）
 
 ## [R1A-04] 未启用 Compose Compiler metrics / stability reports，unstable 参数与跳过率不可见
 - 优先级：P2
@@ -6264,6 +6314,7 @@
 - 现状与影响：项目用 Kotlin 2.0.21 + Compose BOM 2024.12.01（Strong Skipping 默认开启），但没有任何编译器报告，无法量化哪些 Composable/参数稳定、哪些方法不可跳过；CP-01/CP-02/AND-49 等「重组范围」问题只能靠肉眼与经验，改动后也无法用同一指标回归。
 - 优化建议：在 debug 构建启用 Compose Compiler reports/metrics（输出到 `build/compose-metrics`，作为 CI 可选 artifact 而不入库）；首轮生成报告，列出不可跳过 Composable 与不稳定参数 Top 榜，驱动 `@Stable`/lambda 稳定化/状态下沉改造；把「关键页面可跳过率不下降」写入性能回归说明。
 - 技能依据：`jetpack-compose-performance`（State and stability / skipping）；`chrisbanes compose-performance`（stability/skipping）；`compose-agent`（性能诊断）。
+- 状态：未修复（v0.9.33 复核：未启用 Compose Compiler metrics/stability reports）
 
 ## [R1A-05] 设计系统采用度只有手工近似快照，缺少可复算的自动化指标与基线
 - 优先级：P2
@@ -6286,6 +6337,7 @@
 
 
 ## 来源：第 1 轮-B UX/功能/文案
+- 状态：未修复（v0.9.33 复核：只读 UX 静态扫描脚本未入库/未接 CI）
 
 ## [R1B-01] 网络媒体直链的「分享文件」「用其他应用打开」把 HTTPS 链接当本地文件流处理
 - 优先级：P2
@@ -6378,6 +6430,7 @@
 - 现状与影响：播放器能识别并显示韩语、法语等轨道，但设置页无法把首选音轨/字幕设为这些语言；即使外部写入也会被 `parseLanguagePreference` 清空。多语种媒体用户只能每次手动切换，且四个等宽芯片在窄屏/英文长词（Follow Default/Japanese）下容易挤压。设置来源与轨道能力来源脱节。
 - 优化建议：由统一的常见语言表驱动偏好选项（先覆盖 TrackPolicy 已识别的常用语言，按需排序/折叠），用 `FlowRow` 或可滚动单选组承载；同步更新 `SettingsCodec` 白名单、中英文案与测试；或至少明确说明仅支持中/英/日。
 - 技能依据：mobile-app-ux-auditor（localization/global readiness）；ux-writing（terminology consistency）；unhappy-paths（translations 30–40% longer）。
+- 状态：未修复（v0.9.33 复核：首选音轨/字幕语言仍仅 4 档）
 
 ## [R1B-11] 分享/外部打开未过滤通用 MIME `application/octet-stream`，通配回退不生效
 - 优先级：P3
@@ -6472,6 +6525,7 @@
 - 优化建议：将全部 `uses` 固定为完整 40 位 commit SHA 并保留版本注释，启用 Dependabot 的 `github-actions` 生态自动升级；runner 镜像固定到版本化标签。
 - 技能依据：供应链安全基线；官方 `testing-setup` CI 配置建议。
 - 复核修订（R3）：.github/dependabot.yml（原引行号越界，已按当前源码移除行号） 已配置 github-actions 每周更新；本条保留固定 40 位 SHA + 版本注释 + 版本化 runner，由 Dependabot 提 SHA 升级 PR。
+- 状态：部分修复（v0.9.33 复核：Dependabot 已配，Actions 仍引用可变 tag）
 
 ## [R1C-07] media_items 缺少 lastPlayedAt/isFavorite/isHidden 索引，历史/收藏/隐藏查询全表扫描
 - 优先级：P3
@@ -6481,6 +6535,7 @@
 - 优化建议：新增迁移 5→6 建立 `lastPlayedAt`、`isHidden`、`(isFavorite, isHidden)` 索引；用 Room schema 与 `EXPLAIN QUERY PLAN` 断言走索引，并同步更新迁移测试。
 - 技能依据：Room 查询计划与迁移实践；官方 `testing-setup`。
 - 复核修订（R3）：补 (addedAt, id) 与 (folderId, relativePath) 索引建议，并在 EXPLAIN QUERY PLAN 断言覆盖 observeAll/Favorites/Hidden/searchByPattern/ByFolder。
+- 状态：未修复（v0.9.33 复核：media_items 仍缺查询索引与 5→6 迁移）
 
 ## [R1C-09] 仪器测试未启用 AndroidX Test Orchestrator，用例间共享进程状态
 - 优先级：P3
@@ -6492,6 +6547,7 @@
 
 
 ## 来源：第 1 轮-D 运行时
+- 状态：未修复（v0.9.33 复核：未启用 AndroidX Test Orchestrator）
 
 ## [R1D-01] 搜索框聚焦时按硬件键盘 Enter 直接退出搜索返回首页
 - 优先级：P2
@@ -6576,6 +6632,7 @@
 - 现状与影响：后续 Agent 与协作者接续主题需要通读 5900 行才能建立全局索引；检索合并去向与复核来源成本高，长上下文易漏读。
 - 优化建议：在头部「汇总」后增加按前缀/域的锚点目录（DS/CP/AND/TV/A11Y/UX/COPY/SLOP/DSAD/RT/PL/FT/ENG/R1*）与优先级快速入口；附录 A 合并索引拆为独立小节并可折叠；在条目格式中说明「合并记录」字段含义。
 - 技能依据：GEB 宣言（L1/L2 导航性）；shackles_constitution（文档阅读信噪比）。
+- 状态：未修复（v0.9.33 复核：主清单仍无目录/锚点导航与筛选说明）
 
 ## [R2A-04] 图标导出脚本 `docs/design-assets/build_icons.py` 不可直接运行且与导出文档脱节
 - 优先级：P3
@@ -6596,6 +6653,7 @@
 
 
 ## 来源：第 2 轮-B UX 再检查
+- 状态：未修复（v0.9.33 复核：商店素材命名仍与规范不一致）
 
 ## [R2B-01] 设置备份导入选中文件即覆盖全部设置，无确认、摘要或撤销
 - 优先级：P1
@@ -6644,7 +6702,7 @@
 - 现状与影响：用户改过显示标题或文件夹显示名后，弹窗只提供输入框与保存/取消；清空输入会提示「标题不能为空」/「显示名称不能为空」，没有「恢复默认（使用文件名/原文件夹名）」动作。想撤销改名只能凭记忆重新输入完整原名，长文件名或原文件夹路径难以记全，修改成为一个难以回退的动作。
 - 优化建议：在编辑标题与重命名文件夹弹窗增加「恢复默认名称」文本按钮（或将输入框留空保存解释为恢复默认），调用层把空 title/alias 写入数据库（现有 `displayTitle`/`displayName` 回退逻辑已支持）；按钮旁显示将恢复到的原文件名/文件夹名。
 - 技能依据：unhappy-paths（可逆性、用户可恢复）；ux-writing（按钮写明动作）；happy-path-audit（减少重复输入成本）。
-- 状态：部分修复（v0.9.8：文件夹/媒体重命名弹窗支持恢复默认名）
+- 状态：已修复（v0.9.33 复核：RenameMediaDialog.kt:108/173-178 与 HomeDialogs.kt:291-309 提供「恢复默认名称」按钮并回填原文件名/文件夹名）
 
 ## [R2B-06] 导入页永久拒绝后主按钮仍是「允许访问媒体」且点击无系统弹窗，状态不跨进程保存
 - 优先级：P2
@@ -6683,7 +6741,7 @@
 - 现状与影响：每次输入停顿（200ms 防抖）后，单关键词即全表扫描 + 排序；多词查询最多 8 次串行全表扫描，每次都把完整 `MediaItemEntity` 行读入内存再互相交集。条目达到数万级时搜索延迟随词数与库规模线性放大、耗电与 GC 压力显著，且排序 `addedAt DESC, id DESC` 无索引还要临时排序。FT-39 只覆盖输入长度，CP-62 只覆盖内存重算，均未覆盖 SQL 查询计划。
 - 优化建议：引入 Room `@Fts4`/`@Fts5` 虚拟表（或等价倒排表）建立标题+文件名索引，搜索直接走 MATCH 并按 token 交集/排序；过渡方案至少让 DAO 只投影 `id`、用 `LIMIT` 与单次查询（OR/AND 组合 `INSTR(lower(...))`），并给 `(addedAt, id)` 建索引；用 1 万/5 万行数据做 `EXPLAIN QUERY PLAN` 与 Macrobenchmark/单元基准断言不走全表扫描。
 - 技能依据：Room 查询与索引最佳实践；`android-profiler`（数据库/CPU 热点）；`jetpack-compose-performance`（搜索响应性能）；`testing-setup`（性能基准门禁）。
-- 状态：部分修复（v0.9.7：新增 searchIdsByPattern 多词搜索只投影 id）
+- 状态：部分修复（v0.9.33 复核：搜索已只投影 id，仍为 LIKE 全表扫描无 FTS/索引）
 
 ## [R2C-02] 每次 onResume 刷新动态快捷方式都读取并映射全量播放历史，且无 LIMIT/并发合并
 - 优先级：P3
@@ -6692,7 +6750,7 @@
 - 现状与影响：每次回到前台（含从设置/授权页/画中画返回、每次切换应用）都会把整张历史表的全部行反序列化为实体、再映射为 `DynamicShortcutEntry` 列表，最后只取 3 条；叠加 R1C-07 的无索引排序，在历史条目多时产生不必要的主线程后 IO 与分配；连续快速 onResume 还会并发启动多个相同查询（仅靠 `DynamicShortcutUpdater` 的 Mutex 串行写入，查询本身不合并）。
 - 优化建议：DAO 增加 `getRecentHistory(limit)`（SQL `LIMIT :limit`，如 12–20 条足够覆盖过滤/去重）供快捷方式与 `AppNavHost.openContinueWatchingShortcut` 共用；在 `MainActivity` 保存单一刷新 Job（新 onResume 取消旧 Job）或合并请求；补大历史量下的查询测试。
 - 技能依据：Room 查询裁剪；chrisbanes `kotlin-concurrency-and-flow`（结构化并发与合并）；`android-profiler`（启动/前台过渡开销）。
-- 状态：部分修复（v0.9.8：Widget 有界查询完成，动态快捷方式仍读全量历史）
+- 状态：已修复（v0.9.33 复核：MainActivity.kt:485 改用 getRecentHistory(DynamicShortcutPolicy.HISTORY_FETCH_LIMIT) 有界查询并以 shortcutRefreshJob 取消旧任务；MediaItemDao.kt:56-61 SQL LIMIT）
 
 ## [R2C-03] 隐藏媒体过滤放在 SQL 之后的内存 `filterNot`，每次发射都搬运并重新分配
 - 优先级：P3
