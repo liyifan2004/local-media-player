@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Surface、MaterialTheme、foundation BorderStroke、layout ColumnScope/Column/fillMaxWidth/padding、runtime Composable、ui.Modifier、ui.unit.Dp；依赖 ui.theme（AppCard、AppComponentTokens、appColors）与同包 AppClickableSurface
-[OUTPUT]: 导出 AppCardContainer 静态卡片容器与 AppCardClickableContainer 可点击卡片容器（默认 surface 底色，elevated 变体 surfaceElevated；统一 shapes.medium 12dp 圆角、CardBorderWidth borderSubtle 描边、NoElevation 零抬升与 AppCard 内边距；可点击变体复用 AppClickableSurface，自动按 shapes.medium 推导 12dp 焦点环圆角，透传可选 onClickLabel）
-[POS]: ui/components 的卡片容器统一组件。设置信息卡、关于信息卡、更新摘要卡与播放器设置分区共用 AppCardContainer，替代各页面重复手写的 Surface + shapes.medium + 1dp borderSubtle 容器；需要整卡可点击/可键盘聚焦时使用 AppCardClickableContainer，经 AppClickableSurface 声明 Role.Button 与 12dp 圆角焦点环并可选提供 TalkBack 动作标签；页面只负责内容排版与可选 elevated 变体选择。
+[OUTPUT]: 导出 AppCardContainer 静态卡片容器与 AppCardClickableContainer 可点击卡片容器（默认 surface 底色，elevated 变体 surfaceElevated；统一 shapes.medium 12dp 圆角、NoElevation 零抬升与 AppCard 内边距；静态卡片仅用底色与留白分层不描边；可点击变体复用 AppClickableSurface，保留 CardBorderWidth borderSubtle 外框与自动按 shapes.medium 推导的 12dp 焦点环圆角，透传可选 onClickLabel）
+[POS]: ui/components 的卡片容器统一组件。设置信息卡、关于信息卡、更新摘要卡与播放器设置分区共用无描边 AppCardContainer，以 surface/surfaceElevated 底色与留白分组；需要整卡可点击/可键盘聚焦时使用 AppCardClickableContainer，外框只留给可操作对象，经 AppClickableSurface 声明 Role.Button 与 12dp 圆角焦点环并可选提供 TalkBack 动作标签；页面只负责内容排版与可选 elevated 变体选择。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,7 +33,6 @@ fun AppCardContainer(
         shape = MaterialTheme.shapes.medium,
         color = if (elevated) appColors.surfaceElevated else appColors.surface,
         contentColor = appColors.textPrimary,
-        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         tonalElevation = AppComponentTokens.NoElevation,
     ) {
         Column(
@@ -43,7 +42,7 @@ fun AppCardContainer(
     }
 }
 
-/** 可点击/可聚焦卡片：与 AppCardContainer 同视觉，默认 shapes.medium（12dp）圆角并自动对齐焦点环圆角。 */
+/** 可点击/可聚焦卡片：与 AppCardContainer 同底色与圆角，保留 borderSubtle 外框并自动对齐焦点环圆角。 */
 @Composable
 fun AppCardClickableContainer(
     onClick: () -> Unit,

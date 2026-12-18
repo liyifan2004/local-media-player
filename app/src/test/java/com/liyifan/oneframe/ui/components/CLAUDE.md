@@ -16,4 +16,5 @@ members:
   InitialScreenFocusPolicyTest.kt: 首焦请求准入纯 JVM 测试（未就绪/触屏不请求、同 key 只请求一次、状态 key 变化重新请求，3 个用例）
   MediaRowStackPolicyTest.kt: 共享媒体行紧凑阈值纯 JVM 测试（307/308/309dp 与 1.29/1.3/1.31× 边界切换、宽行普通字号不堆叠，3 个用例）
   ComponentRound14GateTest.kt: 第十四轮组件源码门禁（AppDropdownMenu 焦点兜底改用弹窗内容区自身 LocalFocusManager 不逃向父窗、AppClickableSurface/AppCardClickableContainer onClickLabel 语义写入、TagFilterChip 计数 tabular() 等宽、AppTextButton 默认禁用内容色 appColors.textTertiary 且保留显式 colors 覆盖、PlayerSeekBar 以 onSizeChanged 宽度持有器替代 BoxWithConstraints 并保留气泡夹取/RTL/语义，5 个用例）
+  DesignPrincipleSeparationGateTest.kt: 设计原则源码门禁（静态 AppCardContainer 不描边且可点击 AppCardClickableContainer 保留 borderSubtle 外框、非交互 WatchStatusBadge 无描边且可点击标签保留 controlBorder、LongPressInfoRow/LimitedAccessBanner/全局更新横幅底色分层无外框、FolderGroupHeader 留白标题分级与行尾合并按钮、Hero 顶部不重复百分比、受改动组件无内联 FontWeight，6 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

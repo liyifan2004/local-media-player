@@ -1,0 +1,167 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components、ui/settings、ui/update、ui/importflow 与 ui/home 受改动源码
+[OUTPUT]: 导出 DesignPrincipleSeparationGateTest（静态卡片/状态徽标/内层信息行/全局更新横幅/受限访问横幅/分组头无外框、可点击对象保留描边、分组头操作位于行尾右侧、Hero 不重复顶部百分比、受改动文件无内联字重，6 个用例）
+[POS]: test/ui/components 的设计原则源码门禁。锁定「外框只留给可操作对象」与「分隔由弱到强」在共享卡片、状态徽标、横幅与首页分组头上的落地，防止静态容器回退到非交互描边。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.components
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DesignPrincipleSeparationGateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun rawSource(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+
+    private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
+
+    @Test
+    fun static_app_card_has_no_border_while_clickable_card_keeps_border() {
+        val code = codeOf("ui/components/AppCardContainer.kt")
+        val staticStart = code.indexOf("fun AppCardContainer(")
+        val clickableStart = code.indexOf("fun AppCardClickableContainer(", staticStart)
+        assertTrue("应找到 AppCardContainer 与 AppCardClickableContainer", staticStart >= 0 && clickableStart > staticStart)
+        val staticBody = code.substring(staticStart, clickableStart)
+        assertFalse(
+            "静态 AppCardContainer 不得描边，仅以 surface/surfaceElevated 底色与留白分层",
+            staticBody.contains("BorderStroke") || staticBody.contains("border ="),
+        )
+        assertTrue(
+            "静态 AppCardContainer 保留底色分层与圆角",
+            staticBody.contains("appColors.surfaceElevated") &&
+                staticBody.contains("appColors.surface") &&
+                staticBody.contains("MaterialTheme.shapes.medium"),
+        )
+        val clickableBody = code.substring(clickableStart)
+        assertTrue(
+            "可点击 AppCardClickableContainer 保留 borderSubtle 外框与 AppClickableSurface 焦点环",
+            clickableBody.contains("BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)") &&
+                clickableBody.contains("AppClickableSurface("),
+        )
+    }
+
+    @Test
+    fun watch_status_badge_has_no_border_but_clickable_tags_keep_border() {
+        val code = codeOf("ui/components/MediaStatusIndicators.kt")
+        val badgeStart = code.indexOf("fun WatchStatusBadge(")
+        val tagsStart = code.indexOf("fun MediaTagChips(", badgeStart)
+        assertTrue("应找到 WatchStatusBadge 与 MediaTagChips", badgeStart >= 0 && tagsStart > badgeStart)
+        val badgeBody = code.substring(badgeStart, tagsStart)
+        assertFalse(
+            "非交互 WatchStatusBadge 不得描边，仅保留底色、图标与文字",
+            badgeBody.contains("BorderStroke") || badgeBody.contains("border ="),
+        )
+        assertTrue(
+            "WatchStatusBadge 保留状态底色与图标",
+            badgeBody.contains("color = container") && badgeBody.contains("contentColor = content"),
+        )
+        val tagsBody = code.substring(tagsStart)
+        assertTrue(
+            "可点击标签与添加入口保留 controlBorder 描边标识可操作性",
+            tagsBody.contains("BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder)"),
+        )
+    }
+
+    @Test
+    fun static_inner_row_and_banners_use_fill_separation_without_border() {
+        val settings = codeOf("ui/settings/SettingsComponents.kt")
+        val rowStart = settings.indexOf("internal fun LongPressInfoRow(")
+        val rowEnd = settings.indexOf("internal fun Modifier.selectableCardBorder(", rowStart)
+        assertTrue("应找到 LongPressInfoRow 块", rowStart >= 0 && rowEnd > rowStart)
+        val rowBody = settings.substring(rowStart, rowEnd)
+        assertFalse(
+            "LongPressInfoRow 内层信息行不得描边",
+            rowBody.contains("BorderStroke") || rowBody.contains("border ="),
+        )
+        assertTrue("LongPressInfoRow 保留 surfaceElevated 底色分层", rowBody.contains("appColors.surfaceElevated"))
+
+        val importCode = codeOf("ui/importflow/ImportComponents.kt")
+        val bannerStart = importCode.indexOf("internal fun LimitedAccessBanner(")
+        val bannerEnd = importCode.indexOf("private val GroupedCornerRadius", bannerStart)
+        assertTrue("应找到 LimitedAccessBanner 块", bannerStart >= 0 && bannerEnd > bannerStart)
+        val bannerBody = importCode.substring(bannerStart, bannerEnd)
+        assertFalse(
+            "LimitedAccessBanner 不得描边",
+            bannerBody.contains("BorderStroke") || bannerBody.contains("border ="),
+        )
+        assertTrue("LimitedAccessBanner 保留底色分层", bannerBody.contains("appColors.surfaceElevated"))
+
+        val updateCode = codeOf("ui/update/UpdatePrompt.kt")
+        assertFalse(
+            "全局更新横幅不得使用 BorderStroke 外框",
+            updateCode.contains("BorderStroke") || updateCode.contains("border ="),
+        )
+        val updateRaw = rawSource("ui/update/UpdatePrompt.kt")
+        val updateBannerStart = updateRaw.indexOf("UpdateGlobalBannerKind")
+        assertTrue("UpdatePrompt 仍保留更新横幅", updateBannerStart >= 0)
+        assertTrue("全局更新横幅保留 surfaceElevated 底色容器", updateCode.contains("appColors.surfaceElevated"))
+    }
+
+    @Test
+    fun folder_group_header_uses_spacing_hierarchy_and_trailing_action() {
+        val code = codeOf("ui/home/HomeComponents.kt")
+        val start = code.indexOf("internal fun FolderGroupHeader(")
+        val end = code.indexOf("internal fun FolderCoverMosaic(", start)
+        assertTrue("应找到 FolderGroupHeader 块", start >= 0 && end > start)
+        val body = code.substring(start, end)
+        assertFalse(
+            "FolderGroupHeader 不得包外框或卡片 Surface",
+            body.contains("BorderStroke") || body.contains("Surface("),
+        )
+        assertTrue(
+            "FolderGroupHeader 以留白与标题层级分组并保留 heading 语义",
+            body.contains(".padding(vertical = AppSpacing.tightGap)") &&
+                body.contains("titleSmall") &&
+                body.contains(".semantics { heading() }") &&
+                body.contains("AppTextButton("),
+        )
+        assertFalse(
+            "FolderGroupHeader 合并操作不再单独占用下一行",
+            body.contains("horizontalArrangement = Arrangement.End"),
+        )
+    }
+
+    @Test
+    fun continue_hero_does_not_repeat_percentage_at_top() {
+        val code = codeOf("ui/home/HomeComponents.kt")
+        val start = code.indexOf("internal fun ContinueHeroCard(")
+        val end = code.indexOf("internal fun FolderTile(", start)
+        assertTrue("应找到 ContinueHeroCard 块", start >= 0 && end > start)
+        val body = code.substring(start, end)
+        assertFalse(
+            "Hero 顶部不得再渲染重复百分比，百分比只在底部进度块出现",
+            body.contains("home_watched_percent_format") || body.contains("watchedPercent"),
+        )
+        assertTrue(
+            "Hero 底部保留进度文案与进度条",
+            body.contains("watchedProgress") && body.contains("PlaybackProgressBar("),
+        )
+    }
+
+    @Test
+    fun owned_components_do_not_introduce_inline_font_weight() {
+        val ownedPaths = listOf(
+            "ui/components/AppCardContainer.kt",
+            "ui/components/MediaStatusIndicators.kt",
+            "ui/settings/SettingsComponents.kt",
+            "ui/update/UpdatePrompt.kt",
+            "ui/importflow/ImportComponents.kt",
+            "ui/home/HomeComponents.kt",
+            "ui/home/HomeRails.kt",
+        )
+        val violations = ownedPaths.filter { path -> codeOf(path).contains("fontWeight") }
+        assertTrue(
+            "受改动组件不得引入内联 FontWeight：$violations",
+            violations.isEmpty(),
+        )
+    }
+}

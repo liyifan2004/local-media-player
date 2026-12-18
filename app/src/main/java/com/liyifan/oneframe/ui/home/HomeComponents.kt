@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppLayout、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier，宽屏按 16:9 限宽）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，根文件夹隐藏重命名入口，显示名支持本地化根名与未命名回退，标题按 titleSmall 两行行高预留最小高度与页脚最小高度使同行卡片等高，整卡焦点修饰 cardModifier 与外层 modifier 分离，菜单操作经 onMenuActionTrigger 透出触发 requester）、FolderCoverMosaic（内部 MediaThumbnail 关闭描边避免卡片双线）、FolderGroupHeader、EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）、WIDE_HERO_ASPECT_RATIO 与 shouldUseWideHeroLayout 纯规则
-[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行标签与百分比各占 weight(1f) 并允许两行省略、目录按钮固定 48dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape，宽度 ≥840dp 时经 wideLayout 限制到 AppLayout.bannerMaxWidth 并按 16:9 比例撑高封面；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多按钮与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义，标题与长合并按钮分行避免标题被挤压；叠加文字/轨道色复用 MediaOverlayTokens。
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行仅保留「继续观看/接下来观看」标签（百分比只在底部进度块展示一次）与行尾目录按钮固定 48dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape，宽度 ≥840dp 时经 wideLayout 限制到 AppLayout.bannerMaxWidth 并按 16:9 比例撑高封面；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多按钮与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 无外框无底色，以留白与 titleSmall 标题层级分组，标题带 heading 语义，合并按钮固定在标题行尾右侧；叠加文字/轨道色复用 MediaOverlayTokens。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +55,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
@@ -82,7 +80,6 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.tabular
-import kotlin.math.roundToInt
 import com.liyifan.oneframe.ui.theme.AppHomeLayout
 
 /** 宽屏（≥840dp）Hero 采用横幅限宽与 16:9 比例，避免封面被压成贴边细条。 */
@@ -116,10 +113,6 @@ internal fun ContinueHeroCard(
     )
     val heroLabel = stringResource(
         if (card.isResume) R.string.home_continue_watching else R.string.home_up_next,
-    )
-    val watchedPercent = stringResource(
-        R.string.home_watched_percent_format,
-        (progress * 100f).roundToInt(),
     )
     val watchedProgress = stringResource(
         R.string.home_watched_progress_format,
@@ -190,18 +183,6 @@ internal fun ContinueHeroCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (card.isResume) {
-                    Spacer(Modifier.width(Spacing.s4))
-                    Text(
-                        text = watchedPercent,
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = MediaOverlayTokens.OverlayTextPrimary,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
                 Spacer(Modifier.width(Spacing.s4))
                 AppFocusIconButton(
                     onClick = onOpenDirectory,
@@ -691,64 +672,46 @@ internal fun FolderGroupHeader(
     onMergeClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = appColors.surfaceElevated,
-        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
-        modifier = modifier.fillMaxWidth(),
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = AppSpacing.tightGap),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier.padding(
-                start = Spacing.s12,
-                end = Spacing.s4,
-                top = Spacing.s4,
-                bottom = Spacing.s4,
+        Icon(
+            imageVector = AppIcons.FolderOpen,
+            contentDescription = null,
+            tint = appColors.textSecondary,
+            modifier = Modifier.size(AppIconSize.s18),
+        )
+        Spacer(Modifier.width(AppSpacing.inlineGap))
+        Text(
+            text = pluralStringResource(
+                R.plurals.home_folder_group_title_format,
+                folderCount,
+                title,
+                folderCount,
             ),
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(Spacing.s4))
+        AppTextButton(
+            onClick = onMergeClick,
+            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = AppIcons.FolderOpen,
-                    contentDescription = null,
-                    tint = appColors.textSecondary,
-                    modifier = Modifier.size(AppIconSize.s18),
-                )
-                Spacer(Modifier.width(AppSpacing.inlineGap))
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.home_folder_group_title_format,
-                        folderCount,
-                        title,
-                        folderCount,
-                    ),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textPrimary,
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                AppTextButton(
-                    onClick = onMergeClick,
-                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_merge_to_parent_format, mergeTargetName),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = appColors.accent,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            Text(
+                text = stringResource(R.string.home_merge_to_parent_format, mergeTargetName),
+                style = MaterialTheme.typography.labelMedium,
+                color = appColors.accent,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
