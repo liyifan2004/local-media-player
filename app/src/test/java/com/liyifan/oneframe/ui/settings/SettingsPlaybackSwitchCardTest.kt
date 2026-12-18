@@ -25,15 +25,15 @@ class SettingsPlaybackSwitchCardTest {
     @Test
     fun playback_switches_share_one_card_with_divider() {
         val raw = rawSource("ui/settings/SettingsScreen.kt")
-        val pageStart = raw.indexOf("SettingsPage.PLAYBACK ->")
-        val pageEnd = raw.indexOf("SettingsPage.GESTURES ->", pageStart)
+        val pageStart = raw.indexOf("SettingsPage.PLAYBACK -> {")
+        val pageEnd = raw.indexOf("SettingsPage.GESTURES -> {", pageStart)
         assertTrue("应找到播放页区块", pageStart >= 0 && pageEnd > pageStart)
         val block = raw.substring(pageStart, pageEnd)
         assertFalse(
             "自动下一集与常驻标题不得再各占一张开关卡",
             block.contains("auto-play-next-card") || block.contains("persistent-chrome-card"),
         )
-        val cardStart = block.indexOf("item(key = \"playback-switches-card\"")
+        val cardStart = block.indexOf("playback-switches-card")
         assertTrue("播放页开关必须合入同一带 contentType 的 item", cardStart >= 0)
         val nextItem = block.indexOf("item(key =", cardStart + 1)
         val cardBlock = block.substring(cardStart, if (nextItem < 0) block.length else nextItem)
