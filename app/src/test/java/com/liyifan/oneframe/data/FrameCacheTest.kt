@@ -26,8 +26,9 @@ class FrameCacheTest {
     private fun cacheRoot(): File = tempFolder.newFolder("cache")
 
     private fun writeFile(directory: File, name: String, bytes: Int, modifiedAt: Long): File {
-        directory.mkdirs()
-        val file = File(directory, name).apply { writeBytes(ByteArray(bytes) { 1 }) }
+        val file = File(directory, name)
+        file.parentFile?.mkdirs()
+        file.writeBytes(ByteArray(bytes) { 1 })
         file.setLastModified(modifiedAt)
         return file
     }
@@ -78,9 +79,9 @@ class FrameCacheTest {
     @Test
     fun usage_sums_nested_files_and_missing_directory_is_zero() {
         val root = cacheRoot()
-        writeFile(root, "a", "0.jpg", 100, T0)
-        writeFile(root, "a", "1.jpg", 250, T0)
-        writeFile(root, "b", "0.jpg", 50, T0)
+        writeFile(root, "a/0.jpg", 100, T0)
+        writeFile(root, "a/1.jpg", 250, T0)
+        writeFile(root, "b/0.jpg", 50, T0)
 
         val usage = FrameDiskCache.usage(root = root, recursive = true)
         assertEquals(400L, usage.bytes)
@@ -130,8 +131,8 @@ class FrameCacheTest {
     @Test
     fun clear_recursive_removes_files_and_subdirectories_but_keeps_root() {
         val root = cacheRoot()
-        writeFile(root, "a", "0.jpg", 100, T0)
-        writeFile(root, "b", "1.jpg", 200, T0)
+        writeFile(root, "a/0.jpg", 100, T0)
+        writeFile(root, "b/1.jpg", 200, T0)
 
         val result = FrameDiskCache.clearRecursive(root)
         assertTrue(result.isSuccess)

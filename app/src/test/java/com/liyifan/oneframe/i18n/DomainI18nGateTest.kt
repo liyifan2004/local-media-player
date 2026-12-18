@@ -320,6 +320,7 @@ class DomainI18nGateTest {
             "preferences.getString",
             "preferences.putString",
             "preferences.removeAll",
+            "preferences.edit",
         )
 
         /** PlaybackErrorPolicy 用于匹配播放器原始异常文案的内部关键词，不展示给用户。 */

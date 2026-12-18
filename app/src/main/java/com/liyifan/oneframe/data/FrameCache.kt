@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.net.Uri、android.os.Build、android.util.LruCache、kotlinx.coroutines.CancellationException 与 java.io.File/java.security.MessageDigest
+[INPUT]: 依赖 util.AppLog、android.content.Context、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.net.Uri、android.os.Build、android.util.LruCache、kotlinx.coroutines.CancellationException 与 java.io.File/java.security.MessageDigest
 [OUTPUT]: 导出 FrameMemoryCache（按字节预算的 LruCache 帧内存缓存包装）、FrameDiskCache（SHA-1 文件名、预览目录/帧文件名、flat/recursive 文件收集与用量统计、清理、按最旧修改时间或自定义策略淘汰、JPEG 原子/直接落盘与异常降级）与 MediaFrameExtractor（MediaMetadataRetriever 创建/释放、普通/缩放抽帧与 OOM 降半重试、采样/配置解码、内嵌封面图像解码与缩放）
-[POS]: data 层的帧提取与缓存共享内核。ThumbnailStore 用它承载 16MB 内存 LRU、thumbnails 目录 JPEG 缓存与 1 秒关键帧抽帧解码策略；ui.player.PlayerSeekPreview 用它承载 8MB 内存 LRU、seek_previews 时间桶缓存、RGB_565 磁盘解码与 RGB 抽帧策略；两处只保留目标尺寸、帧时间、写入质量、清理上限与预加载节奏等策略参数，异常与 OutOfMemoryError 在核心里统一捕获并经回调交由调用方记录 AppLog 后降级返回 null。
+[POS]: data 层的帧提取与缓存共享内核。ThumbnailStore 用它承载 16MB 内存 LRU、thumbnails 目录 JPEG 缓存与 1 秒关键帧抽帧解码策略；ui.player.PlayerSeekPreview 用它承载 8MB 内存 LRU、seek_previews 时间桶缓存、RGB_565 磁盘解码与 RGB 抽帧策略；两处只保留目标尺寸、帧时间、写入质量、清理上限与预加载节奏等策略参数，异常与 OutOfMemoryError 在核心里统一捕获、先记录 AppLog 再经回调交由调用方补充上下文后降级返回 null。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,9 @@ import android.util.LruCache
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
+import com.liyifan.oneframe.util.AppLog
+
+private const val TAG = "FrameCache"
 
 /** 帧内存 LRU 公共内核：按传入的字节估算函数控制预算，行为与 android.util.LruCache 一致。 */
 internal class FrameMemoryCache<K : Any>(
@@ -121,6 +124,7 @@ internal object FrameDiskCache {
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
+        AppLog.w(TAG, "帧缓存操作失败", error)
         onError?.invoke(error)
         Usage(bytes = 0L, fileCount = 0)
     }
@@ -247,6 +251,7 @@ internal object FrameDiskCache {
                         onDeleteFailure?.invoke(file, null)
                     }
                 } catch (error: Exception) {
+                    AppLog.w(TAG, "帧缓存操作失败", error)
                     onDeleteFailure?.invoke(file, error)
                 }
             }
@@ -255,6 +260,7 @@ internal object FrameDiskCache {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            AppLog.w(TAG, "帧缓存操作失败", error)
             onError?.invoke(error)
             TrimResult(deletedFiles = 0, deletedBytes = 0L)
         }
@@ -286,6 +292,7 @@ internal object FrameDiskCache {
                         onDeleteFailure?.invoke(file, null)
                     }
                 } catch (error: Exception) {
+                    AppLog.w(TAG, "帧缓存操作失败", error)
                     onDeleteFailure?.invoke(file, error)
                 }
             }
@@ -294,6 +301,7 @@ internal object FrameDiskCache {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            AppLog.w(TAG, "帧缓存操作失败", error)
             onError?.invoke(error)
             TrimResult(deletedFiles = 0, deletedBytes = 0L)
         }
@@ -326,6 +334,7 @@ internal object FrameDiskCache {
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
+        AppLog.w(TAG, "帧缓存操作失败", error)
         onFailure?.invoke(error)
         false
     }
@@ -334,6 +343,7 @@ internal object FrameDiskCache {
     fun deleteFile(file: File, onError: ((Exception) -> Unit)? = null): Boolean = try {
         file.delete()
     } catch (error: Exception) {
+        AppLog.w(TAG, "帧缓存操作失败", error)
         onError?.invoke(error)
         false
     }
@@ -368,6 +378,7 @@ internal object MediaFrameExtractor {
         try {
             retriever.release()
         } catch (error: Exception) {
+            AppLog.w(TAG, "帧缓存操作失败", error)
             onError?.invoke(error)
         }
     }
@@ -389,6 +400,7 @@ internal object MediaFrameExtractor {
             onOutOfMemory?.invoke(error)
             null
         } catch (error: Exception) {
+            AppLog.w(TAG, "帧缓存操作失败", error)
             onError?.invoke(error)
             null
         } finally {
@@ -413,6 +425,7 @@ internal object MediaFrameExtractor {
         onOutOfMemory?.invoke(error)
         null
     } catch (error: Exception) {
+        AppLog.w(TAG, "帧缓存操作失败", error)
         onError?.invoke(error)
         null
     }
@@ -449,6 +462,7 @@ internal object MediaFrameExtractor {
                     onOutOfMemory(error, target)
                     target = fallbackBounds(target) ?: return null
                 } catch (error: Exception) {
+                    AppLog.w(TAG, "帧缓存操作失败", error)
                     onError?.invoke(error)
                     return null
                 }
@@ -480,6 +494,7 @@ internal object MediaFrameExtractor {
         onOutOfMemory?.invoke(error)
         null
     } catch (error: Exception) {
+        AppLog.w(TAG, "帧缓存操作失败", error)
         onError?.invoke(error)
         null
     }
@@ -505,6 +520,7 @@ internal object MediaFrameExtractor {
         onOutOfMemory?.invoke(error)
         null
     } catch (error: Exception) {
+        AppLog.w(TAG, "帧缓存操作失败", error)
         onError?.invoke(error)
         null
     }
@@ -525,6 +541,7 @@ internal object MediaFrameExtractor {
         onOutOfMemory?.invoke(error)
         null
     } catch (error: Exception) {
+        AppLog.w(TAG, "帧缓存操作失败", error)
         onError?.invoke(error)
         null
     }
