@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（ExperimentalLayoutApi、combinedClickable、border、clip、Arrangement、FlowRow、布局）、Material3（Text）、runtime（mutableStateOf/remember）、semantics（Role/selected）、ui.res.stringResource 与 R.string.folder_* 资源、ui.components（DurationBadge、HighlightedText、MediaTagChips、MediaThumbnail、PlaybackProgressBar、WatchStatusBadge）、ui.theme（AppSpacing/Spacing/appColors/MediaOverlayTokens/AppComponentTokens）、data.MediaItemEntity、domain.TagSummary；依赖同包 FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
+[INPUT]: 依赖 Compose foundation（ExperimentalLayoutApi、combinedClickable、border、clip、interaction.MutableInteractionSource、Arrangement、FlowRow、布局）、Material3（Text）、runtime（mutableStateOf/remember）、semantics（Role/selected）、ui.res.stringResource 与 R.string.folder_* 资源、ui.components（DurationBadge、HighlightedText、MediaTagChips、MediaThumbnail、PlaybackProgressBar、WatchStatusBadge）、ui.theme（AppSpacing/Spacing/appColors/MediaOverlayTokens/AppComponentTokens/rememberAppFocusIndicationForShape）、data.MediaItemEntity、domain.TagSummary；依赖同包 FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
 [OUTPUT]: 导出 internal MediaGridTile（目录媒体网格卡）
-[POS]: ui/folder 的媒体网格卡视觉层。整卡 combinedClickable 声明 Role.Button，非多选态底部操作行固定显示收藏星标按钮（FavoriteToggleButton 随 isFavorite 切换实心/描边，位置不随收藏状态改变）与可见 48dp 更多操作按钮，相邻按钮间距 AppSpacing.controlGap 8dp，与列表行尾操作顺序一致（星标在左、更多在右），长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调与移除确认回调透出实际挂载的 requester 供弹窗关闭归还，隐藏动作经 onHide 直接触发；整卡与缩略图统一 shapes.large 16dp 圆角且常态无边框，仅选中态叠加 accent 边框与选中标记；缩略图无描边、时长角标、续播进度条、左上观看状态徽标、搜索高亮两行标题；标题下方以单个 FlowRow 短信息块把类型元信息与非多选态标签芯片就近成组展示，非多选态底部预留 48dp 操作行高度；不持有业务状态。
+[POS]: ui/folder 的媒体网格卡视觉层。整卡 combinedClickable 声明 Role.Button 并经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.large) 接入共享焦点环，非多选态底部操作行固定显示收藏星标按钮（FavoriteToggleButton 随 isFavorite 切换实心/描边，位置不随收藏状态改变）与可见 48dp 更多操作按钮，相邻按钮间距 AppSpacing.controlGap 8dp，与列表行尾操作顺序一致（星标在左、更多在右），长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；整卡与缩略图统一 shapes.large 16dp 圆角且常态无边框，仅选中态叠加 accent 边框与选中标记；缩略图无描边、时长角标、续播进度条、左上观看状态徽标、搜索高亮两行标题；标题下方以单个 FlowRow 短信息块把类型元信息与非多选态标签芯片就近成组展示，非多选态底部预留 48dp 操作行高度；不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.folder
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -65,7 +67,7 @@ internal fun MediaGridTile(
     highlightQuery: String = "",
     searchSubpath: String = "",
     tags: List<TagSummary> = emptyList(),
-    onEditTags: (() -> Unit)? = null,
+    onEditTags: ((FocusRequester) -> Unit)? = null,
     onRequestRename: ((FocusRequester) -> Unit)? = null,
     onHide: (() -> Unit)? = null,
     onRequestRemove: ((FocusRequester) -> Unit)? = null,
@@ -76,6 +78,11 @@ internal fun MediaGridTile(
         0f
     }
     val shape = MaterialTheme.shapes.large
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(
+        shape = shape,
+        drawPressOverlay = true,
+    )
     val clickLabel = stringResource(
         if (isSelectionMode) R.string.folder_action_select else R.string.folder_action_play,
     )
@@ -100,6 +107,8 @@ internal fun MediaGridTile(
                 )
                 .focusRequester(rowMenuTriggerRequester)
                 .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = focusIndication,
                     onClickLabel = clickLabel,
                     onLongClickLabel = longClickLabel,
                     role = Role.Button,

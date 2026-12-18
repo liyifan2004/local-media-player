@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（stateDescription、liveRegion、LiveRegionMode）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState、FolderTitleError、folderTitleErrorMessage；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 internal 可组合 RenameMediaDialog（编辑媒体库显示标题弹窗，支持恢复默认名称）
-[POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并经 FolderTitleError 映射内联错误；输入框统一走 AppOutlinedTextField 并经 errorMessage 统一错误槽展示错误与关联语义，错误态补充 mergeDescendants polite liveRegion 播报且不重复播报，首焦点经 withFrameNanos 等待并以输入框 onFocusChanged 实际焦点状态判定成功、失败重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框；输入与当前名称不同时提供「恢复默认名称」一键填回 defaultTitle；内容可滚动并 imePadding 避让键盘；IME 完成或点按「保存」提交，保存中禁用输入与按钮，禁用取消文字使用 textTertiary；弹窗经 AppAlertDialog（NONE 保留输入框焦点）。
+[INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusDirection、FocusManager、FocusRequester）、ui.platform.LocalFocusManager（仅在 Dialog 内容 lambda 内读取弹窗窗口焦点管理器）、semantics（stateDescription、liveRegion、LiveRegionMode）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState、FolderTitleError、folderTitleErrorMessage；焦点控件复用 ui.components 的 AppTextButton
+[OUTPUT]: 导出 internal 可组合 RenameMediaDialog（编辑媒体库显示标题弹窗，支持恢复默认名称；在 Dialog 内容 lambda 内读取弹窗自身 LocalFocusManager 执行清焦与兜底移焦）
+[POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并经 FolderTitleError 映射内联错误；输入框统一走 AppOutlinedTextField 并经 errorMessage 统一错误槽展示错误与关联语义，错误态补充 mergeDescendants polite liveRegion 播报且不重复播报，首焦点逻辑与清焦/兜底移焦在 AppAlertDialog 的 text 与 confirmButton 内容 lambda 内读取 LocalFocusManager.current（弹窗窗口焦点管理器而非父窗口）执行，首焦点经 withFrameNanos 等待并以输入框 onFocusChanged 实际焦点状态判定成功、失败重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框；输入与当前名称不同时提供「恢复默认名称」一键填回 defaultTitle；内容可滚动并 imePadding 避让键盘；IME 完成或点按「保存」提交，保存中禁用输入与按钮，禁用取消文字使用 textTertiary；弹窗经 AppAlertDialog（NONE 保留输入框焦点）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -69,37 +70,16 @@ internal fun RenameMediaDialog(
     }
     val canSubmit = !state.busy && validation == null
     val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
     var inputHasFocus by remember(mediaId) { mutableStateOf(false) }
-    val submit = {
+    val submit: (FocusManager) -> Unit = { dialogFocusManager ->
         if (canSubmit) {
-            focusManager.clearFocus()
+            dialogFocusManager.clearFocus()
             onConfirm(title)
         } else if (errorMessage != null) {
             runCatching { focusRequester.requestFocus() }
         }
     }
 
-    LaunchedEffect(mediaId) {
-        withFrameNanos { }
-        runCatching { focusRequester.requestFocus() }
-        withFrameNanos { }
-        var focused = inputHasFocus
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
-            withFrameNanos { }
-            focused = inputHasFocus
-        }
-        if (!focused) {
-            runCatching { focusManager.moveFocus(FocusDirection.Next) }
-        }
-    }
-    LaunchedEffect(state.error) {
-        if (state.error != null) {
-            runCatching { focusRequester.requestFocus() }
-        }
-    }
     val dialogTitle = stringResource(R.string.folder_rename_dialog_title)
     val labelText = stringResource(R.string.folder_rename_label)
     val placeholderText = stringResource(R.string.folder_rename_placeholder)
@@ -129,6 +109,27 @@ internal fun RenameMediaDialog(
             )
         },
         text = {
+            val dialogFocusManager = LocalFocusManager.current
+            LaunchedEffect(mediaId) {
+                withFrameNanos { }
+                runCatching { focusRequester.requestFocus() }
+                withFrameNanos { }
+                var focused = inputHasFocus
+                if (!focused) {
+                    withFrameNanos { }
+                    runCatching { focusRequester.requestFocus() }
+                    withFrameNanos { }
+                    focused = inputHasFocus
+                }
+                if (!focused) {
+                    runCatching { dialogFocusManager.moveFocus(FocusDirection.Next) }
+                }
+            }
+            LaunchedEffect(state.error) {
+                if (state.error != null) {
+                    runCatching { focusRequester.requestFocus() }
+                }
+            }
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
@@ -161,7 +162,7 @@ internal fun RenameMediaDialog(
                     placeholder = placeholderText,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    keyboardActions = KeyboardActions(onDone = { submit(dialogFocusManager) }),
                 )
                 Spacer(Modifier.height(Spacing.s8))
                 Text(
@@ -191,8 +192,9 @@ internal fun RenameMediaDialog(
             }
         },
         confirmButton = {
+            val dialogFocusManager = LocalFocusManager.current
             AppTextButton(
-                onClick = submit,
+                onClick = { submit(dialogFocusManager) },
                 enabled = canSubmit,
                 modifier = Modifier
                     .heightIn(min = Spacing.s48)

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui/search/SearchScreen.kt 源码
-[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口 + 输入模式翻转不重跑首焦/补焦 + 返回清理会话恢复自动聚焦、Snackbar Job 非快照与空库导入直达、多按钮空态全宽等宽与 PredictiveBackHandler 返回门禁，7 个用例）
-[POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求，锁定首焦与 LifecycleResume 不因输入模式翻转重跑，并锁定返回清会话、空查询自动聚焦门、Snackbar Job 非快照持有与空库导入直达接线。
+[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口 + 输入模式翻转不重跑首焦/补焦 + 首次组合自动聚焦一次性消费不因键盘切触摸重弹键盘 + 返回清理会话恢复自动聚焦、Snackbar Job 非快照与空库导入直达、多按钮空态全宽等宽与 PredictiveBackHandler 返回门禁，8 个用例）
+[POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求，锁定首焦与 LifecycleResume 不因输入模式翻转重跑，自动聚焦在首次组合即消费 autoFocusHandled 且以 LaunchedEffect(Unit) 与 rememberUpdatedState 读取输入模式避免键盘切触摸抢焦点弹键盘，并锁定返回清会话、空查询自动聚焦门、Snackbar Job 非快照持有与空库导入直达接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -80,6 +80,43 @@ class SearchFocusGateTest {
             "不得再以裸 requestFocus 作为聚焦恢复或清空查询的实现",
             code.contains("runCatching { focusRequester.requestFocus() }") ||
                 code.contains("currentFocusRequester.requestFocus()"),
+        )
+    }
+
+    @Test
+    fun search_initial_autofocus_is_consumed_once_on_entry_and_ignores_input_mode_flip() {
+        val code = KotlinSourceScanner.maskNonCode(rawCode())
+        assertTrue(
+            "自动聚焦状态必须经 rememberSaveable 保留",
+            code.contains("var autoFocusHandled by rememberSaveable { mutableStateOf(false) }"),
+        )
+        assertFalse(
+            "自动聚焦 LaunchedEffect 不得以输入模式为键导致键盘切回触摸重新触发弹键盘",
+            code.contains("LaunchedEffect(televisionOrKeyboardInput) {"),
+        )
+        val effectStart = code.indexOf("var autoFocusHandled by rememberSaveable")
+        val effectEnd = code.indexOf("val messageText = when", effectStart)
+        assertTrue("应找到自动聚焦 effect 块", effectStart >= 0 && effectEnd > effectStart)
+        val effect = code.substring(effectStart, effectEnd)
+        assertTrue(
+            "自动聚焦必须仅在首次组合执行一次并经 rememberUpdatedState 读取最新输入模式",
+            effect.contains("LaunchedEffect(Unit) {") &&
+                effect.contains("if (autoFocusHandled) return@LaunchedEffect"),
+        )
+        val consumeIndex = effect.indexOf("autoFocusHandled = true")
+        val inputModeIndex = effect.indexOf("currentTelevisionOrKeyboardInput")
+        assertTrue(
+            "进入 effect 后必须在判断输入模式之前无条件消费 autoFocusHandled",
+            consumeIndex >= 0 && inputModeIndex > consumeIndex,
+        )
+        assertTrue(
+            "仅查询为空、处于空闲且触屏输入时调用 requestInputFocus(true)",
+            effect.contains("if (uiState.query.isNotEmpty() || uiState.phase !is SearchPhase.Idle)") &&
+                effect.contains("requestInputFocus(true)"),
+        )
+        assertTrue(
+            "自动聚焦读取最新输入模式需经 rememberUpdatedState",
+            code.contains("val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)"),
         )
     }
 

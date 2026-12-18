@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder 下 FolderMediaItemMenu.kt、FolderMediaItems.kt、FolderMediaGridTile.kt、FolderContent.kt、FolderScreen.kt、FolderViewModel.kt、FolderControls.kt 源码
-[OUTPUT]: 导出 FolderMediaItemMenuStructureTest（单条隐藏/移除菜单直出、48dp 触达、焦点归还、SelectionMarker 取 surfaceHigh、单条移除确认接线与 FolderScreen 首焦记录时机的源码门禁，5 个用例）
-[POS]: test/ui/folder 的媒体条目菜单与单条操作门禁。锁定单条隐藏与移除无需进入多选即可从菜单触发、移除经确认弹窗并归还实际触发 requester、隐藏沿用撤销机制、未选标记底色取 surfaceHigh，防止回退到硬编码透明度或绕行多选。
+[OUTPUT]: 导出 FolderMediaItemMenuStructureTest（单条隐藏/移除菜单直出、48dp 触达、焦点归还、SelectionMarker 取 surfaceHigh、单条移除确认接线、撤销项与多选顺序及移除置末分隔线、FolderScreen 首焦记录时机的源码门禁，6 个用例）
+[POS]: test/ui/folder 的媒体条目菜单与单条操作门禁。锁定单条隐藏与移除无需进入多选即可从菜单触发、移除经确认弹窗并归还实际触发 requester、隐藏沿用撤销机制、未选标记底色取 surfaceHigh，危险项移除位于进入多选之后并置菜单末尾带分隔线，防止回退到硬编码透明度或绕行多选。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -49,6 +49,38 @@ class FolderMediaItemMenuStructureTest {
         assertTrue(
             "移除动作必须把菜单归还的触发 requester 透传给确认弹窗",
             body.contains("onRequestRemove(returnFocusRequester)"),
+        )
+    }
+
+    @Test
+    fun item_menu_places_enter_selection_before_dangerous_remove_last_with_divider() {
+        val menu = codeOf("ui/folder/FolderMediaItemMenu.kt")
+        val start = menu.indexOf("internal fun FolderMediaActionsMenu(")
+        val end = menu.indexOf("internal fun SelectionMarker(", start)
+        assertTrue("应找到 FolderMediaActionsMenu", start >= 0 && end > start)
+        val body = menu.substring(start, end)
+        val hideIndex = body.indexOf("R.string.folder_hide_content_description")
+        val enterSelectionIndex = body.indexOf("R.string.folder_action_enter_selection")
+        val removeIndex = body.indexOf("R.string.folder_remove_content_description")
+        assertTrue(
+            "进入多选必须位于隐藏之后、危险项移除之前",
+            hideIndex >= 0 && enterSelectionIndex > hideIndex && removeIndex > enterSelectionIndex,
+        )
+        val removeClickIndex = body.indexOf("onRequestRemove(returnFocusRequester)")
+        assertTrue("移除菜单项必须把触发 requester 透传给确认弹窗", removeClickIndex > removeIndex)
+        assertFalse(
+            "危险项移除必须位于菜单最后，其后不得再渲染任何菜单项",
+            body.substring(removeClickIndex).contains("AppDropdownMenuItem("),
+        )
+        assertTrue(
+            "危险项移除前方必须用 borderSubtle 发丝分隔线分区",
+            body.contains("HorizontalDivider(") &&
+                body.contains("color = appColors.borderSubtle"),
+        )
+        assertTrue(
+            "编辑标签项必须把菜单归还的触发 requester 回调出去",
+            body.contains("onEditTags: ((FocusRequester) -> Unit)?") &&
+                body.contains("onEditTags(returnFocusRequester)"),
         )
     }
 

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局与 PaddingValues/imePadding、单一 LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、Icon、MaterialTheme、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus、runtime、ui.state.ToggleableState、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppOutlinedTextField、AppPrimaryButton、AppTextButton、AppSpinner、AppSpinnerDefaults、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
-[OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（复用共享 ChoiceChip 并传入 enabled，不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数（等宽数字）、关闭按钮）
-[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设芯片（复用共享 ChoiceChip 经 enabled 参数呈现禁用态与 Role.Button、文案允许两行）并标明点击即创建；显式关闭与关闭按钮先以 sheetState.hide() 播放收起动画再回调 onDismiss，拖拽条取 appColors.controlBorder，标题与预设标题带 heading 语义；新建错误状态经 rememberSaveable 保留错误名，标签行名称允许两行；新建输入框统一走 AppOutlinedTextField，支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入，新建成功时仅触屏清焦点、TV/键盘保持输入框焦点；弹层使用 imePadding 避让键盘；加载状态外层单一 liveRegion 播报且 AppSpinner 不重复描述；已选媒体计数与标签行媒体计数使用等宽数字；单一 LazyColumn 承载标题/预设/输入/错误/标签项/关闭按钮（整段无嵌套滚动与固定限高），所有 item 与 items 显式提供稳定 contentType；标签行三态切换、初始焦点与 focusRestorer 保持不变。
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、interaction.MutableInteractionSource、布局与 PaddingValues/imePadding、单一 LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、Icon、MaterialTheme、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus、runtime（含 DisposableEffect、rememberUpdatedState）、ui.platform.LocalFocusManager、ui.state.ToggleableState、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppOutlinedTextField、AppPrimaryButton、AppTextButton、AppSpinner、AppSpinnerDefaults、initialFocusGroup、rememberInitialScreenFocusRequester、rememberTelevisionOrKeyboardInput、moveFocusOrClear、restoreFocusOrFallback）、ui.theme（含 rememberAppFocusIndicationForShape）
+[OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（复用共享 ChoiceChip 并传入 enabled，不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数（等宽数字）、关闭按钮；可选 returnFocusRequester 在关闭/取消后经父窗口归还焦点，失败 moveFocusOrClear 兜底）
+[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设芯片（复用共享 ChoiceChip 经 enabled 参数呈现禁用态与 Role.Button、文案允许两行）并标明点击即创建；显式关闭与关闭按钮先以 sheetState.hide() 播放收起动画再回调 onDismiss，拖拽条取 appColors.controlBorder，标题与预设标题带 heading 语义；新建错误状态经 rememberSaveable 保留错误名，标签行名称允许两行；新建输入框统一走 AppOutlinedTextField，支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入，新建成功时仅触屏清焦点、TV/键盘保持输入框焦点；弹层内容 lambda 内读取自身 LocalFocusManager 操作 clearFocus 与 moveFocusOrClear 兜底，确保作用于弹窗窗口而非父窗口；可选 returnFocusRequester 在弹层销毁时经父窗口 restoreFocusOrFallback 归还焦点；标签行经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.small) 接入共享焦点环并保持 Role.Checkbox；弹层使用 imePadding 避让键盘；加载状态外层单一 liveRegion 播报且 AppSpinner 不重复描述；已选媒体计数与标签行媒体计数使用等宽数字；单一 LazyColumn 承载标题/预设/输入/错误/标签项/关闭按钮（整段无嵌套滚动与固定限高），所有 item 与 items 显式提供稳定 contentType；标签行三态切换、初始焦点与 focusRestorer 保持不变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,11 +9,14 @@ package com.liyifan.oneframe.ui.folder
 
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.restoreFocusOrFallback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,10 +46,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,6 +95,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppList
 import kotlinx.coroutines.launch
@@ -101,6 +107,7 @@ internal fun FolderTagDialog(
     onDismiss: () -> Unit,
     onToggleTag: (Long) -> Unit,
     onCreateTag: (String, (FolderTagError?) -> Unit) -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val dismissScope = rememberCoroutineScope()
@@ -120,8 +127,9 @@ internal fun FolderTagDialog(
         FolderTagError.entries.firstOrNull { error -> error.name == name }
     }
     val setCreateError: (FolderTagError?) -> Unit = { error -> createErrorName = error?.name }
-    val focusManager = LocalFocusManager.current
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val currentReturnFocusRequester by rememberUpdatedState(returnFocusRequester)
+    val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
     val newTagFocusRequester = remember { FocusRequester() }
     val loadingLabel = stringResource(R.string.folder_tag_loading)
     val initialFocusRequester = rememberInitialScreenFocusRequester(
@@ -137,24 +145,6 @@ internal fun FolderTagDialog(
         null -> null
         else -> folderTagErrorMessage(error)
     }
-    val submitNewTag: () -> Unit = {
-        if (interactionEnabled) {
-            onCreateTag(newTagName) { error ->
-                if (error == null) {
-                    newTagName = ""
-                    setCreateError(null)
-                    if (televisionOrKeyboardInput) {
-                        runCatching { newTagFocusRequester.requestFocus() }
-                    } else {
-                        focusManager.clearFocus()
-                    }
-                } else {
-                    setCreateError(error)
-                    runCatching { newTagFocusRequester.requestFocus() }
-                }
-            }
-        }
-    }
 
     ModalBottomSheet(
         onDismissRequest = dismissAfterHide,
@@ -164,6 +154,30 @@ internal fun FolderTagDialog(
         dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.controlBorder) },
         contentWindowInsets = { appSheetWindowInsets() },
     ) {
+        val dialogFocusManager = LocalFocusManager.current
+        val requestNewTagFocus: () -> Unit = {
+            runCatching { newTagFocusRequester.requestFocus() }.onFailure {
+                dialogFocusManager.moveFocusOrClear()
+            }
+        }
+        val submitNewTag: () -> Unit = {
+            if (interactionEnabled) {
+                onCreateTag(newTagName) { error ->
+                    if (error == null) {
+                        newTagName = ""
+                        setCreateError(null)
+                        if (televisionOrKeyboardInput) {
+                            requestNewTagFocus()
+                        } else {
+                            dialogFocusManager.clearFocus()
+                        }
+                    } else {
+                        setCreateError(error)
+                        requestNewTagFocus()
+                    }
+                }
+            }
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -231,7 +245,7 @@ internal fun FolderTagDialog(
                                             setCreateError(null)
                                         } else {
                                             setCreateError(error)
-                                            runCatching { newTagFocusRequester.requestFocus() }
+                                            requestNewTagFocus()
                                         }
                                     }
                                 },
@@ -361,6 +375,14 @@ internal fun FolderTagDialog(
             }
         }
     }
+    val parentFocusManager = LocalFocusManager.current
+    DisposableEffect(Unit) {
+        onDispose {
+            if (!currentTelevisionOrKeyboardInput) return@onDispose
+            val requester = currentReturnFocusRequester ?: return@onDispose
+            parentFocusManager.restoreFocusOrFallback(requester)
+        }
+    }
 }
 
 @Composable
@@ -384,12 +406,20 @@ private fun FolderTagRow(
         TagSelection.ALL, TagSelection.SOME -> appColors.accent
         TagSelection.NONE -> appColors.textTertiary
     }
+    val shape = MaterialTheme.shapes.small
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(
+        shape = shape,
+        drawPressOverlay = true,
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
+            .clip(shape)
             .triStateToggleable(
                 state = toggleState,
+                interactionSource = interactionSource,
+                indication = focusIndication,
                 onClick = onClick,
                 enabled = enabled,
                 role = Role.Checkbox,

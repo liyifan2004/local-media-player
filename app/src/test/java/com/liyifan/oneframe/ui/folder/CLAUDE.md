@@ -5,12 +5,14 @@ members:
   FolderSelectionModeTest.kt: 多选模式显式标志与空选中状态测试（2 个用例）
   FolderRemovalUndoTest.kt: 目录页批量移除撤销纯逻辑测试（移除/缺失/恢复提示文案、可撤销快照转换、标签关联与外挂字幕/歌词关联快照按被移除条目过滤、结果默认快照与 FolderMessage 文本）
   FolderRenameFocusReturnTest.kt: 单条重命名弹窗关闭归还实际挂载行菜单触发 requester 与旋转后按选择模式回退搜索按钮持久锚点的源码门禁（FocusRequester 透传、单条/多选触发区分与搜索按钮锚点注入，2 个用例）
+  FolderTagFocusReturnTest.kt: 单条标签菜单触发 requester 透传、FolderScreen 弹层关闭经 rememberFocusReturnOnDismiss 归还焦点且无无条件移焦 effect、FolderTagDialog 可选 returnFocusRequester 与弹窗窗口 LocalFocusManager 下沉的源码门禁（2 个用例）
+  FolderClickTargetFocusRingTest.kt: 子文件夹列表行、媒体列表行、网格媒体卡与标签行点击目标经 MutableInteractionSource + rememberAppFocusIndicationForShape 接入共享焦点环并保留 Role/onClickLabel 语义的源码门禁（1 个用例）
   FolderPreferencesTest.kt: 目录偏好编解码/默认回退测试（默认值、所有枚举往返、大小写空白、空/未知/异常值、网格解析与单键损坏保留其余键、SharedPreferences 句柄 by lazy 懒获取源码门禁，11 个用例）
-  FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试与 RenameMediaDialog 错误态 polite liveRegion 源码门禁（4 个用例）
+  FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试与 RenameMediaDialog 错误态 polite liveRegion、弹窗窗口 LocalFocusManager 下沉源码门禁（5 个用例）
   FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退、条目过多/文件过大拒绝文案映射与不引导重试、控制器 onRejected 与目录适配层接线源码门禁，4 个用例）
   FolderPlaylistImportTest.kt: M3U 导入纯函数与流程测试（MIME/文案/解析集成/顺序映射/确认条件/摘要与 #EXTM3U 头校验、无匹配提示去 URI 术语中英文案、AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity 启动守卫，11 个用例）
   FolderViewModelTest.kt: 目录 ViewModel 与展示纯规则单测：偏好异步调度加载源码门禁与偏好恢复持久化、当前路径写入 SavedStateHandle 供导航复用、目录浏览与导航、筛选排序与标签删除回落、搜索递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、隐藏/移除当前目录唯一直接媒体后停留当前目录且标题/计数/空态规则一致、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、信息消息（15 个用例）
-  FolderMediaItemMenuStructureTest.kt: 单条媒体菜单直出隐藏/移除（48dp 触达、移除透传触发 requester 归还焦点、隐藏复用撤销）、SelectionMarker 取 surfaceHigh、列表/网格/内容回调接线、单条移除确认弹窗单条文案与焦点归还、FolderScreen 仅聚焦成功才记录 lastRequestedKey 源码门禁（5 个用例）
+  FolderMediaItemMenuStructureTest.kt: 单条媒体菜单直出隐藏/移除（48dp 触达、移除透传触发 requester 归还焦点、隐藏复用撤销）、撤销项与进入多选顺序、危险项移除置菜单末尾带 borderSubtle 分隔线、编辑标签透传触发 requester、SelectionMarker 取 surfaceHigh、列表/网格/内容回调接线、单条移除确认弹窗单条文案与焦点归还、FolderScreen 仅聚焦成功才记录 lastRequestedKey 源码门禁（6 个用例）
   FolderPendingPlaylistImportCodecTest.kt: 待确认播放列表导入 rememberSaveable 编解码测试（空值、含分隔符与中文标题往返、损坏文本回退 null，3 个用例）
   FolderPlaylistFallbackTest.kt: M3U 导入文件名兜底匹配单测（文件名/标题二级匹配、精确 URI 不计兜底、关闭兜底、重复条目去重、未匹配标题摘要与待确认字段传递，5 个用例）
   FolderPathFallbackTest.kt: 深链初始相对路径校验单测（有效嵌套路径保留、缺失/空路径/空目录集合回落根目录，2 个用例）

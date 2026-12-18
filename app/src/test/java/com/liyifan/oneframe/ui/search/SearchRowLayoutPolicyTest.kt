@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui.search 源码
-[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式源码检查 5 个用例）
+[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式、最近搜索行共享焦点环源码检查 6 个用例）
 [POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与 Snackbar 反馈以及错误态中性 EmptyState 样式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -103,6 +103,28 @@ class SearchRowLayoutPolicyTest {
         assertTrue(
             "英文空库按钮文案必须与导入行为一致",
             en.contains("""<string name="search_empty_library_action">Import folder</string>"""),
+        )
+    }
+
+    @Test
+    fun recent_search_rows_use_shared_focus_ring_and_keep_semantics() {
+        val code = codeOf("ui/search/SearchScreen.kt")
+        val recentStart = code.indexOf("private fun RecentSearches(")
+        val recentEnd = code.indexOf("private class SearchSnackbarJobHolder", recentStart)
+        assertTrue("应找到 RecentSearches", recentStart >= 0 && recentEnd > recentStart)
+        val recent = code.substring(recentStart, recentEnd)
+        assertTrue(
+            "最近搜索主点击行必须经 MutableInteractionSource 与 rememberAppFocusIndicationForShape 接入共享焦点环",
+            recent.contains("rememberAppFocusIndicationForShape(") &&
+                recent.contains("MutableInteractionSource()") &&
+                recent.contains("interactionSource = rowInteractionSource") &&
+                recent.contains("indication = rowFocusIndication"),
+        )
+        assertTrue(
+            "最近搜索行必须保留 Role.Button、onClickLabel 与 48dp 触达",
+            recent.contains("role = Role.Button") &&
+                recent.contains("onClickLabel = stringResource(R.string.search_history_click_label)") &&
+                recent.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
         )
     }
 
