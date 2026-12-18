@@ -1,19 +1,20 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onNodeWithText、getUnclippedBoundsInRoot）、CompositionLocalProvider、InstrumentationRegistry、data.ThumbnailStore、data.MediaItemEntity、domain.MediaType、ui.components.LocalThumbnailStore、ui.theme.OneFrameTheme 与同包 AudioPlayerLayout
+[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、onNodeWithText、getUnclippedBoundsInRoot）、CompositionLocalProvider、InstrumentationRegistry、data.ThumbnailStore、data.MediaItemEntity、domain.MediaType、ui.components.LocalThumbnailStore、ui.theme.OneFrameTheme 与同包 AudioPlayerLayout
 [OUTPUT]: 导出 PlayerAudioLayoutTest（竖屏顺序、横屏左右分布、隐藏控制层 3 个仪器测试）
-[POS]: androidTest 的播放器横竖屏布局测试。直接挂载 AudioPlayerLayout，用插槽文本验证封面/标题、控制组与底部栏在竖屏与横屏下的相对位置。
+[POS]: androidTest 的播放器横竖屏布局测试。经 ComponentActivity 宿主挂载 AudioPlayerLayout，用插槽文本验证封面/标题、控制组与底部栏在竖屏与横屏下的相对位置。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,7 +30,7 @@ import org.junit.Test
 
 class PlayerAudioLayoutTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val thumbnailStore = ThumbnailStore(
         InstrumentationRegistry.getInstrumentation().targetContext,

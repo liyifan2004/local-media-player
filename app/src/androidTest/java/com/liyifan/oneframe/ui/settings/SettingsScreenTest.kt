@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、hasClickAction、hasScrollAction、performScrollToNode、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、ZincDarkPalette、domain.AppThemeId 与 R.string 的 appearance_mode_* 与 settings_theme_*_title 字符串资源
+[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、isSelectable、hasText、hasClickAction、hasScrollAction、performScrollToNode、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、ZincDarkPalette、domain.AppThemeId 与 R.string 的 appearance_mode_* 与 settings_theme_*_title 字符串资源
 [OUTPUT]: 导出 SettingsScreenTest（点击锌夜石墨预览卡后对应深色模式 Chip 选中、全局强调色与持久化同步更新，预览卡不暴露独立选中态，跟随系统下点击预览卡关闭跟随并选中对应模式，三段明暗模式切换主题并同步 followSystemTheme，1.5×/2.0× 字号与 320dp 小屏横屏最大字号下主题模式与「主题」区可达可见，说明文案常显，6 个仪器测试，并备份/恢复本机设置）
-[POS]: androidTest 的设置页主题切换测试。挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、主题模式三段（跟随系统/浅色/深色）为唯一选中来源、Zinc 浅深预览卡作为按钮快捷切换对应模式且不显示第二套选中态、主题令牌生效与 SharedPreferences 持久化；主题卡与模式文案从 targetContext 字符串资源动态读取以兼容中英文环境。
+[POS]: androidTest 的设置页主题切换测试。经 ComponentActivity 宿主挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、主题模式三段（跟随系统/浅色/深色）为唯一选中来源、Zinc 浅深预览卡作为按钮快捷切换对应模式且不显示第二套选中态、主题令牌生效与 SharedPreferences 持久化；主题卡与模式文案从 targetContext 字符串资源动态读取以兼容中英文环境。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -28,7 +29,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -52,7 +53,7 @@ import org.junit.Test
 
 class SettingsScreenTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext

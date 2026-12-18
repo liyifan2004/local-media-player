@@ -8,4 +8,7 @@ members:
   hidden/CLAUDE.md: 隐藏管理页仪器测试子包（1.5×/2.0× 大字号回归）
   theme/CLAUDE.md: 主题巡检截图子包（九套主题设置页 JPEG 截图生成）
   settings/CLAUDE.md: 设置页仪器测试子包（主题切换与持久化）
+  tv/CLAUDE.md: TV 焦点与遥控器按键子包（首焦点、D-pad 方向移动与中心激活、弹窗焦点归还）
+  navigation/CLAUDE.md: 屏幕状态恢复子包（StateRestorationTester 模拟重建下设置二级页与搜索词恢复）
+  adaptive/CLAUDE.md: 窗口尺寸与配置覆盖子包（DeviceConfigurationOverride 紧凑屏/横屏/宽屏、字体倍率与深色模式）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

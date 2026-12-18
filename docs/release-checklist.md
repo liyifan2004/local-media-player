@@ -4,7 +4,7 @@
 
 - [ ] **统一门禁**：`scripts/preflight.sh` 通过（`scripts/docs-gate.py`、`scripts/design-adoption-audit.py --check`、`testDebugUnitTest`、`lintDebug`）。
 - [ ] **UX 静态扫描与预算**：`python3 scripts/ux-static-audit.py --check` 通过（指标棘轮与 `docs/flow-audit.md` 6 条核心旅程预算一致；报告归档在 `docs/backlog/audits/ux-static-audit-report.md` / `.json`）。
-- [ ] **仪器测试与主题巡检**：在模拟器/真机上运行 `./scripts/preflight.sh --with-device-tests`（`connectedDebugAndroidTest` + `./scripts/theme-audit.sh --compare` 42 张基线）全部通过；CI 不运行设备测试，若未运行请确认 `build/preflight-skip-reason.txt` 已记录跳过原因。
+- [ ] **仪器测试与主题巡检**：在模拟器/真机上运行 `./scripts/preflight.sh --with-device-tests`（`connectedDebugAndroidTest` + `./scripts/theme-audit.sh --compare` 42 张基线）全部通过；CI `instrumented` job 在 PR/main/nightly/workflow_dispatch 运行 API 34 模拟器 `connectedDebugAndroidTest` 并上传 `android-instrumented-test-reports`，本地若未运行请确认 `build/preflight-skip-reason.txt` 已记录跳过原因。
 - [ ] **Lint**：`./gradlew lintDebug` 与 `./gradlew lintRelease` 通过（CI 已同时执行）。
 - [ ] **签名校验**：本地存在 `keystore.properties` 与 `keystore/`；脚本会用 `apksigner verify` 校验 `app-release.apk`，失败即中止。
 - [ ] **商店素材命名与尺寸**：`docs/design-assets/store/` 文件名与像素尺寸符合 `docs/design-assets/asset-naming.md`（`scripts/preflight.sh` 已内置只读校验：5 个 PNG 的命名与尺寸一致）。

@@ -20,6 +20,7 @@ turbine = "1.1.0"
 archCoreTesting = "2.2.0"
 androidxTestCore = "1.6.1"
 androidxTestOrchestrator = "1.6.1"
+androidxTestUiAutomator = "2.3.0"
 profileinstaller = "1.3.1"
 
 [libraries]
@@ -55,6 +56,7 @@ turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine
 androidx-arch-core-testing = { group = "androidx.arch.core", name = "core-testing", version.ref = "archCoreTesting" }
 androidx-test-core-ktx = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
 androidx-test-orchestrator = { group = "androidx.test", name = "orchestrator", version.ref = "androidxTestOrchestrator" }
+androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "androidxTestUiAutomator" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

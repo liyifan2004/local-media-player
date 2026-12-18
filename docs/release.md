@@ -53,6 +53,7 @@
   - `classes*.txt` 与 `composables*.txt`：标记 unstable 参数类型，并列出每个 Composable 的稳定性与是否可跳过。
   CI 的 `Android CI` 在工作流中上传可选产物 `compose-compiler-reports`（目录不存在时忽略）。
 - **AndroidX Test Orchestrator**：`app/build.gradle.kts` 声明 `androidTestUtil(libs.androidx.test.orchestrator)`（`androidx.test:orchestrator:1.6.1`）、`testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"` 与 `testInstrumentationRunnerArguments["clearPackageData"] = "true"`。运行 `./gradlew connectedDebugAndroidTest` 或 `./scripts/preflight.sh --with-device-tests` 时 Gradle 自动安装 Orchestrator APK，每个用例在独立进程运行并在用例前后清空应用数据。直接执行 `adb shell am instrument`（例如 `scripts/theme-audit.sh` 的单类巡检）不经过 Orchestrator；需要进程隔离时统一走 Gradle 任务。
+- **CI 模拟器仪器测试**：`.github/workflows/android-ci.yml` 新增 `instrumented` job，经 `reactivecircus/android-emulator-runner`（固定 SHA `a421e43855164a8197daf9d8d40fe71c6996bb0d`，v2.38.0）在 ubuntu-24.04 启动 API 34（Google APIs、x86_64、Pixel 6）模拟器运行 `./gradlew connectedDebugAndroidTest`，触发条件为 `pull_request`、`main` push、每日 nightly `schedule`（UTC 19:00）与 `workflow_dispatch`；报告目录 `app/build/reports/androidTests/connected/` 与 `app/build/outputs/androidTest-results/connected/` 以 `android-instrumented-test-reports` artifact 上传。`androidTestImplementation` 新增 `androidx.test.uiautomator:uiautomator:2.3.0` 供系统级深链启动旅程使用；`StateRestorationTester` 状态恢复测试放在 `androidTest`（不引入 Robolectric）。
 
 ## android-cli 发布巡检（只读，可选）
 
@@ -81,7 +82,7 @@
    android input key back
    ```
    `android layout` 输出 UI 树 JSON，用于核对 `content-desc`、可点击节点与焦点；`screen capture --annotate` 给元素标号，`screen resolve` 可把 `#N` 替换成中心坐标。
-4. 冒烟旅程：当前安装的 `android` CLI **没有 `journey` 子命令**（`android --help` 无此项），因此不提供虚构的 journey XML 命令。冒烟旅程用 `android input`（`tap`/`text`/`key`/`swipe`/`scroll`）逐步驱动并在关键步骤执行 `android screen capture` 留证，或直接运行已有仪器测试 `AppPlayerFlowTest`（首页→目录→播放→返回）；建议覆盖首页→搜索→播放→后台/画中画/Widget。
+4. 冒烟旅程：当前安装的 `android` CLI **没有 `journey` 子命令**（`android --help` 无此项），因此不提供虚构的 journey XML 命令。冒烟旅程用 `android input`（`tap`/`text`/`key`/`swipe`/`scroll`）逐步驱动并在关键步骤执行 `android screen capture` 留证，或直接运行已有仪器测试：`AppPlayerFlowTest`（首页→目录→播放→返回）、`SystemJourneyTest`（深链/快捷方式/外部分享/未授权导入）、`SystemComponentsInstrumentedTest`（系统组件与深链启动）、`TvFocusTest`（遥控器焦点）与 `WindowSizeTest`（多尺寸/字号）；建议真机继续覆盖后台/画中画/Widget 实机交互。
 5. APK 分析（在 `./gradlew assembleRelease` 之后）：
    ```bash
    android analyze app/build/outputs/apk/release/app-release.apk --analysis basic,permissions,optimization --format json > build/android-cli/apk-analysis.json

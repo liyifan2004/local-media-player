@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、waitUntil、语义点击与断言）、CompositionLocalProvider、Room.inMemoryDatabaseBuilder、MediaLibraryDatabase、MediaRepository、ThumbnailStore、AppSettingsRepository、PlaybackEngine、AppDependencies、AppNavHost、LocalThumbnailStore/LocalPlaybackEngine/LocalAppSettingsRepository、OneFrameTheme、PlaybackService 与 domain（MediaType、MediaCandidate、PlannedImportFolder/PlannedImportItem）；依赖 Media3 Player
+[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、waitUntil、语义点击与断言）、CompositionLocalProvider、Room.inMemoryDatabaseBuilder、MediaLibraryDatabase、MediaRepository、ThumbnailStore、AppSettingsRepository、PlaybackEngine、AppDependencies、AppNavHost、LocalThumbnailStore/LocalPlaybackEngine/LocalAppSettingsRepository、OneFrameTheme、PlaybackService 与 domain（MediaType、MediaCandidate、PlannedImportFolder/PlannedImportItem）；依赖 Media3 Player
 [OUTPUT]: 导出 AppPlayerFlowTest（首页→目录→播放器自动播放→暂停/恢复→返回目录→返回首页→进度落盘，以及 2.0× 大字号首页/目录/播放器关键标签可见 2 个端到端仪器测试）
-[POS]: androidTest 的应用链路测试。用内存 Room 库 + 真实 ExoPlayer + 生产 AppNavHost 验证导航返回栈、播放状态切换与离开时进度保存，不读写本机媒体库或设置。
+[POS]: androidTest 的应用链路测试。经 ComponentActivity 宿主用内存 Room 库 + 真实 ExoPlayer + 生产 AppNavHost 验证导航返回栈、播放状态切换与离开时进度保存，不读写本机媒体库或设置。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.flow
 
 import android.Manifest
+import androidx.activity.ComponentActivity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
@@ -18,7 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -66,7 +67,7 @@ import org.junit.Test
 
 class AppPlayerFlowTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context get() = instrumentation.targetContext.applicationContext

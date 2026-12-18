@@ -6,12 +6,12 @@
 
 | 场景 | 代表尺寸 | 覆盖方式 |
 |---|---|---|
-| 小屏竖屏 | 320×568dp | 断点策略单测（compact）；320dp 横屏大字号设置页仪器测试 |
+| 小屏竖屏 | 320×568dp | 断点策略单测（compact）；`WindowSizeTest` 经 `DeviceConfigurationOverride.ForcedSize` + `FontScale(2.0f)` 验证顶栏与主次按钮可见；320dp 横屏大字号设置页仪器测试 |
 | 常规竖屏 | 411×891dp | 仪器测试默认模拟器；主题/字号巡检截图 |
 | 紧凑横屏 | 320dp 高 | 320×320dp + 2.0× 字号设置页压力测试 |
-| 横屏 | 891×411dp | 播放器横屏音频布局测试；断点单测 |
+| 横屏 | 891×411dp | 播放器横屏音频布局测试；`WindowSizeTest` 经 `ForcedSize(891×411dp)` 验证 AudioPlayerLayout 控制组位于标题右侧 |
 | 中等宽度 | 600–839dp | `ScreenLayoutPolicy.widthClass` 单测（MEDIUM，主题网格 2 列） |
-| 宽屏/平板 | ≥840dp | 断点单测（EXPANDED，主题网格 4 列，内容限宽 840dp） |
+| 宽屏/平板 | ≥840dp | 断点单测（EXPANDED，主题网格 4 列，内容限宽 840dp）；`WindowSizeTest` 经 `ForcedSize(1280×800dp)` + 1.3× 字号验证顶栏与操作区可见 |
 
 ## 2. 字号
 
@@ -20,7 +20,7 @@
 | 1.0× | 默认全部仪器测试 |
 | 1.3× | 设置页截图基线 `font_1.3_settings.jpg` |
 | 1.5× | 设置页截图基线与 SettingsScreenTest 仪器测试 |
-| 2.0× | 设置/目录/首页/播放器截图基线、HiddenMediaFontScaleTest、AppPlayerFlowTest 端到端冒烟、设置页 320dp 压力测试 |
+| 2.0× | 设置/目录/首页/播放器截图基线、HiddenMediaFontScaleTest、AppPlayerFlowTest 端到端冒烟、WindowSizeTest 紧凑屏配置覆盖、设置页 320dp 压力测试 |
 
 ## 3. 主题
 
@@ -44,7 +44,10 @@
 python3 scripts/ux-static-audit.py --check
 ```
 
-- 仪器测试经 `testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"` 使用 AndroidX Test Orchestrator（`androidx.test:orchestrator:1.6.1`），每个用例独立进程且 `clearPackageData=true`；Gradle 自动安装 Orchestrator APK，CI 不运行设备测试。
+- 仪器测试经 `testOptions.execution = "ANDROIDX_TEST_ORCHESTRATOR"` 使用 AndroidX Test Orchestrator（`androidx.test:orchestrator:1.6.1`），每个用例独立进程且 `clearPackageData=true`；Gradle 自动安装 Orchestrator APK。
+- **CI 设备回归**：`.github/workflows/android-ci.yml` 的 `instrumented` job 在 ubuntu-24.04 上经 `reactivecircus/android-emulator-runner`（固定 commit SHA，v2.38.0）启动 API 34 Google APIs x86_64 模拟器并执行 `./gradlew connectedDebugAndroidTest`，覆盖 `pull_request`、`main` push、每日 nightly `schedule` 与 `workflow_dispatch`；始终上传 `app/build/reports/androidTests/connected/` 与 `app/build/outputs/androidTest-results/connected/` 为 `android-instrumented-test-reports` artifact。`build` job 仍保留 `compileDebugAndroidTestKotlin` 快速编译门禁。
+- **端到端与系统集成套件**：`flow/SystemJourneyTest`（深链、快捷方式、外部分享临时 WAV、未授权导入引导）、`flow/AppPlayerFlowTest`、`system/SystemComponentsInstrumentedTest`（Manifest 入口/服务类型/挂件广播边界 + `androidx.test.uiautomator:uiautomator:2.3.0` 启动目录深链）、`ui/tv/TvFocusTest`（D-pad 首焦点/方向移动/中心键激活/弹窗焦点归还）、`ui/navigation/ScreenStateRestorationTest`（`StateRestorationTester` 模拟重建恢复设置二级页与搜索词，运行于仪器测试以避免引入 Robolectric）与 `ui/adaptive/WindowSizeTest`（`DeviceConfigurationOverride` 多尺寸/字体倍率/深色模式）。
+- `flow/AppPlayerFlowTest`、`ui/settings/SettingsScreenTest`、`ui/player/PlayerAudioLayoutTest` 以及新增的 `flow/SystemJourneyTest`、`ui/tv/TvFocusTest`、`ui/navigation/ScreenStateRestorationTest`、`ui/adaptive/WindowSizeTest` 使用 `createAndroidComposeRule<ComponentActivity>()` 提供真实 Activity 宿主与重建能力，其余既有组合测试保持 `createComposeRule()`。
 - Compose 编译器指标与稳定性报告输出在 `app/build/reports/compose/`（被 gitignore），查看方式见 `docs/release.md`「构建诊断与仪器测试隔离」。
 
 ## 6. UX 静态扫描与预算门禁（R1A-02 / R1A-06）

@@ -1,0 +1,218 @@
+/*
+[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、performKeyInput、pressKey、assertIsFocused/assertIsNotFocused、SemanticsMatcher、hasText/hasClickAction、onRoot、performClick）、CompositionLocalProvider、LocalInputModeManager/InputModeManager/InputMode.Keyboard、ui.input.key.Key、OneFrameTheme、ui.components（AppPrimaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、rememberInitialScreenFocusRequester）
+[OUTPUT]: 导出 TvFocusTest（首焦点落在首个操作、D-pad 上下方向键在列表间移动焦点、D-pad 中心键激活聚焦按钮、二级弹窗打开后聚焦确认按钮且关闭归还触发按钮焦点，4 个 TV/遥控器焦点仪器测试）
+[POS]: androidTest 的 TV 焦点与遥控器按键套件。经 ComponentActivity 宿主与 Keyboard 输入模式提供确定性键盘/TV 语义，验证共享初始焦点辅助、方向遍历、按键激活与 AppAlertDialog 焦点归还。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
+package com.liyifan.oneframe.ui.tv
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class TvFocusTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun initial_focus_lands_on_first_action() {
+        launchKeyboardContent {
+            val initialFocusRequester = rememberInitialScreenFocusRequester(
+                isReady = true,
+                key = "tv-initial",
+                enabled = true,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppPrimaryButton(
+                    text = "播放",
+                    onClick = {},
+                    modifier = Modifier.focusRequester(initialFocusRequester),
+                )
+                AppPrimaryButton(text = "收藏", onClick = {})
+            }
+        }
+
+        awaitFocused(hasText("播放") and hasClickAction())
+        composeRule.onNode(hasText("收藏") and hasClickAction()).assertIsNotFocused()
+    }
+
+    @Test
+    fun dpad_direction_keys_move_focus_through_vertical_actions() {
+        launchKeyboardContent {
+            val initialFocusRequester = rememberInitialScreenFocusRequester(
+                isReady = true,
+                key = "tv-list",
+                enabled = true,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppPrimaryButton(
+                    text = "第一项",
+                    onClick = {},
+                    modifier = Modifier.focusRequester(initialFocusRequester),
+                )
+                AppPrimaryButton(text = "第二项", onClick = {})
+                AppPrimaryButton(text = "第三项", onClick = {})
+            }
+        }
+
+        awaitFocused(hasText("第一项") and hasClickAction())
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.waitForIdle()
+        awaitFocused(hasText("第二项") and hasClickAction())
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.waitForIdle()
+        awaitFocused(hasText("第三项") and hasClickAction())
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        composeRule.waitForIdle()
+        awaitFocused(hasText("第二项") and hasClickAction())
+    }
+
+    @Test
+    fun dpad_center_activates_focused_action() {
+        val clicks = mutableListOf<String>()
+        launchKeyboardContent {
+            val initialFocusRequester = rememberInitialScreenFocusRequester(
+                isReady = true,
+                key = "tv-activate",
+                enabled = true,
+            )
+            Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                AppPrimaryButton(
+                    text = "立即播放",
+                    onClick = { clicks += "play" },
+                    modifier = Modifier.focusRequester(initialFocusRequester),
+                )
+            }
+        }
+
+        awaitFocused(hasText("立即播放") and hasClickAction())
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { assertEquals(listOf("play"), clicks) }
+    }
+
+    @Test
+    fun dialog_initial_focus_and_dismiss_return_focus_to_trigger() {
+        launchKeyboardContent {
+            var dialogVisible by remember { mutableStateOf(false) }
+            val triggerRequester = rememberInitialScreenFocusRequester(
+                isReady = true,
+                key = "tv-dialog-trigger",
+                enabled = true,
+            )
+            Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                AppPrimaryButton(
+                    text = "打开设置",
+                    onClick = { dialogVisible = true },
+                    modifier = Modifier.focusRequester(triggerRequester),
+                )
+            }
+            if (dialogVisible) {
+                AppAlertDialog(
+                    onDismissRequest = { dialogVisible = false },
+                    title = { Text("二级弹窗") },
+                    text = { Text("遥控器可确认或取消") },
+                    confirmButton = {
+                        AppTextButton(onClick = { dialogVisible = false }) { Text("确定") }
+                    },
+                    dismissButton = {
+                        AppTextButton(onClick = { dialogVisible = false }) { Text("取消") }
+                    },
+                    initialFocus = AlertDialogInitialFocus.CONFIRM,
+                    returnFocusRequester = triggerRequester,
+                )
+            }
+        }
+
+        awaitFocused(hasText("打开设置") and hasClickAction())
+        composeRule.onNode(hasText("打开设置") and hasClickAction()).performClick()
+        awaitFocused(hasText("确定") and hasClickAction())
+
+        composeRule.onNode(hasText("确定") and hasClickAction()).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            !hasNode(hasText("二级弹窗"))
+        }
+        awaitFocused(hasText("打开设置") and hasClickAction())
+    }
+
+    private fun launchKeyboardContent(content: @Composable () -> Unit) {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalInputModeManager provides keyboardInputModeManager) {
+                OneFrameTheme { content() }
+            }
+        }
+    }
+
+    private fun awaitFocused(matcher: SemanticsMatcher) {
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodes(matcher).fetchSemanticsNodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Focused) == true
+            }
+        }
+        composeRule.onNode(matcher).assertIsFocused()
+    }
+
+    private fun hasNode(matcher: SemanticsMatcher): Boolean =
+        composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+
+    private companion object {
+        val keyboardInputModeManager: InputModeManager = object : InputModeManager {
+            override val inputMode: InputMode = InputMode.Keyboard
+            override fun requestInputMode(inputMode: InputMode): Boolean = true
+        }
+    }
+}
