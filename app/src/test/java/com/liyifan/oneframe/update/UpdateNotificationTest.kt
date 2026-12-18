@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 update（UpdateNotificationSpec、UpdateNotificationKind、UpdateNotificationAction、resolveUpdateNotification、updateNotificationProgressPercent、shouldPostUpdateNotification、UpdateErrorKind、UpdateUiState）与 update/UpdateManager.kt、update/UpdateNotification.kt、AndroidManifest.xml 与 strings_update 中英资源
-[OUTPUT]: 导出 UpdateNotificationTest（下载中已知进度/未知总长、等待 Wi-Fi、就绪/缺安装权限、失败/超时保留非 ongoing 重试与关闭通知、离线/取消/已忽略清理、进度百分比边界、通知权限准入与 Android 13+ 权限引导矩阵、失败通知动作与安全权限源码门禁、UpdateManager 状态流接线与广播接收器源码门禁、中英通知文案键完备、清单私有接收器声明断言）
-[POS]: test/update 的更新下载通知纯规则与结构门禁测试。锁定状态到通知展示映射、Android 13+ 通知权限与渠道开关准入、不可变 PendingIntent 广播动作、状态流同步接线与中英资源完备。
+[OUTPUT]: 导出 UpdateNotificationTest（下载中已知进度/未知总长、等待 Wi-Fi、就绪/缺安装权限、失败/超时保留非 ongoing 重试与关闭通知、离线/取消/已忽略清理、进度百分比边界、通知权限准入与 Android 13+ 权限引导矩阵、失败通知动作与安全权限源码门禁、安装动作 PendingIntent.getActivity 直开 MainActivity 与宿主消费 ACTION_INSTALL_READY_UPDATE 源码门禁、UpdateManager 状态流接线与广播接收器源码门禁、中英通知文案键完备、清单私有接收器声明断言）
+[POS]: test/update 的更新下载通知纯规则与结构门禁测试。锁定状态到通知展示映射、Android 13+ 通知权限与渠道开关准入、安装动作避开通知蹦床直开 Activity、取消/重试/关闭不可变广播、状态流同步接线与中英资源完备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -349,10 +349,46 @@ class UpdateNotificationTest {
 
         val notification = strippedSource("update/UpdateNotification.kt")
         assertTrue("取消与安装动作必须使用不可变 PendingIntent", notification.contains("PendingIntent.FLAG_IMMUTABLE"))
-        assertTrue("通知动作必须经广播接收器分发", notification.contains("PendingIntent.getBroadcast("))
         assertTrue(
-            "广播接收器必须是显式组件",
-            notification.contains("UpdateNotificationActionReceiver::class.java"),
+            "取消、重试与关闭动作必须经广播接收器分发",
+            notification.contains("PendingIntent.getBroadcast(") &&
+                notification.contains("UpdateNotificationActionReceiver::class.java"),
+        )
+        val installBranch = notification
+            .substringAfter("UpdateNotificationAction.INSTALL ->")
+            .substringBefore("UpdateNotificationAction.RETRY_DOWNLOAD ->")
+        assertTrue(
+            "就绪安装动作必须直开 MainActivity 的活动 PendingIntent 而非广播蹦床",
+            installBranch.contains("installReadyIntent()") &&
+                !installBranch.contains("actionIntent("),
+        )
+        val installIntentBlock = notification
+            .substringAfter("private fun installReadyIntent()")
+            .substringBefore("private fun actionIntent(")
+        assertTrue(
+            "安装动作 PendingIntent 必须是 getActivity 且直指 MainActivity",
+            installIntentBlock.contains("PendingIntent.getActivity(") &&
+                installIntentBlock.contains("MainActivity::class.java") &&
+                installIntentBlock.contains("action = ACTION_INSTALL_READY_UPDATE") &&
+                installIntentBlock.contains("PendingIntent.FLAG_IMMUTABLE"),
+        )
+        assertTrue(
+            "安装通知动作仍需携带显式且可被宿主消费的 ACTION_INSTALL_READY_UPDATE",
+            notification.contains(
+                "const val ACTION_INSTALL_READY_UPDATE: String =\n    \"com.liyifan.oneframe.action.INSTALL_READY_UPDATE\"",
+            ),
+        )
+        val main = strippedSource("MainActivity.kt")
+        assertTrue(
+            "MainActivity 必须在入口 Intent 消费一次性 ACTION_INSTALL_READY_UPDATE 并触发更新安装",
+            main.contains("if (action == ACTION_INSTALL_READY_UPDATE)") &&
+                main.contains("setIntent(Intent(Intent.ACTION_MAIN))") &&
+                main.contains("container?.updateManager?.startInstall()"),
+        )
+        assertTrue(
+            "取消下载广播动作必须保留",
+            notification.contains("actionIntent(REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD)") &&
+                notification.contains("PendingIntent.getBroadcast("),
         )
         assertTrue("更新通知使用独立低重要性渠道", notification.contains("NotificationManager.IMPORTANCE_LOW"))
         assertTrue("通知渠道 id 常量必须存在", notification.contains("UPDATE_NOTIFICATION_CHANNEL_ID"))
@@ -365,9 +401,10 @@ class UpdateNotificationTest {
                 receiver.contains("UpdateScheduler.cancelDownload(appContext)") &&
                 receiver.contains("cancelUpdateNotification(appContext)"),
         )
-        assertTrue(
-            "通知安装动作必须委托 UpdateManager.startInstall",
-            receiver.contains("UpdateManager.getInstance(appContext).startInstall()"),
+        assertFalse(
+            "安装动作不得再经广播接收器异步拉起 Activity",
+            receiver.contains("UPDATE_ACTION_INSTALL") ||
+                receiver.contains("startInstall()"),
         )
     }
 

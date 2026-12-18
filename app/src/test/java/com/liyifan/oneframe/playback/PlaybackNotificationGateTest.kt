@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Media3 Player 与 test/testing.KotlinSourceScanner；依赖主源码 playback（buildQueueAwarePlayerCommands、PlaybackService.kt、PlaybackEngine.kt）与 strings_player 中英资源
-[OUTPUT]: 导出 PlaybackNotificationGateTest（队列命令适配保留播放暂停与 seek 命令且按队列可切性增删上一首/下一首的纯规则测试，播放通知渠道本地化与低重要性配置、DefaultMediaNotificationProvider 渠道参数与小图标、sessionActivity/媒体按钮/队列命令刷新源码门禁，标题/艺术家/封面元数据源码门禁与渠道文案键中英断言）
-[POS]: test/playback 的后台播放通知结构门禁。锁定 Media3 媒体会话通知的渠道名称与描述本地化、进度与 seek 能力保留、队列切歌动态命令、点击回到播放页及元数据填充不回归。
+[OUTPUT]: 导出 PlaybackNotificationGateTest（队列命令适配保留播放暂停与 seek 命令且按队列可切性增删上一首/下一首的纯规则测试，播放通知渠道本地化与低重要性配置、DefaultMediaNotificationProvider 渠道参数与小图标、sessionActivity/媒体按钮/队列命令刷新源码门禁，暂停态通知媒体动作不依赖 isPlaybackOngoing 而自启仍依赖的源码门禁，标题/艺术家/封面元数据源码门禁与渠道文案键中英断言）
+[POS]: test/playback 的后台播放通知结构门禁。锁定 Media3 媒体会话通知的渠道名称与描述本地化、进度与 seek 能力保留、队列切歌动态命令、暂停态通知恢复门禁、点击回到播放页及元数据填充不回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -155,6 +155,32 @@ class PlaybackNotificationGateTest {
         assertTrue(
             "播放元数据必须写入封面地址",
             engine.contains("metadataBuilder.setArtworkUri(Uri.parse(artworkUri))"),
+        )
+    }
+
+    @Test
+    fun paused_notification_media_action_gate_does_not_require_ongoing_playback() {
+        val service = strippedSource("playback/PlaybackService.kt")
+        val onStartCommand = service
+            .substringAfter("override fun onStartCommand(")
+            .substringBefore("private fun armForegroundStartWatchdog()")
+        val trustedMediaCall = onStartCommand
+            .substringAfter("isTrustedMediaSessionAction(")
+            .substringBefore("isMedia3SelfStartCommand(")
+        assertTrue(
+            "媒体通知动作必须按当前随机会话 URI 校验",
+            trustedMediaCall.contains("expectedSessionId = SESSION_ID"),
+        )
+        assertFalse(
+            "暂停退前台后媒体通知动作不得再以 isPlaybackOngoing 为前提",
+            trustedMediaCall.contains("isPlaybackOngoing"),
+        )
+        val selfStartCall = onStartCommand
+            .substringAfter("isMedia3SelfStartCommand(")
+            .substringBefore("if (!isAuthorizedCommand")
+        assertTrue(
+            "非播放中空 action 无令牌自启仍须以 isPlaybackOngoing 为前提",
+            selfStartCall.contains("isPlaybackOngoing = isPlaybackOngoing()"),
         )
     }
 

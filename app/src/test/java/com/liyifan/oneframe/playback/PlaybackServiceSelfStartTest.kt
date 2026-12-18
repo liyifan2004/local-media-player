@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 playback.isMedia3SelfStartCommand、isAuthorizedPlaybackServiceCommand、isTrustedMediaSessionAction 与 playback/PlaybackService.kt 源码
-[OUTPUT]: 导出 PlaybackServiceSelfStartTest（Media3 前台自启与外部未授权启动组合判定纯规则回归、onStartCommand 自启放行顺序、受信任媒体会话动作要求前台播放进行中与授权命令隔离源码门禁）
-[POS]: test/playback 的 Media3 前台自启回归门禁。锁定 Media3 起前台时 startSelfIntent 不被误判为未授权而停服，同时保持服务未运行时外部未授权 startForegroundService 不调用 super 并立即 stopSelf 的安全边界。
+[OUTPUT]: 导出 PlaybackServiceSelfStartTest（Media3 前台自启与外部未授权启动组合判定纯规则回归、暂停态通知媒体键恢复放行回归、onStartCommand 自启放行顺序、受信任媒体会话动作不依赖播放进行中与授权命令隔离源码门禁）
+[POS]: test/playback 的 Media3 前台自启回归门禁。锁定 Media3 起前台时 startSelfIntent 不被误判为未授权而停服，暂停后通知/锁屏媒体键可经会话 URI 恢复播放，同时保持非播放中空 action 无令牌启动与外部未授权 startForegroundService 不调用 super 并立即 stopSelf 的安全边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,13 +41,43 @@ class PlaybackServiceSelfStartTest {
         val commandToken: String? = null
 
         val allowed = isAuthorizedPlaybackServiceCommand(action, commandToken, token) ||
-            isTrustedMediaSessionAction(action, scheme, sessionId, sessionId, isPlaybackOngoing = true) ||
+            isTrustedMediaSessionAction(action, scheme, sessionId, sessionId) ||
             isMedia3SelfStartCommand(
                 action = action,
                 commandToken = commandToken,
                 isPlaybackOngoing = true,
             )
         assertTrue("前台播放进行中 Media3 空 action 无令牌自启必须通过启动校验", allowed)
+    }
+
+    @Test
+    fun paused_media_button_and_custom_notification_reach_super_without_ongoing_playback() {
+        val token = "token-123"
+        val scheme = "androidx.media3.session.MediaSessionImpl"
+        val sessionId = "3f6c9b0e-7a1d-4e92-9b6f-2c4d8e1a5b70"
+        for (resumeAction in listOf(
+            "android.intent.action.MEDIA_BUTTON",
+            "androidx.media3.session.CUSTOM_NOTIFICATION_ACTION",
+        )) {
+            val allowed = isAuthorizedPlaybackServiceCommand(resumeAction, null, token) ||
+                isTrustedMediaSessionAction(resumeAction, scheme, sessionId, sessionId) ||
+                isMedia3SelfStartCommand(
+                    action = resumeAction,
+                    commandToken = null,
+                    isPlaybackOngoing = false,
+                )
+            assertTrue(
+                "暂停退前台后 Media3 通知动作 $resumeAction 必须携带会话 URI 放行恢复播放",
+                allowed,
+            )
+        }
+        val wrongSessionAllowed = isTrustedMediaSessionAction(
+            "android.intent.action.MEDIA_BUTTON",
+            scheme,
+            "other-session",
+            sessionId,
+        )
+        assertFalse("会话 URI 不匹配的暂停态媒体键仍必须拒绝", wrongSessionAllowed)
     }
 
     @Test
@@ -58,7 +88,7 @@ class PlaybackServiceSelfStartTest {
         val emptyAction: String? = null
 
         val emptyActionAllowed = isAuthorizedPlaybackServiceCommand(emptyAction, null, token) ||
-            isTrustedMediaSessionAction(emptyAction, scheme, sessionId, sessionId, isPlaybackOngoing = false) ||
+            isTrustedMediaSessionAction(emptyAction, scheme, sessionId, sessionId) ||
             isMedia3SelfStartCommand(
                 action = emptyAction,
                 commandToken = null,
@@ -68,7 +98,7 @@ class PlaybackServiceSelfStartTest {
 
         val unknownAction = "com.example.EXTERNAL_START"
         val unknownActionAllowed = isAuthorizedPlaybackServiceCommand(unknownAction, null, token) ||
-            isTrustedMediaSessionAction(unknownAction, scheme, sessionId, sessionId, isPlaybackOngoing = true) ||
+            isTrustedMediaSessionAction(unknownAction, scheme, sessionId, sessionId) ||
             isMedia3SelfStartCommand(
                 action = unknownAction,
                 commandToken = null,
@@ -94,9 +124,17 @@ class PlaybackServiceSelfStartTest {
         )
         val trustedMediaCall = onStartCommand.substring(trustedIndex, selfStartIndex)
         assertTrue(
-            "受信任媒体会话动作也要求前台播放进行中",
+            "受信任媒体会话动作只校验动作白名单与本会话 URI，不依赖播放进行中",
             trustedMediaCall.contains("expectedSessionId = SESSION_ID") &&
-                trustedMediaCall.contains("isPlaybackOngoing = isPlaybackOngoing()"),
+                !trustedMediaCall.contains("isPlaybackOngoing"),
+        )
+        val selfStartCall = onStartCommand.substring(
+            selfStartIndex,
+            onStartCommand.indexOf("if (!isAuthorizedCommand && !isTrustedMediaAction && !isMedia3SelfStart)"),
+        )
+        assertTrue(
+            "Media3 空 action 自启仍须以 isPlaybackOngoing() 为前提",
+            selfStartCall.contains("isPlaybackOngoing = isPlaybackOngoing()"),
         )
         assertTrue(
             "未授权拦截条件必须放行 Media3 自启",

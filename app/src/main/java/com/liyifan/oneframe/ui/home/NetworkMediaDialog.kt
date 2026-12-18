@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、SnackbarHostState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage、AppSnackbarHost、requestFocusBestEffort、moveFocusOrClear）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
+[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、SnackbarHostState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage、AppSnackbarHost、requestFocusBestEffort、moveFocusOrClear）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore/persistNetworkMediaHistorySuspending 与 kotlinx.coroutines（Dispatchers.IO、withContext、Mutex、withLock、launch）
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog（onPlay 回传完整 NetworkMediaEntry，撤销删除基于当前列表按原索引插回；主链接失焦错误经 polite liveRegion 播报；编辑弹窗 IME 完成键保存并收起键盘）、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes 与 internal shouldAutoFocusNetworkMediaInput
-[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验与服务端错误统一经 errorMessage 错误槽展示与关联语义，存在错误时输入框声明 polite liveRegion 播报失焦校验失败原因；编辑弹窗链接输入框 IME 完成键绑定保存（合法校验后经 persistNetworkMediaHistory 写盘，成功关闭并收起键盘，写盘失败回滚条目、以内联错误提示并回焦链接输入框，校验失败聚焦回链接输入框）；所有持久化均检查写盘结果，失败时回滚 entries 并经 Snackbar（编辑弹窗为内联错误、主表单播放为 Toast）提示，不静默吞掉；操作按钮 FlowRow 仅以 spacedBy 控制间距并随行对齐，不叠加额外 Spacer 与起始内边距；聚焦统一经 requestFocusBestEffort + moveFocusOrClear 判定与兜底；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（按原索引插回当前列表，已存在忽略）与使用 appColors.error 危险色的清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销与写盘失败提示。
+[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验与服务端错误统一经 errorMessage 错误槽展示与关联语义，存在错误时输入框声明 polite liveRegion 播报失焦校验失败原因；编辑弹窗链接输入框 IME 完成键绑定保存（合法校验后经 persistNetworkMediaHistorySuspending 在挂起协程写盘，成功关闭并收起键盘，写盘失败回滚条目、以内联错误提示并回焦链接输入框，校验失败聚焦回链接输入框）；历史加载与所有写盘均在 IO 线程执行，写盘操作经 rememberCoroutineScope 启动并由 Mutex 串行化，挂起结果回到主线程后检查写盘结果、失败时回滚 entries 并经 Snackbar（编辑弹窗为内联错误、主表单播放为 Toast）提示，不静默吞掉；操作按钮 FlowRow 仅以 spacedBy 控制间距并随行对齐，不叠加额外 Spacer 与起始内边距；聚焦统一经 requestFocusBestEffort + moveFocusOrClear 判定与兜底；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（按原索引插回当前列表，已存在忽略）与使用 appColors.error 危险色的清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销与写盘失败提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -95,6 +95,8 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** 仅在弹窗首次打开时判定是否自动聚焦主输入框：TV/键盘始终聚焦，触屏仅首次打开且确无历史时聚焦。 */
@@ -178,44 +180,59 @@ internal fun NetworkMediaDialog(
     val saveFailedNotice = stringResource(R.string.home_network_save_failed)
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
+    val historyPersistMutex = remember { Mutex() }
     val showSaveFailedNotice: () -> Unit = {
         snackbarScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(saveFailedNotice)
         }
     }
-    val persistHistory: (List<NetworkMediaEntry>) -> Boolean = { updated ->
-        val result = persistNetworkMediaHistory(entries, updated) { candidate ->
+    val persistHistory: suspend (List<NetworkMediaEntry>, Boolean) -> NetworkMediaHistoryPersistResult = { updated, notifyFailure ->
+        val result = persistNetworkMediaHistorySuspending(entries, updated) { candidate ->
             historyStore.save(candidate)
         }
         entries = result.entries
         if (!result.saved) {
-            showSaveFailedNotice()
+            if (notifyFailure) {
+                showSaveFailedNotice()
+            }
         }
-        result.saved
+        result
     }
     val removedNoticeFormat = stringResource(R.string.home_network_entry_removed_format)
     val undoLabel = stringResource(R.string.home_network_undo)
     val removeEntry: (NetworkMediaEntry) -> Unit = { entry ->
-        val snapshot = NetworkMediaHistoryPolicy.removalSnapshot(entries, entry.url)
-        if (snapshot != null) {
-            val removedEntries = NetworkMediaHistoryPolicy.removeEntry(entries, entry.url)
-            if (persistHistory(removedEntries)) {
-                limitNotice = null
+        snackbarScope.launch {
+            val snapshot = historyPersistMutex.withLock {
+                val removal = NetworkMediaHistoryPolicy.removalSnapshot(entries, entry.url)
+                if (removal == null) {
+                    null
+                } else {
+                    val removedEntries = NetworkMediaHistoryPolicy.removeEntry(entries, entry.url)
+                    if (persistHistory(removedEntries, true).saved) {
+                        limitNotice = null
+                        removal
+                    } else {
+                        null
+                    }
+                }
+            }
+            if (snapshot != null) {
                 val displayName = entry.title.ifBlank {
                     NetworkMediaPolicy.titleFromUrl(entry.url, networkFallbackTitle)
                 }
                 val message = removedNoticeFormat.format(displayName)
-                snackbarScope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    val result = snackbarHostState.showSnackbar(
-                        message = message,
-                        actionLabel = undoLabel,
-                        duration = SnackbarDuration.Long,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val result = snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = undoLabel,
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    historyPersistMutex.withLock {
                         persistHistory(
                             NetworkMediaHistoryPolicy.restoreRemoval(snapshot, entries),
+                            true,
                         )
                     }
                 }
@@ -234,26 +251,28 @@ internal fun NetworkMediaDialog(
                 mediaType = existingType ?: NetworkMediaPolicy.mediaTypeFromUrl(normalized),
                 lastUsedAt = now,
             )
-            val updatedEntries = NetworkMediaHistoryPolicy.updateRecent(
-                entries,
-                entry,
-                fallbackTitle = networkFallbackTitle,
-            )
-            val persistResult = persistNetworkMediaHistory(entries, updatedEntries) { candidate ->
-                historyStore.save(candidate)
-            }
-            entries = persistResult.entries
             val normalizedKey = NetworkMediaHistoryPolicy.urlKey(normalized)
-            val saved = updatedEntries.any { item ->
-                NetworkMediaHistoryPolicy.urlKey(item.url) == normalizedKey
+            snackbarScope.launch {
+                var savedInList = false
+                val persistResult = historyPersistMutex.withLock {
+                    val updatedEntries = NetworkMediaHistoryPolicy.updateRecent(
+                        entries,
+                        entry,
+                        fallbackTitle = networkFallbackTitle,
+                    )
+                    savedInList = updatedEntries.any { item ->
+                        NetworkMediaHistoryPolicy.urlKey(item.url) == normalizedKey
+                    }
+                    persistHistory(updatedEntries, false)
+                }
+                if (!persistResult.saved) {
+                    Toast.makeText(context, saveFailedNotice, Toast.LENGTH_LONG).show()
+                } else if (!savedInList) {
+                    Toast.makeText(context, notSavedNotice, Toast.LENGTH_LONG).show()
+                }
+                onPlay(entry)
+                onDismiss()
             }
-            if (!persistResult.saved) {
-                Toast.makeText(context, saveFailedNotice, Toast.LENGTH_LONG).show()
-            } else if (!saved) {
-                Toast.makeText(context, notSavedNotice, Toast.LENGTH_LONG).show()
-            }
-            onPlay(entry)
-            onDismiss()
         }
     }
     val submit = {
@@ -482,27 +501,31 @@ internal fun NetworkMediaDialog(
                                     stackActions = stackActions,
                                     onPlay = { playUrl(entry.url, entry.title, entry.mediaType) },
                                     onToggleFavorite = {
-                                        val entryKey = NetworkMediaHistoryPolicy.urlKey(entry.url)
-                                        val wasFavorite = entries.firstOrNull {
-                                            NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey
-                                        }?.isFavorite == true
-                                        val updated = NetworkMediaHistoryPolicy.toggleFavorite(
-                                            entries,
-                                            entry.url,
-                                            fallbackTitle = networkFallbackTitle,
-                                        )
-                                        if (persistHistory(updated)) {
-                                            val nowFavorite = updated.any {
-                                                NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey &&
-                                                    it.isFavorite
+                                        snackbarScope.launch {
+                                            historyPersistMutex.withLock {
+                                                val entryKey = NetworkMediaHistoryPolicy.urlKey(entry.url)
+                                                val wasFavorite = entries.firstOrNull {
+                                                    NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey
+                                                }?.isFavorite == true
+                                                val updated = NetworkMediaHistoryPolicy.toggleFavorite(
+                                                    entries,
+                                                    entry.url,
+                                                    fallbackTitle = networkFallbackTitle,
+                                                )
+                                                if (persistHistory(updated, true).saved) {
+                                                    val nowFavorite = updated.any {
+                                                        NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey &&
+                                                            it.isFavorite
+                                                    }
+                                                    limitNotice = if (!wasFavorite && !nowFavorite) {
+                                                        favoriteLimitNotice
+                                                    } else {
+                                                        null
+                                                    }
+                                                } else {
+                                                    limitNotice = null
+                                                }
                                             }
-                                            limitNotice = if (!wasFavorite && !nowFavorite) {
-                                                favoriteLimitNotice
-                                            } else {
-                                                null
-                                            }
-                                        } else {
-                                            limitNotice = null
                                         }
                                     },
                                     onEdit = { requester ->
@@ -551,12 +574,11 @@ internal fun NetworkMediaDialog(
                 AppTextButton(
                     onClick = {
                         showClearRecentConfirm = false
-                        if (
-                            persistHistory(
-                                NetworkMediaHistoryPolicy.clearRecentKeepFavorites(entries),
-                            )
-                        ) {
-                            limitNotice = null
+                        snackbarScope.launch {
+                            historyPersistMutex.withLock {
+                                val cleared = NetworkMediaHistoryPolicy.clearRecentKeepFavorites(entries)
+                                if (persistHistory(cleared, true).saved) limitNotice = null
+                            }
                         }
                     },
                     modifier = Modifier.heightIn(min = Spacing.s48),
@@ -602,29 +624,46 @@ internal fun NetworkMediaDialog(
             if (!canSaveEdit) {
                 requestFocusOrFallback(editUrlFocusRequester)
             } else {
-                val updated = NetworkMediaHistoryPolicy.updateEntry(
-                    entries = entries,
-                    originalUrl = original.url,
-                    newUrl = editUrl,
-                    newTitle = editTitle,
-                    fallbackTitle = networkFallbackTitle,
-                )
-                if (updated == null) {
-                    editError = context.getString(R.string.home_network_edit_invalid)
-                    requestFocusOrFallback(editUrlFocusRequester)
-                } else {
-                    val result = persistNetworkMediaHistory(entries, updated) { candidate ->
-                        historyStore.save(candidate)
+                val targetUrl = editUrl
+                val targetTitle = editTitle
+                snackbarScope.launch {
+                    var editInvalid = false
+                    var editSaved = false
+                    var editFailed = false
+                    historyPersistMutex.withLock {
+                        val updated = NetworkMediaHistoryPolicy.updateEntry(
+                            entries = entries,
+                            originalUrl = original.url,
+                            newUrl = targetUrl,
+                            newTitle = targetTitle,
+                            fallbackTitle = networkFallbackTitle,
+                        )
+                        if (updated == null) {
+                            editInvalid = true
+                        } else {
+                            val result = persistHistory(updated, false)
+                            if (result.saved) {
+                                editSaved = true
+                            } else {
+                                editFailed = true
+                            }
+                        }
                     }
-                    if (result.saved) {
-                        entries = result.entries
-                        limitNotice = null
-                        editingEntryUrl = null
-                        editKeyboardController?.hide()
-                    } else {
-                        entries = result.entries
-                        editError = saveFailedNotice
-                        requestFocusOrFallback(editUrlFocusRequester)
+                    if (editingEntryUrl != original.url) return@launch
+                    when {
+                        editInvalid -> {
+                            editError = context.getString(R.string.home_network_edit_invalid)
+                            requestFocusOrFallback(editUrlFocusRequester)
+                        }
+                        editSaved -> {
+                            limitNotice = null
+                            editingEntryUrl = null
+                            editKeyboardController?.hide()
+                        }
+                        editFailed -> {
+                            editError = saveFailedNotice
+                            requestFocusOrFallback(editUrlFocusRequester)
+                        }
                     }
                 }
             }

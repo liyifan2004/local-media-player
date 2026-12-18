@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、首页首焦记录时机源码门禁，12 个用例）
-[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、写盘结果检查与失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色。
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、首页首焦记录时机源码门禁，12 个用例）
+[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、历史写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -152,13 +152,14 @@ class NetworkMediaDialogUxGateTest {
         assertTrue(
             "编辑保存须在合法校验后检查写盘结果并关闭弹窗收起键盘，写盘失败回滚并回焦链接输入框",
             dialog.contains("NetworkMediaHistoryPolicy.updateEntry(") &&
-                dialog.contains("persistNetworkMediaHistory(entries, updated)") &&
+                dialog.contains("persistHistory(updated, false)") &&
                 dialog.contains("if (result.saved)") &&
                 dialog.contains("entries = result.entries") &&
                 dialog.contains("editingEntryUrl = null") &&
                 dialog.contains("editKeyboardController?.hide()") &&
                 dialog.contains("editError = saveFailedNotice") &&
-                dialog.contains("requestFocusOrFallback(editUrlFocusRequester)"),
+                dialog.contains("requestFocusOrFallback(editUrlFocusRequester)") &&
+                dialog.contains("historyPersistMutex.withLock"),
         )
     }
 
@@ -167,13 +168,22 @@ class NetworkMediaDialogUxGateTest {
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
         val store = codeOf("ui/home/NetworkMediaHistoryStore.kt")
         assertTrue(
-            "持久化必须检查写盘结果，失败回滚并触发 Snackbar 提示",
-            dialog.contains("val persistHistory: (List<NetworkMediaEntry>) -> Boolean") &&
-                dialog.contains("persistNetworkMediaHistory(entries, updated)") &&
+            "持久化必须挂起等待写盘结果，失败回滚并触发 Snackbar 提示",
+            dialog.contains("val persistHistory: suspend (") &&
+                dialog.contains("persistNetworkMediaHistorySuspending(entries, updated)") &&
                 dialog.contains("entries = result.entries") &&
                 dialog.contains("if (!result.saved)") &&
                 dialog.contains("showSaveFailedNotice()") &&
                 dialog.contains("R.string.home_network_save_failed"),
+        )
+        assertTrue(
+            "所有历史写盘必须在协程内经互斥锁串行执行，不得在主线程同步调用",
+            dialog.contains("rememberCoroutineScope()") &&
+                dialog.contains("snackbarScope.launch") &&
+                dialog.contains("historyPersistMutex.withLock") &&
+                Regex("""historyStore\.save\(""").findAll(dialog).count() == 1 &&
+                dialog.contains("persistNetworkMediaHistorySuspending(entries, updated) { candidate ->") &&
+                !dialog.contains("runCatching { historyStore.save"),
         )
         assertTrue(
             "主表单播放写盘失败必须以 Toast 提示而非静默",
@@ -185,8 +195,9 @@ class NetworkMediaDialogUxGateTest {
             dialog.contains("runCatching { historyStore.save(updated) }"),
         )
         assertTrue(
-            "Store save 必须返回布尔写入结果并以 commit 检测失败且记录 AppLog",
-            store.contains("fun save(entries: List<NetworkMediaEntry>): Boolean") &&
+            "Store save 必须是挂起写盘：在 Dispatchers.IO 以 commit 检测失败并记录 AppLog",
+            store.contains("suspend fun save(entries: List<NetworkMediaEntry>): Boolean") &&
+                store.contains("withContext(Dispatchers.IO)") &&
                 store.contains(".commit()") &&
                 store.contains("AppLog.failure("),
         )

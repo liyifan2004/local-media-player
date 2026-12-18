@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest、android.app（NotificationChannel、NotificationManager、PendingIntent）、android.content（BroadcastReceiver、Context、Intent）、android.content.pm.PackageManager、android.os.Build、androidx.core.app.NotificationCompat、androidx.core.content.ContextCompat、MainActivity、util.AppLog、R.drawable.ic_notification_oneframe 与 R.string.update_notification_* 中英资源、同包 UpdateManager/UpdateScheduler/UpdateUiState
-[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID、纯规则类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldShowDownloadFailureNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync、dismiss）、UpdateNotificationActionReceiver（取消下载、安装、重试下载与关闭广播动作）
-[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过（权限检查异常按不可发送处理）；取消下载、安装、重试下载与关闭动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）、UpdateManager.startInstall、UpdateManager.retryDownload 与 dismissDownloadFailureNotification，渠道创建与通知发送异常记录 AppLog 不崩溃。
+[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID/ACTION_INSTALL_READY_UPDATE、纯规则类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldShowDownloadFailureNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync、dismiss）、UpdateNotificationActionReceiver（取消下载、重试下载与关闭广播动作）
+[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过（权限检查异常按不可发送处理）；安装动作经不可变 PendingIntent.getActivity 直开 MainActivity 并携带 ACTION_INSTALL_READY_UPDATE 由宿主调用 UpdateManager.startInstall，避开 Android 12+ 通知蹦床限制；取消下载、重试下载与关闭动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）、UpdateManager.retryDownload 与 dismissDownloadFailureNotification，渠道创建与通知发送异常记录 AppLog 不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,11 +26,11 @@ import kotlin.math.roundToInt
 
 const val UPDATE_NOTIFICATION_ID: Int = 4100
 const val UPDATE_NOTIFICATION_CHANNEL_ID: String = "updates"
+const val ACTION_INSTALL_READY_UPDATE: String =
+    "com.liyifan.oneframe.action.INSTALL_READY_UPDATE"
 internal const val UPDATE_NOTIFICATION_PERMISSION_MIN_SDK: Int = 33
 internal const val UPDATE_ACTION_CANCEL_DOWNLOAD: String =
     "com.liyifan.oneframe.update.action.CANCEL_DOWNLOAD"
-internal const val UPDATE_ACTION_INSTALL: String =
-    "com.liyifan.oneframe.update.action.INSTALL"
 internal const val UPDATE_ACTION_RETRY_DOWNLOAD: String =
     "com.liyifan.oneframe.update.action.RETRY_DOWNLOAD"
 internal const val UPDATE_ACTION_DISMISS: String =
@@ -312,7 +312,7 @@ internal class UpdateNotificationController(context: Context) {
                         R.string.update_notification_install
                     },
                 ),
-                actionIntent(REQUEST_INSTALL, UPDATE_ACTION_INSTALL),
+                installReadyIntent(),
             )
             UpdateNotificationAction.RETRY_DOWNLOAD -> {
                 builder.addAction(
@@ -339,6 +339,20 @@ internal class UpdateNotificationController(context: Context) {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /**
+     * 安装动作直开 MainActivity 并携带一次性动作，由宿主前台调用 UpdateManager.startInstall，
+     * 避开 Android 12+ 通知蹦床对广播接收器异步 startActivity 的限制。
+     */
+    private fun installReadyIntent(): PendingIntent = PendingIntent.getActivity(
+        appContext,
+        REQUEST_INSTALL,
+        Intent(appContext, MainActivity::class.java).apply {
+            action = ACTION_INSTALL_READY_UPDATE
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     private fun actionIntent(requestCode: Int, action: String): PendingIntent =
         PendingIntent.getBroadcast(
             appContext,
@@ -357,7 +371,7 @@ internal class UpdateNotificationController(context: Context) {
     }
 }
 
-/** 更新通知动作接收器：清单导出关闭，仅接收本应用通知 PendingIntent 的取消下载与安装广播。 */
+/** 更新通知动作接收器：清单导出关闭，仅接收本应用通知 PendingIntent 的取消下载、重试下载与关闭广播。 */
 class UpdateNotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val appContext = context.applicationContext
@@ -367,7 +381,6 @@ class UpdateNotificationActionReceiver : BroadcastReceiver() {
                 UpdateScheduler.cancelDownload(appContext)
                 cancelUpdateNotification(appContext)
             }
-            UPDATE_ACTION_INSTALL -> UpdateManager.getInstance(appContext).startInstall()
             UPDATE_ACTION_RETRY_DOWNLOAD -> UpdateManager.getInstance(appContext).retryDownload()
             UPDATE_ACTION_DISMISS -> UpdateManager.getInstance(appContext).dismissDownloadFailureNotification()
         }
