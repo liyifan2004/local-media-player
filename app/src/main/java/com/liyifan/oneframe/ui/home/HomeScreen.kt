@@ -120,6 +120,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import androidx.compose.material3.MaterialTheme
+import com.liyifan.oneframe.ui.components.requestFocusVerified
+import com.liyifan.oneframe.ui.components.moveFocusOrClear
 
 @Composable
 fun HomeRoute(
@@ -450,12 +452,17 @@ internal fun HomeScreen(
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
     val resumeFocusScope = rememberCoroutineScope()
+    val resumeFocusManager = LocalFocusManager.current
     LifecycleResumeEffect(initialFocusKey) {
         if (currentTelevisionOrKeyboardInput && !currentRootHasFocus) {
             resumeFocusScope.launch {
                 withFrameNanos { }
                 if (!currentRootHasFocus) {
-                    runCatching { currentInitialFocusRequester.requestFocus() }
+                    currentInitialFocusRequester.requestFocusVerified(
+                        focusManager = resumeFocusManager,
+                        hasFocus = { currentRootHasFocus },
+                        tag = "HomeResumeFocus",
+                    )
                 }
             }
         }
@@ -1065,19 +1072,11 @@ private fun rememberFirstEntryFocusRequester(
         if (!shouldStartInitialScreenFocus(isReady, currentEnabled, lastRequestedKey, targetKey)) {
             return@LaunchedEffect
         }
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = hasFocus()
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = hasFocus()
-        }
-        if (!focused) {
-            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
-        }
+        val focused = requester.requestFocusVerified(
+            focusManager = focusManager,
+            hasFocus = hasFocus,
+            tag = "HomeInitialFocus",
+        )
         if (focused) lastRequestedKey = targetKey
     }
     return requester

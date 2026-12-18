@@ -91,17 +91,17 @@ class SettingsBackupReadFailureTest {
         }
         assertTrue(
             "解码失败映射必须记录内部细节到 AppLog 且不再向界面转发 fieldName/message",
-            KotlinSourceScanner.maskNonCode(
-                KotlinSourceScanner.kotlinSources(mainJavaDir)
-                    .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsBackupSection.kt" }
-                    .readText(Charsets.UTF_8),
-            ).let { code ->
-                code.contains("backupDecodeErrorResourceId(") &&
-                    Regex("""AppLog\.w\(\s*"SettingsBackupSection"""").findAll(code).count() >= 2 &&
+            KotlinSourceScanner.kotlinSources(mainJavaDir)
+                .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsBackupSection.kt" }
+                .readText(Charsets.UTF_8)
+                .let { raw ->
+                    val code = KotlinSourceScanner.maskNonCode(raw)
+                    code.contains("backupDecodeErrorResourceId(") &&
+                        Regex("""AppLog\.w\(\s*"SettingsBackupSection"""").findAll(raw).count() >= 2 &&
                     !code.contains("settings_backup_error_field_type_format") &&
                     !code.contains("settings_backup_error_settings_version_format") &&
                     !code.contains("settings_backup_error_entry_missing_uri_format")
-            },
+                },
         )
     }
 

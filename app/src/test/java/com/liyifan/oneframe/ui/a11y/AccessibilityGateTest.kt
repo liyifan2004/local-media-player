@@ -220,13 +220,14 @@ class AccessibilityGateTest {
 
     @Test
     fun text_field_hidden_label_slot_is_cleared_from_semantics() {
-        val code = KotlinSourceScanner.kotlinSources().first {
-            relativePath(it) == "ui/components/AppOutlinedTextField.kt"
-        }.readText(Charsets.UTF_8).let { KotlinSourceScanner.maskNonCode(it) }
+        val code = KotlinSourceScanner.maskNonCode(
+            kotlinSources().first { relativePath(it) == "ui/components/AppOutlinedTextField.kt" }
+                .readText(Charsets.UTF_8),
+        )
         assertTrue(
             "隐藏标签槽必须清空语义，避免与空值 contentDescription 重复播报",
             code.contains("Modifier.clearAndSetSemantics { }") &&
-                code.contains("Color.Transparent") &&
+                code.contains("labelColor.copy(alpha = 0f)") &&
                 code.contains("errorModifier.semantics { contentDescription = accessibleLabel }"),
         )
     }

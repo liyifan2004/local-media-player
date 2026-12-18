@@ -152,7 +152,7 @@ class UpdateErrorMessagesTest {
             }
         }
         assertTrue("下载失败中文提示应给出中性说明", valueOf(zh, "update_error_download_failed").contains("下载未完成"))
-        assertTrue("下载失败英文提示应给出中性说明", valueOf(en, "update_error_download_failed").contains("didn't finish"))
+        assertTrue("下载失败英文提示应给出中性说明", valueOf(en, "update_error_download_failed").contains("did not finish"))
 
         val source = java.io.File(
             listOf(

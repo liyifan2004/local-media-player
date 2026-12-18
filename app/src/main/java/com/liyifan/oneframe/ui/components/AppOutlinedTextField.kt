@@ -193,7 +193,7 @@ fun AppOutlinedTextField(
                             Text(
                                 text = accessibleLabel,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (showFloatingLabel) labelColor else Color.Transparent,
+                                color = if (showFloatingLabel) labelColor else labelColor.copy(alpha = 0f),
                                 modifier = if (showFloatingLabel) {
                                     Modifier
                                 } else {
