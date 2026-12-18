@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（settingsOverviewGroups、SettingsOverviewSearchEntry、filterSettingsOverviewGroups、SettingsOverviewGroup、SettingsPage）；读取 SettingsOverview.kt 与中英 strings_settings.xml
-[OUTPUT]: 导出 SettingsOverviewSearchTest（空白查询保留三组与全部入口、按标题/摘要/关键词过滤且隐藏空分组、无匹配返回空列表、常见中英文关键词命中对应设置页且中英关键词键一致（含高级设置「重置/reset」）、关于摘要为「备份与数据」且不再宣称重置、搜索框/清除/IME/结果数 liveRegion/空态/中英资源源码门禁，共 5 个用例）
-[POS]: test/ui/settings 的设置概览搜索纯 JVM 测试。锁定过滤规则只裁剪入口与空分组而不改动未匹配分组顺序，关键词索引覆盖字体/主题/浅色/图标/音轨/倍速等常见查询，并检查设置页搜索框、结果数播报接线与资源键齐备。
+[OUTPUT]: 导出 SettingsOverviewSearchTest（空白查询保留三组与全部入口、按空白拆词且同入口全覆盖过滤并隐藏空分组、无匹配返回空列表、常见中英文关键词与复合查询（字幕颜色/清除缓存/主题 浅色/subtitle color/clear cache/theme light）命中对应设置页且中英关键词键一致（含高级设置「重置/reset」）、关于摘要为「备份与数据」且不再宣称重置、搜索框/清除/IME/结果数 liveRegion/空态/中英资源源码门禁，共 5 个用例）
+[POS]: test/ui/settings 的设置概览搜索纯 JVM 测试。锁定过滤规则按空白分词并只裁剪入口与空分组，所有词须命中同一入口，无空格中文复合词按入口词条分段覆盖；关键词索引覆盖字体/主题/浅色/图标/音轨/倍速/清除缓存等常见查询，并检查设置页搜索框、结果数播报接线与资源键齐备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -60,6 +60,36 @@ class SettingsOverviewSearchTest {
         assertEquals(listOf(SettingsOverviewGroup.LIBRARY), keywordOnlyMatch.map { it.group })
         assertEquals(listOf(SettingsPage.ADVANCED), keywordOnlyMatch.single().pages)
 
+        val compoundEntryGroups = filterSettingsOverviewGroups(
+            groups,
+            listOf(
+                SettingsOverviewSearchEntry(SettingsPage.SUBTITLES, "字幕", "大小标准", "字幕 大小 颜色 背景"),
+                SettingsOverviewSearchEntry(SettingsPage.LIBRARY, "媒体库", "缓存", "清理 清除 缓存"),
+            ),
+            "字幕颜色",
+        )
+        assertEquals(listOf(SettingsPage.SUBTITLES), compoundEntryGroups.single().pages)
+
+        val clearCacheGroups = filterSettingsOverviewGroups(
+            groups,
+            listOf(
+                SettingsOverviewSearchEntry(SettingsPage.LIBRARY, "媒体库", "清理", "清除 缓存"),
+                SettingsOverviewSearchEntry(SettingsPage.SUBTITLES, "字幕", "颜色", "字幕"),
+            ),
+            "清除缓存",
+        )
+        assertEquals(listOf(SettingsPage.LIBRARY), clearCacheGroups.single().pages)
+
+        val crossEntryTokens = filterSettingsOverviewGroups(
+            groups,
+            listOf(
+                SettingsOverviewSearchEntry(SettingsPage.APPEARANCE, "外观", "浅色", "主题 字体"),
+                SettingsOverviewSearchEntry(SettingsPage.PLAYBACK, "播放", "倍速", "倍速"),
+            ),
+            "主题 倍速",
+        )
+        assertTrue("所有词必须命中同一入口，不得跨入口拼凑匹配", crossEntryTokens.isEmpty())
+
         val multipleGroups = filterSettingsOverviewGroups(groups, entries, "开")
         assertEquals(
             listOf(SettingsOverviewGroup.WATCHING),
@@ -103,6 +133,12 @@ class SettingsOverviewSearchTest {
             "音轨" to SettingsPage.ADVANCED,
             "倍速" to SettingsPage.PLAYBACK,
             "重置" to SettingsPage.ADVANCED,
+            "字幕颜色" to SettingsPage.SUBTITLES,
+            "字幕大小" to SettingsPage.SUBTITLES,
+            "字幕背景" to SettingsPage.SUBTITLES,
+            "清除缓存" to SettingsPage.LIBRARY,
+            "主题 浅色" to SettingsPage.APPEARANCE,
+            "倍速 自动下一集" to SettingsPage.PLAYBACK,
         )
         val enExpected = mapOf(
             "font" to SettingsPage.APPEARANCE,
@@ -112,6 +148,11 @@ class SettingsOverviewSearchTest {
             "audio track" to SettingsPage.ADVANCED,
             "speed" to SettingsPage.PLAYBACK,
             "reset" to SettingsPage.ADVANCED,
+            "subtitle color" to SettingsPage.SUBTITLES,
+            "subtitle size" to SettingsPage.SUBTITLES,
+            "clear cache" to SettingsPage.LIBRARY,
+            "theme light" to SettingsPage.APPEARANCE,
+            "speed orientation" to SettingsPage.PLAYBACK,
         )
         zhExpected.forEach { (query, expectedPage) ->
             val matched = filterSettingsOverviewGroups(groups, zhEntries, query).flatMap { it.pages }
@@ -121,6 +162,11 @@ class SettingsOverviewSearchTest {
             val matched = filterSettingsOverviewGroups(groups, enEntries, query).flatMap { it.pages }
             assertTrue("英文关键词「$query」应命中 ${expectedPage.name}，实际 $matched", expectedPage in matched)
         }
+        val crossEntry = filterSettingsOverviewGroups(groups, zhEntries, "字体 倍速")
+        assertTrue(
+            "中文多词查询必须全部命中同一入口，字体只属于外观、倍速不属于外观",
+            crossEntry.isEmpty(),
+        )
         assertEquals(
             "中英文关键词资源键必须一一对应且覆盖全部设置入口",
             pages.map { "settings_search_keywords_${it.name.lowercase(Locale.ROOT)}" }.toSet(),

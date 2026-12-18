@@ -184,9 +184,9 @@ class SettingsRound18GateTest {
         assertTrue("找不到 onOpenSettings 实现", openSettingsStart >= 0 && openSettingsEnd > openSettingsStart)
         val openSettings = missingCode.substring(openSettingsStart, openSettingsEnd)
         assertTrue(
-            "失效媒体打开应用详情设置必须经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity 守卫",
+            "失效媒体打开应用详情设置必须经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity(suppressPause = false) 守卫",
             openSettings.contains("markAppInitiatedExternalIntent(") &&
-                openSettings.contains("launchAppInitiatedExternalActivity {") &&
+                openSettings.contains("launchAppInitiatedExternalActivity(suppressPause = false) {") &&
                 openSettings.contains("context.startActivity(intent)") &&
                 openSettings.contains("if (!launched)") &&
                 !openSettings.contains("runCatching { context.startActivity(intent) }"),

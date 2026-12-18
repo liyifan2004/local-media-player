@@ -27,7 +27,7 @@
     <string name="settings_search_keywords_gestures">gestures touch double tap seek skip long press speed haptics vibration feedback</string>
     <string name="settings_search_keywords_subtitles">subtitles size position background color outline shade</string>
     <string name="settings_search_keywords_screen">keep screen background playback picture in picture pip notification permission screen lock</string>
-    <string name="settings_search_keywords_library">tags hidden stats missing media cleanup cache thumbnail folder library</string>
+    <string name="settings_search_keywords_library">tags hidden stats missing media cleanup clear cache thumbnail folder library</string>
     <string name="settings_search_keywords_advanced">audio track subtitle language language preferred resume rewind long press speed incognito offline ab repeat reset defaults</string>
     <string name="settings_search_keywords_updates">update software update version auto update check update</string>
     <string name="settings_search_keywords_about">about backup import export data privacy license version restore</string>
@@ -343,6 +343,11 @@
     <string name="settings_summary_off">Off</string>
     <string name="settings_summary_follow_system_format">Follow system, %1$s</string>
     <string name="settings_summary_gestures_format">%1$d/3 gestures, Haptics %2$s</string>
+    <string name="settings_summary_subtitles_format">Size %1$s · Position %2$s · %3$s</string>
+    <string name="settings_subtitle_background_none_summary">No background</string>
+    <string name="settings_subtitle_background_outline_summary">Black outline</string>
+    <string name="settings_subtitle_background_semi_summary">Translucent background</string>
+    <string name="settings_subtitle_background_solid_summary">Solid black background</string>
     <string name="settings_summary_screen_format">Background %1$s, PiP %2$s</string>
     <plurals name="settings_library_summary_format">
         <item quantity="one">%1$d tag, %2$d hidden</item>

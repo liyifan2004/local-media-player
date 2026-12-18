@@ -19,8 +19,9 @@ members:
   SettingsRound15GateTest.kt: 图标卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、主题预览卡改为无选中态 Role.Button 快捷入口、本包 tween 动画显式指定 MotionEasing 源码门禁（2 个用例）
   SettingsPlaybackSwitchCardTest.kt: 播放页自动下一集与常驻标题两个开关合于同一 SettingsCard item 并以 HorizontalDivider 分隔、保留 SwitchRow 回调的源码门禁（1 个用例）
   SettingsOverviewGroupTest.kt: 设置概览分组纯 JVM 测试（观看/播放五入口、媒体库三入口、其他两入口的顺序与无重复完整覆盖、更新管理器不可用时省略软件更新、中英分组标题资源存在，3 个用例）
-  SettingsOverviewSearchTest.kt: 设置概览搜索纯 JVM 测试与源码门禁（空白查询保留三组全部入口、按标题/摘要/关键词过滤并隐藏空分组、无匹配返回空列表、常见中英文关键词命中对应页面且中英关键词键一致覆盖全部入口（含高级设置「重置 / reset」）、关于摘要为「备份与数据」且不再宣称重置、搜索框/清除/IME/结果数 polite liveRegion/空态接线与中英资源键，5 个用例）
+  SettingsOverviewSearchTest.kt: 设置概览搜索纯 JVM 测试与源码门禁（空白查询保留三组全部入口、按空白拆词且同入口全覆盖过滤并隐藏空分组、无匹配返回空列表、常见中英文关键词与复合查询（字幕颜色/清除缓存/主题 浅色/subtitle color/clear cache/theme light）命中对应页面且中英关键词键一致覆盖全部入口（含高级设置「重置 / reset」）、关于摘要为「备份与数据」且不再宣称重置、搜索框/清除/IME/结果数 polite liveRegion/空态接线与中英资源键，5 个用例）
   AppearanceModePolicyTest.kt: 外观明暗模式纯 JVM 测试与源码门禁（followSystemTheme 映射 SYSTEM、固定主题按明暗与旧存储主题映射 LIGHT/DARK、浅色/深色目标 Zinc Light/Dark 与跟随系统 null、Zinc 预览卡到浅深模式映射、外观页顶部三段等宽 ChoiceChip 为唯一选中真相源与主题预览卡位于统一 SettingsCard/SettingLabel 层级且无重复选中态、资源接线，4 个用例）
-  SettingsRound18GateTest.kt: 第十八轮验收回归门禁（概览与二级页复用唯一 SettingsEntryRow、图标样式网格大字号单列纯规则与源码、选项组标题到芯片间距统一 AppSpacing.sectionHeaderGap、手势副标题去内部术语中英同步、返回迁移 PredictiveBackHandler 保留概览焦点恢复优先级、失效媒体设置入口与备份 CreateDocument/OpenDocument/媒体库导出启动器经既有外部 Activity 守卫，6 个用例）
+  SettingsRound18GateTest.kt: 第十八轮验收回归门禁（概览与二级页复用唯一 SettingsEntryRow、图标样式网格大字号单列纯规则与源码、选项组标题到芯片间距统一 AppSpacing.sectionHeaderGap、手势副标题去内部术语中英同步、返回迁移 PredictiveBackHandler 保留概览焦点恢复优先级、失效媒体设置入口以 suppressPause = false 经外部 Activity 守卫且备份 CreateDocument/OpenDocument/媒体库导出启动器保持默认守卫，6 个用例）
+  SettingsRound20GateTest.kt: 第二十轮验收回归门禁（倍速生效范围与双击步长等宽分段、BoxWithConstraints 自适应与 doubleTapStepColumns 窄宽大字号降列纯规则、字幕概览按 SubtitleStylePolicy 带标签摘要与中英资源、通知/失效媒体单向系统设置跳转 suppressPause = false 且备份结果型选择器保持抑制暂停，3 个用例）
   AboutPrivacyCopyTest.kt: 隐私说明文案纯 JVM 测试（中英 about_privacy_* 不含 Room/SharedPreferences/allowBackup/URI 等技术术语、本机存储/设置与使用记录只存本机/系统云备份关闭/主动导出不含文件名路径/无账号无追踪等事实保留且中英键集一致、不含通知引导标记等内部术语，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

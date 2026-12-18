@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation.StringRes、R.string 的 settings_* 字符串资源与 domain（AppThemeId、FontScaleOption、PlayerOrientationOption、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）
-[OUTPUT]: 导出 themeTitleRes、themeDescriptionRes、fontScaleLabelRes、subtitleSizeLabelRes、subtitlePositionLabelRes、subtitleBackgroundLabelRes、subtitleColorLabelRes、playerOrientationLabelRes 与 preferredLanguageLabelRes 资源映射函数
-[POS]: ui/settings 的标签资源映射层。把主题、字体倍率、字幕大小/位置/背景/颜色、播放器方向与首选语言枚举映射为 settings_* 字符串资源 id，供 SettingsScreen 与 SettingsComponents 共同调用，不持有状态、无 Compose 依赖。
+[OUTPUT]: 导出 themeTitleRes、themeDescriptionRes、fontScaleLabelRes、subtitleSizeLabelRes、subtitlePositionLabelRes、subtitleBackgroundLabelRes、subtitleBackgroundSummaryRes、subtitleColorLabelRes、playerOrientationLabelRes 与 preferredLanguageLabelRes 资源映射函数
+[POS]: ui/settings 的标签资源映射层。把主题、字体倍率、字幕大小/位置/背景/颜色、播放器方向与首选语言枚举映射为 settings_* 字符串资源 id，供 SettingsScreen 与 SettingsComponents 共同调用；subtitleBackgroundSummaryRes 提供带标签的字幕概览摘要用背景文案，不持有状态、无 Compose 依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -72,6 +72,14 @@ internal fun subtitleBackgroundLabelRes(background: SubtitleBackground): Int = w
     SubtitleBackground.OUTLINE -> R.string.settings_subtitle_background_outline
     SubtitleBackground.SEMI -> R.string.settings_subtitle_background_semi
     SubtitleBackground.SOLID -> R.string.settings_subtitle_background_solid
+}
+
+@StringRes
+internal fun subtitleBackgroundSummaryRes(background: SubtitleBackground): Int = when (background) {
+    SubtitleBackground.NONE -> R.string.settings_subtitle_background_none_summary
+    SubtitleBackground.OUTLINE -> R.string.settings_subtitle_background_outline_summary
+    SubtitleBackground.SEMI -> R.string.settings_subtitle_background_semi_summary
+    SubtitleBackground.SOLID -> R.string.settings_subtitle_background_solid_summary
 }
 
 @StringRes

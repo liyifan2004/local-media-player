@@ -27,7 +27,7 @@
     <string name="settings_search_keywords_gestures">手势 触控 双击 快进 快退 长按 倍速 触觉 振动 反馈</string>
     <string name="settings_search_keywords_subtitles">字幕 大小 位置 背景 颜色 描边 黑底 黄色 青色 绿色</string>
     <string name="settings_search_keywords_screen">亮屏 息屏 后台 后台播放 画中画 通知 权限 屏幕 锁屏</string>
-    <string name="settings_search_keywords_library">标签 隐藏 统计 失效 清理 缓存 缩略图 文件夹 媒体库</string>
+    <string name="settings_search_keywords_library">标签 隐藏 统计 失效 清理 清除 缓存 缩略图 文件夹 媒体库</string>
     <string name="settings_search_keywords_advanced">音轨 字幕语言 语言 首选 续播 回退 长按 倍速 无痕 离线 AB 循环 恢复默认 重置 偏好</string>
     <string name="settings_search_keywords_updates">更新 软件更新 版本 自动更新 检查更新</string>
     <string name="settings_search_keywords_about">关于 备份 导入 导出 数据 隐私 许可 版本 恢复</string>
@@ -343,6 +343,11 @@
     <string name="settings_summary_off">关</string>
     <string name="settings_summary_follow_system_format">跟随系统，%1$s</string>
     <string name="settings_summary_gestures_format">%1$d/3 项手势，触觉 %2$s</string>
+    <string name="settings_summary_subtitles_format">大小%1$s · 位置%2$s · %3$s</string>
+    <string name="settings_subtitle_background_none_summary">无背景</string>
+    <string name="settings_subtitle_background_outline_summary">黑色描边</string>
+    <string name="settings_subtitle_background_semi_summary">半透明背景</string>
+    <string name="settings_subtitle_background_solid_summary">实底黑底</string>
     <string name="settings_summary_screen_format">后台 %1$s，画中画 %2$s</string>
     <plurals name="settings_library_summary_format">
         <item quantity="one">%1$d 个标签，已隐藏 %2$d 项</item>

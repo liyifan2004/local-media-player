@@ -93,8 +93,7 @@ class UpdateNotificationPermissionGuideTest {
         assertTrue(
             "设置页打开通知设置必须经应用内主动启动守卫并带详情设置回退",
             openBlock.contains("markAppInitiatedExternalIntent(") &&
-                Regex("""launchAppInitiatedExternalActivity(?:\(suppressPause = false\))?\s*\{""")
-                    .containsMatchIn(openBlock) &&
+                openBlock.contains("launchAppInitiatedExternalActivity(suppressPause = false) {") &&
                 openBlock.contains("ACTION_APP_NOTIFICATION_SETTINGS") &&
                 openBlock.contains("ACTION_APPLICATION_DETAILS_SETTINGS") &&
                 openBlock.contains("PipModeState.clearAppInitiatedActivityLaunch()"),

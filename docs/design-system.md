@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.26
+  version: 2.27
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -59,7 +59,7 @@ omitted: []
 1. 界面不出现蓝色、天蓝、青色、青绿等冷蓝色相；强调色由各主题的暖调或中性色承担。
 2. 一屏只有一个主操作焦点；视频覆盖层的 72dp 白色主播放键权重最高，音频页主播放键使用主题 `accent` 实底 + `onAccent` 图标。
 3. 一级文字与背景对比度 ≥ 7:1，二级/三级文字、强调色、警告与错误色 ≥ 4.5:1；由 `PaletteContrastTest` 自动断言。
-4. 全部间距使用 4dp 网格；触控目标最小 48dp（`ChoiceChip` 最小 44dp），相邻可点控件间距 ≥ 8dp。
+4. 全部间距使用 4dp 网格；触控目标最小 48dp（`ChoiceChip` 最小宽高均为 48dp），相邻可点控件间距 ≥ 8dp。
 5. 所有时间、时长、进度、倍速、音量百分比与计数启用等宽数字 `TextStyle.tabular()`。
 6. 颜色只能通过 `appColors` 语义 Token 与 `MediaOverlayTokens` 读取；媒体画面上的中性黑遮罩与白色文字是唯一例外。
 7. 底部弹层统一 `ModalBottomSheet`；确认与破坏性操作才使用 `AlertDialog`；瞬时反馈使用 HUD 或 Snackbar。
@@ -185,7 +185,7 @@ omitted: []
 卡片密度提供两档内边距：标准 `cardPadding`（16dp）与紧凑 `cardPaddingCompact`（12dp），分别用于主要卡片与列表行/紧凑卡片；按钮/芯片尺寸由 `ComponentTokens` 统一。
 
 组件级与页面级 Token 统一在 `ui/theme/ComponentTokens.kt`：
-- `AppComponentTokens`：`ButtonHeight 48dp`、`ButtonCornerRadius 10dp`、`ChipMinHeight 44dp`、`IconButtonSize 48dp`、`CardBorderWidth 1dp`、`BadgeRadius 6dp`。
+- `AppComponentTokens`：`ButtonHeight 48dp`、`ButtonCornerRadius 10dp`、`ChipMinHeight 48dp`、`ChipMinWidth 48dp`、`IconButtonSize 48dp`、`CardBorderWidth 1dp`、`BadgeRadius 6dp`。
 - `AppLayout`：`screenHorizontal 16dp`、`screenBottom 32dp`、`topBarDividerGap 8dp`、`groupedInset 8dp`、`rowContentInset 8dp`。
 - `AppList`：`rowMinHeight 52dp`、`rowPaddingHorizontal/Vertical 8dp`、`rowGapCompact 4dp`、`rowGapCard 12dp`、`mediaThumbWidth 112dp`、`mediaThumbHeight 63dp`。
 - `AppCard`：`padding 16dp`、`paddingDense 12dp`、`rowPaddingHorizontal 16dp`、`rowPaddingVertical 12dp`。
@@ -226,7 +226,7 @@ omitted: []
 ### 4.3 触控目标
 
 - 顶栏图标按钮、主/次按钮、底部工具按钮、进度条热区、更多菜单按钮：48dp。
-- 面包屑每一级：48dp 高；选项芯片（`ChoiceChip`）：最小高度 48dp；定时选项行：最小高度 52dp。
+- 面包屑每一级：48dp 高；选项芯片（`ChoiceChip`）：最小 48dp 宽高（短标签同样保证 48dp 触控热区）；定时选项行：最小高度 52dp。
 - 相邻热区保持 ≥ 8dp 间距；媒体卡片整卡可点。
 - 主播放/暂停按钮 72dp；快进/快退步长按钮 52dp；上一个/下一个 48dp。
 
@@ -239,7 +239,7 @@ omitted: []
 | `SectionHeader.kt` | `SectionHeader` | `titleMedium` 标题 + 可选 `bodySmall` 计数，无装饰色条 |
 | `BreadcrumbBar.kt` | `BreadcrumbBar` | 横向滚动路径；当前层级 `textPrimary` SemiBold；父级可点并自动滚到末尾；每级 48dp 热区 |
 | `EmptyState.kt` | `EmptyState` | 56dp 图标容器 + 标题 + 说明 + 可选操作 |
-| `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项；选中 `accent` 实色 + `onAccent`，未选 `surfaceElevated` + `textSecondary`；默认 `shapes.small`；`Role.RadioButton` 语义；最小高度 48dp |
+| `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项：选中态 tonal `accentContainer` 底 + `onAccentContainer` 文字 + `accent` 1dp 描边 + 左侧 14dp `Check` 勾选图标（非颜色选中线索，禁用时不显示）；未选 `surfaceElevated` + `textSecondary` + `controlBorder` 1dp 描边；禁用态 `surface` + `textTertiary` + `borderSubtle`；默认 `shapes.small`；`Role.RadioButton` 语义（可配置 `Role.Button`）；`labelMedium` 最多 3 行；最小 48dp 宽高 |
 | `MediaThumbnail.kt` | `MediaThumbnail` | 内存首帧 + 异步加载淡入；`surfaceElevated` 占位与类型图标；1dp `borderSubtle` 发丝描边 |
 | `MediaBadges.kt` | `DurationBadge` / `PlaybackProgressBar` | 黑底 64% 白字等宽时长；4dp 进度条，可指定轨道色 |
 | `AppDropdownMenu.kt` | `AppDropdownMenu` / `AppDropdownMenuItem` | 菜单项统一入口：共享 `MutableInteractionSource` + `AppFocusIndication` 焦点环、`Role.Button`、最小 48dp 触达；页面禁止裸用 Material3 `DropdownMenuItem` |
@@ -284,8 +284,10 @@ omitted: []
 - 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义；帮助页每个说明条目以共享 `MutableInteractionSource` + `rememberAppFocusIndicationForShape` 绘制可见焦点环并可聚焦（`focusGroup` + `focusable(interactionSource)` + 标题 `heading`），TV 遥控器可逐项移动焦点并滚动，初始焦点失败时 `moveFocus(Next)` 兜底。应用图标切换在 `Dispatchers.IO` 执行 `AppIconManager.apply`，期间禁用卡片选择并显示加载指示，失败回主线程回滚并 Snackbar 提示；网络媒体「清空最近」确认按钮使用 `appColors.error` 危险色。
 - 概览「关于与数据」摘要为「版本 vX，备份与数据」；恢复默认设置位于高级设置页，搜索关键词「重置 / reset」归入高级设置；恢复按钮直接复用 `AppSecondaryButton(destructive = true)`（全宽、最小 48dp 随大字号撑高、进行中禁用并保留 `stateDescription`）。
 - 关于页 GitHub 仓库区：打开仓库为 `AppPrimaryButton` 强调主操作，复制地址为中性 `AppSecondaryButton` 次操作，两按钮在 `FlowRow` 中以 `weight(1f)` 尽可能等宽排列并保持 48dp 最小高度。
-- **主题选择**：外观页只展示 Zinc Light / Zinc Dark 两张并排主题卡（与跟随系统开关配合），强调「一浅一深」克制默认；其余 7 套历史调色板仅保留在枚举与资源中兼容旧备份与内部对比度门禁，不再出现在设置界面。卡片保留迷你配色预览，作为 `Role.Button` 快捷入口映射到上方三段模式选择，不携带独立选中态或选中描边；旧存储非 Zinc 主题显示「当前使用旧主题」提示，点任一 Zinc 卡即可切换。
-- 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
+- **主题选择**：外观页顶部为「跟随系统 / 浅色 / 深色」三段等宽 `ChoiceChip`（`Row` + `weight(1f)` + `expand = true`，`AppearanceModeSection`）作为唯一选中真相源；下方只展示 Zinc Light / Zinc Dark 两张并排主题卡，强调「一浅一深」克制默认；其余 7 套历史调色板仅保留在枚举与资源中兼容旧备份与内部对比度门禁，不再出现在设置界面。卡片保留迷你配色预览，作为 `Role.Button` 快捷入口映射到上方三段模式选择，不携带独立选中态或选中描边；旧存储非 Zinc 主题显示「当前使用旧主题」提示，点任一 Zinc 卡即可切换。
+- **概览摘要与搜索**：字幕入口摘要按 `SubtitleStylePolicy` 解析字号/位置/背景并拼装带标签的本地化文本（如「大小标准 · 位置标准 · 半透明背景」）；概览搜索按空白拆词，要求全部词命中同一入口的标题/摘要/关键词，无空格中文复合词由入口已有词条分段覆盖（如「字幕颜色」「清除缓存」）。
+- **分段选项**：倍速生效范围（两段）与双击步长（四段）使用 `ChoiceChip(shape = shapes.small, expand = true)` 经 `Row` + `weight(1f)` 等宽分段；倍速范围在可用宽度 <300dp 或字体倍率 ≥1.3× 时改为单列等宽，双击步长同条件下由四列降为两列，避免大字号或窄宽截断。
+- **系统设置跳转**：通知权限设置与应用详情设置等一去不返的单向跳转经 `launchAppInitiatedExternalActivity(suppressPause = false)` 仅抑制自动画中画、不抑制后台暂停（关闭后台播放后仍会暂停）；备份文件选择器等结果型选择器保持默认抑制短窗口暂停。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
 - 开关卡片整行 `heightIn(min = 52dp).toggleable(role = Role.Switch).padding(vertical = 4dp)`，保证 ≥48dp 热区且焦点环包整行；分隔线用 `borderSubtle`。
 - 更新就绪弹窗使用 `AlertDialog`（`surfaceElevated`，24dp 圆角）；全局更新提示条读取 `CurrentAppRoute.route` 按当前路由顶栏实际结构定位（`appTopSafeInsets()` 状态栏安全区 + `appTopBarHeight()` 顶栏内容高度偏移：搜索页另加搜索输入框高度、目录页按副标题顶栏加第二操作行、标签等带副标题页传 `hasSubtitle = true`、普通页 `hasSubtitle = false`，再叠加 TV 纵向过扫描），不遮挡返回/搜索输入框/目录操作行，关闭与操作按钮保持可达。
@@ -362,7 +364,7 @@ omitted: []
 - [ ] `./gradlew testDebugUnitTest` 通过：`PaletteContrastTest`（9 套主题文字/语义色含 `surfaceElevated`/`surfaceHigh` 与 `onError/error` ≥4.5:1、一级文字 ≥7:1、图形与控件边框与焦点环 ≥3:1、开关边界 ≥3:1、媒体遮罩按白/灰/黑合成后白字与 overlay 色 ≥4.5:1、Hero 遮罩单调且顶部 ≥0.65/正文 ≥0.75、高对比模式全配对 ≥4.5:1、无蓝紫相位）、`ThemeResourceConsistencyTest`（九套主题在 values/v27/v31 与启动色/强调色资源一致，纯黑 OLED 无浅色回落）、`DesignSystemGateTest`（仅主题内硬编码颜色、Motion token、AppIconSize 尺寸 token）、`AccessibilityGateTest`（Icon contentDescription 与图标按钮可访问名称、Rounded 图标白名单）。
 - [ ] `./gradlew assembleDebug`、`./gradlew lintDebug` 通过；`compileDebugAndroidTestKotlin` 与 `connectedDebugAndroidTest` 通过。
 - [ ] 浅色与深色主题分别检查：状态栏/导航栏图标明暗、卡片描边、弹层、输入与选中态对比度。
-- [ ] 触控目标 ≥48dp（芯片 ≥44dp），相邻热区 ≥8dp；屏幕阅读器标签与选中语义完整。
+- [ ] 触控目标 ≥48dp（芯片 ≥48dp），相邻热区 ≥8dp；屏幕阅读器标签与选中语义完整。
 - [ ] 动态字号：设置页、隐藏管理页在 1.5×/2.0× 字号可见，首页/目录/播放器 2.0× 端到端冒烟通过；提交前补充 320dp 小屏 + 横屏 + 最大字号排版压力检查与固定高度卡片截断检查。
 - [ ] 主题巡检：九套主题 × 四屏（设置/目录/首页/播放器）36 张 + 字号巡检 6 张共 42 张基线已归档在 `docs/design-assets/theme-screens/`（`./scripts/theme-audit.sh` 重新生成）；`./scripts/theme-audit.sh --compare` 使用 ImageMagick RMSE 自动像素对比（默认阈值 0.03，解析失败或截图缺失即失败）；`scripts/docs-gate.py` 断言基线数量 = `AppThemeId.entries.size × 4 + 6`。
 - [ ] 非文本对比与图标对比：开关、控件边框、功能图标、焦点环在各主题下 ≥3:1；媒体遮罩强调色按真实半透明合成底（白/灰/黑）≥4.5:1。
@@ -405,6 +407,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.27 | verified | 第二十轮验收：设置搜索按空白分词与中文复合词覆盖、倍速范围/双击步长等宽分段与窄宽大字号降列、字幕概览带标签摘要、单向系统设置跳转 suppressPause=false 保留后台暂停、设计规范芯片 tonal 与 48dp 基线对齐实现 |
 | 2.26 | verified | 第十九轮验收：Snackbar 按钮独立语义、标签/弹层焦点归还与窗口焦点管理、步长/倍速芯片/底栏定时自适应大字号窄屏、音频控制组紧凑布局、列表与卡片共享焦点环、输入框占位居中、导入失败中性化、设置摘要与关于操作主次、播放页隐藏更新横幅 |
 | 2.25 | verified | 第十九轮验收：应用图标已应用样式偏好改为 lazy(SYNCHRONIZED) 首次 IO 读写时获取、关于摘要改「备份与数据」并将「重置 / reset」归入高级设置关键词、恢复默认按钮复用 AppSecondaryButton(destructive = true)、关于页 GitHub 打开改主操作且与复制按钮等宽、warning/error 语义与首页文件夹卡/子文件夹卡无描边 shapes.large 同步实现 |
 | 2.24 | verified | 第十八轮验收：设置入口行统一复用 SettingsEntryRow、图标样式大字号单列、设置搜索关键词与结果数播报、非危险操作去红、相邻操作按钮 ≥8dp、选项组标题间距统一、多按钮空态等宽、播放步长按钮回归 52dp、顶栏/标签计数等宽、进展文案与 RTL 箭头修正 |
