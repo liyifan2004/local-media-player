@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 源码
-[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（ui/ 页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication 且始终保留固定 20dp 前导图标槽、AppDropdownMenu 展开时在 TV/键盘输入下以 onFocusChanged 实际焦点判定并保留关闭归还、整个 ui/ 禁止用 runCatching{requestFocus()/moveFocus()}.isSuccess/isFailure 判定焦点结果且共享焦点组件使用实际 hasFocus 追踪与 moveFocus 兜底、首页导航项必须使用 appFocusRing，7 个用例）
-[POS]: test/ui/components 的焦点环与焦点判定源码门禁。防止页面、共享组件与播放器重新引入绕过 AppFocusIndication 的 Material3 菜单项、丢失首页 NavigationRail/NavigationBar 焦点环，或回到 Compose 1.7 requestFocus() 返回 Unit 却以 runCatching isSuccess/isFailure 判定焦点成败的错误模式。
+[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（ui/ 页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication 且始终保留固定 20dp 前导图标槽、AppDropdownMenu 展开时在 TV/键盘输入下以 onFocusChanged 实际焦点判定并保留关闭归还、整个 ui/ 禁止用 runCatching{requestFocus()/moveFocus()}.isSuccess/isFailure 判定焦点结果且共享焦点组件使用实际 hasFocus 追踪与 moveFocus 兜底、首页自定义侧栏/底部导航项经 selectable(indication = focusIndication) 与共享 MutableInteractionSource 绘制焦点环与按压覆盖层，7 个用例）
+[POS]: test/ui/components 的焦点环与焦点判定源码门禁。防止页面、共享组件与播放器重新引入绕过 AppFocusIndication 的 Material3 菜单项、丢失首页自定义导航项的焦点环与按压覆盖层，或回到 Compose 1.7 requestFocus() 返回 Unit 却以 runCatching isSuccess/isFailure 判定焦点成败的错误模式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -218,18 +218,28 @@ class AppDropdownMenuFocusGateTest {
     fun home_navigation_items_have_focus_ring() {
         val rail = kotlinSources().first { relativePath(it) == "ui/home/HomeNavigationRail.kt" }
         val railCode = codeOnly(rail)
-        assertTrue("NavigationRailItem 必须叠加 appFocusRing", railCode.contains("appFocusRing("))
-        assertTrue("NavigationRailItem 必须共享 interactionSource", railCode.contains("interactionSource ="))
+        assertTrue(
+            "自定义侧栏导航项必须经 selectable(indication = focusIndication) 绘制焦点环与按压覆盖层",
+            railCode.contains("internal fun HomeNavigationRailItem(") &&
+                railCode.contains("indication = focusIndication") &&
+                railCode.contains("drawPressOverlay = true") &&
+                railCode.contains("role = Role.Tab") &&
+                !Regex("""(?<![A-Za-z])NavigationRailItem\(""").containsMatchIn(railCode),
+        )
+        assertTrue(
+            "自定义侧栏导航项必须共享 MutableInteractionSource",
+            railCode.contains("interactionSource = interactionSource"),
+        )
 
         val home = kotlinSources().first { relativePath(it) == "ui/home/HomeScreen.kt" }
         val homeCode = codeOnly(home)
-        val navBarStart = homeCode.indexOf("NavigationBar(")
-        val navBarEnd = homeCode.indexOf("HomeNavigationRail(", navBarStart)
-        val navBarCode = homeCode.substring(navBarStart, navBarEnd)
-        val focusRingCount = Regex("""appFocusRing\(""").findAll(navBarCode).count()
+        val barItemCount = Regex("""HomeNavigationBarItem\(""").findAll(homeCode).count()
         assertTrue(
-            "NavigationBar 四个导航项都必须叠加 appFocusRing（实际 $focusRingCount）",
-            focusRingCount >= 4,
+            "底部导航四个自定义导航项必须复用共享 selectable 焦点环实现（实际 $barItemCount）",
+            barItemCount == 4 &&
+                !homeCode.contains("internal fun HomeNavigationBarItem(") &&
+                !Regex("""(?<![A-Za-z])NavigationBarItem\(""").containsMatchIn(homeCode) &&
+                !homeCode.contains("NavigationBar("),
         )
     }
 }

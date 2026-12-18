@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、首页首焦记录时机、历史行操作间距、SharedPreferences 懒获取、首页可撤销快照隔离与系统设置外部启动守卫、移除/合并确认含隐藏媒体计数、首页卡片与历史行共享焦点环、弹窗窗口 LocalFocusManager 下沉、网络播放 submitting 防重与关闭取消提交源码门禁，20 个用例）
-[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、历史写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色；同时锁定移除/合并确认媒体数包含隐藏条目、首页卡片与网络历史行共享焦点环、LocalFocusManager 在弹层/对话框内容内读取、网络播放提交防重与弹层关闭取消提交。
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、编辑链接错误延迟到失焦或提交尝试并随输入清除、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、常规字号清空按钮焦点归还 requester 透传、首页首焦记录时机、历史行操作间距、SharedPreferences 懒获取、首页可撤销快照隔离与系统设置外部启动单向守卫（suppressPause = false）、移除/合并确认含隐藏媒体计数、首页卡片与历史行共享焦点环、弹窗窗口 LocalFocusManager 下沉、网络播放 submitting 防重与关闭取消提交源码门禁，22 个用例）
+[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、历史写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、编辑链接错误延迟展示且输入过程清除、清空按钮常规字号分支焦点归还 requester 透传、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色与系统设置单向启动不抑制后台暂停；同时锁定移除/合并确认媒体数包含隐藏条目、首页卡片与网络历史行共享焦点环、LocalFocusManager 在弹层/对话框内容内读取、网络播放提交防重与弹层关闭取消提交。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -304,13 +304,73 @@ class NetworkMediaDialogUxGateTest {
         assertTrue("找不到 openAppSettings", start >= 0)
         val block = home.substring(start)
         assertTrue(
-            "系统设置 Intent 必须叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经启动守卫标记",
+            "系统设置 Intent 必须叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经单向启动守卫（suppressPause = false）打开，不抑制后台暂停",
             block.contains("markAppInitiatedExternalIntent(") &&
-                block.contains("launchAppInitiatedExternalActivity { startActivity(intent) }"),
+                block.contains("launchAppInitiatedExternalActivity(suppressPause = false) { startActivity(intent) }"),
+        )
+        assertFalse(
+            "不得使用默认 suppressPause = true 重载启动系统设置",
+            Regex("""launchAppInitiatedExternalActivity\s*\{""").containsMatchIn(block),
         )
         assertFalse(
             "不得直接裸调用 startActivity 启动外部 Activity",
             block.contains("startActivity(\n        Intent("),
+        )
+        assertFalse(
+            "HomeScreen 任何外部启动都不得回落默认抑制后台暂停的重载",
+            Regex("""launchAppInitiatedExternalActivity\s*\{""").containsMatchIn(home),
+        )
+    }
+
+    @Test
+    fun edit_url_error_waits_for_blur_or_submit_and_clears_on_input() {
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        val editStart = dialog.indexOf("editingEntry?.let { original ->")
+        assertTrue("找不到编辑弹窗区块", editStart >= 0)
+        val edit = dialog.substring(editStart)
+        assertTrue(
+            "编辑弹窗链接错误仅在失焦或提交尝试后展示，输入过程不立即报错",
+            edit.contains("var showEditUrlError by rememberSaveable(original.url) { mutableStateOf(false) }") &&
+                edit.contains("var editUrlTouched by remember(original.url) { mutableStateOf(false) }") &&
+                edit.contains("val editUrlError = if (showEditUrlError)") &&
+                edit.contains("showEditUrlError = false"),
+        )
+        assertTrue(
+            "编辑框失焦时经 touched 标记显示错误，重新聚焦记录 touched",
+            edit.contains("if (state.isFocused) {\n                                    editUrlTouched = true\n                                } else if (editUrlTouched) {\n                                    showEditUrlError = true\n                                }"),
+        )
+        assertTrue(
+            "提交/保存尝试时对非法链接显示错误并回焦输入框",
+            edit.contains("if (!canSaveEdit) {\n                showEditUrlError = true\n                requestFocusOrFallback(editUrlFocusRequester)"),
+        )
+        assertTrue(
+            "保存按钮仍按实时校验禁用，错误槽与 liveRegion 保留",
+            edit.contains("val canSaveEdit = editUrl.isNotBlank() && editUrlValidation == null") &&
+                edit.contains("enabled = canSaveEdit") &&
+                edit.contains("if (editUrlError != null || editError != null)") &&
+                edit.contains("errorMessage = editError ?: editUrlError"),
+        )
+    }
+
+    @Test
+    fun recent_clear_button_receives_focus_requester_in_regular_layout() {
+        val rails = codeOf("ui/home/HomeRails.kt")
+        assertTrue(
+            "常规字号 trailing 分支与堆叠分支都必须把 clearFocusRequester 传给清空按钮",
+            Regex(
+                """RecentRailActions\(\s*hasItems = items\.isNotEmpty\(\),\s*onHistoryClick = onHistoryClick,\s*onClearRequest = onClearRequest,\s*clearFocusRequester = clearFocusRequester,\s*\)""",
+            ).findAll(rails).count() == 2,
+        )
+        assertTrue(
+            "清空按钮仅在 clearFocusRequester 非空时挂载 focusRequester",
+            rails.contains("if (clearFocusRequester != null) {\n                            Modifier.focusRequester(clearFocusRequester)"),
+        )
+        val home = codeOf("ui/home/HomeScreen.kt")
+        assertTrue(
+            "HomeRoute 必须把持久清空焦点 requester 透传到 RecentRail 与 ClearRecentDialog 归还",
+            home.contains("clearRecentFocusRequester = clearRecentTriggerRequester") &&
+                home.contains("clearFocusRequester = clearRecentFocusRequester") &&
+                home.contains("returnFocusRequester = clearRecentTriggerRequester"),
         )
     }
 

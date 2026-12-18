@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 test/testing.makeMediaItem；读取 ui/home/HomeComponents.kt、ui/home/HomeRails.kt、ui/home/HomeDialogs.kt 与 ui/home/HomeScreen.kt
-[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、空态限宽、多按钮空态动作全宽等宽与 Hero 按钮层级统一、轨道头复用 SectionHeader 与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮，7 个用例）
-[POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片去描边改底色分层、标题元信息层级、封面比例与拼图规则、空态说明宽度上限、Hero 次级按钮底色统一、轨道头统一 SectionHeader、清空操作克制配色与合并操作内联到分组头。
+[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、加载骨架与 FolderTile 同构的 16:9 封面与标题/路径/页脚行高预留及列数接线、空态限宽、多按钮空态动作全宽等宽与 Hero 按钮层级统一、轨道头复用 SectionHeader 与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮，8 个用例）
+[POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片去描边改底色分层、标题元信息层级、封面比例与拼图规则、加载骨架与真实卡片同构不跳动、空态说明宽度上限、Hero 次级按钮底色统一、轨道头统一 SectionHeader、清空操作克制配色与合并操作内联到分组头。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -171,6 +171,52 @@ class HomeVisualModernizationTest {
         assertTrue(
             "清空最近确认弹窗的确认按钮保留危险错误色",
             clearDialog.contains("color = appColors.error"),
+        )
+    }
+
+    @Test
+    fun home_skeleton_mirrors_folder_card_structure_and_row_heights() {
+        val skeleton = codeOf("ui/components/SkeletonPlaceholder.kt")
+        val components = codeOf("ui/home/HomeComponents.kt")
+        val home = codeOf("ui/home/HomeScreen.kt")
+        assertTrue(
+            "文件夹卡占位必须使用与真实卡片一致的 surface 底色、shapes.large 圆角与 16:9 封面块",
+            skeleton.contains("private const val FolderCoverAspectRatio = 16f / 9f") &&
+                skeleton.contains("aspectRatio(FolderCoverAspectRatio)") &&
+                skeleton.contains("MaterialTheme.shapes.large") &&
+                skeleton.contains("background(appColors.surface)") &&
+                !skeleton.contains("1.9f") &&
+                !skeleton.contains("FolderPlaceholderAspectRatio"),
+        )
+        assertTrue(
+            "占位必须保留标题/路径/页脚三段结构与真实行高预留",
+            skeleton.contains("MaterialTheme.typography.titleMedium.lineHeight.toDp()") &&
+                skeleton.contains("val titleMinHeight = titleLineHeight + titleLineHeight") &&
+                skeleton.contains("MaterialTheme.typography.bodySmall.lineHeight.toDp()") &&
+                skeleton.contains("ScreenLayoutPolicy.GRID_LARGE_FONT_SCALE") &&
+                skeleton.contains("val footerMinHeight = maxOf(AppSpinnerDefaults.SmallSize, bodySmallLineHeight * footerMaxLines)") &&
+                skeleton.contains("SkeletonLine("),
+        )
+        assertTrue(
+            "HomeComponents 的 FolderTile 与骨架占位共用同一组行高与页脚预留公式",
+            components.contains("val titleLineHeight = with(density) {\n        MaterialTheme.typography.titleMedium.lineHeight.toDp()\n    }") &&
+                components.contains("val titleMinHeight = titleLineHeight + titleLineHeight") &&
+                components.contains("val footerMinHeight = maxOf(AppSpinnerDefaults.SmallSize, footerLineHeight * footerMaxLines)"),
+        )
+        assertTrue(
+            "HomeSkeletonPlaceholder 支持列数参数并由 HomeScreen 按网格列数计算传入",
+            skeleton.contains("fun HomeSkeletonPlaceholder(\n    modifier: Modifier = Modifier,\n    columns: Int = DefaultFolderPlaceholderColumns,\n)") &&
+                skeleton.contains("repeat(skeletonColumns)") &&
+                home.contains(
+                    "HomeSkeletonPlaceholder(\n" +
+                        "                        modifier = Modifier.fillMaxSize(),\n" +
+                        "                        columns = ScreenLayoutPolicy.gridColumns(\n" +
+                        "                            contentWidthDp,\n" +
+                        "                            if (televisionDevice) 280f else 180f,\n" +
+                        "                            fontScale = LocalDensity.current.fontScale,\n" +
+                        "                        ),\n" +
+                        "                    )",
+                ),
         )
     }
 

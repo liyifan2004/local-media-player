@@ -1,37 +1,55 @@
 /*
-[INPUT]: 依赖 Compose Material3（NavigationRail、NavigationRailItem、Icon、MaterialTheme、Text）、foundation 布局与滚动（Column、Modifier、size、verticalScroll、rememberScrollState）、ui.platform.LocalDensity、ui.res.stringResource、domain.FontScaleOption、R.string（home_nav_library、home_nav_search、home_nav_history、home_nav_favorites、home_nav_settings）、ui.theme（appColors、AppIcons、AppIconSize）与 ui.components.appFocusRing
-[OUTPUT]: 导出 internal HomeNavigationRail 可组合函数与 internal 纯规则 shouldWrapNavigationLabel、navigationLabelMaxLines、navigationLabelSoftWrap（字体倍率 ≥ FontScaleOption.XLARGE.scale 即 1.3× 时标签允许两行，常规字号单行不换行）
-[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下与起始安全区，NavigationRail 内部 windowInsets 归零避免与外部安全区重复叠加，以 home_nav_* 短标签（labelSmall，常规单行不换行、≥1.3× 字体倍率允许两行省略）与 AppIconSize.s22 图标镜像底部导航提供媒体库（当前页选中）/搜索/历史/收藏/设置目的地；选中项与底部导航一致使用 accent 指示器、onAccent 图标、textPrimary 文字，未选图标与文字取 textSecondary；标签换行阈值纯规则由 HomeScreen 底部导航共用；手机宽度不显示，点击回调由 HomeScreen 透传；各导航项共享 MutableInteractionSource 经 appFocusRing 绘制焦点环。
+[INPUT]: 依赖 Compose foundation（background、selectable、selectableGroup、InteractionSource/MutableInteractionSource、布局、shape.CircleShape、clip、verticalScroll、rememberScrollState）、Material3（Icon、MaterialTheme、Text）、ui.graphics.vector.ImageVector、ui.graphics.Color、ui.text.style.TextOverflow、ui.text.style.TextAlign、ui.semantics.Role、ui.platform.LocalDensity、ui.res.stringResource、domain.FontScaleOption、R.string（home_nav_library、home_nav_search、home_nav_history、home_nav_favorites、home_nav_settings）、ui.theme（appColors、AppComponentTokens、AppIcons、AppIconSize、Spacing、rememberAppFocusIndicationForShape）
+[OUTPUT]: 导出 internal HomeNavigationRail、HomeNavigationBarItem、HomeNavigationRailItem 可组合函数与 internal 纯规则 shouldWrapNavigationLabel、navigationLabelMaxLines、navigationLabelSoftWrap（字体倍率 ≥ FontScaleOption.XLARGE.scale 即 1.3× 时标签允许两行，常规字号单行不换行）
+[POS]: ui/home 的导航容器与自定义导航项唯一实现。HomeNavigationRail 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下与起始安全区并以 surface 底色、80dp 宽、selectableGroup 渲染五个目的地；HomeNavigationBarItem 与 HomeNavigationRailItem 是非 Material3 导航项，经共享 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.small, drawPressOverlay = true) 的 selectable(role = Role.Tab) 统一绘制焦点环、16% accent + 12% onAccent 按压覆盖层与选中语义，不叠加 Material3 ripple；两项保留 64dp/56dp 最小高度、48dp 触达、accent 胶囊指示器（onAccent 图标、textPrimary 选中文字）与 textSecondary 未选项、AppIconSize.s22 图标及 home_nav_* 短标签（labelSmall，常规单行不换行、≥1.3× 字体倍率允许两行省略）；标签换行阈值纯规则由两个导航项共用；手机宽度不显示侧栏，点击回调由 HomeScreen 透传。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FontScaleOption
-import com.liyifan.oneframe.ui.components.appFocusRing
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 
 /** 字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）时导航标签允许两行，避免 200% 字号裁切。 */
 internal fun shouldWrapNavigationLabel(fontScale: Float): Boolean =
@@ -53,115 +71,162 @@ internal fun HomeNavigationRail(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val itemColors = NavigationRailItemDefaults.colors(
-        selectedIconColor = appColors.onAccent,
-        selectedTextColor = appColors.textPrimary,
-        unselectedIconColor = appColors.textSecondary,
-        unselectedTextColor = appColors.textSecondary,
-        indicatorColor = appColors.accent,
-    )
-    NavigationRail(
-        modifier = modifier,
-        containerColor = appColors.surface,
-        windowInsets = WindowInsets(0, 0, 0, 0),
+    Column(
+        modifier = modifier
+            .width(Spacing.s80)
+            .fillMaxHeight()
+            .background(appColors.surface)
+            .verticalScroll(rememberScrollState())
+            .selectableGroup(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val libraryInteractionSource = remember { MutableInteractionSource() }
-        val searchInteractionSource = remember { MutableInteractionSource() }
-        val historyInteractionSource = remember { MutableInteractionSource() }
-        val favoritesInteractionSource = remember { MutableInteractionSource() }
-        val settingsInteractionSource = remember { MutableInteractionSource() }
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            NavigationRailItem(
-                selected = true,
-                onClick = {},
-                icon = {
-                    Icon(
-                        imageVector = AppIcons.FolderOpen,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppIconSize.s22),
-                    )
-                },
-                label = { RailLabel(stringResource(R.string.home_nav_library)) },
-                colors = itemColors,
-                modifier = Modifier.appFocusRing(interactionSource = libraryInteractionSource),
-                interactionSource = libraryInteractionSource,
-            )
-            NavigationRailItem(
-                selected = false,
-                onClick = onSearchClick,
-                icon = {
-                    Icon(
-                        imageVector = AppIcons.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppIconSize.s22),
-                    )
-                },
-                label = { RailLabel(stringResource(R.string.home_nav_search)) },
-                colors = itemColors,
-                modifier = Modifier.appFocusRing(interactionSource = searchInteractionSource),
-                interactionSource = searchInteractionSource,
-            )
-            NavigationRailItem(
-                selected = false,
-                onClick = onHistoryClick,
-                icon = {
-                    Icon(
-                        imageVector = AppIcons.History,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppIconSize.s22),
-                    )
-                },
-                label = { RailLabel(stringResource(R.string.home_nav_history)) },
-                colors = itemColors,
-                modifier = Modifier.appFocusRing(interactionSource = historyInteractionSource),
-                interactionSource = historyInteractionSource,
-            )
-            NavigationRailItem(
-                selected = false,
-                onClick = onFavoritesClick,
-                icon = {
-                    Icon(
-                        imageVector = AppIcons.Star,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppIconSize.s22),
-                    )
-                },
-                label = { RailLabel(stringResource(R.string.home_nav_favorites)) },
-                colors = itemColors,
-                modifier = Modifier.appFocusRing(interactionSource = favoritesInteractionSource),
-                interactionSource = favoritesInteractionSource,
-            )
-            NavigationRailItem(
-                selected = false,
-                onClick = onSettingsClick,
-                icon = {
-                    Icon(
-                        imageVector = AppIcons.Settings,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppIconSize.s22),
-                    )
-                },
-                label = { RailLabel(stringResource(R.string.home_nav_settings)) },
-                colors = itemColors,
-                modifier = Modifier.appFocusRing(interactionSource = settingsInteractionSource),
-                interactionSource = settingsInteractionSource,
-            )
-        }
+        HomeNavigationRailItem(
+            selected = true,
+            onClick = {},
+            icon = AppIcons.FolderOpen,
+            label = stringResource(R.string.home_nav_library),
+        )
+        HomeNavigationRailItem(
+            selected = false,
+            onClick = onSearchClick,
+            icon = AppIcons.Search,
+            label = stringResource(R.string.home_nav_search),
+        )
+        HomeNavigationRailItem(
+            selected = false,
+            onClick = onHistoryClick,
+            icon = AppIcons.History,
+            label = stringResource(R.string.home_nav_history),
+        )
+        HomeNavigationRailItem(
+            selected = false,
+            onClick = onFavoritesClick,
+            icon = AppIcons.Star,
+            label = stringResource(R.string.home_nav_favorites),
+        )
+        HomeNavigationRailItem(
+            selected = false,
+            onClick = onSettingsClick,
+            icon = AppIcons.Settings,
+            label = stringResource(R.string.home_nav_settings),
+        )
     }
 }
 
 @Composable
-private fun RailLabel(text: String) {
+internal fun HomeNavigationBarItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(
+        shape = MaterialTheme.shapes.small,
+        drawPressOverlay = true,
+    )
+    Column(
+        modifier = modifier
+            .heightIn(min = Spacing.s64)
+            .widthIn(min = AppComponentTokens.TouchTarget)
+            .clip(MaterialTheme.shapes.small)
+            .selectable(
+                selected = selected,
+                interactionSource = interactionSource,
+                indication = focusIndication,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(vertical = Spacing.s4),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        NavigationItemContent(
+            selected = selected,
+            icon = icon,
+            label = label,
+            indicatorWidth = Spacing.s64,
+            indicatorHeight = Spacing.s32,
+        )
+    }
+}
+
+@Composable
+internal fun HomeNavigationRailItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(
+        shape = MaterialTheme.shapes.small,
+        drawPressOverlay = true,
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = Spacing.s56)
+            .clip(MaterialTheme.shapes.small)
+            .selectable(
+                selected = selected,
+                interactionSource = interactionSource,
+                indication = focusIndication,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(horizontal = Spacing.s8),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        NavigationItemContent(
+            selected = selected,
+            icon = icon,
+            label = label,
+            indicatorWidth = Spacing.s56,
+            indicatorHeight = Spacing.s32,
+        )
+    }
+}
+
+@Composable
+private fun NavigationItemContent(
+    selected: Boolean,
+    icon: ImageVector,
+    label: String,
+    indicatorWidth: Dp,
+    indicatorHeight: Dp,
+) {
+    Box(
+        modifier = Modifier
+            .size(width = indicatorWidth, height = indicatorHeight)
+            .clip(CircleShape)
+            .background(if (selected) appColors.accent else Color.Transparent),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) appColors.onAccent else appColors.textSecondary,
+            modifier = Modifier.size(AppIconSize.s22),
+        )
+    }
+    Spacer(Modifier.height(Spacing.s4))
+    NavigationLabel(text = label, selected = selected)
+}
+
+@Composable
+private fun NavigationLabel(text: String, selected: Boolean) {
     val fontScale = LocalDensity.current.fontScale
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,
+        color = if (selected) appColors.textPrimary else appColors.textSecondary,
         maxLines = navigationLabelMaxLines(fontScale),
         softWrap = navigationLabelSoftWrap(fontScale),
         overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
     )
 }

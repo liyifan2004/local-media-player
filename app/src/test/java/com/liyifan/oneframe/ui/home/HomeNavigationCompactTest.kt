@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/home/HomeScreen.kt、ui/home/HomeNavigationRail.kt 与 strings_home 中英资源
-[OUTPUT]: 导出 HomeNavigationCompactTest（短导航标签资源长度与双语文案、navigationLabelMaxLines/SoftWrap 字体倍率 ≥1.3× 两行阈值纯规则、底部导航栏 heightIn(min = Spacing.s64) 最小高度与大字号标签换行及图标尺寸/焦点环源码门禁、NavigationRail 与底部导航标签统一源码门禁、NavigationRail 选中配色与底部导航一致源码门禁，5 个用例）
-[POS]: test/ui/home 的底部导航与侧边导航现代化门禁。锁定底部导航使用短标签避免换行臃肿、导航栏总高紧凑且底部安全区由外层承接，并锁定 NavigationRail 复用同一组短标签。
+[OUTPUT]: 导出 HomeNavigationCompactTest（短导航标签资源长度与双语文案、navigationLabelMaxLines/SoftWrap 字体倍率 ≥1.3× 两行阈值纯规则、底部自定义 Row heightIn(min = Spacing.s64) 最小高度与 HomeNavigationBarItem 复用源码门禁、NavigationRail 自定义项与底部共享短标签/图标源码门禁、自定义非 Material3 导航项经 selectable(indication = focusIndication) 绘制焦点环与按压覆盖层且无 NavigationBarItem/NavigationRailItem/ripple 门禁、共享导航项配色源码门禁，6 个用例）
+[POS]: test/ui/home 的底部导航与侧边导航现代化门禁。锁定底部导航使用短标签避免换行臃肿、导航栏总高紧凑且底部安全区由外层承接，自定义导航项经共享 selectable 与 AppFocusIndication 绘制焦点环和按压覆盖层且彻底移除 Material3 导航项与 ripple。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,19 +75,24 @@ class HomeNavigationCompactTest {
     @Test
     fun bottom_navigation_is_compact_with_single_line_labels_and_focus_rings() {
         val home = codeOf("ui/home/HomeScreen.kt")
-        val navStart = home.indexOf("NavigationBar(")
-        val navEnd = home.indexOf("HomeNavigationRail(", navStart)
-        assertTrue("应找到 NavigationBar 块", navStart >= 0 && navEnd > navStart)
+        val rail = codeOf("ui/home/HomeNavigationRail.kt")
+        val navRowStart = home.indexOf(
+            "heightIn(min = Spacing.s64)\n                            .selectableGroup(),",
+        )
+        val navEnd = home.indexOf("HomeNavigationRail(", navRowStart)
+        assertTrue("应找到自定义底部导航 Row 块", navRowStart >= 0 && navEnd > navRowStart)
+        val navStart = home.indexOf("HomeNavigationBarItem(", navRowStart)
         val navCode = home.substring(navStart, navEnd)
         assertTrue(
             "底部导航栏必须以 heightIn(min = Spacing.s64) 保持 64dp 最小高度并允许大字号撑高",
-            navCode.contains("Modifier.heightIn(min = Spacing.s64)") &&
-                !navCode.contains("Modifier.height(Spacing.s64)"),
+            home.contains(".heightIn(min = Spacing.s64)\n                            .selectableGroup(),") &&
+                !home.contains("Modifier.height(Spacing.s64)"),
         )
         assertTrue(
-            "底部导航栏必须清零 tonalElevation 与内部 windowInsets",
-            navCode.contains("tonalElevation = AppComponentTokens.NoElevation") &&
-                navCode.contains("windowInsets = WindowInsets(0, 0, 0, 0)"),
+            "底部导航必须使用自定义非 Material3 导航项且保留四项",
+            Regex("""HomeNavigationBarItem\(""").findAll(navCode).count() == 4 &&
+                !Regex("""(?<![A-Za-z])NavigationBarItem\(""").containsMatchIn(home) &&
+                !home.contains("NavigationBar("),
         )
         assertTrue(
             "底部导航外层必须承接 navigationBarsPadding 与 surface 底色",
@@ -107,20 +112,22 @@ class HomeNavigationCompactTest {
             navCode.contains("R.string.history_title") || navCode.contains("R.string.home_favorites"),
         )
         assertTrue(
-            "底部导航标签必须使用 labelSmall 并经倍率阈值规则控制单行/大字号两行",
-            navCode.contains("NavigationBarLabel(") &&
-                home.contains("navigationLabelMaxLines(fontScale)") &&
-                home.contains("navigationLabelSoftWrap(fontScale)") &&
-                home.contains("LocalDensity.current.fontScale"),
+            "导航标签必须使用 labelSmall 并经倍率阈值规则控制单行/大字号两行",
+            rail.contains("style = MaterialTheme.typography.labelSmall") &&
+                rail.contains("navigationLabelMaxLines(fontScale)") &&
+                rail.contains("navigationLabelSoftWrap(fontScale)") &&
+                rail.contains("LocalDensity.current.fontScale"),
         )
         assertTrue(
-            "底部导航图标必须使用 AppIconSize.s22",
-            navCode.contains("AppIconSize.s22"),
+            "导航图标必须使用 AppIconSize.s22",
+            rail.contains("AppIconSize.s22"),
         )
         assertTrue(
-            "底部导航四项必须保留 appFocusRing 与共享 interactionSource",
-            Regex("""appFocusRing\(""").findAll(navCode).count() >= 4 &&
-                home.contains("interactionSource = libraryInteractionSource"),
+            "底部导航四项必须经自定义 selectable 绘制焦点环与按压覆盖层",
+            Regex("""HomeNavigationBarItem\(""").findAll(navCode).count() == 4 &&
+                rail.contains("internal fun HomeNavigationBarItem(") &&
+                rail.contains("indication = focusIndication") &&
+                rail.contains("drawPressOverlay = true"),
         )
     }
 
@@ -144,7 +151,64 @@ class HomeNavigationCompactTest {
                 rail.contains("LocalDensity.current.fontScale"),
         )
         assertTrue("NavigationRail 图标必须使用 AppIconSize.s22", rail.contains("AppIconSize.s22"))
-        assertTrue("NavigationRail 必须保留 appFocusRing 与共享 interactionSource", rail.contains("appFocusRing(") && rail.contains("interactionSource ="))
+        assertTrue(
+            "NavigationRail 使用自定义非 Material3 导航项并保留焦点环与按压覆盖层",
+            Regex("""HomeNavigationRailItem\(""").findAll(rail).count() >= 5 &&
+                !Regex("""(?<![A-Za-z])NavigationRailItem\(""").containsMatchIn(rail) &&
+                rail.contains("internal fun HomeNavigationRailItem(") &&
+                rail.contains("indication = focusIndication") &&
+                rail.contains("drawPressOverlay = true") &&
+                rail.contains("interactionSource = interactionSource"),
+        )
+    }
+
+    @Test
+    fun navigation_items_are_custom_without_material3_items_or_ripple() {
+        val home = codeOf("ui/home/HomeScreen.kt")
+        val rail = codeOf("ui/home/HomeNavigationRail.kt")
+        val ripplePattern = Regex("""(?i)\bripple\b|LocalRippleConfiguration|rememberRipple""")
+        val materialBarItem = Regex("""(?<![A-Za-z])NavigationBarItem\(""")
+        val materialRailItem = Regex("""(?<![A-Za-z])NavigationRailItem\(""")
+        listOf("HomeScreen.kt" to home, "HomeNavigationRail.kt" to rail).forEach { (name, code) ->
+            assertFalse("$name 不得再使用 Material3 NavigationBarItem", materialBarItem.containsMatchIn(code))
+            assertFalse("$name 不得再使用 Material3 NavigationRailItem", materialRailItem.containsMatchIn(code))
+            assertFalse("$name 不得出现 ripple 配置或实现", ripplePattern.containsMatchIn(code))
+            assertFalse("$name 导航项不得关闭按压覆盖层", code.contains("drawPressOverlay = false"))
+        }
+        val barItemStart = rail.indexOf("internal fun HomeNavigationBarItem(")
+        val railItemStart = rail.indexOf("internal fun HomeNavigationRailItem(", barItemStart)
+        val contentStart = rail.indexOf("private fun NavigationItemContent(", railItemStart)
+        assertTrue("找不到 HomeNavigationBarItem/HomeNavigationRailItem", barItemStart >= 0 && railItemStart > barItemStart && contentStart > railItemStart)
+        listOf(
+            "HomeNavigationBarItem" to rail.substring(barItemStart, railItemStart),
+            "HomeNavigationRailItem" to rail.substring(railItemStart, contentStart),
+        ).forEach { (name, block) ->
+            assertTrue("$name 必须共享 MutableInteractionSource", block.contains("remember { MutableInteractionSource() }"))
+            assertTrue(
+                "$name 必须经 rememberAppFocusIndicationForShape(shapes.small, drawPressOverlay = true) 绘制焦点环与按压覆盖层",
+                block.contains("rememberAppFocusIndicationForShape(") &&
+                    block.contains("shape = MaterialTheme.shapes.small") &&
+                    block.contains("drawPressOverlay = true"),
+            )
+            assertTrue(
+                "$name 必须经 selectable(indication = focusIndication) 保留选中语义与 Role.Tab",
+                block.contains(".selectable(") &&
+                    block.contains("selected = selected") &&
+                    block.contains("interactionSource = interactionSource") &&
+                    block.contains("indication = focusIndication") &&
+                    block.contains("role = Role.Tab"),
+            )
+            assertTrue(
+                "$name 必须保留 clip shapes.small、48dp 以上触达与最小高度",
+                block.contains(".clip(MaterialTheme.shapes.small)") &&
+                    block.contains("heightIn(min = Spacing.s") &&
+                    block.contains("padding("),
+            )
+        }
+        assertTrue(
+            "底部导航与侧栏容器均声明 selectableGroup",
+            home.contains(".selectableGroup()") && rail.contains(".selectableGroup()"),
+        )
     }
 
     @Test
@@ -163,29 +227,22 @@ class HomeNavigationCompactTest {
     fun navigation_rail_selected_colors_match_bottom_navigation() {
         val rail = codeOf("ui/home/HomeNavigationRail.kt")
         assertTrue(
-            "NavigationRail 选中项必须与底部导航一致：accent 指示器、onAccent 图标、textPrimary 文字",
-            rail.contains("indicatorColor = appColors.accent") &&
-                rail.contains("selectedIconColor = appColors.onAccent") &&
-                rail.contains("selectedTextColor = appColors.textPrimary") &&
-                rail.contains("unselectedIconColor = appColors.textSecondary") &&
-                rail.contains("unselectedTextColor = appColors.textSecondary"),
+            "侧栏与底部导航共用同一导航项配色：accent 指示器、onAccent 图标、textPrimary 选中文字、textSecondary 未选项",
+            rail.contains("background(if (selected) appColors.accent else Color.Transparent)") &&
+                rail.contains("tint = if (selected) appColors.onAccent else appColors.textSecondary") &&
+                rail.contains("color = if (selected) appColors.textPrimary else appColors.textSecondary"),
         )
         val home = codeOf("ui/home/HomeScreen.kt")
-        val colorsStart = home.indexOf("NavigationBarItemDefaults.colors(")
-        val colorsEnd = home.indexOf("NavigationBar(", colorsStart)
-        assertTrue("应找到底部导航配色块", colorsStart >= 0 && colorsEnd > colorsStart)
-        val navColors = home.substring(colorsStart, colorsEnd)
         assertTrue(
-            "底部导航保持同一套 accent 指示器、onAccent 图标、textPrimary 文字配色作为侧栏对齐基准",
-            navColors.contains("indicatorColor = appColors.accent") &&
-                navColors.contains("selectedIconColor = appColors.onAccent") &&
-                navColors.contains("selectedTextColor = appColors.textPrimary"),
+            "底部导航复用共享 HomeNavigationBarItem，不自行维护第二套导航配色",
+            Regex("""HomeNavigationBarItem\(""").findAll(home).count() == 4 &&
+                !home.contains("NavigationBarItemDefaults"),
         )
         assertFalse(
-            "NavigationRail 不得再使用 accentContainer 指示器配 accent 文本",
-            rail.contains("indicatorColor = appColors.accentContainer") ||
-                rail.contains("selectedTextColor = appColors.accent,") ||
-                rail.contains("selectedIconColor = appColors.accent,"),
+            "导航项不得回退 accentContainer 指示器配 accent 文本",
+            rail.contains("appColors.accentContainer") ||
+                rail.contains("selectedIconColor = appColors.accent") ||
+                rail.contains("tint = if (selected) appColors.accent"),
         )
     }
 }
