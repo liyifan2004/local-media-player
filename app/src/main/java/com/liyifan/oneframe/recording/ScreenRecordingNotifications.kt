@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app（Notification、NotificationChannel、NotificationManager、PendingIntent、Service）、android.content（Context、Intent）、android.content.pm（PackageManager、ServiceInfo）、android.os.Build、androidx.core.app（NotificationCompat、ServiceCompat）、androidx.core.content.ContextCompat、MainActivity、util.AppLog、R.string.player_recording_* / player_pause / player_play 与 R.drawable.ic_notification_oneframe；依赖同包 ScreenRecordingPolicy 与 ScreenRecordingForegroundMode
-[OUTPUT]: 导出 internal class ScreenRecordingNotifications（startForeground 按前台服务类型启动通知并显示录制计时、update 刷新当前通知与计时基准；通知含暂停/继续与停止 Action，暂停时隐藏计时）与 areRecordingNotificationsVisible（判断系统是否会展示录屏前台通知：运行时通知权限、通知总开关与录屏渠道重要性）
-[POS]: recording 包的录屏通知构建器。ScreenRecordingService 持有它发送不可取消低优先级前台通知（含暂停/继续与「停止录制」Action、音频录制提示文案、基于 setUsesChronometer 的已录时长计时与通知渠道）并在开始录制、暂停/继续或音频降级为仅视频后刷新通知，刷新失败记录 AppLog；不持有服务生命周期。
+[INPUT]: 依赖 android.Manifest、android.app（Notification、NotificationChannel、NotificationManager、PendingIntent、Service）、android.content（Context、Intent）、android.content.pm（PackageManager、ServiceInfo）、android.os.Build、androidx.core.app（NotificationCompat、ServiceCompat）、androidx.core.content.ContextCompat、MainActivity、util.AppLog、util.withAppLocale、R.string.player_recording_* / player_pause / player_play 与 R.drawable.ic_notification_oneframe；依赖同包 ScreenRecordingPolicy 与 ScreenRecordingForegroundMode
+[OUTPUT]: 导出 internal class ScreenRecordingNotifications（startForeground 按前台服务类型启动通知并显示录制计时、update 刷新当前通知与计时基准；通知含暂停/继续与停止 Action，暂停时隐藏计时）与 areRecordingNotificationsVisible（判断系统是否会展示录屏前台通知：运行时通知权限、通知总开关与录屏渠道重要性）与 ensureRecordingNotificationChannel(context)（按当前应用语言创建或同名更新录屏通知渠道）
+[POS]: recording 包的录屏通知构建器。ScreenRecordingService 持有它发送不可取消低优先级前台通知（含暂停/继续与「停止录制」Action、音频录制提示文案、基于 setUsesChronometer 的已录时长计时与通知渠道）；通知标题/正文/Action 文案与渠道名称均经 withAppLocale 按当前应用语言读取，渠道同名创建更新本地化名称，并在开始录制、暂停/继续或音频降级为仅视频后刷新通知，刷新失败记录 AppLog；不持有服务生命周期。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,30 @@ import androidx.core.content.ContextCompat
 import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.withAppLocale
+
+private const val TAG = "ScreenRecordingNotifications"
+
+/** 按当前应用语言创建或同名更新录屏通知渠道（保留既有用户渠道设置，仅刷新名称）。 */
+internal fun ensureRecordingNotificationChannel(context: Context) {
+    val notificationManager = context.getSystemService(NotificationManager::class.java) ?: return
+    val localizedContext = context.withAppLocale()
+    val channelName = localizedContext.getString(R.string.player_recording_channel_name)
+    val existing = notificationManager.getNotificationChannel(
+        ScreenRecordingPolicy.NOTIFICATION_CHANNEL_ID,
+    )
+    if (existing != null && existing.name == channelName) return
+    val channel = NotificationChannel(
+        ScreenRecordingPolicy.NOTIFICATION_CHANNEL_ID,
+        channelName,
+        NotificationManager.IMPORTANCE_LOW,
+    ).apply {
+        setShowBadge(false)
+        setSound(null, null)
+    }
+    runCatching { notificationManager.createNotificationChannel(channel) }
+        .onFailure { AppLog.w(TAG, "创建录屏通知渠道失败", it) }
+}
 
 /**
  * 录屏通知是否对用户可见：Android 13+ 需 POST_NOTIFICATIONS 权限，
@@ -98,7 +122,8 @@ internal class ScreenRecordingNotifications(private val service: Service) {
         startedAtWallMs: Long,
         paused: Boolean,
     ): Notification {
-        ensureNotificationChannel()
+        val localizedContext = context.withAppLocale()
+        ensureRecordingNotificationChannel(localizedContext)
         val contentIntent = PendingIntent.getActivity(
             context,
             REQUEST_OPEN,
@@ -121,17 +146,19 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             action = pauseResume.second,
         )
         val contentText = if (recordAudio) {
-            context.getString(R.string.player_recording_notification_text_with_audio)
+            localizedContext.getString(R.string.player_recording_notification_text_with_audio)
         } else {
-            context.getString(R.string.player_recording_notification_text)
+            localizedContext.getString(R.string.player_recording_notification_text)
         }
         val showTimer = !paused && startedAtWallMs > 0L
         return NotificationCompat.Builder(
-            context,
+            localizedContext,
             ScreenRecordingPolicy.NOTIFICATION_CHANNEL_ID,
         )
             .setSmallIcon(R.drawable.ic_notification_oneframe)
-            .setContentTitle(context.getString(R.string.player_recording_notification_title))
+            .setContentTitle(
+                localizedContext.getString(R.string.player_recording_notification_title),
+            )
             .setContentText(contentText)
             .setContentIntent(contentIntent)
             .setOngoing(true)
@@ -144,12 +171,12 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(
                 0,
-                context.getString(pauseResume.first),
+                localizedContext.getString(pauseResume.first),
                 pauseResumeIntent,
             )
             .addAction(
                 0,
-                context.getString(R.string.player_recording_notification_stop),
+                localizedContext.getString(R.string.player_recording_notification_stop),
                 stopIntent,
             )
             .build()
@@ -165,27 +192,7 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun ensureNotificationChannel() {
-        val notificationManager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (notificationManager.getNotificationChannel(
-                ScreenRecordingPolicy.NOTIFICATION_CHANNEL_ID,
-            ) != null
-        ) {
-            return
-        }
-        val channel = NotificationChannel(
-            ScreenRecordingPolicy.NOTIFICATION_CHANNEL_ID,
-            context.getString(R.string.player_recording_channel_name),
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            setShowBadge(false)
-            setSound(null, null)
-        }
-        notificationManager.createNotificationChannel(channel)
-    }
-
     private companion object {
-        private const val TAG = "ScreenRecordingNotifications"
         private const val REQUEST_OPEN: Int = 3
         private const val REQUEST_STOP: Int = 4
         private const val REQUEST_PAUSE: Int = 5

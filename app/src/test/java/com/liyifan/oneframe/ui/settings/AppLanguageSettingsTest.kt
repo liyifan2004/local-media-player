@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt 与 values/values-en strings_settings.xml
-[OUTPUT]: 导出 AppLanguageSettingsTest（设置页应用语言选择 UI、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板、语言变更保存后 Activity recreate、仓库 app_language 持久化与 attach 读取便捷入口、中英资源文案与键集一致性源码门禁，4 个用例）
-[POS]: test/ui/settings 的应用内语言切换回归门禁。锁定高级设置中的跟随系统/简体中文/English 入口与首选音轨/字幕语言分离，切换后经 Activity recreate 生效且中英文案同步。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt、data/AppLanguageStore.kt 与 values/values-en strings_settings.xml
+[OUTPUT]: 导出 AppLanguageSettingsTest（设置页应用语言选择 UI、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板、语言变更保存后刷新更新通知/播放与录屏通知渠道/桌面挂件再 Activity recreate、仓库 app_language 持久化与 AppLanguageStore 同步及 attach 轻量读取入口、中英资源文案与键集一致性源码门禁，4 个用例）
+[POS]: test/ui/settings 的应用内语言切换回归门禁。锁定高级设置中的跟随系统/简体中文/English 入口与首选音轨/字幕语言分离，切换后主动刷新非 Activity 表面并经 Activity recreate 生效且中英文案同步。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,6 +71,19 @@ class AppLanguageSettingsTest {
                 screenCode.contains("activity?.recreate()") &&
                 screenCode.contains("remember { mutableStateOf(settings.appLanguage) }"),
         )
+        val languageEffectStart = screenCode.indexOf("LaunchedEffect(settings.appLanguage)")
+        val languageEffect = screenCode.substring(
+            languageEffectStart,
+            screenCode.indexOf("val configuration = LocalConfiguration.current", languageEffectStart),
+        )
+        assertTrue(
+            "重建前必须刷新更新通知本地化、播放/录屏通知渠道与桌面挂件",
+            languageEffect.contains("updateManager?.refreshLocalization()") &&
+                languageEffect.contains("ensurePlaybackNotificationChannel(appContext)") &&
+                languageEffect.contains("ensureRecordingNotificationChannel(appContext)") &&
+                languageEffect.contains("ContinueWatchingWidgetProvider.updateAll(appContext)") &&
+                languageEffect.indexOf("refreshLocalization()") < languageEffect.indexOf("activity?.recreate()"),
+        )
         assertTrue(
             "重建后设置页当前二级页由 rememberSaveable 保留",
             screenCode.contains("var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }"),
@@ -118,13 +131,32 @@ class AppLanguageSettingsTest {
                 repository.contains("fun setAppLanguage(") &&
                 repository.contains("appLanguage = AppLanguagePolicy.parse(") &&
                 repository.contains("encodeAppLanguageKey(next.appLanguage)") &&
-                repository.contains("_settings.value = AppSettings()"),
+                repository.contains("AppLanguageStore.update(appContext, next.appLanguage)") &&
+                repository.contains("AppLanguageStore.update(appContext, defaults.appLanguage)") &&
+                repository.contains("_settings.value = defaults"),
         )
         assertTrue(
-            "仓库提供 attachBaseContext 轻量读取入口并在异常时回退默认 SYSTEM",
+            "仓库提供 attachBaseContext 轻量读取入口并委托极小语言存储与异常回退 SYSTEM",
             repository.contains("fun readPersistedAppLanguage(context: Context): AppLanguage") &&
-                repository.contains("SettingsCodec.parseAppLanguageKey(") &&
+                repository.contains("AppLanguageStore.current(context)") &&
                 repository.contains("AppLanguagePolicy.DEFAULT_OPTION"),
+        )
+        val store = rawSource("data/AppLanguageStore.kt")
+        val storeCode = codeOf("data/AppLanguageStore.kt")
+        assertTrue(
+            "语言存储使用独立极小 app_language 文件单键并保留 app_settings 旧键回退",
+            store.contains("const val PREFERENCES_NAME: String = \"app_language\"") &&
+                store.contains("KEY_APP_LANGUAGE: String = \"app_language\"") &&
+                storeCode.contains("getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)") &&
+                storeCode.contains("getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)"),
+        )
+        assertTrue(
+            "语言存储读取进程内缓存、兼容旧键并支持后台迁移写回小文件",
+            storeCode.contains("cachedLanguage?.let { return it }") &&
+                store.contains("SettingsCodec.parseAppLanguageKey(") &&
+                store.contains("AppLanguagePolicy.DEFAULT_OPTION") &&
+                storeCode.contains("fun migrateLegacyIfNeeded(context: Context)") &&
+                storeCode.contains("small.edit()"),
         )
         val defaults = rawSource("domain/AppSettings.kt")
         assertTrue(

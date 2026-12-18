@@ -10,11 +10,11 @@ data (MediaRepository / MediaTagRepository / MediaBackupRepository → ImportedF
      (MediaStoreScanner → ContentResolver)
      (ThumbnailStore → MediaMetadataRetriever + LruCache + cacheDir)
      (SubtitleAssociationStore / LyricsAssociationStore → SharedPreferences)
-     (AppSettingsRepository → SharedPreferences；其他 AppPreferences 保存搜索/网络/导入/更新本地状态)
+     (AppSettingsRepository → SharedPreferences；AppLanguageStore → 极小 app_language 单键小文件 + 进程内缓存；其他 AppPreferences 保存搜索/网络/导入/更新本地状态)
         │
 playback (PlaybackEngine → ExoPlayer + GainAudioProcessor；PlaybackService → 前台通知 + WakeLock)
 update (GitHubReleaseSource → ReleaseInfo；UpdateDownloader → filesDir/updates APK；UpdateManager → StateFlow/安装引导；UpdateWorkers → WorkManager)
-util (AppLog 统一日志门面，Android 侧捕获异常记录操作名、关键 id 与原始异常)
+util (AppLog 统一日志门面，Android 侧捕获异常记录操作名、关键 id 与原始异常；AppLocale 统一按应用语言包装 Context)
         │
         ▼
 domain（纯 Kotlin，无 Android 依赖）
@@ -26,7 +26,7 @@ domain（纯 Kotlin，无 Android 依赖）
 - **domain**：全部业务规则与设置模型；TDD 驱动，每个规则文件都有对应 JUnit 测试。
 - **data**：数据库、MediaStore、缩略图与设置持久化。
 - **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
-- **util**：`AppLog` 统一日志门面（DEBUG 构建输出 d 级，w/e 始终输出），供 data/playback/update/recording/system/widget 捕获点记录诊断信息；domain 保持纯 Kotlin 不引用。
+- **util**：`AppLog` 统一日志门面（DEBUG 构建输出 d 级，w/e 始终输出），供 data/playback/update/recording/system/widget 捕获点记录诊断信息；`AppLocale` 经 `withAppLocale()` 按当前应用语言与系统基准 Locale 包装任意 `Context`，供非 Compose 与后台路径读取当前语言资源；domain 保持纯 Kotlin 不引用。
 - **update**：公开 GitHub Releases 重定向检查（不内置密钥、不使用 REST API）、Wi‑Fi 静默下载与 APK 校验、`UpdateManager` 单例状态流、FileProvider 系统安装器引导与 WorkManager 周期/约束任务。
 - **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，副作用、音频布局、控件、弹层、终态视图分别位于 `PlayerScreenEffects` / `PlayerAudioLayout` / `PlayerControls` / `PlayerSheets` / `PlayerStateViews`。
 - **依赖注入**：`AppDependencies` 接口暴露 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`AppContainer` 实现该接口并装配真实数据层与播放内核；`AppNavHost` 只依赖接口。`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `OneFrameTheme(themeId)`。
@@ -51,6 +51,7 @@ domain（纯 Kotlin，无 Android 依赖）
 ### SharedPreferences（`app_settings` 及其他）
 
 - 设置持久化：`AppSettingsRepository` 读写 `app_settings`，并经 `SettingsCodec` 解析与非法值回退。字段模型、默认值与全部存储键的唯一事实源是 `domain/AppSettings.kt` 中的 `AppSettings` 与 `SettingsCodec`（覆盖九套主题与跟随系统、应用语言、倍速、手势开关、触觉、屏幕方向、字幕样式、字体倍率、均衡器、画中画/离线/无痕、自动连播、A-B 循环、应用图标样式等）；新增字段同时更新模型、`SettingsCodec` 与设置备份。
+- 应用语言轻量存储：`AppLanguageStore` 独立维护极小 `app_language` 单键 SharedPreferences 与进程内缓存。`AppSettingsRepository` 在语言变化（`setAppLanguage`、`applyBackup`）时同步写入该小文件，`resetToDefaults()` 清空 `app_settings` 后同步恢复小文件为 `SYSTEM`；`OneFrameApplication.onCreate` 在后台 IO 一次性把旧 `app_settings` 的 `app_language` 值迁移到小文件（无旧值时写入 `SYSTEM`），此后 `attachBaseContext` 只读小文件与内存缓存，不再在主线程解析整个 `app_settings`。
 - 其他本地状态：搜索历史与收藏、网络媒体历史与收藏、目录视图偏好、导入浏览进度与权限标记、睡眠定时、手势提示、通知权限引导及更新状态由各自独立 SharedPreferences 文件保存，不混入 `app_settings`；字幕/歌词关联经 data 层 `AppPreferences` 封装读写异常日志。
 
 ## 数据流
@@ -69,10 +70,11 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ### 语言与本地化
 
-1. 设置 → 高级设置 → 应用语言提供三档：跟随系统（`SYSTEM`）、简体中文（`CHINESE`）、English（`ENGLISH`），持久化在 `app_settings` 的 `app_language` 键，默认 `SYSTEM`；设置备份 `appLanguage` 字段可选，旧备份缺省回落 `SYSTEM`，设置恢复默认后同样回到 `SYSTEM`。该设置只影响界面资源语言，与首选音轨/字幕语言互不相干。
+1. 设置 → 高级设置 → 应用语言提供三档：跟随系统（`SYSTEM`）、简体中文（`CHINESE`）、English（`ENGLISH`），默认 `SYSTEM`；主副本保存在 `app_settings` 的 `app_language` 键，同时镜像到独立极小 `app_language` 单键文件（`AppLanguageStore` 进程内缓存）供启动阶段轻量读取。设置备份 `appLanguage` 字段可选，旧备份缺省回落 `SYSTEM`，导入备份与恢复默认同步更新小文件，恢复默认后回到 `SYSTEM`。该设置只影响界面资源语言，与首选音轨/字幕语言互不相干。
 2. 资源默认 `values/` 为中文、`values-en/` 为英文；`res/xml/locales_config.xml` 声明 `zh-CN` 与 `en` 供 Android 13+ 系统每应用语言设置读取。
-3. `OneFrameApplication.attachBaseContext` 与 `MainActivity.attachBaseContext` 经 `AppSettingsRepository.readPersistedAppLanguage` 读取持久化应用语言，再调用纯规则 `ResourceLocalePolicy.resolveResourceLocaleOverride(locale, appLanguage)`：`CHINESE` 覆盖 `Locale.SIMPLIFIED_CHINESE`，`ENGLISH` 覆盖 `Locale.ENGLISH`，`SYSTEM` 时中/英文保留系统解析、其他系统语言归一为 `Locale.ENGLISH`（避免回退默认中文）。用户显式选择优先于系统每应用语言设置；`SYSTEM` 时由系统（含 Android 13+ 每应用语言）决定语言。
-4. 设置页切换应用语言后 `SettingsScreen` 观察到 `settings.appLanguage` 变化即调用宿主 Activity `recreate()`，以新语言重建首帧；`page` 与列表滚动状态经 `rememberSaveable` 保留。冷启动在 `attachBaseContext` 于主线程轻量读取单个字符串键以先行确定首帧语言（先于 `onCreate` 安装的 StrictMode 与异步主题预读）；应用级 `Application` 上下文仅在进程启动时解析一次，语言切换后以 Activity 重建生效。
+3. `OneFrameApplication.attachBaseContext`、`MainActivity.attachBaseContext`、`PlaybackService`、`ScreenRecordingService` 与 `PlaybackTileService` 统一经 `Context.withAppLocale()` → `AppLocale.localizedContext` 包装资源上下文：从 `AppLanguageStore.current` 取当前语言（进程缓存优先，缺失时读取小文件，首次无小文件才一次性回退旧 `app_settings`），以系统首选 Locale（API 33+ 优先系统每应用语言，否则 `Resources.getSystem()`）为基准调用 `ResourceLocalePolicy.resolveResourceLocaleOverride(locale, appLanguage)`：`CHINESE` 覆盖 `Locale.SIMPLIFIED_CHINESE`，`ENGLISH` 覆盖 `Locale.ENGLISH`，`SYSTEM` 时中/英文保留系统解析、其他系统语言归一为 `Locale.ENGLISH`（避免回退默认中文），再以 `Configuration.setLocale` + `createConfigurationContext` 返回本地化 Context。
+4. 非 Activity 路径与后台存储统一走 `withAppLocale()`：更新通知控制器/更新通知渠道、播放通知渠道、录屏通知与渠道、快速设置磁贴文案与 Toast、桌面挂件文案（内容签名纳入当前语言）、M3U 导出回退文案、Home/Import/SettingsBackup/SettingsMissingMedia ViewModel 与后台截图失败文案均按当前应用语言读取资源；通知渠道同名创建更新本地化名称与描述，不破坏用户既有渠道设置。
+5. 设置页切换应用语言后 `SettingsScreen` 观察到 `settings.appLanguage` 变化，先调用 `updateManager?.refreshLocalization()` 重发更新通知并刷新渠道、`ensurePlaybackNotificationChannel`、`ensureRecordingNotificationChannel` 与 `ContinueWatchingWidgetProvider.updateAll` 刷新非 Activity 表面，再调用宿主 Activity `recreate()` 以新语言重建首帧；`page` 与列表滚动状态经 `rememberSaveable` 保留，Activity 重建触发的 onStop/onResume 同步刷新动态快捷方式与挂件。冷启动在 `attachBaseContext` 只读极小 `app_language` 文件与进程内缓存以确定首帧语言（先于 `onCreate` 安装的 StrictMode 与异步主题预读），旧 `app_settings` 语言键迁移在 `Application.onCreate` 后台 IO 完成。
 
 ### 播放内核、音量增益与后台播放
 

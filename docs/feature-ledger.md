@@ -74,6 +74,7 @@
 | 息屏/切后台继续播放（前台服务+媒体通知+唤醒锁） | 本轮需求 1「息屏播放」 | ✅ | 模拟器息屏 4 秒后播放位置继续前进；dumpsys 验证 FGS 与 wake lock | 通知栏切集/进度拖动的 MediaSession 升级 |
 | 唤醒锁仅播放时持有（省电） | 本轮需求 1「适合长时间使用」 | ✅ | 代码路径 + dumpsys 验证 | 补充电量长测 |
 | 设置项 SharedPreferences 持久化（含应用内音量） | 本轮需求 1 | ✅ | `SettingsCodecTest`（5）；模拟器重启验证主题持久化 | — |
+| 应用内语言切换（跟随系统/简体中文/English）与非 Activity 多上下文传播（FT-77） | 第十四/二十二轮验收 | 🧪 | `AppLanguageSettingsTest`、`ResourceLocalePolicyTest`、`AppLanguageStoreTest`、`AppLocalePropagationTest`；极轻 `app_language` 单键存储 + `AppLocale.withAppLocale()` 覆盖服务/通知渠道/挂件/磁贴/ViewModel，切换时刷新更新通知/渠道/挂件并重建 Activity | 真机切换语言后验证通知、挂件、磁贴与后台提示文案；系统每应用语言与显式应用语言交互回归 |
 
 ## 6. 横竖屏与布局
 

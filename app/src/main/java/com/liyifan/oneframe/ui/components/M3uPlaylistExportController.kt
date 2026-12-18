@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.CreateDocument、Compose rememberLauncherForActivityResult/rememberUpdatedState/LocalContext、lifecycle-runtime-compose.collectAsStateWithLifecycle、runtime（saveable.Saver、rememberSaveable）；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 util.AppLog；依赖 kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、flow.MutableStateFlow/StateFlow/asStateFlow、launch）
+[INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.CreateDocument、Compose rememberLauncherForActivityResult/rememberUpdatedState/LocalContext、lifecycle-runtime-compose.collectAsStateWithLifecycle、runtime（saveable.Saver、rememberSaveable）；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 util.AppLog、util.withAppLocale；依赖 kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、flow.MutableStateFlow/StateFlow/asStateFlow、launch）
 [OUTPUT]: 导出 M3U_PLAYLIST_EXPORT_MIME_TYPE、M3U_EXPORT_MAX_ENTRY_COUNT、M3U_EXPORT_MAX_PAYLOAD_BYTES、M3uPlaylistExportResult、M3uPlaylistExportRejection、M3uPlaylistExportPayload、M3uPlaylistExportRejection、M3uPlaylistExportPlan、M3uPlaylistExportSavedState、M3uPlaylistExportCompletion、M3uPlaylistExportRunState、M3uPlaylistExportSessionStore、M3uPlaylistExportExecutor、M3uPlaylistExportController、rememberM3uPlaylistExport、M3uPlaylistExportSavedStateSaver 与纯函数 exportableM3uEntries、suggestedM3uPlaylistExportFileName、m3uPlaylistExportPayloadSizeBytes、planM3uPlaylistExport、createM3uPlaylistExportPayload、encodeM3uPlaylistExportSavedState、decodeM3uPlaylistExportSavedState
 [POS]: ui/components 的可复用 M3U8 播放列表导出控制器。条目数上限 M3uPlaylistPolicy.MAX_ENTRY_COUNT、快照字节上限 512KiB 经 planM3uPlaylistExport 校验：空条目静默不启动，条目数或字节超限经可选 onRejected 回调明确拒绝原因（调用方未提供时回退 Failure 保持兼容）；写入失败或 token 丢失回调 Failure 引导重试。待写入完整条目快照仅保存在进程内有界 M3uPlaylistExportSessionStore（最多 4 份，逐出最旧），rememberSaveable 经 M3uPlaylistExportSavedStateSaver 只保存 token 与条目数/字节数元数据；配置重建后凭 token 取回快照，进程重建 token 丢失时回调 Failure 不静默。Uri 写入由进程级 M3uPlaylistExportExecutor 在 IO 协程执行并广播运行状态与结果，组合经 collectAsStateWithLifecycle 随生命周期收集运行状态，组合重建仍可恢复导出中状态并消费结果；取消选择不回调；不依赖具体页面，目录/收藏/历史导出层仅负责条目映射与结果文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.withAppLocale
 import java.util.LinkedHashMap
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
@@ -295,8 +296,9 @@ internal fun rememberM3uPlaylistExport(
     onRejected: ((M3uPlaylistExportRejection) -> Unit)? = null,
 ): M3uPlaylistExportController {
     val context = LocalContext.current.applicationContext
-    val fallbackTitle = context.getString(com.liyifan.oneframe.R.string.media_fallback_untitled)
-    val fallbackStem = context.getString(com.liyifan.oneframe.R.string.playlist_fallback_file_stem)
+    val localizedContext = context.withAppLocale()
+    val fallbackTitle = localizedContext.getString(com.liyifan.oneframe.R.string.media_fallback_untitled)
+    val fallbackStem = localizedContext.getString(com.liyifan.oneframe.R.string.playlist_fallback_file_stem)
     val latestOnResult by rememberUpdatedState(onResult)
     val latestOnRejected by rememberUpdatedState(onRejected)
     var isAwaitingDocument by rememberSaveable { mutableStateOf(false) }

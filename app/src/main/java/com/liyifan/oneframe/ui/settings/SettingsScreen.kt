@@ -158,7 +158,10 @@ import com.liyifan.oneframe.ui.update.rememberUpdateUiState
 import com.liyifan.oneframe.ui.update.updateSettingsCardHasFocusableAction
 import com.liyifan.oneframe.system.AppIconApplyResult
 import com.liyifan.oneframe.system.AppIconManager
+import com.liyifan.oneframe.playback.ensurePlaybackNotificationChannel
+import com.liyifan.oneframe.recording.ensureRecordingNotificationChannel
 import com.liyifan.oneframe.update.UpdateManager
+import com.liyifan.oneframe.widget.ContinueWatchingWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -440,6 +443,11 @@ private fun SettingsScreen(
     LaunchedEffect(settings.appLanguage) {
         if (settings.appLanguage == appliedAppLanguage) return@LaunchedEffect
         appliedAppLanguage = settings.appLanguage
+        val appContext = context.applicationContext
+        updateManager?.refreshLocalization()
+        ensurePlaybackNotificationChannel(appContext)
+        ensureRecordingNotificationChannel(appContext)
+        ContinueWatchingWidgetProvider.updateAll(appContext)
         activity?.recreate()
     }
     val configuration = LocalConfiguration.current

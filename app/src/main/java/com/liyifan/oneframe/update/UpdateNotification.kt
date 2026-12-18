@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app（NotificationChannel、NotificationManager、PendingIntent）、android.content（BroadcastReceiver、Context、Intent）、android.content.pm.PackageManager、android.os.Build、androidx.core.app.NotificationCompat、androidx.core.content.ContextCompat、MainActivity、util.AppLog、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、launch）、R.drawable.ic_notification_oneframe 与 R.string.update_notification_* 中英资源、同包 UpdateManager/UpdateScheduler/UpdateUiState
-[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID/ACTION_INSTALL_READY_UPDATE、纯规则类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldShowDownloadFailureNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync、dismiss）、UpdateNotificationActionReceiver（取消下载、重试下载与关闭广播动作）
-[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过（权限检查异常按不可发送处理）；安装动作经不可变 PendingIntent.getActivity 直开 MainActivity 并携带 ACTION_INSTALL_READY_UPDATE 由宿主调用 UpdateManager.startInstall，避开 Android 12+ 通知蹦床限制；取消下载、重试下载与关闭动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，接收器立即 goAsync 并在 IO 协程执行动作与 finally finish，避免冷进程在 onReceive 主线程首次解析偏好；分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）、UpdateManager.retryDownload 与 dismissDownloadFailureNotification，渠道创建与通知发送异常记录 AppLog 不崩溃。
+[INPUT]: 依赖 android.Manifest、android.app（NotificationChannel、NotificationManager、PendingIntent）、android.content（BroadcastReceiver、Context、Intent）、android.content.pm.PackageManager、android.os.Build、androidx.core.app.NotificationCompat、androidx.core.content.ContextCompat、MainActivity、util.AppLog、util.withAppLocale、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、launch）、R.drawable.ic_notification_oneframe 与 R.string.update_notification_* 中英资源、同包 UpdateManager/UpdateScheduler/UpdateUiState
+[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID/ACTION_INSTALL_READY_UPDATE、纯规则类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldShowDownloadFailureNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync、dismiss、refreshLocalization）、UpdateNotificationActionReceiver（取消下载、重试下载与关闭广播动作）
+[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过（权限检查异常按不可发送处理）；安装动作经不可变 PendingIntent.getActivity 直开 MainActivity 并携带 ACTION_INSTALL_READY_UPDATE 由宿主调用 UpdateManager.startInstall，避开 Android 12+ 通知蹦床限制；取消下载、重试下载与关闭动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，接收器立即 goAsync 并在 IO 协程执行动作与 finally finish，避免冷进程在 onReceive 主线程首次解析偏好；分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）、UpdateManager.retryDownload 与 dismissDownloadFailureNotification，渠道名称/描述、通知标题/正文/动作文案均经 withAppLocale 按当前应用语言本地化构建，渠道同名已存在时仍按本地化新值更新，refreshLocalization 重置同步状态并在应用语言切换后重发当前通知，渠道创建与通知发送异常记录 AppLog 不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.withAppLocale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -225,19 +226,42 @@ internal class UpdateNotificationController(context: Context) {
         cancelInternal(notificationManager)
     }
 
+    /**
+     * 应用语言切换后刷新更新通知渠道与活跃通知：重置同步去重标记并按当前语言重建渠道名称/描述，
+     * 由 UpdateManager 随后调用 sync 重发当前 spec（无通知时保持清理态）。
+     */
+    @Synchronized
+    fun refreshLocalization() {
+        hasSynced = false
+        val notificationManager = appContext.getSystemService(NotificationManager::class.java) ?: return
+        runCatching { ensureNotificationChannel(notificationManager) }
+            .onFailure { AppLog.w(TAG, "刷新更新通知渠道失败", it) }
+    }
+
     private fun cancelInternal(notificationManager: NotificationManager) {
         runCatching { notificationManager.cancel(UPDATE_NOTIFICATION_ID) }
             .onFailure { AppLog.w(TAG, "取消更新通知失败", it) }
     }
 
     private fun ensureNotificationChannel(notificationManager: NotificationManager) {
-        if (notificationManager.getNotificationChannel(UPDATE_NOTIFICATION_CHANNEL_ID) != null) return
+        val localizedContext = appContext.withAppLocale()
+        val channelName = localizedContext.getString(R.string.update_notification_channel_name)
+        val channelDescription = localizedContext.getString(
+            R.string.update_notification_channel_description,
+        )
+        val existing = notificationManager.getNotificationChannel(UPDATE_NOTIFICATION_CHANNEL_ID)
+        if (existing != null &&
+            existing.name == channelName &&
+            existing.description == channelDescription
+        ) {
+            return
+        }
         val channel = NotificationChannel(
             UPDATE_NOTIFICATION_CHANNEL_ID,
-            appContext.getString(R.string.update_notification_channel_name),
+            channelName,
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = appContext.getString(R.string.update_notification_channel_description)
+            description = channelDescription
             setShowBadge(false)
             setSound(null, null)
             enableVibration(false)
@@ -246,31 +270,32 @@ internal class UpdateNotificationController(context: Context) {
     }
 
     private fun buildNotification(spec: UpdateNotificationSpec): Notification {
+        val localizedContext = appContext.withAppLocale()
         val title = when (spec.kind) {
             UpdateNotificationKind.DOWNLOADING ->
-                appContext.getString(R.string.update_notification_downloading_title, spec.versionName)
+                localizedContext.getString(R.string.update_notification_downloading_title, spec.versionName)
             UpdateNotificationKind.WAITING_FOR_WIFI ->
-                appContext.getString(R.string.update_notification_waiting_wifi_title, spec.versionName)
+                localizedContext.getString(R.string.update_notification_waiting_wifi_title, spec.versionName)
             UpdateNotificationKind.READY ->
-                appContext.getString(R.string.update_notification_ready_title, spec.versionName)
+                localizedContext.getString(R.string.update_notification_ready_title, spec.versionName)
             UpdateNotificationKind.FAILED ->
-                appContext.getString(R.string.update_notification_failed_title, spec.versionName)
+                localizedContext.getString(R.string.update_notification_failed_title, spec.versionName)
         }
         val text = when (spec.kind) {
             UpdateNotificationKind.DOWNLOADING -> spec.progressPercent?.let { percent ->
-                appContext.getString(R.string.update_notification_downloading_progress, percent)
-            } ?: appContext.getString(R.string.update_notification_downloading_indeterminate)
+                localizedContext.getString(R.string.update_notification_downloading_progress, percent)
+            } ?: localizedContext.getString(R.string.update_notification_downloading_indeterminate)
             UpdateNotificationKind.WAITING_FOR_WIFI ->
-                appContext.getString(R.string.update_notification_waiting_wifi_text)
+                localizedContext.getString(R.string.update_notification_waiting_wifi_text)
             UpdateNotificationKind.READY -> if (spec.needsInstallPermission) {
-                appContext.getString(R.string.update_notification_ready_permission_text)
+                localizedContext.getString(R.string.update_notification_ready_permission_text)
             } else {
-                appContext.getString(R.string.update_notification_ready_text)
+                localizedContext.getString(R.string.update_notification_ready_text)
             }
             UpdateNotificationKind.FAILED ->
-                appContext.getString(R.string.update_notification_failed_text)
+                localizedContext.getString(R.string.update_notification_failed_text)
         }
-        val builder = NotificationCompat.Builder(appContext, UPDATE_NOTIFICATION_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(localizedContext, UPDATE_NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_oneframe)
             .setContentTitle(title)
             .setContentText(text)
@@ -304,12 +329,12 @@ internal class UpdateNotificationController(context: Context) {
         when (spec.action) {
             UpdateNotificationAction.CANCEL_DOWNLOAD -> builder.addAction(
                 0,
-                appContext.getString(R.string.update_notification_cancel_download),
+                localizedContext.getString(R.string.update_notification_cancel_download),
                 actionIntent(REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD),
             )
             UpdateNotificationAction.INSTALL -> builder.addAction(
                 0,
-                appContext.getString(
+                localizedContext.getString(
                     if (spec.needsInstallPermission) {
                         R.string.update_notification_open_install_permission
                     } else {
@@ -321,12 +346,12 @@ internal class UpdateNotificationController(context: Context) {
             UpdateNotificationAction.RETRY_DOWNLOAD -> {
                 builder.addAction(
                     0,
-                    appContext.getString(R.string.update_notification_retry_download),
+                    localizedContext.getString(R.string.update_notification_retry_download),
                     actionIntent(REQUEST_RETRY, UPDATE_ACTION_RETRY_DOWNLOAD),
                 )
                 builder.addAction(
                     0,
-                    appContext.getString(R.string.update_notification_dismiss),
+                    localizedContext.getString(R.string.update_notification_dismiss),
                     actionIntent(REQUEST_DISMISS, UPDATE_ACTION_DISMISS),
                 )
             }

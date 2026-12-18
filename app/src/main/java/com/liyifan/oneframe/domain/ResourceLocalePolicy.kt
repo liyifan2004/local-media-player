@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 java.util.Locale 与同包 AppLanguage
 [OUTPUT]: 导出 resolveResourceLocaleOverride(locale: Locale?, appLanguage: AppLanguage = AppLanguage.SYSTEM): Locale?：CHINESE 返回 Locale.SIMPLIFIED_CHINESE，ENGLISH 返回 Locale.ENGLISH，SYSTEM 下对非中/英系统语言返回 Locale.ENGLISH、中/英返回 null 保留系统资源
-[POS]: domain 本地化资源的纯规则。默认 values 资源为中文、values-en 为英文；OneFrameApplication 与 MainActivity 在 attachBaseContext 读取持久化应用语言后经本规则决定覆盖 Locale，用户显式选择优先于系统每应用语言，SYSTEM 时其他系统语言归一英文避免回退默认中文。
+[POS]: domain 本地化资源的纯规则。默认 values 资源为中文、values-en 为英文；util.AppLocale 在包装 Context（Application/MainActivity/Service/Receiver/Widget/ViewModel 等）时以系统基准 Locale 与当前持久化应用语言调用本规则决定覆盖 Locale，用户显式选择优先于系统每应用语言，SYSTEM 时中/英保留系统解析、其他系统语言归一英文避免回退默认中文。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、OneFrameApplication（container.repository）、domain.PlannedImportFolder、util.AppLog、androidx.work（OneTimeWorkRequestBuilder、ExistingWorkPolicy、BackoffPolicy、WorkManager、workDataOf）、kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、launch）、R.string.player_recording_library_folder_name；依赖同包 RecordingSavedSegment、RecordingLibraryImportPolicy 与 RecordingLibraryImportWorker
+[INPUT]: 依赖 android.app.Application、OneFrameApplication（container.repository）、domain.PlannedImportFolder、util.AppLog、util.withAppLocale、androidx.work（OneTimeWorkRequestBuilder、ExistingWorkPolicy、BackoffPolicy、WorkManager、workDataOf）、kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、launch）、R.string.player_recording_library_folder_name；依赖同包 RecordingSavedSegment、RecordingLibraryImportPolicy 与 RecordingLibraryImportWorker
 [OUTPUT]: 导出 internal object RecordingLibraryImporter（importSavedSegments：把 API 29+ 成功保存的录屏分段排队持久化导入媒体库，载荷过大或入队失败时回退进程内 IO 导入并记录结果）
-[POS]: recording 包的录屏自动入库调度器。ScreenRecordingService 在录制最终结束后调用它；常规路径以唯一任务名向 WorkManager 排队 RecordingLibraryImportWorker（进程被杀或应用退出后仍可重试并恢复），读取当前语言文件夹名，异常记录 AppLog 隔离不影响录屏保存与结果提示，重复 URI 由数据库唯一索引与 IGNORE 去重。
+[POS]: recording 包的录屏自动入库调度器。ScreenRecordingService 在录制最终结束后调用它；常规路径以唯一任务名向 WorkManager 排队 RecordingLibraryImportWorker（进程被杀或应用退出后仍可重试并恢复），经 app.withAppLocale() 按当前应用语言读取录屏文件夹名，异常记录 AppLog 隔离不影响录屏保存与结果提示，重复 URI 由数据库唯一索引与 IGNORE 去重。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,7 @@ import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlannedImportFolder
 import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.withAppLocale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +35,7 @@ internal object RecordingLibraryImporter {
         if (segments.isEmpty()) return
         val app = application ?: return
         val folderName = try {
-            app.getString(R.string.player_recording_library_folder_name)
+            app.withAppLocale().getString(R.string.player_recording_library_folder_name)
         } catch (error: Exception) {
             AppLog.w(TAG, "读取录屏媒体库文件夹名失败", error)
             ""

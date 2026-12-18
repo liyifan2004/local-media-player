@@ -2,7 +2,7 @@ module: test/ui/settings/
 level: L2
 parent: ../CLAUDE.md
 members:
-  AppLanguageSettingsTest.kt: 应用内语言切换源码门禁（高级设置展示 AppLanguageSection 与首选音轨/字幕语言分层、切换经 repository::setAppLanguage 保存后 SettingsScreen 监听 settings.appLanguage 变化调用 activity?.recreate() 且 page 经 rememberSaveable 保留、AppLanguageSection 复用 FlowRow/selectableGroup/ChoiceChip/读屏模板与 appLanguageLabelRes 映射、仓库 app_language 持久化与 readPersistedAppLanguage、中英五条文案与高级设置搜索关键词一致性，4 个用例）
+  AppLanguageSettingsTest.kt: 应用内语言切换源码门禁（高级设置展示 AppLanguageSection 与首选音轨/字幕语言分层、切换经 repository::setAppLanguage 保存后 SettingsScreen 监听 settings.appLanguage 变化先刷新 UpdateManager 通知/播放与录屏通知渠道/桌面挂件再调用 activity?.recreate() 且 page 经 rememberSaveable 保留、AppLanguageSection 复用 FlowRow/selectableGroup/ChoiceChip/读屏模板与 appLanguageLabelRes 映射、仓库 app_language 持久化与 AppLanguageStore 小文件同步及 readPersistedAppLanguage 委托、中英五条文案与高级设置搜索关键词一致性，4 个用例）
   SettingsCacheFormatTest.kt: 缩略图缓存大小格式化测试（B/KB/MB/GB 边界与无效值）
   PlayerOrientationVisibilityTest.kt: 播放器屏幕方向设置显示判定测试（紧凑手机/横屏紧凑显示，平板/宽屏/多窗口/TV 隐藏，最短边 600dp 边界，6 个用例）
   SettingsPendingImportCodecTest.kt: 待确认备份导入 rememberSaveable 轻量编解码测试（空值、设置导入仅 URI 往返、媒体库导入摘要往返且不含完整 JSON、URI 特殊字符转义、损坏文本回退 null）与媒体库导出 UTF-8 2MB 上限判定及常量同源断言（6 个用例）

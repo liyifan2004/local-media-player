@@ -3,6 +3,7 @@ level: L2
 parent: ../../../../../../../../CLAUDE.md
 members:
   MissingMediaScanPolicyTest.kt: 失效媒体扫描安全策略测试（UNKNOWN 比例过半中止阈值边界）
+  AppLanguageStoreTest.kt: 应用语言轻量存储源码门禁（独立极小 app_language 单键文件与进程内缓存优先、缺失回退旧 app_settings 的 app_language、写入同步缓存、仓库语言变化/applyBackup/重置同步小文件与 attach 委托读取、Application 在后台 IO 迁移旧键，3 个用例）
   ImportTaskTest.kt: 导入任务状态机与应用级执行/事务回滚测试（防重复启动与终态消费、调用方取消不影响应用作用域、失败与取消整体回滚、后台导入状态流转）
   ThumbnailCachePolicyTest.kt: 缩略图磁盘缓存淘汰纯规则测试（上限内不淘汰、超限按最旧修改时间淘汰至 85% 目标、同时间戳按名称稳定排序、默认上限常量）
   ThumbnailDecodePolicyTest.kt: 缩略图解码尺寸与 OOM 降级测试（4K/8K 缩放目标尺寸、未知源方形包围、降半降级阶梯至最小值停止、磁盘采样率边界与 ThumbnailStore 缩放抽帧/OutOfMemoryError 捕获源码门禁）

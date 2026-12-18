@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context/Uri、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、flow.combine、flow.first、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、domain（AppSettingsBackup、LibraryBackup）、data（AppSettingsRepository、MediaRepository）、R.string/plurals settings_* 资源、同包 PendingBackupImport、encode/decodePendingBackupImport、LibraryBackupExportOutcome、LibraryBackupExportPreflight、SettingsOperationEvent、isLibraryBackupWithinLimit、readBackupText、writeBackupText、backupReadFailureMessage、settingsBackupErrorMessage、libraryBackupErrorMessage、SETTINGS_BACKUP_LIMIT_LABEL、LIBRARY_BACKUP_LIMIT_LABEL 与 util.AppLog
+[INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context/Uri、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、flow.combine、flow.first、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、domain（AppSettingsBackup、LibraryBackup）、data（AppSettingsRepository、MediaRepository）、R.string/plurals settings_* 资源、util.withAppLocale、同包 PendingBackupImport、encode/decodePendingBackupImport、LibraryBackupExportOutcome、LibraryBackupExportPreflight、SettingsOperationEvent、isLibraryBackupWithinLimit、readBackupText、writeBackupText、backupReadFailureMessage、settingsBackupErrorMessage、libraryBackupErrorMessage、SETTINGS_BACKUP_LIMIT_LABEL、LIBRARY_BACKUP_LIMIT_LABEL 与 util.AppLog
 [OUTPUT]: 导出 SettingsBackupOperation（EXPORT/IMPORT）、SettingsBackupUiState（settingsBusy、libraryBusy、settingsOperation、libraryOperation、importInProgress、pendingImport、resultEvents、libraryExportPickerRequestId）与 SettingsBackupViewModel（选择器前忙态、导入导出 IO、确认导入、结果事件队列与清理）
-[POS]: ui/settings 的设置与媒体库备份状态持有者。全部文件读写与导入确认在 viewModelScope + IO 调度器执行，旋转或页面重建不取消在途任务且 busy 状态与导出/导入操作类型经 StateFlow 保留，供按钮展示对应进行中文案与加载指示；结果消息写入一次性事件队列由页面展示后消费，离开页面时清空队列；待确认导入保存在 ViewModel 状态中避免重建丢失；导出/导入入口各自防重复提交；读取与确认重读失败记录 AppLog 原始异常细节，界面只经 backupReadFailureMessage / settingsBackupErrorMessage / libraryBackupErrorMessage 输出友好文案。
+[POS]: ui/settings 的设置与媒体库备份状态持有者。全部文件读写与导入确认在 viewModelScope + IO 调度器执行，旋转或页面重建不取消在途任务且 busy 状态与导出/导入操作类型经 StateFlow 保留，供按钮展示对应进行中文案与加载指示；结果消息经 appContext.withAppLocale() 包装的当前应用语言上下文读取资源后写入一次性事件队列，由页面展示后消费，离开页面时清空队列；待确认导入保存在 ViewModel 状态中避免重建丢失；导出/导入入口各自防重复提交；读取与确认重读失败记录 AppLog 原始异常细节，界面只经 backupReadFailureMessage / settingsBackupErrorMessage / libraryBackupErrorMessage 输出友好文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,7 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.AppSettingsBackup
 import com.liyifan.oneframe.domain.LibraryBackup
 import com.liyifan.oneframe.util.AppLog
+import com.liyifan.oneframe.util.withAppLocale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,8 @@ internal class SettingsBackupViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val appContext: Context = context.applicationContext
+    private val localizedContext: Context
+        get() = appContext.withAppLocale()
     private val _state = MutableStateFlow(SettingsBackupUiState())
     val state: StateFlow<SettingsBackupUiState> = _state.asStateFlow()
     private var nextEventId = 0L
@@ -104,11 +107,11 @@ internal class SettingsBackupViewModel(
             _state.update { it.copy(settingsBusy = false, settingsOperation = null) }
             emitResult(
                 if (success) {
-                    appContext.getString(R.string.settings_backup_export_success)
+                    localizedContext.getString(R.string.settings_backup_export_success)
                 } else {
-                    appContext.getString(
+                    localizedContext.getString(
                         R.string.settings_backup_export_failed_format,
-                        appContext.getString(R.string.settings_backup_error_write_file),
+                        localizedContext.getString(R.string.settings_backup_error_write_file),
                     )
                 },
             )
@@ -153,15 +156,15 @@ internal class SettingsBackupViewModel(
                         }
 
                         is AppSettingsBackup.DecodeResult.Failure ->
-                            emitResult(settingsBackupErrorMessage(appContext, decoded))
+                            emitResult(settingsBackupErrorMessage(localizedContext, decoded))
                     }
                 },
                 onFailure = { error ->
                     AppLog.w("SettingsBackupViewModel", "读取设置备份失败 detail=${error.message}", error)
                     emitResult(
-                        appContext.getString(
+                        localizedContext.getString(
                             R.string.settings_backup_import_failed_format,
-                            backupReadFailureMessage(appContext, error),
+                            backupReadFailureMessage(localizedContext, error),
                         ),
                     )
                 },
@@ -201,15 +204,15 @@ internal class SettingsBackupViewModel(
 
                 LibraryBackupExportPreflight.TooLarge -> {
                     _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
-                    emitResult(appContext.getString(R.string.settings_library_backup_export_too_large))
+                    emitResult(localizedContext.getString(R.string.settings_library_backup_export_too_large))
                 }
 
                 LibraryBackupExportPreflight.Failed -> {
                     _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
                     emitResult(
-                        appContext.getString(
+                        localizedContext.getString(
                             R.string.settings_backup_export_failed_format,
-                            appContext.getString(R.string.settings_backup_error_build_export),
+                            localizedContext.getString(R.string.settings_backup_error_build_export),
                         ),
                     )
                 }
@@ -233,9 +236,9 @@ internal class SettingsBackupViewModel(
         }
         _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
         emitResult(
-            appContext.getString(
+            localizedContext.getString(
                 R.string.settings_backup_export_failed_format,
-                appContext.getString(R.string.settings_backup_error_build_export),
+                localizedContext.getString(R.string.settings_backup_error_build_export),
             ),
         )
     }
@@ -268,19 +271,19 @@ internal class SettingsBackupViewModel(
             _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
             emitResult(
                 when (outcome) {
-                    is LibraryBackupExportOutcome.Exported -> appContext.resources.getQuantityString(
+                    is LibraryBackupExportOutcome.Exported -> localizedContext.resources.getQuantityString(
                         R.plurals.settings_library_backup_export_success_format,
                         outcome.count,
                         outcome.count,
                     )
 
-                    LibraryBackupExportOutcome.TooLarge -> appContext.getString(
+                    LibraryBackupExportOutcome.TooLarge -> localizedContext.getString(
                         R.string.settings_library_backup_export_too_large,
                     )
 
-                    LibraryBackupExportOutcome.Failed -> appContext.getString(
+                    LibraryBackupExportOutcome.Failed -> localizedContext.getString(
                         R.string.settings_backup_export_failed_format,
-                        appContext.getString(R.string.settings_backup_error_write_file),
+                        localizedContext.getString(R.string.settings_backup_error_write_file),
                     )
                 },
             )
@@ -361,9 +364,9 @@ internal class SettingsBackupViewModel(
                                 } catch (error: Exception) {
                                     AppLog.w("SettingsBackupViewModel", "读取媒体库备份失败", error)
                                     emitResult(
-                                        appContext.getString(
+                                        localizedContext.getString(
                                             R.string.settings_backup_import_failed_format,
-                                            appContext.getString(R.string.settings_backup_error_read_file),
+                                            localizedContext.getString(R.string.settings_backup_error_read_file),
                                         ),
                                     )
                                     null
@@ -375,15 +378,15 @@ internal class SettingsBackupViewModel(
                         }
 
                         is LibraryBackup.DecodeResult.Failure ->
-                            emitResult(libraryBackupErrorMessage(appContext, result))
+                            emitResult(libraryBackupErrorMessage(localizedContext, result))
                     }
                 },
                 onFailure = { error ->
                     AppLog.w("SettingsBackupViewModel", "读取媒体库备份失败 detail=${error.message}", error)
                     emitResult(
-                        appContext.getString(
+                        localizedContext.getString(
                             R.string.settings_backup_import_failed_format,
-                            backupReadFailureMessage(appContext, error),
+                            backupReadFailureMessage(localizedContext, error),
                         ),
                     )
                 },
@@ -423,9 +426,9 @@ internal class SettingsBackupViewModel(
         val failureMessage = if (decodedResult.isFailure) {
             val readError = decodedResult.exceptionOrNull() ?: IllegalStateException()
             AppLog.w("SettingsBackupViewModel", "确认设置备份时读取失败 detail=${readError.message}", readError)
-            appContext.getString(
+            localizedContext.getString(
                 R.string.settings_backup_import_failed_format,
-                backupReadFailureMessage(appContext, readError),
+                backupReadFailureMessage(localizedContext, readError),
             )
         } else {
             when (val decoded = decodedResult.getOrThrow()) {
@@ -436,19 +439,19 @@ internal class SettingsBackupViewModel(
                     throw cancelled
                 } catch (error: Exception) {
                     AppLog.w("SettingsBackupViewModel", "应用设置备份失败", error)
-                    appContext.getString(
+                    localizedContext.getString(
                         R.string.settings_backup_import_failed_format,
-                        appContext.getString(R.string.settings_backup_error_write_file),
+                        localizedContext.getString(R.string.settings_backup_error_write_file),
                     )
                 }
 
                 is AppSettingsBackup.DecodeResult.Failure ->
-                    settingsBackupErrorMessage(appContext, decoded)
+                    settingsBackupErrorMessage(localizedContext, decoded)
             }
         }
         _state.update { it.copy(pendingImport = null, importInProgress = false) }
         emitResult(
-            failureMessage ?: appContext.getString(R.string.settings_backup_import_success),
+            failureMessage ?: localizedContext.getString(R.string.settings_backup_import_success),
         )
     }
 
@@ -457,9 +460,9 @@ internal class SettingsBackupViewModel(
         if (target == null) {
             _state.update { it.copy(pendingImport = null, importInProgress = false) }
             emitResult(
-                appContext.getString(
+                localizedContext.getString(
                     R.string.settings_backup_import_failed_format,
-                    appContext.getString(R.string.settings_library_backup_error_write_library),
+                    localizedContext.getString(R.string.settings_library_backup_error_write_library),
                 ),
             )
             return
@@ -484,9 +487,9 @@ internal class SettingsBackupViewModel(
             AppLog.w("SettingsBackupViewModel", "确认媒体库备份时读取失败 detail=${readError.message}", readError)
             _state.update { it.copy(pendingImport = null, importInProgress = false) }
             emitResult(
-                appContext.getString(
+                localizedContext.getString(
                     R.string.settings_backup_import_failed_format,
-                    backupReadFailureMessage(appContext, readError),
+                    backupReadFailureMessage(localizedContext, readError),
                 ),
             )
             return
@@ -494,7 +497,7 @@ internal class SettingsBackupViewModel(
         when (val decoded = decodedResult.getOrThrow()) {
             is LibraryBackup.DecodeResult.Failure -> {
                 _state.update { it.copy(pendingImport = null, importInProgress = false) }
-                emitResult(libraryBackupErrorMessage(appContext, decoded))
+                emitResult(libraryBackupErrorMessage(localizedContext, decoded))
             }
 
             is LibraryBackup.DecodeResult.Success -> {
@@ -513,7 +516,7 @@ internal class SettingsBackupViewModel(
                         val tagSummary = buildString {
                             if (stats.tagsAdded > 0) {
                                 append(
-                                    appContext.resources.getQuantityString(
+                                    localizedContext.resources.getQuantityString(
                                         R.plurals.settings_library_backup_tags_added_format,
                                         stats.tagsAdded,
                                         stats.tagsAdded,
@@ -522,7 +525,7 @@ internal class SettingsBackupViewModel(
                             }
                             if (stats.tagFailures > 0) {
                                 append(
-                                    appContext.resources.getQuantityString(
+                                    localizedContext.resources.getQuantityString(
                                         R.plurals.settings_library_backup_tags_failed_format,
                                         stats.tagFailures,
                                         stats.tagFailures,
@@ -531,14 +534,14 @@ internal class SettingsBackupViewModel(
                             }
                             if (stats.skipped > 0) {
                                 append(
-                                    appContext.getString(
+                                    localizedContext.getString(
                                         R.string.settings_library_backup_skipped_hint,
                                     ),
                                 )
                             }
                         }
                         emitResult(
-                            appContext.getString(
+                            localizedContext.getString(
                                 R.string.settings_library_backup_import_success_format,
                                 stats.updated,
                                 stats.skipped,
@@ -548,9 +551,9 @@ internal class SettingsBackupViewModel(
                     },
                     onFailure = {
                         emitResult(
-                            appContext.getString(
+                            localizedContext.getString(
                                 R.string.settings_backup_import_failed_format,
-                                appContext.getString(
+                                localizedContext.getString(
                                     R.string.settings_library_backup_error_write_library,
                                 ),
                             ),
