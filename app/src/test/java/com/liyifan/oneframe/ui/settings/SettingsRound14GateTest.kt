@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
-[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览分类收进单一圆角分组容器、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle，7 个用例）
-[POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览分组列表与窄屏/大字号排版。
+[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染、入口行与概览行摘要单行省略、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle，8 个用例）
+[POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览三组分组标题与单行摘要、窄屏/大字号排版。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -87,23 +87,28 @@ class SettingsRound14GateTest {
         val code = KotlinSourceScanner.stripComments(rawSource("ui/settings/SettingsScreen.kt"))
         val itemCalls = Regex("""\bitem\s*\(\s*key\s*=""").findAll(code).count()
         val typedCalls = Regex("\\bitem\\s*\\([^)]*contentType\\s*=\\s*\"[^\"]+\"").findAll(code).count()
-        assertTrue("设置页应包含 Lazy 列表 item 声明", itemCalls >= 20)
+        assertTrue("设置页应包含 Lazy 列表 item 声明", itemCalls >= 23)
         assertEquals("每个设置 Lazy 列表 item 都必须声明稳定 contentType", itemCalls, typedCalls)
     }
 
     @Test
-    fun settings_overview_categories_share_one_grouped_container_with_dividers() {
+    fun settings_overview_groups_render_single_cards_with_group_titles_and_dividers() {
         val raw = rawSource("ui/settings/SettingsScreen.kt")
         val start = raw.indexOf("SettingsPage.OVERVIEW -> {")
         val end = raw.indexOf("SettingsPage.APPEARANCE -> {", start)
         assertTrue("找不到概览页区块", start >= 0 && end > start)
         val block = raw.substring(start, end)
         assertTrue(
-            "概览分类必须收进单一带 contentType 的 overview-group item",
-            block.contains("item(key = \"overview-group\", contentType = \"settings-category-group\")"),
+            "概览必须经 settingsOverviewGroups 按任务频率分组渲染",
+            block.contains("settingsOverviewGroups(includeUpdates = updateManager != null)"),
+        )
+        assertTrue(
+            "每组概览必须声明带 contentType 的 overview-group-{group} Lazy item",
+            block.contains("key = \"overview-group-\${groupSpec.group.name}\"") &&
+                block.contains("contentType = \"settings-category-group\""),
         )
         assertFalse(
-            "概览不得再为每个分类各建独立 Lazy item",
+            "概览不得为每个分类各建独立 Lazy item",
             block.contains("item(key = \"cat-"),
         )
         assertTrue(
@@ -111,9 +116,40 @@ class SettingsRound14GateTest {
             Regex("""SettingsCategoryRow\(""").findAll(block).count() == 1,
         )
         assertTrue(
-            "概览分组容器使用无内边距 SettingsCard 并以 1dp borderSubtle 分割线分隔行",
+            "分组标题使用 labelMedium textTertiary 且上间距为 24dp 语义 token",
+            block.contains("style = MaterialTheme.typography.labelMedium") &&
+                block.contains("color = appColors.textTertiary") &&
+                block.contains("padding(top = AppSpacing.sectionGap)") &&
+                block.contains("heading()"),
+        )
+        assertTrue(
+            "概览每组使用无内边距 SettingsCard 并以 1dp borderSubtle 分割线分隔行",
             block.contains("SettingsCard(contentPadding = PaddingValues(Spacing.none))") &&
                 block.contains("HorizontalDivider(color = appColors.borderSubtle)"),
+        )
+    }
+
+    @Test
+    fun settings_summaries_are_single_line_ellipsized() {
+        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        val rowStart = screen.indexOf("private fun SettingsCategoryRow(")
+        val rowEnd = screen.indexOf("internal suspend fun applyAppIconStyleOnIo", rowStart)
+        assertTrue("找不到概览分类行实现", rowStart >= 0 && rowEnd > rowStart)
+        val overviewRow = screen.substring(rowStart, rowEnd)
+        assertTrue(
+            "概览入口摘要必须单行省略避免两行撑高列表",
+            Regex("""text = subtitle,[\s\S]*?maxLines = 1,[\s\S]*?TextOverflow\.Ellipsis""")
+                .containsMatchIn(overviewRow),
+        )
+        val components = rawSource("ui/settings/SettingsComponents.kt")
+        val entryStart = components.indexOf("internal fun SettingsEntryRow(")
+        val entryEnd = components.indexOf("@Composable", entryStart + 1)
+        assertTrue("找不到 SettingsEntryRow 实现", entryStart >= 0 && entryEnd > entryStart)
+        val entryRow = components.substring(entryStart, entryEnd)
+        assertTrue(
+            "SettingsEntryRow 摘要必须单行省略",
+            Regex("""text = subtitle,[\s\S]*?maxLines = 1,[\s\S]*?TextOverflow\.Ellipsis""")
+                .containsMatchIn(entryRow),
         )
     }
 

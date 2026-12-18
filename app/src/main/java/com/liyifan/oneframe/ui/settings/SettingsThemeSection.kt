@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 foundation（background、border、布局、selectable/selectableGroup、CircleShape）、同包 Modifier.selectableCardBorder 共用选中描边动画（绘制阶段读取动画 State）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、CompositionLocalProvider）、platform.LocalDensity、semantics（Role、contentDescription、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_* 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
-[OUTPUT]: 导出 ThemeGrid 可组合函数与外观主题精简纯规则 appearanceThemeGridThemes、appearanceThemeGridSelection、isLegacyAppearanceTheme；文件内私有 ThemeCard 与 ThemeMiniPreview
-[POS]: ui/settings 的主题网格控件。外观页只展示 Zinc Light 与 Zinc Dark 两张并排预览卡，顶部为「主题」标题；旧存储主题不在网格中选中并显示旧主题提示。ThemeGrid 以单行 Row + height(IntrinsicSize.Max) 使两张 ThemeCard 等高并 fillMaxHeight，标题与描述按大字体倍率允许 2/4 行省略；ThemeCard 使用 shapes.medium 与同包 Modifier.selectableCardBorder 绘制阶段选中描边，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导对齐，RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
+[INPUT]: 依赖 foundation（background、border、布局、selectable/selectableGroup、CircleShape）、同包 Modifier.selectableCardBorder 共用选中描边动画（绘制阶段读取动画 State）与同包 SettingLabel、ui.components.ChoiceChip、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、CompositionLocalProvider）、platform.LocalDensity、semantics（Role、contentDescription、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_*、appearance_mode_* 与 settings_option_content_description_format 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
+[OUTPUT]: 导出 AppearanceMode 枚举、appearanceModeFor(themeId, followSystemTheme)、appearanceModeTargetThemeId(mode) 纯规则、AppearanceModeSection 三段选择控件、ThemeGrid 可组合函数与外观主题精简纯规则 appearanceThemeGridThemes、appearanceThemeGridSelection、isLegacyAppearanceTheme；文件内私有 ThemeCard 与 ThemeMiniPreview
+[POS]: ui/settings 的外观主题控件。AppearanceModeSection 位于外观页顶部，以三枚等宽 ChoiceChip（expand、weight(1f)、selectableGroup、48dp 最小高度与 tonal 风格）呈现跟随系统/浅色/深色，选中态由 followSystemTheme 与主题明暗映射，选浅色/深色固定 Zinc Light/Zinc Dark，选跟随系统打开 followSystemTheme；ThemeGrid 位于下方，只展示 Zinc Light 与 Zinc Dark 两张并排预览卡，顶部为「主题」标题；旧存储主题不在网格中选中并显示旧主题提示。ThemeGrid 以单行 Row + height(IntrinsicSize.Max) 使两张 ThemeCard 等高并 fillMaxHeight，标题与描述按大字体倍率允许 2/4 行省略；ThemeCard 使用 shapes.medium 与同包 Modifier.selectableCardBorder 绘制阶段选中描边，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导对齐，RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -51,6 +51,7 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppThemePreviewTokens
+import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
@@ -71,6 +72,73 @@ internal fun appearanceThemeGridSelection(effectiveTheme: AppThemeId): AppThemeI
 /** 当前生效主题是否为未在外观页展示的旧主题。 */
 internal fun isLegacyAppearanceTheme(effectiveTheme: AppThemeId): Boolean =
     effectiveTheme !in AppearanceThemeGridThemes
+
+/** 外观页明暗模式三段：跟随系统、固定浅色、固定深色。 */
+internal enum class AppearanceMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
+/** 由存储主题与跟随系统开关推导当前选中的外观模式；旧存储主题按其明暗落入浅色或深色。 */
+internal fun appearanceModeFor(
+    themeId: AppThemeId,
+    followSystemTheme: Boolean,
+): AppearanceMode = when {
+    followSystemTheme -> AppearanceMode.SYSTEM
+    themeId.toPalette().isLight -> AppearanceMode.LIGHT
+    else -> AppearanceMode.DARK
+}
+
+/** 固定浅色/深色模式写入的 Zinc 主题；跟随系统模式保留当前基础主题并由调用方打开跟随开关。 */
+internal fun appearanceModeTargetThemeId(mode: AppearanceMode): AppThemeId? = when (mode) {
+    AppearanceMode.SYSTEM -> null
+    AppearanceMode.LIGHT -> AppThemeId.ZINC_LIGHT
+    AppearanceMode.DARK -> AppThemeId.ZINC_DARK
+}
+
+@Composable
+internal fun AppearanceModeSection(
+    selectedMode: AppearanceMode,
+    onModeSelect: (AppearanceMode) -> Unit,
+) {
+    val sectionTitle = stringResource(R.string.appearance_mode_title)
+    SettingLabel(
+        title = sectionTitle,
+        subtitle = stringResource(R.string.appearance_mode_subtitle),
+    )
+    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup()
+            .semantics { contentDescription = sectionTitle },
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+    ) {
+        listOf(
+            AppearanceMode.SYSTEM to R.string.appearance_mode_system,
+            AppearanceMode.LIGHT to R.string.appearance_mode_light,
+            AppearanceMode.DARK to R.string.appearance_mode_dark,
+        ).forEach { (mode, labelRes) ->
+            val optionLabel = stringResource(labelRes)
+            val optionDescription = stringResource(
+                R.string.settings_option_content_description_format,
+                sectionTitle,
+                optionLabel,
+            )
+            ChoiceChip(
+                text = optionLabel,
+                selected = selectedMode == mode,
+                onClick = { onModeSelect(mode) },
+                shape = MaterialTheme.shapes.small,
+                expand = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = optionDescription },
+            )
+        }
+    }
+}
 
 @Composable
 internal fun ThemeGrid(

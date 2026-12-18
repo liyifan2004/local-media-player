@@ -116,6 +116,7 @@ class SettingsRound12GateTest {
         listOf(
             "ui/settings/SettingsScreen.kt",
             "ui/settings/SettingsComponents.kt",
+            "ui/settings/SettingsThemeSection.kt",
             "ui/settings/SubtitleColorSection.kt",
             "ui/settings/SubtitlePositionSection.kt",
         ).forEach { path ->
@@ -132,6 +133,11 @@ class SettingsRound12GateTest {
         assertTrue(
             "语言与字号等选项描述均经资源模板拼装",
             components.contains("R.string.settings_option_content_description_format"),
+        )
+        assertTrue(
+            "外观明暗模式选项描述经资源模板拼装",
+            rawSource("ui/settings/SettingsThemeSection.kt")
+                .contains("R.string.settings_option_content_description_format"),
         )
         listOf(
             "ui/settings/SubtitleColorSection.kt",

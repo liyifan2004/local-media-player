@@ -10,12 +10,14 @@ members:
   SettingsHelpFocusGateTest.kt: 帮助页条目 focusGroup + 共享 InteractionSource 可见焦点环可聚焦、focusable 前合并子文本语义且 heading 只声明一次、首条接入 subPageFocusRequester 与初始焦点失败 moveFocus 兜底门禁（1 个用例）
   SettingsFocusGateTest.kt: 设置二级页以 onFocusChanged 实际焦点状态判定与更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点与 LifecycleResume 补焦且不传 statusFocusableWhenDisabled = false、页面禁止 requestFocus().isSuccess 与设置页应用图标 IO 切换/加载/失败提示、关于页 Canvas 几何品牌标记与隐私分组层级源码门禁（5 个用例）
   SettingsFollowSystemThemeTest.kt: 关闭跟随系统保存当前生效主题纯规则、概览行 ChevronRight 使用 AppIconSize.s24、统计文件夹名两行、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度与设置对话框标题 heading 源码门禁（2 个用例）
-  SettingsRound12GateTest.kt: 概览返回重聚焦纯规则矩阵、历史/收藏/设置首焦与 Resume 补焦不随输入模式翻转重跑、选项读屏描述中英模板化与无硬编码全角冒号、应用图标切换 liveRegion polite 与禁用可聚焦焦点迁移源码门禁（4 个用例）
+  SettingsRound12GateTest.kt: 概览返回重聚焦纯规则矩阵、历史/收藏/设置首焦与 Resume 补焦不随输入模式翻转重跑、选项读屏描述中英模板化（含外观明暗模式）与无硬编码全角冒号、应用图标切换 liveRegion polite 与禁用可聚焦焦点迁移源码门禁（4 个用例）
   SettingsMissingMediaRescanTest.kt: 失效媒体清理授权返回自动重检纯规则矩阵与 LifecycleResume 清错误/重检接线源码门禁（2 个用例）
   SettingsBackupExportPreflightTest.kt: 媒体库备份导出预检先于系统文件选择器、结果回调超限删空文件、2MB 常量同源与重试或少量精简文案且不引导删除数据源码门禁（2 个用例）
-  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览分类收进单一圆角分组容器（overview-group 与行内 borderSubtle 分割线）、高级设置语言与播放卡去嵌套并以 borderSubtle 分割线分层、通知状态行 FlowRow 换行与恢复按钮禁用描边 borderSubtle 源码门禁（7 个用例）
+  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览按 settingsOverviewGroups 三组单卡渲染（overview-group-{group}、labelMedium textTertiary 组标题、24dp 上间距与行内 borderSubtle 分割线）、入口行与概览行摘要单行省略、高级设置语言与播放卡去嵌套并以 borderSubtle 分割线分层、通知状态行 FlowRow 换行与恢复按钮禁用描边 borderSubtle 源码门禁（8 个用例）
   SettingsThemeGridPolicyTest.kt: 外观主题精简纯规则与源码门禁（Zinc Light/Zinc Dark 双卡列表、旧七套主题不显示选中且提示、ThemeGrid 不遍历 AppThemeId.entries，3 个用例）
   AppIconStyleApplyCoordinatorTest.kt: 应用图标切换协调器纯 JVM 测试（成功持久化已应用样式并幂等跳过、按持久化已应用样式核对补做、失败记录回滚与回调、并发提交合并到最新样式、设置页经进程级协调器提交源码门禁，5 个用例）
   SettingsRound15GateTest.kt: 主题/图标卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、本包 tween 动画显式指定 MotionEasing 源码门禁（2 个用例）
   SettingsPlaybackSwitchCardTest.kt: 播放页自动下一集与常驻标题两个开关合于同一 SettingsCard item 并以 HorizontalDivider 分隔、保留 SwitchRow 回调的源码门禁（1 个用例）
+  SettingsOverviewGroupTest.kt: 设置概览分组纯 JVM 测试（观看/播放五入口、媒体库三入口、其他两入口的顺序与无重复完整覆盖、更新管理器不可用时省略软件更新、中英分组标题资源存在，3 个用例）
+  AppearanceModePolicyTest.kt: 外观明暗模式纯 JVM 测试与源码门禁（followSystemTheme 映射 SYSTEM、固定主题按明暗与旧存储主题映射 LIGHT/DARK、浅色/深色目标 Zinc Light/Dark 与跟随系统 null、外观页顶部三段等宽 ChoiceChip 与资源接线，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

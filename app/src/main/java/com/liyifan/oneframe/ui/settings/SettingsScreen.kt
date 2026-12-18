@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局/selectableGroup、remember、rememberUpdatedState、mutableIntStateOf、mutableStateMapOf、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus（focusRequester、focusRestorer、onFocusChanged）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig、kotlinx.coroutines（Dispatchers、withContext）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard、rememberUpdateUiState、updateSettingsCardHasFocusableAction）、ui.theme 与 system.AppIconManager；依赖同包 AppIconStyleApply；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局/selectableGroup、remember、rememberUpdatedState、mutableIntStateOf、mutableStateMapOf、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus（focusRequester、focusRestorer、onFocusChanged）、semantics（contentDescription、heading、paneTitle、semantics）、ui.res.stringResource 与 R.string 的 settings_*、appearance_mode_* 与 settings_overview_group_* 字符串资源、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig、kotlinx.coroutines（Dispatchers、withContext）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、AppearanceModeSection、AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId、FontScaleSection、settingsOverviewGroups、overviewGroupTitleRes、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard、rememberUpdateUiState、updateSettingsCardHasFocusableAction）、ui.theme 与 system.AppIconManager；依赖同包 AppIconStyleApply；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数、applyAppIconStyleOnIo、SettingsPage 枚举与 themeToPersistOnFollowSystemChange、shouldRestoreSettingsOverviewFocus 纯规则
-[POS]: ui/settings 的设置页面入口与分组编排。帮助页直接渲染 SettingsHelpSection（不再包外层卡片）并把 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动；各二级页焦点目标经 onFocusChanged 记录实际焦点状态，二级页初始焦点失败时 moveFocus(FocusDirection.Next) 兜底。输入模式经 rememberUpdatedState 读取且不作为首焦与 Resume 补焦 effect 的键，触屏首按硬件键盘不重跑首焦；从二级页返回概览时经 shouldRestoreSettingsOverviewFocus 与 overviewFocusEpoch 轮换首焦 key 重新聚焦原分区入口，首次进入概览与输入模式翻转不重复请求。选项读屏描述经 settings_option_content_description_format 中英资源模板拼装（不使用硬编码全角冒号）。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；软件更新页在更新卡由禁用态恢复可聚焦时重新请求焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标切换经进程级 AppIconStyleApplyCoordinator 在应用作用域串行执行（AppIconManager.apply 在 Dispatchers.IO 执行，离开页面或旋转不取消，持久化实际已应用样式并在入口核对补做/重试），协调器状态驱动加载态与 Snackbar，失败回滚到实际已应用样式，应用期间禁用图标样式选择并显示加载指示；主界面为分类入口概览，全部入口收进单个无描边 SettingsCard 圆角容器（key = overview-group，contentType = settings-category-group），行间以 1dp borderSubtle HorizontalDivider 分隔；每行使用无外框透明 AppClickableSurface（shapes.medium 焦点环、48dp+ 触达），显示图标、bodyLarge 标题与 bodySmall textTertiary 当前值摘要（摘要允许两行不裁切，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；关闭跟随系统前经 themeToPersistOnFollowSystemChange 把当前生效主题保存为显式主题，避免系统换深浅后跳回旧主题；外观页主题网格改为 Zinc 浅色/深色两张并排卡片（旧存储主题仍兼容生效但不选中并显示提示），其余主题留在枚举与调色板中；各二级页选项卡片统一使用无描边 SettingsCard 与 16dp 横向卡片内边距，开关组卡片使用 16dp 横向 / 4dp 纵向内边距；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；LazyColumn 卡片间使用 AppSpacing.blockGap 留白，每个 item 声明稳定 contentType；播放页的自动下一集与常驻标题两个开关合于同一 SettingsCard 并以 HorizontalDivider 分隔；高级设置页的音轨/字幕首选语言与续播回退/长按倍速两部以 borderSubtle HorizontalDivider 分层，长按倍速直接铺陈于 SettingsCard 表面不再嵌套子卡；通知权限状态行经 FlowRow 在窄屏与大字号下自动换行避免按钮挤压状态文案；备份导出/导入结果不在页内常驻，由 ViewModel 一次性事件经 Snackbar 展示；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
+[POS]: ui/settings 的设置页面入口与分组编排。帮助页直接渲染 SettingsHelpSection（不再包外层卡片）并把 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动；各二级页焦点目标经 onFocusChanged 记录实际焦点状态，二级页初始焦点失败时 moveFocus(FocusDirection.Next) 兜底。输入模式经 rememberUpdatedState 读取且不作为首焦与 Resume 补焦 effect 的键，触屏首按硬件键盘不重跑首焦；从二级页返回概览时经 shouldRestoreSettingsOverviewFocus 与 overviewFocusEpoch 轮换首焦 key 重新聚焦原分区入口，首次进入概览与输入模式翻转不重复请求。选项读屏描述经 settings_option_content_description_format 中英资源模板拼装（不使用硬编码全角冒号）。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；软件更新页在更新卡由禁用态恢复可聚焦时重新请求焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标切换经进程级 AppIconStyleApplyCoordinator 在应用作用域串行执行（AppIconManager.apply 在 Dispatchers.IO 执行，离开页面或旋转不取消，持久化实际已应用样式并在入口核对补做/重试），协调器状态驱动加载态与 Snackbar，失败回滚到实际已应用样式，应用期间禁用图标样式选择并显示加载指示；主界面为按任务频率分组的分类入口概览，十个入口经 settingsOverviewGroups 分为观看/播放（外观、播放、手势与触控、字幕、屏幕与后台）、媒体库（媒体库、高级设置、软件更新）与其他（关于与数据、帮助与功能说明）三组，每组以 labelMedium textTertiary 组标题（上间距 AppSpacing.sectionGap 24dp）加分隔 12dp 的单张无描边 SettingsCard 圆角容器渲染（key = overview-group-{group}、contentType = settings-category-group），组内行间以 1dp borderSubtle HorizontalDivider 分隔；每行使用无外框透明 AppClickableSurface（shapes.medium 焦点环、AppSettingsLayout.menuRowMinHeight 56dp 触达），显示图标、bodyLarge 标题与单行省略的 bodySmall textTertiary 当前值摘要（复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；关闭跟随系统前经 themeToPersistOnFollowSystemChange 把当前生效主题保存为显式主题，避免系统换深浅后跳回旧主题；外观页顶部为主题模式三段选择（AppearanceModeSection：跟随系统/浅色/深色等宽 ChoiceChip，浅色固定 Zinc Light、深色固定 Zinc Dark 并关闭跟随，跟随系统开启 followSystemTheme 并保留基础主题），下方主题网格为 Zinc 浅色/深色两张并排卡片（旧存储主题仍兼容生效但不选中并显示提示），其余主题留在枚举与调色板中；各二级页选项卡片统一使用无描边 SettingsCard 与 16dp 横向卡片内边距，开关组卡片使用 16dp 横向 / 4dp 纵向内边距；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；LazyColumn 二级页卡片间使用 AppSpacing.blockGap 留白而概览分组由组标题上间距 AppSpacing.sectionGap 24dp 分层，每个 item 声明稳定 contentType；播放页的自动下一集与常驻标题两个开关合于同一 SettingsCard 并以 HorizontalDivider 分隔；高级设置页的音轨/字幕首选语言与续播回退/长按倍速两部以 borderSubtle HorizontalDivider 分层，长按倍速直接铺陈于 SettingsCard 表面不再嵌套子卡；通知权限状态行经 FlowRow 在窄屏与大字号下自动换行避免按钮挤压状态文案；备份导出/导入结果不在页内常驻，由 ViewModel 一次性事件经 Snackbar 展示；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -91,6 +91,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -580,6 +581,25 @@ private fun SettingsScreen(
         R.string.settings_summary_about_format,
         BuildConfig.VERSION_NAME,
     )
+    val onAppearanceModeSelect: (AppearanceMode) -> Unit = { mode ->
+        when (mode) {
+            AppearanceMode.SYSTEM -> {
+                if (!settings.followSystemTheme) {
+                    onFollowSystemThemeChange(true)
+                }
+            }
+            AppearanceMode.LIGHT, AppearanceMode.DARK -> {
+                val wasFollowing = settings.followSystemTheme
+                if (wasFollowing) {
+                    onFollowSystemThemeChange(false)
+                }
+                val targetTheme = appearanceModeTargetThemeId(mode)
+                if (targetTheme != null && (wasFollowing || settings.themeId != targetTheme)) {
+                    onThemeSelect(targetTheme)
+                }
+            }
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -645,77 +665,100 @@ private fun SettingsScreen(
                         top = AppLayout.topBarDividerGap,
                         bottom = AppLayout.screenBottom + bottomInset,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
+                    verticalArrangement = Arrangement.spacedBy(
+                        if (currentPage == SettingsPage.OVERVIEW) Spacing.none else AppSpacing.blockGap,
+                    ),
                 ) {
                     when (currentPage) {
                         SettingsPage.OVERVIEW -> {
-                            item(key = "overview-group", contentType = "settings-category-group") {
-                                val categories = overviewCategories(
-                                    includeUpdates = updateManager != null,
-                                    appearanceSummary = appearanceSummary,
-                                    playbackSummary = playbackSummary,
-                                    gesturesSummary = gesturesSummary,
-                                    subtitlesSummary = subtitlesSummary,
-                                    screenSummary = screenSummary,
-                                    librarySummary = librarySummary,
-                                    advancedSummary = advancedSummary,
-                                    updatesSummary = updatesSummary,
-                                    aboutSummary = aboutSummary,
-                                )
-                                SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
-                                    categories.forEachIndexed { index, category ->
-                                        if (index > 0) {
-                                            HorizontalDivider(color = appColors.borderSubtle)
-                                        }
-                                        SettingsCategoryRow(
-                                            icon = category.icon,
-                                            title = category.title,
-                                            subtitle = category.subtitle,
-                                            modifier = if (overviewFocusTarget == category.page) {
-                                                Modifier.focusRequester(overviewFocusRequester)
-                                            } else {
-                                                Modifier
-                                            },
-                                            onClick = { navigateTo(currentPage, category.page) },
+                            val groupSpecs = settingsOverviewGroups(includeUpdates = updateManager != null)
+                            groupSpecs.forEach { groupSpec ->
+                                item(
+                                    key = "overview-group-${groupSpec.group.name}",
+                                    contentType = "settings-category-group",
+                                ) {
+                                    val categories = overviewCategories(
+                                        includeUpdates = updateManager != null,
+                                        appearanceSummary = appearanceSummary,
+                                        playbackSummary = playbackSummary,
+                                        gesturesSummary = gesturesSummary,
+                                        subtitlesSummary = subtitlesSummary,
+                                        screenSummary = screenSummary,
+                                        librarySummary = librarySummary,
+                                        advancedSummary = advancedSummary,
+                                        updatesSummary = updatesSummary,
+                                        aboutSummary = aboutSummary,
+                                    ).associateBy { it.page }
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = AppSpacing.sectionGap),
+                                    ) {
+                                        Text(
+                                            text = stringResource(overviewGroupTitleRes(groupSpec.group)),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = appColors.textTertiary,
+                                            modifier = Modifier.semantics { heading() },
                                         )
+                                        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                                        SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
+                                            groupSpec.pages.forEachIndexed { index, page ->
+                                                if (index > 0) {
+                                                    HorizontalDivider(color = appColors.borderSubtle)
+                                                }
+                                                val category = categories.getValue(page)
+                                                SettingsCategoryRow(
+                                                    icon = category.icon,
+                                                    title = category.title,
+                                                    subtitle = category.subtitle,
+                                                    modifier = if (overviewFocusTarget == category.page) {
+                                                        Modifier.focusRequester(overviewFocusRequester)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                    onClick = { navigateTo(currentPage, category.page) },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
 
                         SettingsPage.APPEARANCE -> {
-                            item(key = "theme-grid", contentType = "settings-theme-grid") {
+                            item(key = "appearance-mode-card", contentType = "settings-options-card") {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
-                                    val effectiveTheme = StartupThemePolicy.resolve(
-                                        storedThemeKey = settings.themeId.storageKey,
-                                        followSystemTheme = settings.followSystemTheme,
-                                        systemDark = systemDark,
-                                    )
-                                    ThemeGrid(
-                                        selectedTheme = effectiveTheme,
-                                        onThemeSelect = { chosen ->
-                                            if (settings.followSystemTheme) {
-                                                onFollowSystemThemeChange(false)
-                                            }
-                                            onThemeSelect(chosen)
-                                        },
-                                    )
+                                    SettingsCard {
+                                        AppearanceModeSection(
+                                            selectedMode = appearanceModeFor(
+                                                themeId = settings.themeId,
+                                                followSystemTheme = settings.followSystemTheme,
+                                            ),
+                                            onModeSelect = onAppearanceModeSelect,
+                                        )
+                                    }
                                 }
                             }
-                            item(key = "follow-system-theme", contentType = "settings-switch-card") {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
-                                    SwitchRow(
-                                        title = stringResource(R.string.settings_follow_system_title),
-                                        subtitle = stringResource(R.string.settings_follow_system_subtitle),
-                                        checked = settings.followSystemTheme,
-                                        onCheckedChange = onFollowSystemThemeChange,
-                                    )
-                                }
+                            item(key = "theme-grid", contentType = "settings-theme-grid") {
+                                val effectiveTheme = StartupThemePolicy.resolve(
+                                    storedThemeKey = settings.themeId.storageKey,
+                                    followSystemTheme = settings.followSystemTheme,
+                                    systemDark = systemDark,
+                                )
+                                ThemeGrid(
+                                    selectedTheme = effectiveTheme,
+                                    onThemeSelect = { chosen ->
+                                        if (settings.followSystemTheme) {
+                                            onFollowSystemThemeChange(false)
+                                        }
+                                        onThemeSelect(chosen)
+                                    },
+                                )
                             }
                             item(key = "font-scale", contentType = "settings-options-card") {
                                 SettingsCard {
@@ -1471,7 +1514,7 @@ private fun SettingsCategoryRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }

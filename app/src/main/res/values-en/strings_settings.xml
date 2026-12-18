@@ -7,6 +7,10 @@
     <string name="settings_state_selected">Selected</string>
     <string name="settings_state_unselected">Not selected</string>
 
+    <string name="settings_overview_group_watching">Watching &amp; playback</string>
+    <string name="settings_overview_group_library">Media library</string>
+    <string name="settings_overview_group_other">Other</string>
+
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_advanced">Advanced settings</string>
     <string name="settings_section_playback">Playback</string>
@@ -17,8 +21,11 @@
     <string name="settings_section_library">Media library</string>
     <string name="settings_section_about_data">About &amp; data</string>
 
-    <string name="settings_follow_system_title">Follow system theme</string>
-    <string name="settings_follow_system_subtitle">Follows system light/dark automatically; picking a theme turns this off</string>
+    <string name="appearance_mode_title">Theme mode</string>
+    <string name="appearance_mode_subtitle">Follow the system light/dark setting, or pin a light or dark theme</string>
+    <string name="appearance_mode_system">System</string>
+    <string name="appearance_mode_light">Light</string>
+    <string name="appearance_mode_dark">Dark</string>
     <string name="settings_font_size_title">Font size</string>
     <string name="settings_font_size_subtitle">Extra scaling on top of the system font scale; takes effect immediately</string>
     <string name="settings_font_size_small">Small</string>
