@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、多选操作栏 FlowRow 换行无横向滚动、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、目录复用共享排序/播放队列/撤销提示组件与无私有副本、标记已播完确认弹窗与可访问性源码门禁）
-[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定筛选默认折叠为单行紧凑入口且展开状态可保存、展开后每组以 Column 纵排组标题与 FlowRow 芯片、相邻可点控件间距 8dp、收藏开关独立成行、PlaybackFilter/MediaTypeFilter 分组语义可区分，多选操作栏在加权区域内 FlowRow 换行且不存在窄条横向滚动，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案及多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、多选操作栏 FlowRow 换行无横向滚动、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、目录复用共享排序/播放队列/撤销提示组件与无私有副本、播放队列菜单在加载中/失败/不存在/folder 为空时隐藏且空目录保留导入入口、标记已播完与未播放常态进度确认使用 accent 而移除保留 error 的源码门禁）
+[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定筛选默认折叠为单行紧凑入口且展开状态可保存、展开后每组以 Column 纵排组标题与 FlowRow 芯片、相邻可点控件间距 8dp、收藏开关独立成行、PlaybackFilter/MediaTypeFilter 分组语义可区分，多选操作栏在加权区域内 FlowRow 换行且不存在窄条横向滚动，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案、队列主操作按状态显隐及多选标记已播完与未播放一致地经确认弹窗（默认聚焦取消、liveRegion、非危险确认色）二次确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -328,6 +328,15 @@ class FolderControlsStructureTest {
                 screen.contains("AppPlayQueueMenuItem("),
         )
         assertTrue(
+            "加载中、加载失败、不存在或 folder 为空时不得展示播放队列主操作，正常空目录仍保留导入入口",
+            Regex(
+                """val showQueueMenu = folder != null &&\s*!uiState\.isLoading &&\s*!uiState\.loadFailed &&\s*!uiState\.notFound""",
+            ).containsMatchIn(screen) &&
+                screen.contains("if (showQueueMenu) {") &&
+                screen.substringAfter("if (showQueueMenu) {").substringBefore("if (folder != null) {")
+                    .contains("enabled = !isImportingPlaylist"),
+        )
+        assertTrue(
             "目录页消息必须映射共享 AppUndoSnackbarMessage 并经 showAppUndoSnackbar 展示与 AppUndoSnackbarHost 渲染",
             screen.contains("toAppUndoSnackbarMessage(") &&
                 screen.contains("showAppUndoSnackbar(") &&
@@ -351,13 +360,32 @@ class FolderControlsStructureTest {
         assertTrue("应找到 MarkWatchedConfirmDialog", dialogStart >= 0)
         val dialogBlock = controls.substring(dialogStart)
         assertTrue(
-            "标记已播完确认弹窗必须默认聚焦取消、正文 polite liveRegion 且确认使用危险错误色",
+            "标记已播完确认弹窗必须默认聚焦取消、正文 polite liveRegion 且确认使用非危险 accent 色",
             dialogBlock.contains("initialFocus = AlertDialogInitialFocus.DISMISS") &&
                 dialogBlock.contains("liveRegion = LiveRegionMode.Polite") &&
-                dialogBlock.contains("Text(confirmText, color = appColors.error)") &&
+                dialogBlock.contains("Text(confirmText, color = appColors.accent)") &&
+                !dialogBlock.contains("Text(confirmText, color = appColors.error)") &&
                 dialogBlock.contains("folder_mark_watched_dialog_title") &&
                 dialogBlock.contains("folder_mark_watched_dialog_message") &&
                 dialogBlock.contains("folder_mark_watched_dialog_confirm_state_description"),
+        )
+        val unwatchedStart = controls.indexOf("internal fun MarkUnwatchedConfirmDialog(")
+        assertTrue("应找到 MarkUnwatchedConfirmDialog", unwatchedStart >= 0)
+        val unwatchedBlock = controls.substring(unwatchedStart, dialogStart)
+        assertTrue(
+            "标记未播放确认弹窗必须默认聚焦取消、正文 polite liveRegion 且确认使用非危险 accent 色",
+            unwatchedBlock.contains("initialFocus = AlertDialogInitialFocus.DISMISS") &&
+                unwatchedBlock.contains("liveRegion = LiveRegionMode.Polite") &&
+                unwatchedBlock.contains("Text(confirmText, color = appColors.accent)") &&
+                !unwatchedBlock.contains("Text(confirmText, color = appColors.error)"),
+        )
+        val removeStart = controls.indexOf("internal fun RemoveSelectedMediaDialog(")
+        val removeEnd = controls.indexOf("internal fun MarkUnwatchedConfirmDialog(", removeStart)
+        assertTrue(
+            "移除媒体的破坏性确认按钮保留错误色",
+            removeStart >= 0 && removeEnd > removeStart &&
+                controls.substring(removeStart, removeEnd)
+                    .contains("Text(confirmText, color = appColors.error)"),
         )
         val screen = codeOf("ui/folder/FolderScreen.kt")
         assertTrue(

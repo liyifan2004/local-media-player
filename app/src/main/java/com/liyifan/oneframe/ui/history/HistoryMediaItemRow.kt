@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、Text、Icon）、foundation 布局（Alignment/Row/Spacer/fillMaxWidth/size/width）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppLinearProgress、AppTextButton、MediaListRow）、图标 AppIcons.Star、ui.res.stringResource 与 R.string.history_* 资源、runtime（Composable/remember/mutableStateOf）、focus.FocusRequester、ui.semantics.heading/semantics、domain（HistoryPolicy、MediaSearchPolicy）、ui.formatDuration、ui.theme（AppComponentTokens、Spacing、appColors、tabular）；依赖同包 HistoryEntry、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind
-[OUTPUT]: 导出 internal HistoryRow（经共享 MediaListRow 渲染历史媒体行，尾部挂 HistoryRowMenu，标记为已播完与重置进度均先经 AppAlertDialog 确认并归还行菜单触发按钮焦点）与文件内私有 HistoryProgressBlock
+[OUTPUT]: 导出 internal HistoryRow（经共享 MediaListRow 渲染历史媒体行，尾部挂 HistoryRowMenu，标记为已播完与重置进度均先经 AppAlertDialog 确认并归还行菜单触发按钮焦点（标记已播完为常态进度确认使用 accent，重置进度移出保留 error））与文件内私有 HistoryProgressBlock
 [POS]: ui/history 的历史媒体行层。HistoryScreen 的 HistoryList 逐条调用它；标题、位置与收藏星标经共享 MediaListRow 统一渲染，续播进度不再叠加在缩略图底部，而是由 progressLabel 插槽的 HistoryProgressBlock 把 AppLinearProgress 进度条与等宽进度文案合成一个就近成组的块（未播完显示实际进度条与「看到 时间」，已播完显示满进度条与「已播完」，时长未知的已播放仅显示文案，块内 mergeDescendants 合并语义）；长按菜单收纳收藏/标记（经确认弹窗）/重置（经确认弹窗）/隐藏/移除，紧凑堆叠由 HistoryList 计算的 stackActions 传入，首项焦点经 mainRowModifier 挂在可点击主体行上；HistoryScreen.kt 保留页面装配、首焦与清空弹窗逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -208,7 +208,7 @@ internal fun HistoryRow(
                 ) {
                     Text(
                         text = stringResource(R.string.history_mark_watched_confirm),
-                        color = appColors.error,
+                        color = appColors.accent,
                     )
                 }
             },

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui.search 源码
-[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏复用共享 AppSortMenu 并删除私有 SearchSortMenu、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式、最近搜索行共享焦点环源码检查 7 个用例）
+[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏复用共享 AppSortMenu 并删除私有 SearchSortMenu、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式、最近搜索行共享焦点环与主行/删除按钮 8dp 间隔源码检查 9 个用例）
 [POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与 Snackbar 反馈以及错误态中性 EmptyState 样式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -149,6 +149,17 @@ class SearchRowLayoutPolicyTest {
             recent.contains("role = Role.Button") &&
                 recent.contains("onClickLabel = stringResource(R.string.search_history_click_label)") &&
                 recent.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+        )
+        val deleteButtonStart = recent.indexOf("AppFocusIconButton(")
+        val gapSpacerIndex = recent.lastIndexOf(
+            "Spacer(Modifier.width(AppSpacing.controlGap))",
+            deleteButtonStart,
+        )
+        assertTrue(
+            "最近搜索主行与删除按钮之间必须保留 8dp 间隔并为主行右侧留内边距，避免误触",
+            deleteButtonStart > 0 &&
+                gapSpacerIndex in 0 until deleteButtonStart &&
+                recent.substring(0, gapSpacerIndex).contains("end = Spacing.s8"),
         )
     }
 

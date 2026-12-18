@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.folder.shouldCollapseFolderSearch
-[OUTPUT]: 导出 FolderSearchStatePolicyTest（仅目录路径实际变化时收起搜索的纯规则、rememberSaveable 搜索状态、输入模式翻转不重跑首焦/补焦、仅聚焦成功才记录 lastRequestedKey 与 PredictiveBackHandler 优先级源码门禁，5 个用例）
-[POS]: test/ui/folder 的目录搜索状态保持测试。锁定旋转或从播放页返回同一路径时不收起搜索栏且保留输入展开状态，首焦与 LifecycleResume 不因输入模式翻转重跑。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.folder.shouldCollapseFolderSearch、ui.folder.shouldStackFolderSearchOptionsMeta
+[OUTPUT]: 导出 FolderSearchStatePolicyTest（仅目录路径实际变化时收起搜索的纯规则、rememberSaveable 搜索状态、搜索选项行字体倍率 ≥1.3× 计数下移独占整行并允许两行省略的纯规则与源码门禁、输入模式翻转不重跑首焦/补焦、仅聚焦成功才记录 lastRequestedKey 与 PredictiveBackHandler 优先级源码门禁，6 个用例）
+[POS]: test/ui/folder 的目录搜索状态保持测试。锁定旋转或从播放页返回同一路径时不收起搜索栏且保留输入展开状态，大字号结果计数完整可读，首焦与 LifecycleResume 不因输入模式翻转重跑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,30 @@ class FolderSearchStatePolicyTest {
         assertEquals("", searchSubpathFor(nonRecursive, "Season/Extras"))
         val inactive = active.copy(searchQuery = "  ")
         assertEquals("", searchSubpathFor(inactive, "Season/Extras"))
+    }
+
+    @Test
+    fun search_options_stack_result_count_at_large_font_scale() {
+        assertFalse(shouldStackFolderSearchOptionsMeta(1.0f))
+        assertFalse(shouldStackFolderSearchOptionsMeta(1.29f))
+        assertTrue(shouldStackFolderSearchOptionsMeta(1.3f))
+        assertTrue(shouldStackFolderSearchOptionsMeta(2.0f))
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderSearchBar.kt"
+        }.readText(Charsets.UTF_8)
+        val code = KotlinSourceScanner.maskNonCode(source)
+        val optionsStart = code.indexOf("internal fun FolderSearchOptionsRow(")
+        assertTrue("应找到 FolderSearchOptionsRow", optionsStart >= 0)
+        val options = code.substring(optionsStart)
+        assertTrue(
+            "字体倍率 ≥1.3× 时结果计数下移独占一行并允许两行省略，360dp 2.0× 中英完整可读",
+            code.contains("shouldStackFolderSearchOptionsMeta(LocalDensity.current.fontScale)") &&
+                options.contains("if (stackMeta)") &&
+                options.contains("Column(") &&
+                options.contains("maxLines = 2") &&
+                options.contains("overflow = TextOverflow.Ellipsis") &&
+                options.contains(".fillMaxWidth()"),
+        )
     }
 
     @Test
