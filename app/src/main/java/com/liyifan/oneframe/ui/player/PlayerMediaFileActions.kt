@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.ContentResolver、android.content.ContentUris、android.content.Context、android.content.Intent、android.net.Uri、android.provider.MediaStore；依赖 R.string.player_share_media_file、player_share_link 与 player_open_externally 选择器标题资源、util.AppLog；依赖同包 markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity 与 PlayerMediaSharePolicy
+[INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.ContentResolver、android.content.ContentUris、android.content.Context、android.content.Intent、android.net.Uri、android.provider.MediaStore；依赖 kotlinx.coroutines（Dispatchers、runBlocking、withContext）；依赖 R.string.player_share_media_file、player_share_link 与 player_open_externally 选择器标题资源、util.AppLog；依赖同包 markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity 与 PlayerMediaSharePolicy
 [OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink、launchShareText 与 launchOpenUriInBrowser
-[POS]: ui/player 的媒体外部动作工具。本地媒体分享/外部打开先经 resolveShareableMediaUri 净化：content:// 直接使用，file:// 经 ContentResolver 查询 MediaStore 转为 content://，转换失败或其余 scheme 返回 FAILED，绝不把原始 file:// 写入 Intent 触发 FileUriExposedException；随后构造带读取授权与 ClipData 的选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器（直接启动并捕获 ActivityNotFoundException，不依赖 resolveActivity 定位处理应用），不强制媒体 MIME；全部外部 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION，并经 launchAppInitiatedExternalActivity 标记应用内主动启动以抑制自动画中画；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
+[POS]: ui/player 的媒体外部动作工具。本地媒体分享/外部打开先经 resolveShareableMediaUri 净化：content:// 直接使用，file:// 经 resolveFileUriAsContentUri 以 runBlocking(Dispatchers.IO) 桥接 resolveFileUriAsContentUriOnIo 的 withContext(Dispatchers.IO) 在 IO 线程查询 MediaStore 转为 content://，返回调用线程后再构造 Intent 并启动，转换失败或其余 scheme 返回 FAILED，绝不把原始 file:// 写入 Intent 触发 FileUriExposedException；随后构造带读取授权与 ClipData 的选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器（直接启动并捕获 ActivityNotFoundException，不依赖 resolveActivity 定位处理应用），不强制媒体 MIME；全部外部 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION，并经 launchAppInitiatedExternalActivity 标记应用内主动启动以抑制自动画中画；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,9 @@ import android.net.Uri
 import android.provider.MediaStore
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 internal enum class MediaFileActionOutcome {
     STARTED,
@@ -27,6 +30,7 @@ internal enum class MediaFileActionOutcome {
 /**
  * 以 ACTION_SEND 分享媒体文件：type=mimeType、EXTRA_STREAM=uri、EXTRA_SUBJECT=subject，
  * 在目标 Intent 与选择器上声明 FLAG_GRANT_READ_URI_PERMISSION，并用 ClipData.newRawUri 传播授权。
+ * URI 净化中的 file:// MediaStore 查询在 Dispatchers.IO 执行，返回后在调用线程构造并启动 Intent。
  */
 internal fun launchShareMediaFile(
     context: Context,
@@ -36,34 +40,12 @@ internal fun launchShareMediaFile(
     subject: String,
 ): MediaFileActionOutcome {
     val shareableUri = resolveShareableMediaUri(context, uri) ?: return MediaFileActionOutcome.FAILED
-    return runCatching {
-        val sendIntent = markAppInitiatedExternalIntent(
-            Intent(Intent.ACTION_SEND).apply {
-                type = mimeType
-                putExtra(Intent.EXTRA_STREAM, shareableUri)
-                putExtra(Intent.EXTRA_SUBJECT, subject)
-                clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, shareableUri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            },
-        )
-        val chooser = markAppInitiatedExternalIntent(
-            Intent.createChooser(
-                sendIntent,
-                context.getString(R.string.player_share_media_file),
-            ).apply {
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            },
-        )
-        if (startChooser(context, activity, chooser)) {
-            MediaFileActionOutcome.STARTED
-        } else {
-            MediaFileActionOutcome.FAILED
-        }
-    }.getOrElse { MediaFileActionOutcome.FAILED }
+    return launchShareMediaFileWithUri(context, activity, shareableUri, mimeType, subject)
 }
 
 /**
  * 以 ACTION_VIEW 用其他应用打开媒体：setDataAndType(uri, mimeType) 并声明读取授权。
+ * URI 净化中的 file:// MediaStore 查询在 Dispatchers.IO 执行，返回后在调用线程构造并启动 Intent。
  * 无可用处理应用返回 NO_HANDLER；启动失败返回 FAILED。
  */
 internal fun launchOpenMediaExternally(
@@ -73,37 +55,75 @@ internal fun launchOpenMediaExternally(
     mimeType: String,
 ): MediaFileActionOutcome {
     val shareableUri = resolveShareableMediaUri(context, uri) ?: return MediaFileActionOutcome.FAILED
-    return runCatching {
-        val viewIntent = markAppInitiatedExternalIntent(
-            Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(shareableUri, mimeType)
-                clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, shareableUri)
+    return launchOpenMediaExternallyWithUri(context, activity, shareableUri, mimeType)
+}
+
+private fun launchShareMediaFileWithUri(
+    context: Context,
+    activity: Activity?,
+    shareableUri: Uri,
+    mimeType: String,
+    subject: String,
+): MediaFileActionOutcome = runCatching {
+    val sendIntent = markAppInitiatedExternalIntent(
+        Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, shareableUri)
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, shareableUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        },
+    )
+    val chooser = markAppInitiatedExternalIntent(
+        Intent.createChooser(
+            sendIntent,
+            context.getString(R.string.player_share_media_file),
+        ).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        },
+    )
+    if (startChooser(context, activity, chooser)) {
+        MediaFileActionOutcome.STARTED
+    } else {
+        MediaFileActionOutcome.FAILED
+    }
+}.getOrElse { MediaFileActionOutcome.FAILED }
+
+private fun launchOpenMediaExternallyWithUri(
+    context: Context,
+    activity: Activity?,
+    shareableUri: Uri,
+    mimeType: String,
+): MediaFileActionOutcome = runCatching {
+    val viewIntent = markAppInitiatedExternalIntent(
+        Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(shareableUri, mimeType)
+            clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, shareableUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        },
+    )
+    if (viewIntent.resolveActivity(context.packageManager) == null) {
+        MediaFileActionOutcome.NO_HANDLER
+    } else {
+        val chooser = markAppInitiatedExternalIntent(
+            Intent.createChooser(
+                viewIntent,
+                context.getString(R.string.player_open_externally),
+            ).apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             },
         )
-        if (viewIntent.resolveActivity(context.packageManager) == null) {
-            MediaFileActionOutcome.NO_HANDLER
-        } else {
-            val chooser = markAppInitiatedExternalIntent(
-                Intent.createChooser(
-                    viewIntent,
-                    context.getString(R.string.player_open_externally),
-                ).apply {
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                },
-            )
-            if (startChooser(context, activity, chooser)) {
-                MediaFileActionOutcome.STARTED
-            } else {
-                MediaFileActionOutcome.FAILED
-            }
-        }
-    }.getOrElse { error ->
-        if (error is ActivityNotFoundException) {
-            MediaFileActionOutcome.NO_HANDLER
+        if (startChooser(context, activity, chooser)) {
+            MediaFileActionOutcome.STARTED
         } else {
             MediaFileActionOutcome.FAILED
         }
+    }
+}.getOrElse { error ->
+    if (error is ActivityNotFoundException) {
+        MediaFileActionOutcome.NO_HANDLER
+    } else {
+        MediaFileActionOutcome.FAILED
     }
 }
 
@@ -121,25 +141,30 @@ private fun resolveShareableMediaUri(context: Context, uri: Uri): Uri? {
     }
 }
 
-private fun resolveFileUriAsContentUri(context: Context, uri: Uri): Uri? {
+private fun resolveFileUriAsContentUri(context: Context, uri: Uri): Uri? =
+    runBlocking(Dispatchers.IO) { resolveFileUriAsContentUriOnIo(context, uri) }
+
+private suspend fun resolveFileUriAsContentUriOnIo(context: Context, uri: Uri): Uri? {
     val path = uri.path?.takeIf { it.isNotBlank() } ?: return null
     val collection = MediaStore.Files.getContentUri(MEDIA_STORE_EXTERNAL_VOLUME)
     val projection = arrayOf(MediaStore.MediaColumns._ID)
     val selection = "${MediaStore.MediaColumns.DATA} = ?"
-    return runCatching {
-        context.contentResolver.query(
-            collection,
-            projection,
-            selection,
-            arrayOf(path),
-            null,
-        )?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
-            ContentUris.withAppendedId(collection, cursor.getLong(0))
-        }
-    }.onFailure { error ->
-        AppLog.w(TAG, "解析本地文件分享 URI 失败 path=$path", error)
-    }.getOrNull()
+    return withContext(Dispatchers.IO) {
+        runCatching {
+            context.contentResolver.query(
+                collection,
+                projection,
+                selection,
+                arrayOf(path),
+                null,
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                ContentUris.withAppendedId(collection, cursor.getLong(0))
+            }
+        }.onFailure { error ->
+            AppLog.w(TAG, "解析本地文件分享 URI 失败 path=$path", error)
+        }.getOrNull()
+    }
 }
 
 /**

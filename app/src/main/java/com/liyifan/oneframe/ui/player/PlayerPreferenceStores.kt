@@ -1,20 +1,71 @@
 /*
-[INPUT]: 依赖 android.content.Context/SharedPreferences、util.AppLog 与同包 PlayerBrightnessStorage/PlayerBrightnessPersistence、PlayerTrackPreferenceStorage/TrackSelectionPreference/TrackSelectionPreferenceCodec、ExternalSubtitleTransformStore/SubtitleTransformPreference/SubtitleTransformCodec
-[OUTPUT]: 导出 SharedPreferencesPlayerBrightnessStorage（player_brightness_prefs）、SharedPreferencesPlayerTrackPreferenceStorage（player_track_prefs）与 SharedPreferencesExternalSubtitleTransformStore（player_subtitle_transform_prefs）
-[POS]: ui/player 的持久化存储适配层。三套 SharedPreferences 读写均捕获异常并经 AppLog 记录后安全回退；轨道选择按媒体 URI 存单条记录并以 @Synchronized 合并更新；外挂字幕变换按媒体 URI 存编码与时间偏移。
+[INPUT]: 依赖 android.content.Context/SharedPreferences、kotlinx.coroutines（Dispatchers、withContext）、util.AppLog 与同包 PlayerBrightnessStorage/PlayerBrightnessPersistence、PlayerTrackPreferenceStorage/TrackSelectionPreference/TrackSelectionPreferenceCodec、ExternalSubtitleTransformStore/SubtitleTransformPreference/SubtitleTransformCodec
+[OUTPUT]: 导出 DeferredSharedPreferences（惰性获取 SharedPreferences 的读写代理）、PlayerPreferenceStoreWarmUp（warmUp 经 Dispatchers.IO 预热三套偏好文件）、SharedPreferencesPlayerBrightnessStorage（player_brightness_prefs）、SharedPreferencesPlayerTrackPreferenceStorage（player_track_prefs）与 SharedPreferencesExternalSubtitleTransformStore（player_subtitle_transform_prefs）
+[POS]: ui/player 的持久化存储适配层。三套 SharedPreferences 经 DeferredSharedPreferences 在首次实际读写时才获取实例，构造期不触碰磁盘；读写均捕获异常并经 AppLog 记录后安全回退；轨道选择按媒体 URI 存单条记录并以 @Synchronized 合并更新；外挂字幕变换按媒体 URI 存编码与时间偏移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val PLAYER_PREFERENCES_TAG = "PlayerPreferenceStores"
+private const val WARM_UP_KEY = "warm_up_probe"
+
+/** 惰性获取 SharedPreferences 的读写代理：构造不触发 getSharedPreferences，首次读写时才创建实例。 */
+internal class DeferredSharedPreferences(
+    context: Context,
+    private val fileName: String,
+) {
+    private val appContext: Context = context.applicationContext ?: context
+    private val delegate: SharedPreferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        appContext.getSharedPreferences(fileName, Context.MODE_PRIVATE)
+    }
+
+    fun warmUp() {
+        delegate.getString(WARM_UP_KEY, null)
+    }
+
+    fun getString(key: String, defaultValue: String?): String? =
+        delegate.getString(key, defaultValue)
+
+    fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+        delegate.getBoolean(key, defaultValue)
+
+    fun getLong(key: String, defaultValue: Long): Long =
+        delegate.getLong(key, defaultValue)
+
+    fun edit(): SharedPreferences.Editor = delegate.edit()
+}
+
+/** 在 IO 线程预热播放器三套偏好文件，使首次 XML 加载不落在主线程读写路径上。 */
+internal object PlayerPreferenceStoreWarmUp {
+    private val fileNames: List<String> = listOf(
+        SharedPreferencesPlayerBrightnessStorage.PREFERENCES_NAME,
+        SharedPreferencesPlayerTrackPreferenceStorage.PREFERENCES_NAME,
+        SharedPreferencesExternalSubtitleTransformStore.PREFERENCES_NAME,
+    )
+
+    suspend fun warmUp(context: Context) {
+        val appContext = context.applicationContext ?: context
+        withContext(Dispatchers.IO) {
+            fileNames.forEach { fileName ->
+                runCatching {
+                    DeferredSharedPreferences(appContext, fileName).warmUp()
+                }.onFailure { error ->
+                    AppLog.w(PLAYER_PREFERENCES_TAG, "预热播放器偏好失败 name=$fileName", error)
+                }
+            }
+        }
+    }
+}
 
 internal class SharedPreferencesPlayerBrightnessStorage(context: Context) : PlayerBrightnessStorage {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences = DeferredSharedPreferences(context, PREFERENCES_NAME)
 
     override fun load(): Float? = runCatching {
         PlayerBrightnessPersistence.decode(preferences.getString(KEY_BRIGHTNESS, null))
@@ -47,8 +98,7 @@ internal class SharedPreferencesPlayerBrightnessStorage(context: Context) : Play
 
 internal class SharedPreferencesPlayerTrackPreferenceStorage(context: Context) :
     PlayerTrackPreferenceStorage {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences = DeferredSharedPreferences(context, PREFERENCES_NAME)
 
     override fun load(mediaUri: String): TrackSelectionPreference? = runCatching {
         TrackSelectionPreferenceCodec.decode(preferences.getString(keyOf(mediaUri), null))
@@ -93,8 +143,7 @@ internal class SharedPreferencesPlayerTrackPreferenceStorage(context: Context) :
 
 internal class SharedPreferencesExternalSubtitleTransformStore(context: Context) :
     ExternalSubtitleTransformStore {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences = DeferredSharedPreferences(context, PREFERENCES_NAME)
 
     override fun load(mediaUri: String): SubtitleTransformPreference? = runCatching {
         SubtitleTransformCodec.decode(preferences.getString(keyOf(mediaUri), null))

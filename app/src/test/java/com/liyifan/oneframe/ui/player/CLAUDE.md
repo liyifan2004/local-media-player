@@ -2,6 +2,7 @@ module: test/ui/player/
 level: L2
 parent: ../CLAUDE.md
 members:
+  PlayerPreferenceStoreLazyTest.kt: 播放器三套 SharedPreferences 存储结构门禁（DeferredSharedPreferences 经 lazy 获取、三套适配器构造期只建惰性代理且无急切 getSharedPreferences、warmUp 经 Dispatchers.IO 覆盖三套偏好文件并记录失败日志，2 个用例）
   PlayerAutoAdvanceControllerTest.kt: 后台自动连播实时状态链式推进、自动连播关闭/定时停止显示结束态、单曲循环重播准备、末项停止 5 个用例
   PlayerBackgroundPlaybackControllerTest.kt: 后台播放结束事件归属纯规则测试（前台处理器/活跃播放页优先、其他活跃页存在时静默旧实例、后台连播要求 mediaId 匹配、ActivePlaybackScreenRegistry 仅保留最新激活所有者与注销回退，4 个用例）
   PlayerSleepTimerCoordinatorTest.kt: 睡眠定时协调器单测（虚拟时间到期渐弱暂停清理与完成事件、END_OF_CURRENT 消费清除、异步 wall-clock 快照恢复与过期清理、恢复期间用户写入不被迟到恢复覆盖、纯恢复解析校验，5 个用例）
@@ -14,7 +15,7 @@ members:
   PlaybackSessionHolderTest.kt: 共享睡眠定时持有器单测（多 owner 共享同一协调器与 StateFlow、最后一个释放清理持久化、keepSession 释放保留会话供系统回收后台页面后复用、PlaybackSessionLifecycle 会话结束广播清理定时、新会话不恢复旧记录，3 个用例；注入恢复调度器验证异步恢复不阻塞）
   PlayerProgressContrastTest.kt: 播放进度条对比度门禁（九套主题音频进度底轨/缓冲/已播/滑块 ≥3:1 与缓冲/已播 ≥1.5:1、视频最坏白帧+底栏遮罩 ScrubTrack/ScrubBufferedTrack/白填充对比、HUD 24% 白底轨与白填充 ≥3:1，3 个用例）
   PlayerDeepLinkTargetTest.kt: 播放页同目标深链忽略规则测试（同路由参数或引擎当前媒体忽略、不同目标或其他页面不忽略，1 个用例）
-  PlayerMediaSharePolicyTest.kt: 媒体外部动作纯规则单测（http/https 网络直链分流分享链接/浏览器打开、content/file/自定义 scheme 保持文件分享/外部打开、动作一致性、分享 URI 分类 content/file/UNSUPPORTED 与 PlayerMediaFileActions 净化 file:// 经 MediaStore 转换且不外露门禁，5 个用例）
+  PlayerMediaSharePolicyTest.kt: 媒体外部动作纯规则单测（http/https 网络直链分流分享链接/浏览器打开、content/file/自定义 scheme 保持文件分享/外部打开、动作一致性、分享 URI 分类 content/file/UNSUPPORTED、PlayerMediaFileActions 净化 file:// 经 MediaStore 转换且不外露门禁与 MediaStore 查询包在 withContext(Dispatchers.IO) 内并先于 Intent 构造执行的门禁，6 个用例）
   PlayerSessionSnapshotTest.kt: 会话快照与进程恢复单测（内部/外部快照编解码往返、坏数据与越界拒绝、有界编码 Full/Degraded/Skipped 与 64KiB 上限、超大队列写入 SavedStateHandle 自动降级并安全恢复当前条目、SavedStateHandle 恢复内部队列索引位置重复随机状态且内部媒体恢复以库进度覆盖旧快照位置、外部队列无交接恢复且 resumePaused 暂停、会话方向覆盖经 SavedStateHandle 跨重建保持与清除，9 个用例）
   PlayerViewModelTest.kt: 播放 ViewModel 单测：兄弟队列自然序与循环切集、队列交接消费与回退、外部队列与缺失错误（最近外部 URI 为本地文件时返回 EXTERNAL_LOCAL_MEDIA_MISSING、网络直链返回 EXTERNAL_MEDIA_MISSING）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/重试起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话而 finish 释放（16 个用例）
   ExternalSubtitleValidationTest.kt: 外挂字幕预检纯规则单测（SRT UTF-8/GB18030/UTF-16 BOM、WebVTT、ASS、TTML、二进制与空样本拒绝、截断尾字节容错 9 个用例）
@@ -37,6 +38,6 @@ members:
   PlayerTwelfthRoundStructureTest.kt: 第十二轮复验结构门禁与纯规则（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题层级、ErrorOverlay 淡入与唤出层 contentDescription，8 个用例）
   PlayerThirteenthRoundStructureTest.kt: 第十三轮复验结构门禁与纯规则（新请求准备前清除错误态与结束态并保留配置重建 ENDED 复用、顶栏标题不可点击且保留设置弹层与音频目录明确打开入口、输入设备统一复用 rememberTelevisionOrKeyboardInput、底栏实测高度在 offset lambda 布局期读取、全屏旋转 State 下沉 graphicsLayer、chrome 快照下沉效果子组合，7 个用例）
   PlayerReenterUrlSubmitPolicyTest.kt: 重新输入链接弹窗 IME 完成提交判定纯规则（合法 HTTPS 提交、空/不安全/缺主机/格式错误给出具体错误）与非法保留焦点并 error 播报源码门禁（2 个用例）
-  PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）、麦克风权限被拒弹窗重选决策与 saveable 状态/heading/returnFocusRequester 源码门禁、player_recording_prefs 读写下沉 IO、初始 saveable 不读盘源码门禁（4 个用例）
+  PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）、麦克风权限被拒弹窗重选决策与 saveable 状态/heading/returnFocusRequester 源码门禁、录音选择弹窗与麦克风被拒弹窗共用已挂载归还器的焦点门禁、player_recording_prefs 读写下沉 IO、初始 saveable 不读盘与 DeferredSharedPreferences 惰性获取源码门禁（5 个用例）
   PlayerFourteenthRoundStructureTest.kt: 第十四轮复验结构门禁与纯规则（PlaybackServiceSyncGate 回前台/开播重建与去重、弹层同窗口 Snackbar 可聚焦、锁定捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距、队列 LazyColumn contentType、横屏音频预留 Spacing token，6 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

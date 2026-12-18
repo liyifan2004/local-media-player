@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test.testing.KotlinSourceScanner 与主源码同包 PlayerMediaSharePolicy/PlayerMediaShareActions/MediaShareUriKind
-[OUTPUT]: 导出 PlayerMediaSharePolicyTest（http/https 网络直链与 content/file/自定义 scheme 本地媒体的动作分流断言、分享 URI 类型分类与 file:// 经 MediaStore 转换不外露门禁）
+[OUTPUT]: 导出 PlayerMediaSharePolicyTest（http/https 网络直链与 content/file/自定义 scheme 本地媒体的动作分流断言、分享 URI 类型分类、file:// 经 MediaStore 转换不外露门禁与 MediaStore 查询下沉 Dispatchers.IO 门禁）
 [POS]: test/ui/player 的媒体外部动作纯规则单元测试；锁定 R1B-01 网络直链不得走文件分享与媒体 MIME 外部打开。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -116,5 +116,38 @@ class PlayerMediaSharePolicyTest {
             openInBrowser = true,
         )
         assertEquals(expected, PlayerMediaSharePolicy.actionsForUri("https://example.com/a"))
+    }
+
+    @Test
+    fun media_store_query_for_file_uri_runs_on_io_dispatcher() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val actions = KotlinSourceScanner.maskNonCode(
+            File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerMediaFileActions.kt")
+                .readText(Charsets.UTF_8),
+        )
+        val queryIndex = actions.indexOf("context.contentResolver.query(")
+        assertTrue("file:// 净化必须保留 MediaStore 查询", queryIndex >= 0)
+        val ioContextIndex = actions.lastIndexOf("withContext(Dispatchers.IO)", queryIndex)
+        assertTrue(
+            "MediaStore 查询必须包在 withContext(Dispatchers.IO) 内，不得在主线程直接调用 ContentResolver.query",
+            ioContextIndex >= 0 && queryIndex - ioContextIndex < 200,
+        )
+        assertTrue(
+            "同步入口经 runBlocking(Dispatchers.IO) 桥接 IO 净化后再构造并启动 Intent",
+            actions.contains("runBlocking(Dispatchers.IO) { resolveFileUriAsContentUriOnIo(context, uri) }")
+                && actions.contains("launchShareMediaFileWithUri(")
+                && actions.contains("launchOpenMediaExternallyWithUri("),
+        )
+        val resolveStart = actions.indexOf("private fun resolveFileUriAsContentUri")
+        val resolveEnd = actions.indexOf("internal fun launchShareMediaLink", resolveStart)
+        assertTrue("必须能定位 resolveFileUriAsContentUri 块", resolveStart >= 0 && resolveEnd > resolveStart)
+        val resolveBlock = actions.substring(resolveStart, resolveEnd)
+        assertTrue(
+            "resolveFileUriAsContentUri 仅在 IO 桥内查询一次且保留错误日志",
+            Regex("context\\.contentResolver\\.query\\(").findAll(resolveBlock).count() == 1 &&
+                resolveBlock.contains("AppLog.w(TAG, ") &&
+                resolveBlock.contains("ContentUris.withAppendedId("),
+        )
     }
 }

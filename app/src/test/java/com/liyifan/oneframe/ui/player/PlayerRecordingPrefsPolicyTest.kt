@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；依赖主源码 ui.player.shouldShowRecordingResult、RecordingMicPermissionStep、resolveRecordingMicPermissionStep、RecordingMicDeniedChoice、RecordingMicDeniedAction、resolveRecordingMicDeniedAction
-[OUTPUT]: 导出 PlayerRecordingPrefsPolicyTest（录屏结果提示去重纯规则、麦克风被拒弹窗重选决策与 SharedPreferences 异步读盘源码门禁）
+[OUTPUT]: 导出 PlayerRecordingPrefsPolicyTest（录屏结果提示去重纯规则、麦克风被拒弹窗重选决策、录音弹窗焦点归还挂载与 SharedPreferences 惰性异步读盘源码门禁）
 [POS]: test/ui/player 的录屏偏好加载规则单元测试。锁定 player_recording_prefs 读取不阻塞主线程、异步加载完成前不误判提示、同结果只提示一次、麦克风权限被拒不静默开录并弹窗等待用户选择。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -118,6 +118,47 @@ class PlayerRecordingPrefsPolicyTest {
         assertFalse(
             "不得再在主线程 toggle 时同步读取 record_with_mic",
             source.contains("recordWithMic = preferences.getBoolean"),
+        )
+    }
+
+    @Test
+    fun recording_dialogs_share_attached_return_focus_requester() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val source = KotlinSourceScanner.maskNonCode(
+            File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerScreenRecording.kt").readText(Charsets.UTF_8),
+        )
+        val audioChoiceCallStart = source.indexOf("else if (showAudioChoiceDialog)")
+        val audioChoiceCall = if (audioChoiceCallStart >= 0) {
+            source.substring(audioChoiceCallStart, (audioChoiceCallStart + 1000).coerceAtMost(source.length))
+        } else {
+            ""
+        }
+        assertTrue(
+            "录音选择弹窗必须接收并透传 returnFocusRequester",
+            source.contains("returnFocusRequester: FocusRequester? = null") &&
+                audioChoiceCall.contains("PlayerRecordingAudioChoiceDialog(") &&
+                audioChoiceCall.contains("returnFocusRequester = micDeniedReturnFocusRequester") &&
+                source.contains("returnFocusRequester = returnFocusRequester"),
+        )
+        assertTrue(
+            "焦点归还器必须挂载到组合内可聚焦节点",
+            source.contains(".focusRequester(micDeniedReturnFocusRequester)")
+                && source.contains(".focusTarget()"),
+        )
+        assertTrue(
+            "控制器向调用方暴露焦点归还器",
+            source.contains("val dialogReturnFocusRequester: FocusRequester")
+                && source.contains("dialogReturnFocusRequester = micDeniedReturnFocusRequester"),
+        )
+        assertFalse(
+            "录音偏好在组合期不得调用 getSharedPreferences",
+            source.contains("getSharedPreferences("),
+        )
+        assertTrue(
+            "录音偏好在组合期使用 DeferredSharedPreferences 惰性获取",
+            source.contains("DeferredSharedPreferences(appContext, RECORDING_PREFERENCES_NAME)")
+                && source.contains("DeferredSharedPreferences(context.applicationContext, RECORDING_PREFERENCES_NAME)"),
         )
     }
 }
