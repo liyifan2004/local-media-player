@@ -131,7 +131,7 @@ class PlayerRound20StructureTest {
 
     @Test
     fun seekStepButtonExposesDistinctAccessibleNameWithoutDroppingVisibleText() {
-        val controls = source("ui/player/PlayerControls.kt")
+        val controls = source("ui/player/PlayerCenterControls.kt")
         val stepButton = controls.substringAfter("private fun SeekStepButton")
             .substringBefore("@Composable\nfun PlayerCenterControls")
         assertTrue(

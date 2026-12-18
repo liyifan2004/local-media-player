@@ -261,11 +261,12 @@ class PlayerTenthRoundStructureTest {
                 controls.contains("val currentSpeed = speed()"),
         )
         val overlays = source("ui/player/PlayerOverlays.kt")
+        val hudControls = source("ui/player/PlayerHudViews.kt")
         assertTrue(
             "HUD 子组合必须继续在自身读取状态并以 hudRevision 为 key 保留 liveRegion 播报",
             overlays.contains("val visible = !isInPip && ui.hudVisible && hud != null") &&
                 overlays.contains("key(ui.hudRevision)") &&
-                controls.contains("liveRegion = LiveRegionMode.Polite"),
+                hudControls.contains("liveRegion = LiveRegionMode.Polite"),
         )
     }
 

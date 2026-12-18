@@ -37,7 +37,7 @@ class PlayerSeventhRoundStructureTest {
             engine.contains(".setSubtitleConfigurations(remaining)") &&
                 engine.contains("replaceCurrentMediaItem(updatedItem, enableTextTracks = false)"),
         )
-        val effects = source("ui/player/PlayerScreenEffects.kt")
+        val effects = source("ui/player/PlayerTrackEffects.kt")
         assertTrue(
             "字幕选项必须过滤 EXTERNAL_SUBTITLE_TRACK_ID",
             effects.contains("isExternalSubtitleTrackId(format.id)"),
@@ -189,15 +189,16 @@ class PlayerSeventhRoundStructureTest {
             "工具按钮必须保持 48dp 最小触达",
             controls.contains("defaultMinSize(minWidth = AppComponentTokens.TouchTarget, minHeight = AppComponentTokens.TouchTarget)"),
         )
+        val hudControls = source("ui/player/PlayerHudViews.kt")
         val mergedSemanticsCount = Regex(
             """semantics\(mergeDescendants\s*=\s*true\)\s*\{\s*liveRegion\s*=\s*LiveRegionMode\.Polite\s*\}""",
-        ).findAll(controls).count()
+        ).findAll(hudControls).count()
         assertTrue(
             "PlayerHudPill 与 LongPressSpeedBanner 必须使用 mergeDescendants 的 polite liveRegion，实际=$mergedSemanticsCount",
             mergedSemanticsCount >= 2,
         )
-        val hudPill = controls.substringAfter("fun PlayerHudPill")
-        val banner = controls.substringAfter("fun LongPressSpeedBanner")
+        val hudPill = hudControls.substringAfter("fun PlayerHudPill")
+        val banner = hudControls.substringAfter("fun LongPressSpeedBanner")
         assertTrue("PlayerHudPill 必须合并后代播报", hudPill.contains("mergeDescendants = true"))
         assertTrue("LongPressSpeedBanner 必须合并后代播报", banner.contains("mergeDescendants = true"))
     }

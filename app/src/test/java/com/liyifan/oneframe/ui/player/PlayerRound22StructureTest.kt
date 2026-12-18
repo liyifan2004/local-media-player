@@ -40,8 +40,8 @@ class PlayerRound22StructureTest {
 
     @Test
     fun top_bar_icon_buttons_use_eight_dp_gap() {
-        val controls = source("ui/player/PlayerControls.kt")
-        val actionButtons = controls
+        val topBarControls = source("ui/player/PlayerTopBarControls.kt")
+        val actionButtons = topBarControls
             .substringAfter("private fun TopBarActionButtons(")
             .substringBefore("private fun TopBarBackButton(")
         assertTrue(
@@ -50,6 +50,7 @@ class PlayerRound22StructureTest {
                 actionButtons.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
                 actionButtons.contains("AppComponentTokens.IconButtonSize"),
         )
+        val controls = source("ui/player/PlayerControls.kt")
         val utilityButtons = controls.substringAfter("val utilityButtons")
             .substringBefore("BoxWithConstraints(")
         assertEquals(
@@ -175,8 +176,8 @@ class PlayerRound22StructureTest {
 
     @Test
     fun rtl_mirrors_fast_forward_and_rewind_step_buttons_and_gesture_hud() {
-        val controls = source("ui/player/PlayerControls.kt")
-        val stepButton = controls
+        val centerControls = source("ui/player/PlayerCenterControls.kt")
+        val stepButton = centerControls
             .substringAfter("private fun SeekStepButton(")
             .substringBefore("fun PlayerCenterControls(")
         assertTrue(
@@ -184,7 +185,8 @@ class PlayerRound22StructureTest {
             stepButton.contains("LocalLayoutDirection.current == LayoutDirection.Rtl") &&
                 stepButton.contains("graphicsLayer { scaleX = seekIconScaleX(isRtl) }"),
         )
-        val hudPill = controls
+        val hudControls = source("ui/player/PlayerHudViews.kt")
+        val hudPill = hudControls
             .substringAfter("fun PlayerHudPill(")
             .substringBefore("fun LongPressSpeedBanner(")
         assertTrue(

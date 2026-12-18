@@ -121,7 +121,7 @@ class PlayerThirteenthRoundStructureTest {
 
     @Test
     fun topBarTitleIsNotClickableAndDirectoryEntryStaysExplicit() {
-        val controls = source("ui/player/PlayerControls.kt")
+        val controls = source("ui/player/PlayerTopBarControls.kt")
         val titleBlock = controls.substringAfter("private fun TopBarTitleBlock")
             .substringBefore("private fun PlayerIconButton")
         assertFalse("顶栏标题块不得整块可点击", titleBlock.contains(".clickable("))
@@ -202,7 +202,7 @@ class PlayerThirteenthRoundStructureTest {
 
     @Test
     fun fullscreenRotationStateIsReadInsideGraphicsLayer() {
-        val controls = source("ui/player/PlayerControls.kt")
+        val controls = source("ui/player/PlayerTopBarControls.kt")
         assertTrue(
             "全屏旋转动画必须保留 State 而不在组合期解包",
             controls.contains("val fullscreenRotation = animateFloatAsState(") &&

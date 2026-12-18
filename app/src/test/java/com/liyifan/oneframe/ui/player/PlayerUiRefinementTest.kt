@@ -150,7 +150,7 @@ class PlayerUiRefinementTest {
 
     @Test
     fun videoTopBarMetadataUsesTitleAndPathSingleLineRows() {
-        val controls = source("ui/player/PlayerControls.kt")
+        val controls = source("ui/player/PlayerTopBarControls.kt")
         val titleBlock = controls
             .substringAfter("private fun TopBarTitleBlock")
             .substringBefore("private fun PlayerIconButton")
@@ -175,21 +175,23 @@ class PlayerUiRefinementTest {
 
     @Test
     fun videoControlsUnifyTopBarTouchTargetsCenterButtonsAndBottomTypography() {
+        val topBarControls = source("ui/player/PlayerTopBarControls.kt")
         val controls = source("ui/player/PlayerControls.kt")
-        val back = controls.substringAfter("private fun TopBarBackButton")
+        val centerControls = source("ui/player/PlayerCenterControls.kt")
+        val back = topBarControls.substringAfter("private fun TopBarBackButton")
             .substringBefore("private fun TopBarTitleBlock")
         assertTrue(
             "顶栏返回按钮统一 48dp 触达与 24dp 图标",
             back.contains("AppComponentTokens.IconButtonSize") &&
                 back.contains("AppIconSize.s24"),
         )
-        val titleBlock = controls.substringAfter("private fun TopBarTitleBlock")
+        val titleBlock = topBarControls.substringAfter("private fun TopBarTitleBlock")
             .substringBefore("private fun PlayerIconButton")
         assertTrue(
             "竖屏标题提升为 titleMedium 形成清晰标题层级",
             titleBlock.contains("MaterialTheme.typography.titleMedium"),
         )
-        val center = controls.substringAfter("fun PlayerCenterControls")
+        val center = centerControls.substringAfter("fun PlayerCenterControls")
             .substringBefore("fun PlayerBottomControls(")
         assertTrue(
             "主播放键保持 72dp token 并收敛为 32dp 图标与无描边纯色圆",
@@ -198,7 +200,7 @@ class PlayerUiRefinementTest {
                 !center.contains("AppIconSize.s36") &&
                 !center.contains(".border("),
         )
-        val stepButton = controls.substringAfter("private fun SeekStepButton")
+        val stepButton = centerControls.substringAfter("private fun SeekStepButton")
             .substringBefore("@Composable\nfun PlayerCenterControls")
         assertTrue(
             "快进/快退步进按钮按设计规范统一 52dp 最小高度、自适应最小宽度与 26dp 圆形焦点圆角 token",

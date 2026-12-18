@@ -148,7 +148,7 @@ class HomeGridLargeFontTest {
 
     @Test
     fun hero_column_fills_wide_card_and_progress_uses_two_lines_at_large_font_scale() {
-        val components = codeOf("ui/home/HomeComponents.kt")
+        val components = codeOf("ui/home/HomeHeroCard.kt")
         val hero = functionBlock(
             components,
             "internal fun ContinueHeroCard(",

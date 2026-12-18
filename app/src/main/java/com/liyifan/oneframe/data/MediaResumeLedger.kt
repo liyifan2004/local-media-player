@@ -1,0 +1,134 @@
+/*
+[INPUT]: 依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaResumeStateDao、MediaResumeStateEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、MediaTagName；依赖 domain.ImportedFolderOrganizationPolicy/TagPolicy、util.AppLog 与 kotlinx.coroutines.CancellationException
+[OUTPUT]: 导出 internal 类 MediaResumeLedger（restoreImportedItemStates、loadResumeStates、restoreTagNames、persistResumeStates）
+[POS]: data 层移除恢复账本委托。导入时按 pathKey 恢复进度/收藏/隐藏/标签；删除文件夹与移除媒体前持久化账本快照；标签读取失败记录 AppLog 并降级为空快照，账本写入异常记录 AppLog 不向调用方抛出。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.data
+
+import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
+import com.liyifan.oneframe.domain.TagPolicy
+import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.CancellationException
+
+internal class MediaResumeLedger(
+    private val folderDao: ImportedFolderDao,
+    private val mediaItemDao: MediaItemDao,
+    private val tagDao: TagDao?,
+    private val resumeStateDao: MediaResumeStateDao?,
+) {
+    /** 在导入事务内按 sourcePath 与 relativePath 组成的 pathKey 恢复条目进度、收藏、隐藏与标签。 */
+    suspend fun restoreImportedItemStates(
+        sourcePath: String,
+        entities: List<MediaItemEntity>,
+        rowIds: List<Long>,
+        nowMs: Long,
+    ) {
+        if (resumeStateDao == null) return
+        val keys = entities.map { entity ->
+            ImportedFolderOrganizationPolicy.pathKey(sourcePath, entity.relativePath)
+        }
+        val restoredStates = loadResumeStates(keys)
+        entities.forEachIndexed { index, entity ->
+            val rowId = rowIds.getOrNull(index) ?: -1L
+            if (rowId == -1L) return@forEachIndexed
+            val state = restoredStates[
+                ImportedFolderOrganizationPolicy.pathKey(sourcePath, entity.relativePath),
+            ] ?: return@forEachIndexed
+            try {
+                mediaItemDao.applyResumeState(
+                    id = rowId,
+                    positionMs = state.positionMs,
+                    lastPlayedAt = state.lastPlayedAt,
+                    isFavorite = state.isFavorite,
+                    isHidden = state.isHidden,
+                )
+                restoreTagNames(rowId, state.tagNames, nowMs)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.w(
+                    TAG,
+                    "导入恢复进度失败 mediaId=$rowId relativePath=${entity.relativePath}",
+                    error,
+                )
+            }
+        }
+    }
+
+    private suspend fun loadResumeStates(keys: List<String>): Map<String, MediaResumeStateEntity> {
+        val dao = resumeStateDao ?: return emptyMap()
+        val distinct = keys.distinct().filter { it.isNotBlank() }
+        if (distinct.isEmpty()) return emptyMap()
+        val result = HashMap<String, MediaResumeStateEntity>()
+        distinct.chunked(400).forEach { chunk ->
+            dao.getByPathKeys(chunk).forEach { result[it.pathKey] = it }
+        }
+        return result
+    }
+
+    private suspend fun restoreTagNames(mediaId: Long, rawTagNames: String, nowMs: Long) {
+        val dao = tagDao ?: return
+        val names = rawTagNames.split('\n')
+            .map { TagPolicy.normalizeName(it) }
+            .filter { it.isNotEmpty() && TagPolicy.isValidName(it) }
+            .distinct()
+        if (names.isEmpty()) return
+        names.forEach { name ->
+            val existing = dao.getByName(name)
+            val tagId = existing?.id ?: dao.insertTag(
+                TagEntity(name = name, createdAt = nowMs),
+            ).takeIf { it != -1L } ?: dao.getByName(name)?.id
+            if (tagId != null && tagId > 0L) {
+                dao.insertCrossRefs(listOf(MediaTagCrossRef(mediaId = mediaId, tagId = tagId)))
+            }
+        }
+    }
+
+    /** 在删除文件夹与移除媒体前，将条目进度、收藏、隐藏与标签名称写入账本供重新导入恢复。 */
+    suspend fun persistResumeStates(items: List<MediaItemEntity>, nowMs: Long) {
+        val dao = resumeStateDao ?: return
+        if (items.isEmpty()) return
+        val foldersById = items.map { it.folderId }.distinct().associateWith { folderId ->
+            folderDao.getById(folderId)?.sourcePath.orEmpty()
+        }
+        val tagNamesByMedia = tagDao?.let { dao ->
+            val tagRows = try {
+                dao.getAllMediaTagNames()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.w(TAG, "读取媒体标签快照失败 count=${items.size}", error)
+                emptyList<MediaTagName>()
+            }
+            tagRows.groupBy({ it.mediaId }, { it.name })
+        } ?: emptyMap()
+        val states = items.mapNotNull { item ->
+            val sourcePath = foldersById[item.folderId].orEmpty()
+            val key = ImportedFolderOrganizationPolicy.pathKey(sourcePath, item.relativePath)
+            if (key.isBlank()) return@mapNotNull null
+            MediaResumeStateEntity(
+                pathKey = key,
+                positionMs = item.positionMs,
+                lastPlayedAt = item.lastPlayedAt,
+                isFavorite = item.isFavorite,
+                isHidden = item.isHidden,
+                tagNames = tagNamesByMedia[item.id].orEmpty().joinToString("\n"),
+                updatedAt = nowMs,
+            )
+        }
+        if (states.isEmpty()) return
+        try {
+            dao.upsertAll(states)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.e(TAG, "持久化恢复账本失败 count=${states.size}", error)
+        }
+    }
+
+    private companion object {
+        const val TAG = "MediaRepository"
+    }
+}

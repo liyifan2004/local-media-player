@@ -90,11 +90,10 @@ class FolderControlsStructureTest {
 
     @Test
     fun selection_action_bar_wraps_actions_in_flow_row_without_horizontal_scroll() {
-        val code = codeOf("ui/folder/FolderControls.kt")
+        val code = codeOf("ui/folder/FolderSelectionActionBar.kt")
         val start = code.indexOf("internal fun SelectionActionBar(")
-        val end = code.indexOf("internal fun RemoveSelectedMediaDialog(", start)
-        assertTrue("应找到 SelectionActionBar", start >= 0 && end > start)
-        val bar = code.substring(start, end)
+        assertTrue("应找到 SelectionActionBar", start >= 0)
+        val bar = code.substring(start)
         assertFalse("多选操作栏不得使用窄条横向滚动隐藏操作", bar.contains("horizontalScroll"))
         assertFalse("多选操作栏不得依赖 rememberScrollState 横向滚动", bar.contains("rememberScrollState"))
         assertTrue(
@@ -400,7 +399,7 @@ class FolderControlsStructureTest {
 
     @Test
     fun mark_watched_uses_confirmation_dialog_consistent_with_mark_unwatched() {
-        val controls = codeOf("ui/folder/FolderControls.kt")
+        val controls = codeOf("ui/folder/FolderConfirmDialogs.kt")
         val dialogStart = controls.indexOf("internal fun MarkWatchedConfirmDialog(")
         assertTrue("应找到 MarkWatchedConfirmDialog", dialogStart >= 0)
         val dialogBlock = controls.substring(dialogStart)

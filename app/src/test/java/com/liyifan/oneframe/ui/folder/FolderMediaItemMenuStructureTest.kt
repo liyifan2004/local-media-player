@@ -123,7 +123,7 @@ class FolderMediaItemMenuStructureTest {
     @Test
     fun folder_screen_confirms_single_remove_and_returns_focus_to_trigger() {
         val screen = codeOf("ui/folder/FolderScreen.kt")
-        val controls = codeOf("ui/folder/FolderControls.kt")
+        val controls = codeOf("ui/folder/FolderConfirmDialogs.kt")
         val viewModel = codeOf("ui/folder/FolderViewModel.kt")
         assertTrue(
             "FolderRoute 必须直连 hideMedia 与单条移除确认并保留媒体 id/触发 requester",

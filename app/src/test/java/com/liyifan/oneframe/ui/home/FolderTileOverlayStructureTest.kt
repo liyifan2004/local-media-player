@@ -93,7 +93,7 @@ class FolderTileOverlayStructureTest {
         assertTrue(shouldUseWideHeroLayout(1280f))
         assertEquals(16f / 9f, WIDE_HERO_ASPECT_RATIO, 0.0001f)
         val homeComponents = KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/home/HomeComponents.kt" }
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/home/HomeHeroCard.kt" }
             .readText(Charsets.UTF_8)
         assertTrue(
             "ContinueHeroCard 宽屏必须限制到 bannerMaxWidth 并以可用宽度与最小高度取大显式定高",

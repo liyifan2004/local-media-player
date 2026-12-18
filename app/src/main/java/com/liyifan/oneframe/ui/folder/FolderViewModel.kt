@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle（ViewModel、ViewModelProvider、SavedStateHandle）、kotlinx.coroutines（Dispatchers、ExperimentalCoroutinesApi、flow 操作符含 combine 四源/flatMapLatest/catch/first）；依赖 R.string 的 folder_* 字符串资源；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）；依赖 domain（RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型）；依赖 ui.components（UiActionResult、runUiAction、launchUiAction）；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
-[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/deselectAll/hideMedia/removeMedia/hideSelectedMedia/removeSelectedMedia/undoLastRemoval/undoLastHide/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow；文件内 internal 纯函数 resolveFolderInitialPath 与 internal 常量 FOLDER_STATE_CURRENT_PATH（folder_current_path）
-[POS]: ui/folder 的状态持有者。初始化偏好读取与初始路径校验经共享 runUiAction 统一取消重抛与 AppLog 失败记录；偏好恢复与持久化（注入 preferencesDispatcher 在 IO 异步读取偏好，加载前以安全默认值渲染，失败记录 AppLog 并回退默认；用户已改或 SavedStateHandle 已有的字段不被覆盖）并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH（供导航层读取目录条目真实路径），后续写入时同步保存以支持进程重建；folderContent 在后台线程按浏览选项与标签上下文计算当前目录直接子目录、直属媒体过滤排序与标签映射，选中集合独立叠加避免每次勾选重算；选中/全选/标题编辑/标签弹层/批量收藏观看隐藏移除等所有可见媒体操作统一读取当前 uiState.items；观察流异常映射为加载失败态并经 retryLoad 重订阅；经 repository.observeHiddenItems 过滤当前文件夹中 parentPath 等于当前目录的隐藏条目数 hiddenCount 供空目录区分全部媒体被隐藏，观察失败时回退 0 保留原空目录文案；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重并经 launchUiAction 记录失败日志与提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、取消重抛、AppLog 失败记录与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideMedia 与 hideSelectedMedia 共用隐藏管线保存隐藏 id 快照并发出带「撤销」消息，undoLastHide 恢复显示；removeMedia 与 removeSelectedMedia 共用移除管线，移除前快照标签关联与外挂字幕/歌词关联，undoLastRemoval 恢复条目、标签关联与字幕/歌词关联；deselectAll 只清空选择保持多选。
+[INPUT]: 依赖 androidx.lifecycle（ViewModel、ViewModelProvider、SavedStateHandle）、kotlinx.coroutines（Dispatchers、ExperimentalCoroutinesApi、flow 操作符含 combine 四源/flatMapLatest/catch/first）；依赖 R.string 的 folder_* 字符串资源；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）；依赖 domain（RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型）；依赖 ui.components（UiActionResult、runUiAction、launchUiAction）；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController、FolderBrowseContent、FolderMediaActionController
+[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/deselectAll/hideMedia/removeMedia/hideSelectedMedia/removeSelectedMedia/undoLastRemoval/undoLastHide/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow
+[POS]: ui/folder 的状态持有者。初始化偏好读取与初始路径校验经共享 runUiAction 统一取消重抛与 AppLog 失败记录；偏好恢复与持久化并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH 供导航层读取目录条目真实路径；folderContent 在后台经 FolderBrowseContent.computeFolderContent 计算当前目录直接子目录、直属媒体过滤排序与标签映射，选中集合独立叠加避免每次勾选重算；uiState 结合 repository.observeHiddenItems 按当前目录子树统计 hiddenCount；可见媒体选中/全选/标题编辑/标签弹层统一读取当前 uiState.items；批量收藏/观看/隐藏/移除/撤销委托 FolderMediaActionController 执行；标签被删除回落筛选时发送「已清除筛选」提示；标题编辑与标签弹层分别委托 FolderTagController 与 FolderTitleController。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,35 +14,25 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
-import com.liyifan.oneframe.domain.FolderDirectoryNode
-import com.liyifan.oneframe.domain.FolderSearchPolicy
-import com.liyifan.oneframe.domain.MediaBrowsePolicy
 import com.liyifan.oneframe.domain.MediaSelectionPolicy
 import com.liyifan.oneframe.domain.MediaSortField
-import com.liyifan.oneframe.domain.MediaSortKey
-import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import com.liyifan.oneframe.domain.SortDirection
-import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
-import com.liyifan.oneframe.ui.components.launchUiAction
 import com.liyifan.oneframe.ui.components.runUiAction
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
@@ -54,59 +44,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private data class BrowseOptions(
-    val sortField: MediaSortField = MediaSortField.NAME,
-    val sortDirection: SortDirection = SortDirection.ASC,
-    val gridMode: Boolean = true,
-    val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
-    val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
-    val onlyFavorites: Boolean = false,
-    val selectedTagId: Long? = null,
-    val searchQuery: String = "",
-    val searchRecursive: Boolean = false,
-)
-
-private data class FolderItems(
-    val folder: ImportedFolderEntity? = null,
-    val items: List<MediaItemEntity> = emptyList(),
-    val failed: Boolean = false,
-)
-
-private data class TagContext(
-    val pairs: List<MediaTagPair>,
-    val tags: List<TagSummary>,
-)
-
-private data class SelectionState(
-    val ids: Set<Long>,
-    val mode: Boolean,
-)
-
-private data class FolderContent(
-    val folder: ImportedFolderEntity?,
-    val allItems: List<MediaItemEntity>,
-    val currentPath: String,
-    val normalizedPath: String,
-    val subfolders: List<FolderDirectoryNode>,
-    val directoryItemCount: Int,
-    val filteredItems: List<MediaItemEntity>,
-    val options: BrowseOptions,
-    val effectiveTagId: Long?,
-    val tags: List<TagSummary>,
-    val tagsByMediaId: Map<Long, List<TagSummary>>,
-    val failed: Boolean = false,
-)
-
-/** SavedStateHandle 中当前目录相对路径的键，供目录条目持久化并被导航层读取以精确复用目录页。 */
-internal const val FOLDER_STATE_CURRENT_PATH = "folder_current_path"
-
-/** 校验初始相对目录是否存在；根目录总是有效，其余须出现在条目父路径构建的目录集合中。 */
-internal fun resolveFolderInitialPath(requestedPath: String, parentPaths: List<String>): String {
-    val normalized = RelativeFolderTree.normalizePath(requestedPath)
-    if (normalized.isEmpty()) return ""
-    return if (normalized in RelativeFolderTree.allDirectoryPaths(parentPaths)) normalized else ""
-}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FolderViewModel(
@@ -164,8 +101,6 @@ class FolderViewModel(
         SelectionState(ids = ids, mode = mode)
     }
     private val _messages = Channel<FolderMessage>(Channel.BUFFERED)
-    private val _pendingUndo = MutableStateFlow<MediaUndo?>(null)
-    private var pendingHideUndoIds: List<Long> = emptyList()
     private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
     private val tagContext = combine(
         repository.tags.observeMediaTagPairs(),
@@ -182,8 +117,6 @@ class FolderViewModel(
                 emit(FolderItems(failed = true))
             }
     }
-    private var batchJob: Job? = null
-    private val favoriteMutationsInFlight = mutableSetOf<Long>()
     private val tagController = FolderTagController(repository, viewModelScope) { message ->
         postMessage(message)
     }
@@ -266,8 +199,16 @@ class FolderViewModel(
         }
     }
 
+    private val mediaActions = FolderMediaActionController(
+        repository = repository,
+        scope = viewModelScope,
+        currentState = { uiState.value },
+        clearSelection = { clearSelection() },
+        postMessage = { message -> postMessage(message) },
+    )
+
     /** 最近一次成功批量移除的撤销快照；仅保留最近一批，撤销成功或无移除结果时为空。 */
-    val pendingUndo: StateFlow<MediaUndo?> = _pendingUndo.asStateFlow()
+    val pendingUndo: StateFlow<MediaUndo?> = mediaActions.pendingUndo
 
     /** 多选批量打标签弹层状态。 */
     val tagState: StateFlow<FolderTagUiState> = tagController.state
@@ -289,93 +230,12 @@ class FolderViewModel(
         browseOptions,
         tagContext,
     ) { folderAndItems, path, options, tagContextValue ->
-        val folder = folderAndItems.folder
-        val allItems = folderAndItems.items
-        val effectiveTagId = options.selectedTagId?.takeIf { tagId ->
-            tagContextValue.tags.any { tag -> tag.id == tagId }
-        }
-        if (folder == null) {
-            FolderContent(
-                folder = null,
-                allItems = allItems,
-                currentPath = path,
-                normalizedPath = RelativeFolderTree.normalizePath(path),
-                subfolders = emptyList(),
-                directoryItemCount = 0,
-                filteredItems = emptyList(),
-                options = options,
-                effectiveTagId = effectiveTagId,
-                tags = tagContextValue.tags,
-                tagsByMediaId = emptyMap(),
-                failed = folderAndItems.failed,
-            )
-        } else {
-            val normalizedPath = RelativeFolderTree.normalizePath(path)
-            val searchActive = FolderSearchPolicy.isSearchActive(options.searchQuery)
-            val subfolders = if (searchActive) {
-                emptyList()
-            } else {
-                RelativeFolderTree.childDirectories(
-                    parentPaths = allItems.map { it.parentPath },
-                    currentPath = normalizedPath,
-                ).let { directories ->
-                    if (options.sortDirection == SortDirection.DESC) {
-                        directories.reversed()
-                    } else {
-                        directories
-                    }
-                }
-            }
-            val directoryItems = allItems.filter {
-                RelativeFolderTree.normalizePath(it.parentPath) == normalizedPath
-            }
-            val candidates = if (searchActive) {
-                allItems.filter { item ->
-                    FolderSearchPolicy.matches(
-                        title = item.title,
-                        fileName = item.fileName,
-                        parentPath = item.parentPath,
-                        currentPath = normalizedPath,
-                        query = options.searchQuery,
-                        recursive = options.searchRecursive,
-                    )
-                }
-            } else {
-                directoryItems
-            }
-            val tagMediaIds = MediaBrowsePolicy.mediaIdsForTag(effectiveTagId, tagContextValue.pairs)
-            val filterAndSort: (List<MediaItemEntity>) -> List<MediaItemEntity> = { source ->
-                source
-                    .filter { item -> MediaBrowsePolicy.matchesTag(item.id, tagMediaIds) }
-                    .filter { it.matchesBrowseOptions(options) }
-                    .sortedWith { first, second ->
-                        MediaBrowsePolicy.compareMedia(
-                            first = first.toSortKey(),
-                            second = second.toSortKey(),
-                            field = options.sortField,
-                            direction = options.sortDirection,
-                        )
-                    }
-            }
-            val filteredItems = filterAndSort(candidates)
-            val tagsById = tagContextValue.tags.associateBy { it.id }
-            val tagsByMediaId = tagContextValue.pairs.groupBy { it.mediaId }.mapValues { (_, pairs) ->
-                TagPolicy.sortSummaries(pairs.mapNotNull { pair -> tagsById[pair.tagId] })
-            }
-            FolderContent(
-                folder = folder,
-                allItems = allItems,
-                currentPath = path,
-                normalizedPath = normalizedPath,
-                subfolders = subfolders,
-                directoryItemCount = directoryItems.size,
-                filteredItems = filteredItems,
-                options = options,
-                effectiveTagId = effectiveTagId,
-                tags = tagContextValue.tags,
-                tagsByMediaId = tagsByMediaId,
-            )
-        }
+        computeFolderContent(
+            folderAndItems = folderAndItems,
+            path = path,
+            options = options,
+            tagContextValue = tagContextValue,
+        )
     }.flowOn(computeDispatcher)
 
     private val hiddenItems: StateFlow<List<MediaItemEntity>> = repository.observeHiddenItems()
@@ -595,20 +455,7 @@ class FolderViewModel(
     }
 
     /** 切换条目收藏标记并写库；同一媒体写库进行中时忽略重复点击，失败提示重试。 */
-    fun toggleFavorite(item: MediaItemEntity) {
-        if (!favoriteMutationsInFlight.add(item.id)) return
-        viewModelScope.launchUiAction(
-            tag = "Folder",
-            action = "toggleFavorite",
-            detail = { "mediaId=${item.id}" },
-            onFailure = {
-                postMessage(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed))
-            },
-            onFinally = { favoriteMutationsInFlight.remove(item.id) },
-        ) {
-            repository.setFavorite(id = item.id, favorite = !item.isFavorite)
-        }
-    }
+    fun toggleFavorite(item: MediaItemEntity) = mediaActions.toggleFavorite(item)
 
     /** 仅清空筛选条件（含标签筛选），保留排序设置。 */
     fun clearFilters() {
@@ -726,253 +573,48 @@ class FolderViewModel(
     /** 退出多选模式的语义别名，供系统返回键与关闭按钮调用。 */
     fun exitSelection() = clearSelection()
 
-    private fun selectedVisibleIds(state: FolderUiState): Set<Long> = MediaSelectionPolicy.retainSelectable(
-        selectedIds = state.selectedIds,
-        targets = state.items.map { it.toSelectionTarget() },
-    )
-
-    /**
-     * 统一批量操作守卫：同一时间只运行一个批量任务；取消原样重抛；其他异常记录日志并发送 [failureMessage]。
-     */
-    private fun launchBatch(failureMessage: FolderMessage, block: suspend () -> Unit) {
-        if (batchJob?.isActive == true) return
-        batchJob = viewModelScope.launchUiAction(
-            tag = "Folder",
-            action = "batchOperation",
-            onFailure = { postMessage(failureMessage) },
-        ) {
-            block()
-        }
-    }
-
     /**
      * 把当前可见选中项批量设为 [favorite]。
      * 成功后清空选择并发出结果消息；写库失败保留选择并提示重试。
      */
-    fun setSelectedFavorite(favorite: Boolean) {
-        val state = uiState.value
-        val visibleSelectedIds = selectedVisibleIds(state)
-        if (visibleSelectedIds.isEmpty()) return
-        val count = visibleSelectedIds.size
-        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed)) {
-            repository.setFavoriteBatch(ids = visibleSelectedIds, favorite = favorite)
-            clearSelection()
-            val message = if (favorite) {
-                FolderMessage.LocalizedInfo(
-                    R.plurals.folder_favorite_success_format,
-                    listOf(count),
-                    quantity = count,
-                )
-            } else {
-                FolderMessage.LocalizedInfo(
-                    R.plurals.folder_unfavorite_success_format,
-                    listOf(count),
-                    quantity = count,
-                )
-            }
-            postMessage(message)
-        }
-    }
+    fun setSelectedFavorite(favorite: Boolean) = mediaActions.setSelectedFavorite(favorite)
 
     /** 把当前可见选中项批量标记为未观看：进度归零并移出历史，清空选择并提示结果。 */
-    fun resetSelectedWatched() {
-        val state = uiState.value
-        val targets = state.items.map { it.toSelectionTarget() }
-        val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
-        if (mediaIds.isEmpty()) return
-        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_failed)) {
-            val affected = repository.resetWatchedBatch(mediaIds)
-            if (affected > 0) {
-                clearSelection()
-                postMessage(
-                    FolderMessage.LocalizedInfo(
-                        R.plurals.folder_mark_unwatched_success_format,
-                        listOf(affected),
-                        quantity = affected,
-                    ),
-                )
-            } else {
-                postMessage(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_failed))
-            }
-        }
-    }
+    fun resetSelectedWatched() = mediaActions.resetSelectedWatched()
 
     /** 把当前可见选中项批量标记为已看完：写 positionMs=durationMs 并清空选择，失败提示重试。 */
-    fun markSelectedWatched() {
-        val state = uiState.value
-        val targets = state.items.map { it.toSelectionTarget() }
-        val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
-        if (mediaIds.isEmpty()) return
-        val expectedKnownCount = state.items.count { it.id in mediaIds && it.durationMs > 0L }
-        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed)) {
-            val affected = repository.setWatchedBatch(mediaIds)
-            val skipped = (mediaIds.size - affected).coerceAtLeast(0)
-            when {
-                affected > 0 && skipped > 0 -> {
-                    clearSelection()
-                    postMessage(
-                        FolderMessage.LocalizedInfo(
-                            R.plurals.folder_mark_watched_partial_format,
-                            listOf(affected, skipped),
-                            quantity = affected,
-                        ),
-                    )
-                }
-                affected > 0 -> {
-                    clearSelection()
-                    postMessage(
-                        FolderMessage.LocalizedInfo(
-                            R.plurals.folder_mark_watched_success_format,
-                            listOf(affected),
-                            quantity = affected,
-                        ),
-                    )
-                }
-                expectedKnownCount == 0 -> postMessage(
-                    FolderMessage.LocalizedInfo(R.string.folder_mark_watched_unknown_duration),
-                )
-                else -> postMessage(
-                    FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed),
-                )
-            }
-        }
-    }
+    fun markSelectedWatched() = mediaActions.markSelectedWatched()
 
     /**
      * 把当前可见选中项批量设为隐藏（仅改 isHidden，不删库与原始文件）。
      * 成功后清空选择并发出隐藏数量消息；写库失败保留选择并提示重试。
      */
-    fun hideSelectedMedia() {
-        val state = uiState.value
-        val visibleSelectedIds = selectedVisibleIds(state)
-        if (visibleSelectedIds.isEmpty()) return
-        hideMediaIds(visibleSelectedIds.toList())
-    }
+    fun hideSelectedMedia() = mediaActions.hideSelectedMedia()
 
     /** 隐藏单个媒体（不要求进入多选）；沿用隐藏撤销快照与可撤销消息。 */
-    fun hideMedia(mediaId: Long) {
-        hideMediaIds(listOf(mediaId))
-    }
+    fun hideMedia(mediaId: Long) = hideMediaIds(listOf(mediaId))
 
-    private fun hideMediaIds(ids: List<Long>) {
-        if (ids.isEmpty()) return
-        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_hide_failed)) {
-            val affected = repository.setHiddenBatch(ids = ids, hidden = true)
-            if (affected > 0) {
-                pendingHideUndoIds = ids
-                clearSelection()
-                postMessage(
-                    FolderMessage.LocalizedUndoable(
-                        R.plurals.folder_hide_success_format,
-                        listOf(affected),
-                        quantity = affected,
-                        undoAction = FolderUndoAction.HIDE,
-                    ),
-                )
-            } else {
-                postMessage(FolderMessage.LocalizedInfo(R.string.folder_hide_failed))
-            }
-        }
-    }
+    private fun hideMediaIds(ids: List<Long>) = mediaActions.hideMediaIds(ids)
 
     /** 撤销最近一次批量隐藏：按快照恢复显示；无快照或批量操作进行中直接返回，失败保留快照并提示重试。 */
-    fun undoLastHide() {
-        val ids = pendingHideUndoIds
-        if (ids.isEmpty()) return
-        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_unhide_failed)) {
-            val affected = repository.setHiddenBatch(ids = ids, hidden = false)
-            if (affected > 0) {
-                pendingHideUndoIds = emptyList()
-                postMessage(
-                    FolderMessage.LocalizedInfo(
-                        R.plurals.folder_unhide_success_format,
-                        listOf(affected),
-                        quantity = affected,
-                    ),
-                )
-            } else {
-                postMessage(FolderMessage.LocalizedInfo(R.string.folder_unhide_failed))
-            }
-        }
-    }
+    fun undoLastHide() = mediaActions.undoLastHide()
 
     /**
      * 从媒体库批量移除当前可见选中的媒体条目。
      * 成功后清空选择，保存实体快照并发出带「撤销」可点击或普通的结果消息；移除失败保留选择并提示重试。
      */
-    fun removeSelectedMedia() {
-        val state = uiState.value
-        val targets = state.items.map { it.toSelectionTarget() }
-        val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
-        if (mediaIds.isEmpty()) return
-        removeMediaIds(mediaIds.toList())
-    }
+    fun removeSelectedMedia() = mediaActions.removeSelectedMedia()
 
     /** 从媒体库移除单个媒体条目（不要求进入多选）；与批量移除共用快照撤销管线。 */
-    fun removeMedia(mediaId: Long) {
-        removeMediaIds(listOf(mediaId))
-    }
+    fun removeMedia(mediaId: Long) = removeMediaIds(listOf(mediaId))
 
-    private fun removeMediaIds(mediaIds: List<Long>) {
-        if (mediaIds.isEmpty()) return
-        val state = uiState.value
-        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_removal_failed)) {
-            val tagSnapshot = repository.tags.getTagIdsForMedia(mediaIds)
-            val associationUris = state.allItems
-                .filter { item -> item.id in mediaIds }
-                .map { item -> item.uri }
-                .ifEmpty {
-                    state.items.filter { item -> item.id in mediaIds }.map { item -> item.uri }
-                }
-            val associationSnapshot = repository.snapshotMediaAssociations(associationUris)
-            val result = repository.removeMediaByIds(mediaIds)
-            clearSelection()
-            val text = removalMessage(result)
-            val undo = mediaUndoFor(result, text, tagSnapshot, associationSnapshot)
-            _pendingUndo.value = undo
-            postMessage(removalFolderMessage(result, undoable = undo != null))
-        }
-    }
+    private fun removeMediaIds(mediaIds: List<Long>) = mediaActions.removeMediaIds(mediaIds)
 
     /**
      * 撤销最近一次成功的批量移除：恢复快照条目并清空快照。
      * 无可撤销快照或批量操作进行中直接返回；恢复失败保留快照并提示重试。
      */
-    fun undoLastRemoval() {
-        val undo = _pendingUndo.value ?: return
-        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_restore_failed)) {
-            repository.restoreMediaItems(undo.items)
-            undo.tagIdsByMedia.forEach { (mediaId, tagIds) ->
-                if (tagIds.isNotEmpty()) {
-                    repository.tags.setTagsForMedia(listOf(mediaId), tagIds)
-                }
-            }
-            repository.restoreMediaAssociations(undo.associations)
-            _pendingUndo.value = null
-            postMessage(
-                FolderMessage.LocalizedInfo(
-                    R.plurals.folder_restore_success_format,
-                    listOf(undo.items.size),
-                    quantity = undo.items.size,
-                ),
-            )
-        }
-    }
-
-    private fun MediaItemEntity.matchesBrowseOptions(options: BrowseOptions): Boolean = MediaBrowsePolicy.matchesPlaybackFilter(
-        positionMs = positionMs,
-        durationMs = durationMs,
-        filter = options.playbackFilter,
-        lastPlayedAt = lastPlayedAt,
-    ) &&
-        MediaBrowsePolicy.matchesMediaTypeFilter(
-            mediaType = mediaType,
-            filter = options.mediaTypeFilter,
-        ) &&
-        MediaBrowsePolicy.matchesFavorite(
-            isFavorite = isFavorite,
-            onlyFavorites = options.onlyFavorites,
-        )
+    fun undoLastRemoval() = mediaActions.undoLastRemoval()
 
     private fun persistPreferences() {
         val options = browseOptions.value
@@ -999,15 +641,6 @@ class FolderViewModel(
         browseOptions.update { it.copy(searchQuery = "") }
         clearSelection()
     }
-
-    private fun MediaItemEntity.toSortKey(): MediaSortKey = MediaSortKey(
-        id = id,
-        fileName = fileName,
-        addedAt = addedAt,
-        durationMs = durationMs,
-        sizeBytes = sizeBytes,
-        positionMs = positionMs,
-    )
 
     companion object {
         fun factory(
@@ -1042,5 +675,3 @@ class FolderViewModel(
         private const val STATE_SEARCH_RECURSIVE = "folder_search_recursive"
     }
 }
-
-private fun <T : Enum<T>> parseSavedEnum(raw: String?, entries: List<T>, default: T): T = entries.firstOrNull { entry -> entry.name == raw } ?: default

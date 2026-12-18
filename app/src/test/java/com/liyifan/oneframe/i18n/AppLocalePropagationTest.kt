@@ -175,7 +175,7 @@ class AppLocalePropagationTest {
                 ) &&
                 !resetViewModel.contains("applicationContext.getString(R.string.settings_reset_"),
         )
-        val playerEffects = codeOf("ui/player/PlayerScreenEffects.kt")
+        val playerEffects = codeOf("ui/player/PlayerTrackEffects.kt")
         assertTrue(
             "rememberPlayerTrackUiState 轨道选项必须基于 LocalContext.current 经 withAppLocale 构建",
             playerEffects.contains("val context = LocalContext.current") &&

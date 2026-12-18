@@ -139,9 +139,9 @@ class DesignPrincipleSeparationGateTest {
 
     @Test
     fun continue_hero_does_not_repeat_percentage_at_top() {
-        val code = codeOf("ui/home/HomeComponents.kt")
+        val code = codeOf("ui/home/HomeHeroCard.kt")
         val start = code.indexOf("internal fun ContinueHeroCard(")
-        val end = code.indexOf("internal fun FolderTile(", start)
+        val end = code.indexOf("@Composable\nprivate fun HeroPrimaryButton(", start)
         assertTrue("应找到 ContinueHeroCard 块", start >= 0 && end > start)
         val body = code.substring(start, end)
         assertFalse(

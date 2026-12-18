@@ -27,8 +27,8 @@ class PlayerResidualCleanupTest {
 
     @Test
     fun top_bar_and_bottom_controls_remove_dead_parameters() {
-        val controls = source("ui/player/PlayerControls.kt")
-        val topBar = controls.substringAfter("fun TopBarOverlay(").substringBefore(") {")
+        val topBarControls = source("ui/player/PlayerTopBarControls.kt")
+        val topBar = topBarControls.substringAfter("fun TopBarOverlay(").substringBefore(") {")
         assertFalse(
             "TopBarOverlay 不得保留 @Suppress UNUSED_PARAMETER 兼容参数",
             topBar.contains("Suppress") || topBar.contains("UNUSED_PARAMETER"),
@@ -45,6 +45,7 @@ class PlayerResidualCleanupTest {
         ).forEach { dead ->
             assertFalse("TopBarOverlay 不得保留未使用参数 $dead", topBar.contains(dead))
         }
+        val controls = source("ui/player/PlayerControls.kt")
         val bottom = controls.substringAfter("fun PlayerBottomControls(").substringBefore(") {")
         assertFalse(
             "PlayerBottomControls 不得保留亮度兼容参数与 @Suppress",

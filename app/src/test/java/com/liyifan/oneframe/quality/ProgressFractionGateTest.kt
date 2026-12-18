@@ -32,7 +32,7 @@ class ProgressFractionGateTest {
     }
 
     private val unifiedExtensionPages = listOf(
-        "ui/home/HomeComponents.kt",
+        "ui/home/HomeHeroCard.kt",
         "ui/home/HomeRails.kt",
         "ui/search/SearchResults.kt",
         "ui/hidden/HiddenMediaScreen.kt",

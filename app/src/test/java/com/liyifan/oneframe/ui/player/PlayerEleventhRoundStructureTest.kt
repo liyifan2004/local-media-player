@@ -198,7 +198,12 @@ class PlayerEleventhRoundStructureTest {
 
     @Test
     fun overlayAlphaAndTimingUseTokensAndInteractionTimingConstants() {
-        val controls = source("ui/player/PlayerControls.kt")
+        val controls = listOf(
+            "ui/player/PlayerControls.kt",
+            "ui/player/PlayerTopBarControls.kt",
+            "ui/player/PlayerCenterControls.kt",
+            "ui/player/PlayerHudViews.kt",
+        ).joinToString("\n") { source(it) }
         assertFalse(
             "PlayerControls 不得硬编码 0.64 次级文字或 0.78/0.76 遮罩 alpha",
             controls.contains("Color.White.copy(alpha = 0.64f)") ||

@@ -77,7 +77,7 @@ class PlayerEighthRoundStructureTest {
 
     @Test
     fun playerMediaTitleIsHeadingInControls() {
-        val controls = source("ui/player/PlayerControls.kt")
+        val controls = source("ui/player/PlayerTopBarControls.kt")
         val titleBlock = controls
             .substringAfter("private fun TopBarTitleBlock")
             .substringBefore("private fun PlayerIconButton")

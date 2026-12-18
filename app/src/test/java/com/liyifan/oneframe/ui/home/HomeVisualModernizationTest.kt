@@ -101,8 +101,8 @@ class HomeVisualModernizationTest {
 
     @Test
     fun hero_buttons_share_padding_and_restrained_secondary_surface() {
-        val code = codeOf("ui/home/HomeComponents.kt")
-        val hero = functionBlock(code, "internal fun ContinueHeroCard(", "@Composable\ninternal fun FolderTile(")
+        val code = codeOf("ui/home/HomeHeroCard.kt")
+        val hero = code.substring(code.indexOf("internal fun ContinueHeroCard("))
         assertTrue(
             "Hero 次级按钮必须使用 OverlayPillScrim 底色与统一 20dp 水平内边距",
             hero.contains("MediaOverlayTokens.OverlayPillScrim") &&

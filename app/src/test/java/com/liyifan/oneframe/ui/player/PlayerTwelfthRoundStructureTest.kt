@@ -252,7 +252,12 @@ class PlayerTwelfthRoundStructureTest {
 
     @Test
     fun overlayScrimsAndDisabledIconsUseMediaOverlayTokens() {
-        val controls = source("ui/player/PlayerControls.kt")
+        val controls = listOf(
+            "ui/player/PlayerControls.kt",
+            "ui/player/PlayerTopBarControls.kt",
+            "ui/player/PlayerCenterControls.kt",
+            "ui/player/PlayerHudViews.kt",
+        ).joinToString("\n") { source(it) }
         assertFalse("禁用图标不得再使用 0.36 透明度", controls.contains("0.36f"))
         assertTrue(
             "禁用图标透明度统一经 MediaOverlayTokens.disabledOverlayTint 读取 OverlayTextMuted",

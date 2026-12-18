@@ -1,27 +1,20 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、MediaAssociationSnapshot（按媒体 URI 索引的外挂字幕与歌词关联快照及 limitedTo 过滤）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、RemovedFolderSnapshot（移除文件夹前的目录实体、条目、标签关联与外挂关联快照）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow、getRecentHistory 有界前 N 条快照与 getHistoryIncludingHidden 含隐藏条目的完整历史快照）、收藏条目观察、媒体库统计观察（observeLibraryStats 经 flowOn(Dispatchers.Default) 在后台聚合组装）、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目（单次多模式 LIKE 子串查询：多词 AND、标题或文件名任一命中、排除隐藏）、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录（配合含隐藏条目的历史快照支持完整撤销）、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹并返回撤销快照（deleteFolder）、按快照事务恢复已移除文件夹（restoreRemovedFolder，恢复目录、条目、标签关联与外挂关联，失败记录 AppLog 返回 false）、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、移除前快照与撤销时恢复外挂字幕/歌词关联（失败记录 AppLog 不抛异常）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
-[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
+[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState，以及委托 MediaRepositoryModels、MediaResumeLedger、MediaAssociationDelegate、MediaFolderOrganizationDelegate、MediaImportDelegate、MediaSearchDelegate；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
+[OUTPUT]: 导出媒体库结果与快照模型（见 MediaRepositoryModels.kt）与 MediaRepository（持有 tags: MediaTagRepository、backup: MediaBackupRepository；负责文件夹与条目观察、播放历史观察、收藏条目观察、媒体库统计观察、按 id 列表批量查询、关键词搜索、兄弟条目查询、导入任务与落库、进度保存、标记已看完与重置观看进度、收藏/隐藏标记更新、清空最近播放、历史条目移除与恢复、文件夹删除与撤销恢复、合并/拆分/重命名文件夹、重命名媒体标题、批量移除媒体并清理缓存与关联、外挂字幕/歌词关联快照与写回、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
+[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；导入通过 MediaImportDelegate 在应用级作用域执行，恢复账本、关联快照、文件夹整理与搜索查询分别委托内部类；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
-import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.FolderInput
 import com.liyifan.oneframe.domain.FolderTotalsInput
 import com.liyifan.oneframe.domain.ImportSummary
-import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.LibraryStats
 import com.liyifan.oneframe.domain.LibraryStatsPolicy
 import com.liyifan.oneframe.domain.LibraryTotalsInput
-import com.liyifan.oneframe.domain.MediaFolderTree
-import com.liyifan.oneframe.domain.MediaSearchPolicy
-import com.liyifan.oneframe.domain.MediaTitleError
 import com.liyifan.oneframe.domain.MediaTitlePolicy
 import com.liyifan.oneframe.domain.PlannedImportFolder
-import com.liyifan.oneframe.domain.SubtitleAssociation
-import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,93 +26,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** 批量移除结果：requestedCount 为去重后的请求数，removedCount 为实际删除数，removedItems 为被移除条目的完整快照。 */
-data class MediaRemovalResult(
-    val requestedCount: Int,
-    val removedCount: Int,
-    val removedItems: List<MediaItemEntity> = emptyList(),
-) {
-    val missingCount: Int
-        get() = (requestedCount - removedCount).coerceAtLeast(0)
-}
-
-/** 移除前捕获的外挂字幕与歌词关联快照；按媒体 URI 索引，供撤销时写回。 */
-data class MediaAssociationSnapshot(
-    val subtitlesByUri: Map<String, SubtitleAssociation> = emptyMap(),
-    val lyricsByUri: Map<String, String> = emptyMap(),
-) {
-    val isEmpty: Boolean
-        get() = subtitlesByUri.isEmpty() && lyricsByUri.isEmpty()
-
-    /** 仅保留属于给定媒体 URI 集合的关联，避免撤销时写回不属于被移除条目的记录。 */
-    fun limitedTo(mediaUris: Collection<String>): MediaAssociationSnapshot {
-        if (isEmpty || mediaUris.isEmpty()) return MediaAssociationSnapshot()
-        val allowed = mediaUris.toSet()
-        return MediaAssociationSnapshot(
-            subtitlesByUri = subtitlesByUri.filterKeys { uri -> uri in allowed },
-            lyricsByUri = lyricsByUri.filterKeys { uri -> uri in allowed },
-        )
-    }
-}
-
-/** 单条播放历史移除快照：记录被清空条目的 id、标题与原 lastPlayedAt，供撤销写回。 */
-data class RemovedHistoryEntry(
-    val mediaId: Long,
-    val title: String,
-    val previousLastPlayedAt: Long,
-)
-
-/** 移除文件夹前的完整撤销快照：目录实体、其下媒体条目（含进度/收藏/隐藏）、标签关联与外挂字幕/歌词关联。 */
-data class RemovedFolderSnapshot(
-    val folder: ImportedFolderEntity,
-    val items: List<MediaItemEntity>,
-    val tagIdsByMedia: Map<Long, Set<Long>> = emptyMap(),
-    val associations: MediaAssociationSnapshot = MediaAssociationSnapshot(),
-)
-
-/** 播放进度快捷操作结果：成功、时长未知无法标记、条目不存在或写库失败。 */
-sealed interface PlaybackProgressResult {
-    data object Success : PlaybackProgressResult
-
-    data object DurationUnknown : PlaybackProgressResult
-
-    data object NotFound : PlaybackProgressResult
-
-    data object Failure : PlaybackProgressResult
-}
-
-/** 媒体显示标题更新结果：成功、标题校验失败、条目不存在或写库失败。 */
-sealed interface MediaTitleRenameResult {
-    data object Success : MediaTitleRenameResult
-
-    data class Invalid(val error: MediaTitleError) : MediaTitleRenameResult
-
-    data object NotFound : MediaTitleRenameResult
-
-    data object Failure : MediaTitleRenameResult
-}
-
-/** 文件夹整理失败的稳定原因，供调用方映射提示与日志而不只看到布尔失败。 */
-enum class FolderOrganizationFailure {
-    /** 目标文件夹不存在（例如拆分时文件夹已被移除）。 */
-    NOT_FOUND,
-
-    /** 创建/复用父级或子级文件夹记录失败。 */
-    TARGET_UNAVAILABLE,
-
-    /** 数据库事务或迁移过程抛出异常（原始异常已记录 AppLog）。 */
-    DATABASE_ERROR,
-}
-
-/** 文件夹合并/拆分结果：变更的文件夹数、移动的媒体数、目标显示名与可选失败原因。 */
-data class FolderOrganizationResult(
-    val foldersChanged: Int = 0,
-    val itemsMoved: Int = 0,
-    val targetName: String? = null,
-    val success: Boolean = true,
-    val failureReason: FolderOrganizationFailure? = null,
-)
 
 class MediaRepository(
     private val folderDao: ImportedFolderDao,
@@ -139,25 +45,40 @@ class MediaRepository(
     /** 媒体库备份边界：导出备份条目与按 uri 导入恢复进度、收藏与标签。 */
     val backup: MediaBackupRepository = MediaBackupRepository(mediaItemDao, tagDao)
 
-    private val importTaskTracker = ImportTaskTracker()
-
-    private val importTaskRunner = ImportTaskRunner(
-        scope = externalScope,
-        tracker = importTaskTracker,
-        execute = { plans -> importFolders(plans) },
+    private val resumeLedger = MediaResumeLedger(
+        folderDao = folderDao,
+        mediaItemDao = mediaItemDao,
+        tagDao = tagDao,
+        resumeStateDao = resumeStateDao,
+    )
+    private val associationDelegate = MediaAssociationDelegate(
+        subtitleAssociationStore = subtitleAssociationStore,
+        lyricsAssociationStore = lyricsAssociationStore,
+        associationDispatcher = associationDispatcher,
+    )
+    private val folderOrganization = MediaFolderOrganizationDelegate(
+        folderDao = folderDao,
+        mediaItemDao = mediaItemDao,
+    )
+    private val searchDelegate = MediaSearchDelegate(mediaItemDao = mediaItemDao)
+    private val importDelegate = MediaImportDelegate(
+        folderDao = folderDao,
+        mediaItemDao = mediaItemDao,
+        resumeLedger = resumeLedger,
+        externalScope = externalScope,
     )
 
     /** 后台导入任务状态：进行中、成功汇总与来源路径或失败详情；终态保留到页面消费。 */
-    val importTaskState: StateFlow<ImportTaskState> = importTaskRunner.state
+    val importTaskState: StateFlow<ImportTaskState> = importDelegate.state
 
     /**
      * 在应用级作用域启动批量导入，离开页面后仍继续执行；重复提交或空计划返回 false。
      * 完成或失败写入 importTaskState，导入页观察状态并在重新进入时消费终态。
      */
-    fun startImportFolders(plans: List<PlannedImportFolder>): Boolean = importTaskRunner.start(plans)
+    fun startImportFolders(plans: List<PlannedImportFolder>): Boolean = importDelegate.start(plans)
 
     /** 仅当状态仍等于 expected 时把终态清回 Idle，返回是否消费成功。 */
-    fun consumeImportTaskState(expected: ImportTaskState): Boolean = importTaskRunner.consume(expected)
+    fun consumeImportTaskState(expected: ImportTaskState): Boolean = importDelegate.consume(expected)
 
     /**
      * 扫描媒体库中无法访问的条目（含隐藏媒体），只读不写库。
@@ -263,191 +184,15 @@ class MediaRepository(
         }
     }
 
-    /**
-     * 多词 AND 子串搜索：标题或文件名需同时包含全部词元（顺序与位置不限，不区分大小写），排除隐藏条目。
-     * 空白查询直接返回空列表，不访问数据库。
-     * 每个词元经 MediaSearchPolicy.buildLikePattern 生成 LIKE 模式，未使用的槽位传匹配全部的模式 `%`，
-     * 经 MediaItemDao.searchByPatterns 单次查询返回实体，保持 DAO 的 addedAt、id 倒序。
-     */
-    suspend fun searchItems(query: String): List<MediaItemEntity> {
-        val tokens = MediaSearchPolicy.tokenizeQuery(query)
-        if (tokens.isEmpty()) return emptyList()
-        val patterns = tokens.map { token ->
-            MediaSearchPolicy.buildLikePattern(token) ?: return emptyList()
-        }
-        val padded = List(MediaSearchPolicy.MAX_QUERY_TOKENS) { index ->
-            patterns.getOrElse(index) { SEARCH_MATCH_ALL_PATTERN }
-        }
-        return mediaItemDao.searchByPatterns(
-            pattern1 = padded[0],
-            pattern2 = padded[1],
-            pattern3 = padded[2],
-            pattern4 = padded[3],
-            pattern5 = padded[4],
-            pattern6 = padded[5],
-            pattern7 = padded[6],
-            pattern8 = padded[7],
-        )
-    }
+    /** 多词 AND 子串搜索：标题或文件名需同时包含全部词元且排除隐藏条目，空白查询不访问数据库。 */
+    suspend fun searchItems(query: String): List<MediaItemEntity> = searchDelegate.searchItems(query)
 
-    suspend fun getSiblings(item: MediaItemEntity): List<MediaItemEntity> = mediaItemDao.getSiblings(
-        folderId = item.folderId,
-        parentPath = item.parentPath,
-        mediaType = item.mediaType,
-    )
+    suspend fun getSiblings(item: MediaItemEntity): List<MediaItemEntity> = searchDelegate.getSiblings(item)
 
     suspend fun importFolders(
         plans: List<PlannedImportFolder>,
         nowMs: Long = System.currentTimeMillis(),
-    ): ImportSummary = folderDao.runImportTransaction {
-        var foldersImported = 0
-        var foldersReused = 0
-        var filesImported = 0
-        var filesSkipped = 0
-        for (plan in plans) {
-            if (plan.items.isEmpty()) continue
-            val insertedFolderId = folderDao.insert(
-                ImportedFolderEntity(
-                    name = plan.name,
-                    sourcePath = plan.sourcePath,
-                    importedAt = nowMs,
-                ),
-            )
-            val folderId = if (insertedFolderId != -1L) {
-                foldersImported++
-                insertedFolderId
-            } else {
-                val existing = folderDao.getBySourcePath(plan.sourcePath) ?: continue
-                foldersReused++
-                existing.id
-            }
-            val entities = plan.items.map { item ->
-                MediaItemEntity(
-                    folderId = folderId,
-                    uri = item.candidate.uri,
-                    title = item.candidate.title,
-                    fileName = item.fileName,
-                    mediaType = item.candidate.mediaType,
-                    durationMs = item.candidate.durationMs,
-                    sizeBytes = item.candidate.sizeBytes,
-                    relativePath = item.relativePath,
-                    parentPath = item.parentPath,
-                    addedAt = nowMs,
-                )
-            }
-            val rowIds = mediaItemDao.insertAll(entities)
-            val importedCount = rowIds.count { it != -1L }
-            filesImported += importedCount
-            filesSkipped += entities.size - importedCount
-            if (resumeStateDao != null) {
-                val keys = entities.map { entity ->
-                    ImportedFolderOrganizationPolicy.pathKey(plan.sourcePath, entity.relativePath)
-                }
-                val restoredStates = loadResumeStates(keys)
-                entities.forEachIndexed { index, entity ->
-                    val rowId = rowIds.getOrNull(index) ?: -1L
-                    if (rowId == -1L) return@forEachIndexed
-                    val state = restoredStates[
-                        ImportedFolderOrganizationPolicy.pathKey(plan.sourcePath, entity.relativePath),
-                    ] ?: return@forEachIndexed
-                    try {
-                        mediaItemDao.applyResumeState(
-                            id = rowId,
-                            positionMs = state.positionMs,
-                            lastPlayedAt = state.lastPlayedAt,
-                            isFavorite = state.isFavorite,
-                            isHidden = state.isHidden,
-                        )
-                        restoreTagNames(rowId, state.tagNames, nowMs)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        AppLog.w(
-                            TAG,
-                            "导入恢复进度失败 mediaId=$rowId relativePath=${entity.relativePath}",
-                            error,
-                        )
-                    }
-                }
-            }
-        }
-        ImportSummary(
-            foldersImported = foldersImported,
-            foldersReused = foldersReused,
-            filesImported = filesImported,
-            filesSkipped = filesSkipped,
-        )
-    }
-
-    private suspend fun loadResumeStates(keys: List<String>): Map<String, MediaResumeStateEntity> {
-        val dao = resumeStateDao ?: return emptyMap()
-        val distinct = keys.distinct().filter { it.isNotBlank() }
-        if (distinct.isEmpty()) return emptyMap()
-        val result = HashMap<String, MediaResumeStateEntity>()
-        distinct.chunked(400).forEach { chunk ->
-            dao.getByPathKeys(chunk).forEach { result[it.pathKey] = it }
-        }
-        return result
-    }
-
-    private suspend fun restoreTagNames(mediaId: Long, rawTagNames: String, nowMs: Long) {
-        val dao = tagDao ?: return
-        val names = rawTagNames.split('\n')
-            .map { TagPolicy.normalizeName(it) }
-            .filter { it.isNotEmpty() && TagPolicy.isValidName(it) }
-            .distinct()
-        if (names.isEmpty()) return
-        names.forEach { name ->
-            val existing = dao.getByName(name)
-            val tagId = existing?.id ?: dao.insertTag(
-                TagEntity(name = name, createdAt = nowMs),
-            ).takeIf { it != -1L } ?: dao.getByName(name)?.id
-            if (tagId != null && tagId > 0L) {
-                dao.insertCrossRefs(listOf(MediaTagCrossRef(mediaId = mediaId, tagId = tagId)))
-            }
-        }
-    }
-
-    private suspend fun persistResumeStates(items: List<MediaItemEntity>, nowMs: Long) {
-        val dao = resumeStateDao ?: return
-        if (items.isEmpty()) return
-        val foldersById = items.map { it.folderId }.distinct().associateWith { folderId ->
-            folderDao.getById(folderId)?.sourcePath.orEmpty()
-        }
-        val tagNamesByMedia = tagDao?.let { dao ->
-            val tagRows = try {
-                dao.getAllMediaTagNames()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                AppLog.w(TAG, "读取媒体标签快照失败 count=${items.size}", error)
-                emptyList<MediaTagName>()
-            }
-            tagRows.groupBy({ it.mediaId }, { it.name })
-        } ?: emptyMap()
-        val states = items.mapNotNull { item ->
-            val sourcePath = foldersById[item.folderId].orEmpty()
-            val key = ImportedFolderOrganizationPolicy.pathKey(sourcePath, item.relativePath)
-            if (key.isBlank()) return@mapNotNull null
-            MediaResumeStateEntity(
-                pathKey = key,
-                positionMs = item.positionMs,
-                lastPlayedAt = item.lastPlayedAt,
-                isFavorite = item.isFavorite,
-                isHidden = item.isHidden,
-                tagNames = tagNamesByMedia[item.id].orEmpty().joinToString("\n"),
-                updatedAt = nowMs,
-            )
-        }
-        if (states.isEmpty()) return
-        try {
-            dao.upsertAll(states)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            AppLog.e(TAG, "持久化恢复账本失败 count=${states.size}", error)
-        }
-    }
+    ): ImportSummary = importDelegate.importFolders(plans = plans, nowMs = nowMs)
 
     /** 立即写入进度，调用方挂起等待结果。 */
     suspend fun saveProgress(id: Long, positionMs: Long, nowMs: Long = System.currentTimeMillis()) {
@@ -634,7 +379,7 @@ class MediaRepository(
         }
         val uris = items.map { it.uri }.distinct()
         val associations = snapshotMediaAssociations(uris).limitedTo(uris)
-        persistResumeStates(items, System.currentTimeMillis())
+        resumeLedger.persistResumeStates(items, System.currentTimeMillis())
         if (uris.isNotEmpty()) {
             thumbnailStore?.remove(uris)
             subtitleAssociationStore?.removeAll(uris)
@@ -707,67 +452,7 @@ class MediaRepository(
     suspend fun mergeGroupIntoParent(
         parentSourcePath: String,
         nowMs: Long = System.currentTimeMillis(),
-    ): FolderOrganizationResult {
-        return try {
-            val parentPath = MediaFolderTree.normalizePath(parentSourcePath)
-            val allFolders = folderDao.getAll()
-            val children = allFolders.filter { folder ->
-                val source = MediaFolderTree.normalizePath(folder.sourcePath)
-                source.isNotEmpty() && ImportedFolderOrganizationPolicy.parentGroupKey(source) == parentPath
-            }
-            if (children.isEmpty()) return FolderOrganizationResult()
-            val parentFolder = allFolders.firstOrNull {
-                MediaFolderTree.normalizePath(it.sourcePath) == parentPath
-            } ?: run {
-                val targetName = ImportedFolderOrganizationPolicy.mergeTargetName(parentPath)
-                val insertedId = folderDao.insert(
-                    ImportedFolderEntity(name = targetName, sourcePath = parentPath, importedAt = nowMs),
-                )
-                if (insertedId != -1L) {
-                    ImportedFolderEntity(id = insertedId, name = targetName, sourcePath = parentPath, importedAt = nowMs)
-                } else {
-                    folderDao.getBySourcePath(parentPath)
-                }
-            } ?: return FolderOrganizationResult(
-                success = false,
-                failureReason = FolderOrganizationFailure.TARGET_UNAVAILABLE,
-            )
-            var moved = 0
-            children.forEach { child ->
-                val childItems = mediaItemDao.getByFolder(child.id)
-                childItems.forEach { item ->
-                    val (newRelative, newParent) = ImportedFolderOrganizationPolicy.mergedItemPaths(
-                        parentSourcePath = parentPath,
-                        childSourcePath = child.sourcePath,
-                        relativePath = item.relativePath,
-                        parentPath = item.parentPath,
-                    )
-                    mediaItemDao.moveToFolder(
-                        id = item.id,
-                        folderId = parentFolder.id,
-                        relativePath = newRelative,
-                        parentPath = newParent,
-                    )
-                    moved++
-                }
-                folderDao.deleteFolderRow(child.id)
-            }
-            FolderOrganizationResult(
-                foldersChanged = children.size,
-                itemsMoved = moved,
-                targetName = parentFolder.name,
-                success = true,
-            )
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            AppLog.e(TAG, "合并文件夹失败 parentSourcePath=$parentSourcePath", error)
-            FolderOrganizationResult(
-                success = false,
-                failureReason = FolderOrganizationFailure.DATABASE_ERROR,
-            )
-        }
-    }
+    ): FolderOrganizationResult = folderOrganization.mergeGroupIntoParent(parentSourcePath, nowMs)
 
     /**
      * 把已导入父文件夹按第一层子目录拆分为多个独立导入文件夹：每个子目录复用/新建文件夹并迁入其条目，
@@ -776,95 +461,13 @@ class MediaRepository(
     suspend fun expandFolderIntoChildren(
         folderId: Long,
         nowMs: Long = System.currentTimeMillis(),
-    ): FolderOrganizationResult {
-        return try {
-            val folder = folderDao.getById(folderId)
-                ?: return FolderOrganizationResult(
-                    success = false,
-                    failureReason = FolderOrganizationFailure.NOT_FOUND,
-                )
-            val items = mediaItemDao.getByFolder(folderId)
-            val childNames = ImportedFolderOrganizationPolicy.directChildSubfolderNames(
-                items.map { it.relativePath },
-            )
-            if (childNames.isEmpty()) return FolderOrganizationResult()
-            var createdOrReused = 0
-            var moved = 0
-            childNames.forEach { childName ->
-                val childSourcePath = ImportedFolderOrganizationPolicy.pathKey(
-                    folder.sourcePath,
-                    childName,
-                )
-                val existing = folderDao.getBySourcePath(childSourcePath)
-                val childFolderId = existing?.id ?: run {
-                    val inserted = folderDao.insert(
-                        ImportedFolderEntity(
-                            name = childName,
-                            sourcePath = childSourcePath,
-                            importedAt = nowMs,
-                        ),
-                    )
-                    if (inserted != -1L) inserted else folderDao.getBySourcePath(childSourcePath)?.id
-                } ?: return@forEach
-                createdOrReused++
-                items.forEach { item ->
-                    val split = ImportedFolderOrganizationPolicy.splitItemPaths(
-                        childName = childName,
-                        relativePath = item.relativePath,
-                        parentPath = item.parentPath,
-                    ) ?: return@forEach
-                    mediaItemDao.moveToFolder(
-                        id = item.id,
-                        folderId = childFolderId,
-                        relativePath = split.first,
-                        parentPath = split.second,
-                    )
-                    moved++
-                }
-            }
-            if (mediaItemDao.getByFolder(folderId).isEmpty()) {
-                folderDao.deleteFolderRow(folderId)
-            }
-            FolderOrganizationResult(
-                foldersChanged = createdOrReused,
-                itemsMoved = moved,
-                success = true,
-            )
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            AppLog.e(TAG, "拆分文件夹失败 folderId=$folderId", error)
-            FolderOrganizationResult(
-                success = false,
-                failureReason = FolderOrganizationFailure.DATABASE_ERROR,
-            )
-        }
-    }
+    ): FolderOrganizationResult = folderOrganization.expandFolderIntoChildren(folderId, nowMs)
 
     /**
      * 仅更新媒体库中的文件夹显示名称，不改 sourcePath、媒体条目、进度、收藏与标签。
      * 非法 id 返回 NotFound；名称经 FolderAliasPolicy 校验，非法返回 Invalid；更新行数非正或异常返回 Failure。
      */
-    suspend fun renameFolder(folderId: Long, newName: String): FolderRenameResult {
-        if (folderId <= 0L) return FolderRenameResult.NotFound
-        val validation = FolderAliasPolicy.validateAlias(newName)
-        if (validation != null) return FolderRenameResult.Invalid(validation)
-        val normalized = FolderAliasPolicy.normalizeAlias(newName)
-        return try {
-            val existing = folderDao.getById(folderId) ?: return FolderRenameResult.NotFound
-            if (existing.name == normalized) return FolderRenameResult.Success
-            if (folderDao.updateName(folderId, normalized) > 0) {
-                FolderRenameResult.Success
-            } else {
-                FolderRenameResult.Failure
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            AppLog.w(TAG, "重命名文件夹失败 folderId=$folderId", error)
-            FolderRenameResult.Failure
-        }
-    }
+    suspend fun renameFolder(folderId: Long, newName: String): FolderRenameResult = folderOrganization.renameFolder(folderId, newName)
 
     /**
      * 仅更新媒体库中媒体的显示标题，不改 fileName、uri、路径、原始文件、进度、收藏与标签。
@@ -904,7 +507,7 @@ class MediaRepository(
         if (items.isEmpty()) {
             return MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0)
         }
-        persistResumeStates(items, System.currentTimeMillis())
+        resumeLedger.persistResumeStates(items, System.currentTimeMillis())
         var removedCount = 0
         for (chunk in items.map { it.id }.chunked(ITEM_QUERY_CHUNK_SIZE)) {
             removedCount += mediaItemDao.deleteByIds(chunk)
@@ -924,90 +527,13 @@ class MediaRepository(
      * 在移除媒体条目前读取外挂字幕与歌词关联快照；空 URI 集合直接返回空快照。
      * 单个 URI 读取异常记录 AppLog 后跳过，不向调用方抛出，写入在 IO 线程执行。
      */
-    suspend fun snapshotMediaAssociations(mediaUris: Collection<String>): MediaAssociationSnapshot {
-        val uris = mediaUris.filter { it.isNotBlank() }.distinct()
-        if (uris.isEmpty()) return MediaAssociationSnapshot()
-        if (subtitleAssociationStore == null && lyricsAssociationStore == null) {
-            return MediaAssociationSnapshot()
-        }
-        return withContext(associationDispatcher) {
-            val subtitles = LinkedHashMap<String, SubtitleAssociation>()
-            val lyrics = LinkedHashMap<String, String>()
-            for (uri in uris) {
-                subtitleAssociationStore?.let { store ->
-                    try {
-                        store.get(uri)?.let { association -> subtitles[uri] = association }
-                    } catch (cancellation: CancellationException) {
-                        throw cancellation
-                    } catch (error: Exception) {
-                        AppLog.failure(TAG, "snapshotSubtitleAssociation", error, "uriLength=${uri.length}")
-                    }
-                }
-                lyricsAssociationStore?.let { store ->
-                    try {
-                        store.get(uri)?.let { lyricsUri -> lyrics[uri] = lyricsUri }
-                    } catch (cancellation: CancellationException) {
-                        throw cancellation
-                    } catch (error: Exception) {
-                        AppLog.failure(TAG, "snapshotLyricsAssociation", error, "uriLength=${uri.length}")
-                    }
-                }
-            }
-            MediaAssociationSnapshot(subtitlesByUri = subtitles, lyricsByUri = lyrics)
-        }
-    }
+    suspend fun snapshotMediaAssociations(mediaUris: Collection<String>): MediaAssociationSnapshot = associationDelegate.snapshotMediaAssociations(mediaUris)
 
     /**
      * 按快照写回外挂字幕与歌词关联；空快照返回 true。单条写入失败或存储未注入时记录 AppLog 并返回 false，
      * 其余条目继续写回，不向调用方抛出异常。
      */
-    suspend fun restoreMediaAssociations(snapshot: MediaAssociationSnapshot): Boolean {
-        if (snapshot.isEmpty) return true
-        return withContext(associationDispatcher) {
-            var allRestored = true
-            for ((uri, association) in snapshot.subtitlesByUri) {
-                val store = subtitleAssociationStore
-                if (store == null) {
-                    AppLog.w(TAG, "恢复字幕关联失败：存储未注入 length=${uri.length}")
-                    allRestored = false
-                    continue
-                }
-                val restored = try {
-                    store.put(uri, association)
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (error: Exception) {
-                    AppLog.failure(TAG, "restoreSubtitleAssociation", error, "uriLength=${uri.length}")
-                    false
-                }
-                if (!restored) {
-                    AppLog.w(TAG, "恢复字幕关联失败 length=${uri.length}")
-                    allRestored = false
-                }
-            }
-            for ((uri, lyricsUri) in snapshot.lyricsByUri) {
-                val store = lyricsAssociationStore
-                if (store == null) {
-                    AppLog.w(TAG, "恢复歌词关联失败：存储未注入 length=${uri.length}")
-                    allRestored = false
-                    continue
-                }
-                val restored = try {
-                    store.put(uri, lyricsUri)
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (error: Exception) {
-                    AppLog.failure(TAG, "restoreLyricsAssociation", error, "uriLength=${uri.length}")
-                    false
-                }
-                if (!restored) {
-                    AppLog.w(TAG, "恢复歌词关联失败 length=${uri.length}")
-                    allRestored = false
-                }
-            }
-            allRestored
-        }
-    }
+    suspend fun restoreMediaAssociations(snapshot: MediaAssociationSnapshot): Boolean = associationDelegate.restoreMediaAssociations(snapshot)
 
     /**
      * 按移除快照恢复媒体库记录，保留原 id、folderId、进度与收藏字段。
@@ -1023,6 +549,5 @@ class MediaRepository(
         const val DEFAULT_RECENT_HISTORY_LIMIT = 20
         const val MAX_RECENT_HISTORY_LIMIT = 50
         const val ITEM_QUERY_CHUNK_SIZE = 400
-        const val SEARCH_MATCH_ALL_PATTERN = "%"
     }
 }

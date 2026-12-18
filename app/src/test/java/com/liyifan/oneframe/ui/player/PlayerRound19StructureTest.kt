@@ -92,7 +92,7 @@ class PlayerRound19StructureTest {
         assertTrue(resolvePlayerCenterControlsLayout(Float.NaN).compact)
         assertFalse(resolvePlayerCenterControlsLayout(Float.POSITIVE_INFINITY).compact)
 
-        val controls = source("ui/player/PlayerControls.kt")
+        val controls = source("ui/player/PlayerCenterControls.kt")
         val center = controls.substringAfter("fun PlayerCenterControls")
             .substringBefore("fun PlayerBottomControls(")
         assertTrue(
@@ -113,7 +113,7 @@ class PlayerRound19StructureTest {
 
     @Test
     fun seek_step_button_is_adaptive_capsule_without_clipping_text() {
-        val controls = source("ui/player/PlayerControls.kt")
+        val controls = source("ui/player/PlayerCenterControls.kt")
         val stepButton = controls.substringAfter("private fun SeekStepButton")
             .substringBefore("@Composable\nfun PlayerCenterControls")
         assertTrue(
