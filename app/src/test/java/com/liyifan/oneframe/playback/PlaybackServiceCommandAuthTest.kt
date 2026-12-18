@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 playback.isAuthorizedPlaybackServiceCommand、isTrustedMediaSessionAction、isTrustedPlaybackController、PlaybackService 命令常量与 AndroidManifest.xml、MainActivity.kt 源码
-[OUTPUT]: 导出 PlaybackServiceCommandAuthTest（命令令牌校验纯规则、动作白名单、Media3 媒体会话可信动作 URI 匹配规则、未授权启动在 super 前 stopSelf 并返回 START_NOT_STICKY 的源码门禁、清单 exported=true 且不设服务级签名权限并保留 MediaSessionService intent-filter、可信控制器白名单纯规则与 onGetSession/onConnect 信任门禁、应用内启动统一经 createCommandIntent 注入令牌）
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 playback.isAuthorizedPlaybackServiceCommand、isTrustedMediaSessionAction、isMedia3SelfStartCommand、isTrustedPlaybackController、PlaybackService 命令常量与 AndroidManifest.xml、MainActivity.kt 源码
+[OUTPUT]: 导出 PlaybackServiceCommandAuthTest（命令令牌校验纯规则、动作白名单、Media3 媒体会话可信动作 URI 匹配规则、Media3 前台自启纯规则、未授权启动在 super 前 stopSelf 并返回 START_NOT_STICKY 的源码门禁、清单 exported=true 且不设服务级签名权限并保留 MediaSessionService intent-filter、可信控制器白名单纯规则与 onGetSession/onConnect 信任门禁、应用内启动统一经 createCommandIntent 注入令牌）
 [POS]: test/playback 的播放服务启动命令授权与媒体会话连接信任门禁。防止任意应用向 PlaybackService 发送暂停/seek/拉起动作或绑定控制，同时允许可信 MediaBrowser 控制器绑定与 Media3 自身通知媒体动作路由，并锁定 MediaSession 系统回调所需清单组件与令牌注入路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -141,6 +141,50 @@ class PlaybackServiceCommandAuthTest {
     }
 
     @Test
+    fun media3_self_start_allows_only_empty_action_tokenless_while_playback_ongoing() {
+        assertTrue(
+            "前台播放进行中 Media3 空 action 无令牌自启必须放行",
+            isMedia3SelfStartCommand(
+                action = null,
+                commandToken = null,
+                isPlaybackOngoing = true,
+            ),
+        )
+        assertFalse(
+            "服务未进入前台播放时外部空 action 启动必须拒绝",
+            isMedia3SelfStartCommand(
+                action = null,
+                commandToken = null,
+                isPlaybackOngoing = false,
+            ),
+        )
+        assertFalse(
+            "携带令牌的应用内同步启动不走 Media3 自启规则",
+            isMedia3SelfStartCommand(
+                action = null,
+                commandToken = "token-123",
+                isPlaybackOngoing = true,
+            ),
+        )
+        assertFalse(
+            "携带动作的启动不走 Media3 自启规则",
+            isMedia3SelfStartCommand(
+                action = PlaybackService.ACTION_ENSURE_RUNNING,
+                commandToken = null,
+                isPlaybackOngoing = true,
+            ),
+        )
+        assertFalse(
+            "空字符串令牌不是 Media3 自启 Intent",
+            isMedia3SelfStartCommand(
+                action = null,
+                commandToken = "",
+                isPlaybackOngoing = true,
+            ),
+        )
+    }
+
+    @Test
     fun manifest_exports_playback_service_for_trusted_browsers_with_media_session_filter() {
         val manifest = manifestText()
         val service = Regex(
@@ -256,6 +300,17 @@ class PlaybackServiceCommandAuthTest {
         assertTrue(
             "onStartCommand 必须放行携带本会话 URI 的 Media3 可信媒体动作",
             onStartCommand.contains("isTrustedMediaSessionAction("),
+        )
+        assertTrue(
+            "onStartCommand 必须经 isPlaybackOngoing() 放行前台播放中的 Media3 空 action 自启",
+            onStartCommand.contains("isMedia3SelfStartCommand(") &&
+                onStartCommand.contains("isPlaybackOngoing()"),
+        )
+        assertTrue(
+            "未授权拦截条件必须排除 Media3 自启",
+            onStartCommand.contains(
+                "if (!isAuthorizedCommand && !isTrustedMediaAction && !isMedia3SelfStart)",
+            ),
         )
         assertTrue(
             "sync 与 ensureRunning 必须复用 createCommandIntent",

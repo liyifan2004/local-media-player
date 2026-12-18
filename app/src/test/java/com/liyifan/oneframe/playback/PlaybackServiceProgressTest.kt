@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 playback.shouldServicePersistOnTick、shouldServicePersistProgress、domain.PlaybackResumePolicy 与 playback/PlaybackService.kt 源码
-[OUTPUT]: 导出 PlaybackServiceProgressTest（播放中节拍准入纯规则测试、5 秒节流延时替代 500ms 主线程轮询的源码门禁、暂停/结束/销毁取消与暂停/seek 立即落盘不遗漏门禁）
-[POS]: test/playback 的服务端兜底进度协程门禁。锁定 PlaybackService 仅在播放中按 PlaybackResumePolicy.SAVE_INTERVAL_MS 节流落盘，暂停或进入 IDLE/ENDED 时取消协程。
+[OUTPUT]: 导出 PlaybackServiceProgressTest（播放中节拍准入纯规则测试、5 秒节流延时替代 500ms 主线程轮询的源码门禁、暂停/结束/销毁取消与暂停/seek 立即落盘不遗漏门禁、Media3 自启经 super 放行后不取消进度会话且不重复执行启动命令的门禁）
+[POS]: test/playback 的服务端兜底进度协程门禁。锁定 PlaybackService 仅在播放中按 PlaybackResumePolicy.SAVE_INTERVAL_MS 节流落盘，暂停或进入 IDLE/ENDED 时取消协程，Media3 前台自启不打断进行中的播放会话与进度落盘。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,6 +52,10 @@ class PlaybackServiceProgressTest {
             .substringAfter("override fun onIsPlayingChanged(isPlaying: Boolean)")
             .substringBefore("override fun onPlaybackStateChanged")
         assertTrue("播放开始必须启动兜底协程", isPlayingBlock.contains("startProgressPersistLoop()"))
+        assertTrue(
+            "播放开始必须取消前台启动看门狗",
+            isPlayingBlock.contains("foregroundWatchdogJob?.cancel()"),
+        )
         assertTrue("播放暂停必须取消兜底协程", isPlayingBlock.contains("cancelProgressPersistLoop()"))
         assertTrue("播放暂停仍须立即落盘", isPlayingBlock.contains("persistProgressOnPause()"))
         val stateBlock = code
@@ -90,6 +94,37 @@ class PlaybackServiceProgressTest {
             "兜底循环必须检查播放态并使用节拍准入规则",
             loopBlock.contains("if (!player.isPlaying) break") &&
                 loopBlock.contains("shouldServicePersistOnTick("),
+        )
+
+        val onStartCommand = code
+            .substringAfter("override fun onStartCommand(")
+            .substringBefore("private fun armForegroundStartWatchdog()")
+        assertTrue(
+            "Media3 前台自启必须经自启规则放行",
+            onStartCommand.contains("isMedia3SelfStartCommand(") &&
+                onStartCommand.contains("isPlaybackOngoing()"),
+        )
+        assertTrue(
+            "放行的 Media3 自启交给 super 处理后直接返回",
+            onStartCommand
+                .substringAfter("super.onStartCommand(intent, flags, startId)")
+                .contains("if (!isAuthorizedCommand) return result"),
+        )
+        assertFalse(
+            "onStartCommand 不得取消播放中的兜底进度协程",
+            onStartCommand.contains("cancelProgressPersistLoop()"),
+        )
+        val postSuperDispatch = onStartCommand
+            .substringAfter("if (!isAuthorizedCommand) return result")
+            .substringBefore("return result")
+        assertTrue(
+            "应用内动作分发只在授权命令分支内执行",
+            postSuperDispatch.contains("when (action)") &&
+                postSuperDispatch.contains("armForegroundStartWatchdog()"),
+        )
+        assertFalse(
+            "Media3 自启标记不得进入应用内动作分发",
+            postSuperDispatch.contains("isMedia3SelfStart"),
         )
     }
 }
