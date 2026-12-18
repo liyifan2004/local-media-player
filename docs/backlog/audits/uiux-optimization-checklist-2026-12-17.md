@@ -1532,7 +1532,7 @@
 - 现状与影响：多屏把 `Scaffold` 的 `padding` 作为 `Modifier.padding(padding)` 加到父容器上，且列表 `contentPadding` 只写视觉基线（`screenBottom=32dp`）不含系统栏底部 inset；这既裁剪了滚动内容（无法 edge-to-edge 滚到导航栏后面），又可能在手势导航/三键导航不同高度下底部留白不一致（`edge-to-edge` Lists 要求把 inset 给 `contentPadding` 而非父容器）。
 - 优化建议：让列表/滚动容器直接消费 `innerPadding`：`Modifier.fillMaxSize()` + `contentPadding = innerPadding + 视觉基线`，或使用 `Modifier.consumeWindowInsets(innerPadding)`；父容器不再统一 `.padding(padding)`；非滚动页面才保留内边距。
 - 技能依据：`edge-to-edge`（Step 3、Lists）
-- 状态：部分修复（v0.9.33 复核：多页仍把 Scaffold padding 施加到父容器）
+- 状态：已修复（v0.9.35 Hidden/Favorites/Folder/Import/History 改滚动内容内边距）
 
 ## [AND-16] 底部弹层与对话框中的输入框未处理 IME 与横屏系统栏/开孔
 - 优先级：P2
@@ -2376,7 +2376,7 @@
 - 现状与影响：关于页 GitHub 地址放在 `SelectionContainer` + `LinkAnnotation.Url` 里，Compose 文本 `LinkAnnotation` 在 TV 上通常不是可聚焦目标，遥控器无法走到该链接；虽然下面有 `AppSecondaryButton`「打开 GitHub 仓库」可替代，但同一操作出现可聚焦与不可聚焦两种呈现，焦点路径冗余。
 - 优化建议：TV 上把链接文本移出 `SelectionContainer` 加 `clickable`/semantics 或在 TV 隐藏该文本链接只保留 `AppSecondaryButton`；确保所有可操作文本都有可聚焦与焦点环。
 - 技能依据：aldefy tv-compose「Missing content descriptions / 交互必须可聚焦」。
-- 状态：未修复（v0.9.33 复核：关于页正文链接仍不可 D-pad 聚焦）
+- 状态：已修复（v0.9.35 关于页链接统一可聚焦按钮/行）
 
 ---
 
@@ -3155,7 +3155,7 @@
 - 现状与影响：搜索页空查询只显示「搜索媒体库 / 输入标题或文件名关键词…」，没有「媒体库为空 · 去导入」的引导；无结果态也只建议检查关键词/确认文件夹已导入，用户必须自己返回首页再找导入。
 - 优化建议：当媒体库条目数为 0 时，Idle 与无结果态直接显示「还没有导入媒体」+「导入文件夹」主按钮。
 - 技能依据：unhappy-paths（Empty 状态给出创建动作）、mobile-app-ux-auditor
-- 状态：部分修复（v0.9.33 复核：搜索空库按钮只返回首页，未直达导入）
+- 状态：已修复（v0.9.34 搜索空库直达导入）
 
 ## [UX-30] 从搜索结果进入播放器后，下一个/上一个按同目录同类型而非搜索顺序，未说明
 - 优先级：P2
@@ -4137,7 +4137,7 @@
 - 现状与影响：`(positionMs.toFloat() / durationMs).coerceIn(0f, 1f)` 在 7 处重复，`HomeComponents.kt:159` 还有第 8 份；而 `HistoryPolicy.progressFraction` 已存在（`HistoryScreen.kt:460` 正在使用），其余页面没有复用。若未来进度定义变化（如忽略未开始/已看完阈值）会出现多处不一致。
 - 优化建议：统一调用 `HistoryPolicy.progressFraction`（或提升为 `MediaProgressPolicy`），并提供 `MediaItemEntity.progressFraction()` 扩展；页面只消费结果，不内联公式。
 - 技能依据：design-system-adoption Phase 4（重复模式抽公共）；nudge 第 8 条 Order；项目规范 DRY。
-- 状态：部分修复（v0.9.33 复核：进度公式仍在 7 处内联）
+- 状态：已修复（v0.9.35 六页统一复用 progressFraction）
 
 ## [DSAD-10] 图标按钮与焦点环实现 4 套，`indication = null` 手绘焦点 7 处
 - 优先级：P2
@@ -4399,7 +4399,7 @@
 - 现状与影响：用户与合规审计无法从应用或仓库获得完整第三方许可文本，入口承诺与内容完整性不符。
 - 优化建议：从 Gradle 依赖生成完整第三方许可清单/文本并入库，在 About 页展示与链接；或明确标注列表非完整并链接到仓库文件。
 - 技能依据：`dogfood`、`ux-writing`、`design-system-adoption`；R1B/R1D 复核修订。
-- 状态：未修复（v0.9.33 复核：开源许可清单仍不完整且仓库无许可文本）
+- 状态：已修复（v0.9.35 完整许可证全文与可聚焦许可清单）
 
 ## [RT-21] 搜索筛选芯片行默认宽度裁切 `Favorites Only`
 - 优先级：P3
@@ -5066,7 +5066,7 @@
 - 现状与影响：MediaStore 扫描在 IO 线程一次性完成后才返回，界面只有延迟转圈 +「正在扫描本机媒体…」；媒体数量大或存储慢时用户无法判断是否卡死，也无法取消。
 - 优化建议：扫描过程中更新已扫描数量（或按视频/音频分段推进进度），提供取消按钮；取消后保留已有树并提示。
 - 技能依据：unhappy-paths（Slow >1s/>10s：说明仍在工作并可取消）、mobile-app-ux-auditor（长任务反馈）
-- 状态：部分修复（v0.9.33 复核：扫描可取消但无数量进度回调）
+- 状态：已修复（v0.9.34 导入扫描阶段/计数进度与取消）
 
 ## [FT-11] 切换目录或返回上级会清空搜索框并收起搜索，无法保留搜索上下文
 - 优先级：P3
@@ -5106,7 +5106,7 @@
 - 现状与影响：目录页批量移除提供可点击「撤销」，首页移除文件夹却立即删除且无撤销；同时 `deleteFolder` 会先写入恢复账本，重新导入同一路径会恢复进度/收藏/隐藏/标签，但对话框却写「移除播放进度」。
 - 优化建议：首页移除后给带「撤销」的 Snackbar（快照文件夹和条目），或与目录页共用撤销机制；修正文案说明「条目从媒体库移除，原文件不删除，重新导入同路径可恢复观看记录」。
 - 技能依据：unhappy-paths（破坏性操作可恢复）、ux-writing（确认文案需准确描述后果）
-- 状态：部分修复（v0.9.33 复核：首页移除文件夹仍无撤销）
+- 状态：已修复（v0.9.34 首页文件夹移除可撤销恢复）
 
 ## [FT-15] 单文件夹重扫全局互斥，其他入口静默禁用且无取消/进度
 - 优先级：P2
@@ -5378,7 +5378,7 @@
 - 现状与影响：隐藏可在目录多选、搜索、历史、收藏触发，但恢复入口只在 设置 > 媒体库 > 隐藏的媒体；隐藏后的提示不提入口；空态文案只说「在目录页多选媒体并点击隐藏后会出现」，与搜索/历史/收藏隐藏来源不符。
 - 优化建议：统一隐藏反馈带「查看隐藏媒体/撤销」；空态文案列出所有来源；首页或目录筛选栏提供隐藏媒体快捷入口及计数。
 - 技能依据：mobile-app-ux-auditor（可发现性/恢复路径）、ux-writing（文案与功能一致）
-- 状态：部分修复（v0.9.33 复核：隐藏提示含恢复路径，缺快捷入口与撤销）
+- 状态：已修复（v0.9.35 隐藏入口均有撤销 + 取消隐藏撤销/空态来源说明）
 
 ## [FT-60] 隐藏页单条取消隐藏无忙碌保护；全部恢复部分失败无说明
 - 优先级：P3
@@ -5751,7 +5751,7 @@
 - 现状与影响：设置项被拆到外观/播放/手势/字幕/屏幕与后台/媒体库/高级/更新/关于 9 个子页，但没有搜索框或索引；用户记得「续播回退」「通知」「离线模式」却不知道在哪个分类，尤其离线/无痕/A-B 等低频项被收进「高级设置」。
 - 优化建议：在设置概览增加搜索框（按标题/说明过滤条目直达子页），或在概览分类行下显示包含的关键设置摘要；对隐私相关开关在概览提供快捷状态。
 - 技能依据：mobile-app-ux-auditor（信息架构与查找成本）、happy-path 成本削减
-- 状态：未修复（v0.9.33 复核：设置页无搜索/快速定位）
+- 状态：已修复（v0.9.35 设置概览搜索过滤）
 
 ---
 
@@ -5912,7 +5912,7 @@
 - 现状与影响：版本目录残留失实条目，易被误引入；审计 backlog 依据过时，后续排期会重复处理已解决问题。
 - 优化建议：删除该 catalog 条目；把 backlog 的 E-168 更新为只保留「开启 R8 与资源压缩、补齐 keep 规则」并记录 Lucide 迁移已完成。
 - 技能依据：GEB Pure Truth（清除迭代痕迹与事实错误）；honest-engineering 依赖卫生。
-- 状态：未修复（v0.9.33 复核：版本目录仍保留未使用 material-icons-extended）
+- 状态：已修复（v0.9.35 移除未使用 material-icons-extended）
 
 ## [ENG-14] 提取门禁测试共用的源码扫描工具
 - 优先级：P2
@@ -6041,7 +6041,7 @@
 - 现状与影响：Gradle 分发包仅靠 HTTPS 与 Gradle 服务端保证完整性，无法防止下载被替换/损坏；不同机器可重复构建的可信度下降。
 - 优化建议：固定 `distributionSha256Sum`（从官方发布页校验），设置 `validateDistributionUrl=true`；把 wrapper 校验和纳入仓库审查清单。
 - 技能依据：可重复构建最佳实践；chrisbanes `gradle-run`（Gradle 环境可靠性）。
-- 状态：未修复（v0.9.33 复核：Gradle Wrapper 无校验和且关闭 URL 校验）
+- 状态：已修复（v0.9.35 wrapper distributionSha256Sum）
 
 ## [ENG-35] 版本号硬编码并在发布脚本中被正则改写
 - 优先级：P2
@@ -6535,7 +6535,7 @@
 - 优化建议：新增迁移 5→6 建立 `lastPlayedAt`、`isHidden`、`(isFavorite, isHidden)` 索引；用 Room schema 与 `EXPLAIN QUERY PLAN` 断言走索引，并同步更新迁移测试。
 - 技能依据：Room 查询计划与迁移实践；官方 `testing-setup`。
 - 复核修订（R3）：补 (addedAt, id) 与 (folderId, relativePath) 索引建议，并在 EXPLAIN QUERY PLAN 断言覆盖 observeAll/Favorites/Hidden/searchByPattern/ByFolder。
-- 状态：未修复（v0.9.33 复核：media_items 仍缺查询索引与 5→6 迁移）
+- 状态：已修复（v0.9.35 Room v6 三索引迁移与 schema 6.json）
 
 ## [R1C-09] 仪器测试未启用 AndroidX Test Orchestrator，用例间共享进程状态
 - 优先级：P3
