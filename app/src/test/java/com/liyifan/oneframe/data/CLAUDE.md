@@ -9,7 +9,7 @@ members:
   MediaAccessPermissionPolicyTest.kt: 媒体读取权限断言纯规则测试（Android 8–14 SDK 分支、Android 14 部分视频授权 READ_MEDIA_VISUAL_USER_SELECTED 计入视频可读但不判完整授权、hasMediaTypeReadAccess 按类型映射权限、仅视频或仅音频授权允许按已授权类型扫描且不判完整授权、无任何权限拒绝扫描、调用方委托与按类型跳过未授权源码门禁）
   MediaRepositoryBatchItemsTest.kt: getItemsByIds 保序、缺失跳过、重复去重与跨 400 分块批量查询测试；收藏/隐藏/观看/移除批量 IN 操作按 400 分块并汇总受影响行数（分块记录双测）
   MediaAssociationSnapshotTest.kt: 移除前外挂字幕/歌词关联快照、空输入与缺失存储回退、按 URI 过滤、移除后清理与撤销写回、读取/写回失败记录 AppLog 且不外泄异常的纯 JVM 测试（6 个用例）
-  MediaRepositoryRecentHistoryTest.kt: getRecentHistory 按 lastPlayedAt/id 倒序、排除隐藏与未播放条目、limit 截断与默认上限测试
+  MediaRepositoryRecentHistoryTest.kt: getRecentHistory 按 lastPlayedAt/id 倒序、排除隐藏与未播放条目、limit 截断与默认上限测试；getHistoryIncludingHidden 保留隐藏已播条目顺序测试
   MediaItemProgressTest.kt: MediaItemEntity.progressFraction() 扩展单测（正常比例、越界夹取、未播放/未知时长回退 0）
   MediaLibrarySchemaGateTest.kt: 纯 JVM 迁移/索引源码门禁（校验 schema 6.json 版本 6 与 identityHash 闭环、三个 media_items 索引建索引 SQL，以及 MediaItemEntity 索引声明与 MIGRATION_5_6 迁移 SQL 同构）
   PlaybackStateSnapshotStoreTest.kt: 进程内播放状态快照单测（初始未观测、noteEngineObserved、record 写入并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、并发读写快照配对一致）

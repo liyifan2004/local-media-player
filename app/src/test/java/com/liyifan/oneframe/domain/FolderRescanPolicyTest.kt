@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.FolderRescanPolicy、MediaFolderTree、MediaCandidate、MediaType、ImportSummary
-[OUTPUT]: 导出 FolderRescanPolicyTest（单文件夹重新扫描计划构建与结果文案测试）
-[POS]: domain 层重新扫描规则的单元测试。锁定精确目录匹配、子目录递归、相似前缀排除、空候选、斜杠与大小写规范化及与首次导入计划一致的路径计算。
+[OUTPUT]: 导出 FolderRescanPolicyTest（单文件夹重新扫描计划构建、失效条目筛选与结果文案测试）
+[POS]: domain 层重新扫描规则的单元测试。锁定精确目录匹配、子目录递归、相似前缀排除、空候选、斜杠与大小写规范化及与首次导入计划一致的路径计算，以及重扫后失效条目识别（含扫描结果为空时全部失效）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -182,6 +182,32 @@ class FolderRescanPolicyTest {
                     filesSkipped = 2,
                 ),
             ),
+        )
+    }
+
+    @Test
+    fun staleMediaIds_marks_unscanned_existing_entries_and_all_when_scan_is_empty() {
+        val existing = listOf(
+            ExistingMediaIdentity(id = 1L, relativePath = "ep1.mp4"),
+            ExistingMediaIdentity(id = 2L, relativePath = "ep2.mp4"),
+            ExistingMediaIdentity(id = 3L, relativePath = "Season1/ep3.mp4"),
+        )
+
+        assertEquals(
+            listOf(2L),
+            FolderRescanPolicy.staleMediaIds(existing, setOf("ep1.mp4", "Season1/ep3.mp4")),
+        )
+        assertEquals(
+            listOf(1L, 2L, 3L),
+            FolderRescanPolicy.staleMediaIds(existing, emptySet()),
+        )
+        assertEquals(
+            emptyList<Long>(),
+            FolderRescanPolicy.staleMediaIds(existing, existing.map { it.relativePath }.toSet()),
+        )
+        assertEquals(
+            emptyList<Long>(),
+            FolderRescanPolicy.staleMediaIds(emptyList(), emptySet()),
         )
     }
 }

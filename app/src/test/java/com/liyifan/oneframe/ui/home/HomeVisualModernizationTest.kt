@@ -262,4 +262,24 @@ class HomeVisualModernizationTest {
             header.contains("Surface("),
         )
     }
+
+    @Test
+    fun home_text_buttons_inherit_shared_label_style_without_local_overrides() {
+        val files = listOf(
+            "ui/home/HomeComponents.kt",
+            "ui/home/HomeRails.kt",
+            "ui/home/HomeDialogs.kt",
+            "ui/home/NetworkMediaDialog.kt",
+        )
+        for (path in files) {
+            val blocks = KotlinSourceScanner.callBlocks(codeOf(path), "AppTextButton")
+            assertTrue("$path 应包含 AppTextButton 调用", blocks.isNotEmpty())
+            for (block in blocks) {
+                assertFalse(
+                    "$path AppTextButton 文案不得显式覆盖 typography.label 或 fontWeight",
+                    block.text.contains("typography.label") || block.text.contains("fontWeight"),
+                )
+            }
+        }
+    }
 }

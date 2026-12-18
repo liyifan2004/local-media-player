@@ -41,7 +41,7 @@ members:
   MediaTitlePolicyTest.kt: 媒体标题纯规则测试：空白折叠、中文/Emoji 码点、控制字符与斜杠允许、错误文案、displayTitle 回退（10 个用例）
   FolderAliasPolicyTest.kt: 文件夹显示名纯规则测试：空白折叠、中文与 Emoji、40 码点边界、控制字符/斜杠拒绝、错误与成功文案、displayName 回退（10 个用例）
   LibraryStatsPolicyTest.kt: 媒体库统计纯规则测试：空库、音视频汇总、负大小夹取、零条目文件夹、未知 folderId、五层排序、topFolders 上下界、重复文件夹去重与总量一致（9 个用例）
-  FolderRescanPolicyTest.kt: 单文件夹重新扫描规则测试：精确目录匹配、子目录递归、相似前缀排除、存储根、空候选、斜杠与大小写规范化、名称回退、与首次导入计划一致及结果文案（10 个用例）
+  FolderRescanPolicyTest.kt: 单文件夹重新扫描规则测试：精确目录匹配、子目录递归、相似前缀排除、存储根、空候选、斜杠与大小写规范化、名称回退、与首次导入计划一致、staleMediaIds 失效条目与空扫描全部失效及结果文案（11 个用例）
   FolderSearchPolicyTest.kt: 目录内搜索纯规则测试：查询规范化与空白非激活、空白关键词不过滤、标题/文件名大小写不敏感匹配、直属与递归目录归属、目录前缀相似边界（dir/directory2/Season1/Season10）、根目录直属与递归、路径首尾斜杠规范化、组合匹配与空白查询仅按范围过滤（11 个用例）
   NaturalOrderTest.kt: 自然排序规则测试（3 个用例）
   TagPolicyTest.kt: 媒体标签纯规则测试：名称空白折叠与空串、空名拒绝、按码点限制与 emoji 代理对不切坏、首尾空白不计长度、控制字符/换行/制表符/斜杠拒绝、超长校验、错误文案可读性、查询空白与大小写不敏感匹配、自然序排序与 id 兜底、三态 ALL/SOME/NONE 判定、缺失媒体条目与重复 id、空媒体集合返回 NONE、applyToggle 全选移除与部分/未选添加、全选状态逐媒体切换后归零、标签合并校验 SAME_TAG/SOURCE_NOT_FOUND/TARGET_NOT_FOUND、合并目标过滤与说明文案、TagMergeStats 统计、filterSummaries 过滤保序与空白/大小写/无匹配（25 个用例）

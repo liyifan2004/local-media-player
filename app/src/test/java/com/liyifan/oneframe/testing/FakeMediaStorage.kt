@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、Flow、map、combine）、data.ImportedFolderDao/MediaItemDao/TagDao 与实体及聚合投影（MediaLibraryTotals/FolderMediaSummary）、domain 的 MediaType/ImportSummary/TagSummary/MediaTagPair/TagMergeStats
-[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeMediaItemDao 实现 observeRecentHistory 有界流与 getRecentHistory，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照）及辅助构造函数 makeMediaItem
+[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeMediaItemDao 实现 observeRecentHistory 有界流、getRecentHistory 与含隐藏条目的 getHistoryIncludingHidden，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照）及辅助构造函数 makeMediaItem
 [POS]: test/testing 的 JVM 数据层测试替身，让 MediaRepository 无需 Room/Android Context 即可用于 ViewModel 状态机单测。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -195,6 +195,11 @@ class FakeMediaItemDao(
             list.filter { (it.lastPlayedAt ?: 0L) > 0L && !it.isHidden }
                 .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
         }
+
+    override suspend fun getHistoryIncludingHidden(): List<MediaItemEntity> =
+        items.value
+            .filter { (it.lastPlayedAt ?: 0L) > 0L }
+            .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
 
     override fun observeRecentHistory(limit: Int): Flow<List<MediaItemEntity>> =
         items.map { list ->

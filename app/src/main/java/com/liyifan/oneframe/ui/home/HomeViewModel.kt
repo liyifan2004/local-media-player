@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string/R.plurals 的 home_*（含 home_restore_recently_played_failed、home_rescan_progress_format 与 home_rescan_result_*_format）与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略、MediaScanProgress、MediaScanProgressPolicy 与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
+[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string/R.plurals 的 home_*（含 home_restore_recently_played_failed、home_rescan_progress_format 与 home_rescan_result_*_format）与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫（FolderRescanPolicy/ExistingMediaIdentity）、别名策略、MediaScanProgress、MediaScanProgressPolicy 与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
 [OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目与含隐藏媒体的 mediaCount）、ContinueCardState、HomeUndoAction（CLEAR_RECENT / RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）、RescanUiState（scanningFolderId、可空 MediaScanProgress 实时扫描进度 scanProgress 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText；构造支持注入带进度回调的 scanMediaStore、本地化根目录名与未命名文件夹回退名
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息，撤销失败写入 home_restore_recently_played_failed 提示并在成功后清空快照；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描并经 MediaStoreScanner onProgress 按代际写入 scanProgress（每 50 条节流上报）、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消，取消立即清空 scanningFolderId 与 scanProgress 并写入取消消息，扫描完成汇总新增与移除数量（移除磁盘上已不存在的旧条目并清理关联）经复数资源反馈；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先经 repository.getHistoryIncludingHidden 快照含隐藏条目的完整播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息，撤销失败写入 home_restore_recently_played_failed 提示并在成功后清空快照；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描并经 MediaStoreScanner onProgress 按代际写入 scanProgress（每 50 条节流上报）、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消，取消立即清空 scanningFolderId 与 scanProgress 并写入取消消息，扫描完成经 FolderRescanPolicy.staleMediaIds 汇总新增与移除数量（移除磁盘上已不存在的旧条目并清理关联，扫描结果为空但已有条目时全部作为失效项移除，仅原本无条目才提示无媒体）经复数资源反馈；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,7 @@ import com.liyifan.oneframe.data.RemovedFolderSnapshot
 import com.liyifan.oneframe.data.RemovedHistoryEntry
 import com.liyifan.oneframe.domain.ContinueCandidate
 import com.liyifan.oneframe.domain.ContinueWatchingPolicy
+import com.liyifan.oneframe.domain.ExistingMediaIdentity
 import com.liyifan.oneframe.domain.FolderAliasError
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.FolderRescanPolicy
@@ -423,7 +424,7 @@ class HomeViewModel(
         clearRecentInFlight = true
         viewModelScope.launch {
             try {
-                val historySnapshot = repository.observeHistory().first()
+                val historySnapshot = repository.getHistoryIncludingHidden()
                 val snapshot = withContext(computationDispatcher) {
                     historySnapshot.mapNotNull { item ->
                         val playedAt = item.lastPlayedAt
@@ -619,25 +620,41 @@ class HomeViewModel(
                 importedName = folder.name,
                 candidates = candidates,
             )
-        } ?: return HomeMessage(R.string.home_rescan_no_media)
-        val summary = repository.importFolders(listOf(plan))
-        val scannedRelativePaths = plan.items.mapTo(HashSet()) { it.relativePath }
-        val staleIds = existingItems
-            .filter { item -> item.relativePath !in scannedRelativePaths }
-            .map { item -> item.id }
-        val removedCount = if (staleIds.isEmpty()) {
-            0
-        } else {
-            try {
-                repository.removeMediaByIds(staleIds).removedCount
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Home", "rescan.removeStale", error, "folderId=$folderId")
-                0
-            }
         }
+        if (plan == null && existingItems.isEmpty()) {
+            return HomeMessage(R.string.home_rescan_no_media)
+        }
+        val summary = if (plan != null) {
+            repository.importFolders(listOf(plan))
+        } else {
+            ImportSummary(
+                foldersImported = 0,
+                foldersReused = 0,
+                filesImported = 0,
+                filesSkipped = 0,
+            )
+        }
+        val scannedRelativePaths = plan?.items?.mapTo(HashSet()) { item -> item.relativePath }.orEmpty()
+        val staleIds = FolderRescanPolicy.staleMediaIds(
+            existingItems = existingItems.map { item ->
+                ExistingMediaIdentity(id = item.id, relativePath = item.relativePath)
+            },
+            scannedRelativePaths = scannedRelativePaths,
+        )
+        val removedCount = removeStaleMedia(folderId, staleIds)
         return rescanResultMessage(summary, removedCount)
+    }
+
+    private suspend fun removeStaleMedia(folderId: Long, staleIds: List<Long>): Int {
+        if (staleIds.isEmpty()) return 0
+        return try {
+            repository.removeMediaByIds(staleIds).removedCount
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            AppLog.failure("Home", "rescan.removeStale", error, "folderId=$folderId")
+            0
+        }
     }
 
     private fun buildReadyState(
