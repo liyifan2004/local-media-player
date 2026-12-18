@@ -7,9 +7,9 @@
 
 | 指标 | 当前值 | 说明 |
 |---|---:|---|
-| `ui_kotlin_files` | 215 | UI Kotlin 文件数 |
-| `ui_lines_of_code` | 67857 | UI Kotlin 代码行数（含注释） |
-| `empty_state_calls` | 31 | `EmptyState(` 调用点数量 |
+| `ui_kotlin_files` | 220 | UI Kotlin 文件数 |
+| `ui_lines_of_code` | 69162 | UI Kotlin 代码行数（含注释） |
+| `empty_state_calls` | 32 | `EmptyState(` 调用点数量 |
 | `empty_state_actions_without_primary_button` | 0 | `action = { ... }` 内未使用 `AppPrimaryButton` 的空态数 |
 | `empty_state_forwarded_actions` | 1 | 包装器转发 `action = action` 的空态数 |
 | `raw_snackbar_host_calls` | 0 | 统一宿主外直接使用 Material3 `SnackbarHost(` 次数 |
@@ -22,7 +22,7 @@
 | `sub_48dp_literal_sizes` | 0 | 尺寸字面量小于 48dp（触控基线）数量 |
 | `bare_icon_button_calls` | 0 | 裸 Material3 `IconButton(` 数量（应改用 `AppFocusIconButton`） |
 | `clickable_calls_without_role` | 0 | `.clickable(` 调用块缺少 `role =` 的数量 |
-| `live_region_declarations` | 57 | `liveRegion =` 语义声明数量 |
+| `live_region_declarations` | 58 | `liveRegion =` 语义声明数量 |
 | `heading_declarations` | 66 | `heading()` 语义声明数量 |
 | `horizontal_scroll_usages` | 1 | `horizontalScroll(` 总次数 |
 | `disallowed_horizontal_scroll` | 0 | 白名单外横向滚动次数 |

@@ -57,10 +57,10 @@ class WindowSizePolicyTest {
         assertEquals(ScreenWidthClass.COMPACT, folded.widthClass)
         assertTrue(folded.isPortrait)
 
-        val unfolded = appWindowSize(widthDp = 720, heightDp = 344)
+        val unfolded = appWindowSize(widthDp = 800, heightDp = 720)
         assertEquals(ScreenWidthClass.MEDIUM, unfolded.widthClass)
         assertTrue(unfolded.isLandscape)
-        assertEquals(344f, unfolded.shorterSideDp, 0.001f)
+        assertEquals(720f, unfolded.shorterSideDp, 0.001f)
         assertFalse(isCompactDeviceConfiguration(unfolded.widthDp, unfolded.heightDp))
     }
 

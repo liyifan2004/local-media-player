@@ -52,11 +52,10 @@ ALLOWLISTS: dict[str, dict[str, str]] = {
     },
 }
 
-# @Preview 样张画廊：示例文案不进入生产界面，不计入硬编码可见文案与分隔符。
-PREVIEW_GALLERIES = {
-    "theme/DesignSystemPreviews.kt",
-    "theme/FormFactorPreviews.kt",
-}
+# @Preview 样张画廊（文件名以 Previews.kt 结尾）：示例文案不进入生产界面，不计入硬编码可见文案与分隔符。
+def is_preview_gallery(relative: str) -> bool:
+    return relative.endswith("Previews.kt")
+
 
 # 预算中约束的计数指标（全部来自本脚本可复现扫描）。
 CHECKED_METRICS = (
@@ -348,14 +347,14 @@ def scan_ui() -> dict:
         # 3) 硬编码分隔符与可见文案字面量（DesignSystemPreviews 为静态样张，不计可见文案）。
         for line_number, line in enumerate(stripped.splitlines(), 1):
             for literal in string_literals(line):
-                if is_allowed("separator_literals", relative) or relative in PREVIEW_GALLERIES:
+                if is_allowed("separator_literals", relative) or is_preview_gallery(relative):
                     continue
                 if any(token in literal for token in SEPARATOR_TOKENS):
                     metrics["hardcoded_separator_literals"] += 1
                     findings["hardcoded_separator_literals"].append(
                         finding(relative, line_number, line)
                     )
-            if relative not in PREVIEW_GALLERIES:
+            if not is_preview_gallery(relative):
                 for regex in (long_copy_re, text_arg_re):
                     for match in regex.finditer(line):
                         literal = match.group(1)
