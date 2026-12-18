@@ -4221,7 +4221,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：最近播放卡、收藏卡、收藏行、目录列表行、搜索结果行、历史行各自拼装「112×63 或 16:9 缩略图 + DurationBadge + PlaybackProgressBar（统一写 `trackColor = Color.Black.copy(alpha = 0.4f)`）+ 标题/元信息 + 进度文案」，样式差异（行内间距、字号、是否显示标签）靠复制维护，一处调整要同步 6 个文件。
 - 优化建议：沉淀 `AppMediaRow`（列表行）与 `AppMediaCard`（轨道/网格卡）两个布局组件，接收 `title/meta/progress/badges/trailing` 插槽与尺寸 variant；进度轨道颜色由组件内部取 `MediaOverlayTokens`，页面不再传 `Color.Black.copy(...)`。
 - 技能依据：design-system-adoption Phase 4（出现 ≥3 次的 UI 模式应成为组件）；jetpack-compose.csv #33；nudge 第 8 条 Order。
-- 状态：部分修复（v0.9.33 复核：列表行已抽 MediaListRow，目录行仍副本且无媒体卡组件）
+- 状态：已修复（v0.9.47 目录媒体行改用共享 MediaListRow，新增 AppMediaCard 供目录网格卡与首页轨道卡复用）
 
 ## [DSAD-09] 进度比例公式重复出现在 6 个页面
 - 优先级：P2
@@ -6365,7 +6365,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：失败提示、防重复提交、忙碌态与消息消费逻辑在六处近似复制，新增动作容易漏掉取消重抛或忙碌保护；消息模型不统一使 UI 侧也要各自解析。
 - 优化建议：抽象通用 `UiMessage`/`AsyncAction` 执行器（统一取消重抛、忙碌态、错误日志与资源映射），ViewModel 只声明业务动作与成功/失败文案；保留各页面特有参数但合并消息协议。
 - 技能依据：`simplify-changes`（复用 helper、删除重复模板）；`kotlin-concurrency-and-flow`（统一结构化并发模板）；honest-engineering DRY。
-- 状态：未修复（v0.9.33 复核：六个 ViewModel 仍各自定义消息与 try/catch 模板）
+- 状态：已修复（v0.9.47 统一 AppUiMessage 消息模型与 runUiAction/launchUiAction 执行器，各 ViewModel 删除重复 try/catch 模板）
 
 ---
 
