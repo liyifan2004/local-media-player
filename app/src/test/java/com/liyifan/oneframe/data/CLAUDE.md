@@ -15,4 +15,5 @@ members:
   MediaLibrarySchemaGateTest.kt: 纯 JVM 迁移/索引源码门禁（校验 schema 8.json 版本 8 与 identityHash 闭环、三个 media_items 索引建索引 SQL、不含 media_items_fts 与 FTS 触发器；校验 7.json 历史基线仍保留 FTS4 配置与 6.json/7.json 存在；校验数据库 version 8、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留、FTS 实体文件已删与 DAO 无 FTS 查询）
   MediaRepositorySearchTest.kt: MediaRepository.searchItems 搜索路径单测（单次多模式查询与多词 AND/隐藏过滤/排序、man 同时命中 Man 与 Batman、tar 命中 Star Wars 词中子串且 art 不误命中的子串语义、词元跨标题与文件名命中、LIKE 通配符转义与空格查询不查库、与 matchesQuery 语义一致）
   PlaybackStateSnapshotStoreTest.kt: 进程内播放状态快照单测（初始未观测、noteEngineObserved、record 写入并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、并发读写快照配对一致）
+  SubtitleCandidateQueryTest.kt: 同目录字幕候选扫描查询参数纯 JVM 单测（真实存储根相对目录样例下 API 29 RELATIVE_PATH = `目录/` 查询与 LIKE 通配符转义、API 26–28 DATA 前缀回退、Android 11+ 与根目录/空目录/空主干不构造查询、共享平台能力判定矩阵，5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

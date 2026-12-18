@@ -1,13 +1,14 @@
 /*
 [INPUT]: 依赖 JUnit 4 与主源码 domain（SubtitleAutoMatchCandidate、SubtitleAutoMatchPolicy、SubtitleAutoMatchSkipReason、SubtitleAutoMatchSelection）
-[OUTPUT]: 导出 SubtitleAutoMatchPolicyTest（同名匹配大小写不敏感、语言/标记后缀与扩展名白名单、字幕/歌词分池、语言后缀与 srt 优先级、顺序无关确定性、跳过原因、mediaStem 测试）
-[POS]: domain 层同目录同名字幕/歌词自动匹配纯规则单元测试。锁定媒体主干去扩展名、语言后缀识别、标记后缀容忍、字幕 srt 优先与语言后缀优先、目录校验、非法候选跳过原因及确定性排序。
+[OUTPUT]: 导出 SubtitleAutoMatchPolicyTest（同名匹配大小写不敏感、语言/标记后缀与扩展名白名单、字幕/歌词分池、语言后缀与 srt 优先级、顺序无关确定性、跳过原因、mediaStem、存储根相对目录键/合成与平台扫描能力矩阵测试）
+[POS]: domain 层同目录同名字幕/歌词自动匹配纯规则单元测试。锁定媒体主干去扩展名、语言后缀识别、标记后缀容忍、字幕 srt 优先与语言后缀优先、存储根相对目录键比较（根目录空键仅匹配根目录、空白候选目录拒绝）、路径规范化与 sourcePath+parentPath 合成、目录扫描平台能力（仅 API ≤ 29）、非法候选跳过原因及确定性排序。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -181,7 +182,7 @@ class SubtitleAutoMatchPolicyTest {
     }
 
     @Test
-    fun select_reports_directory_mismatch_while_accepting_trailing_slash_and_blank_candidate_path() {
+    fun select_reports_directory_mismatch_using_shared_directory_keys() {
         val selection = SubtitleAutoMatchPolicy.select(
             mediaFileName = "movie.mkv",
             mediaRelativePath = "Movies/A/",
@@ -189,15 +190,89 @@ class SubtitleAutoMatchPolicyTest {
                 candidate("movie.srt", relativePath = "Movies/A"),
                 candidate("movie.ass", relativePath = "Movies/B"),
                 candidate("movie.vtt", relativePath = ""),
+                candidate("movie.lrc", relativePath = "/movies/a/"),
             ),
         )
         assertEquals("movie.srt", selection.subtitle?.fileName)
-        assertEquals(1, selection.skipped.size)
-        assertEquals("movie.ass", selection.skipped.single().candidate.fileName)
+        assertEquals("movie.lrc", selection.lyrics?.fileName)
+        assertEquals(2, selection.skipped.size)
+        assertEquals(
+            listOf("movie.ass", "movie.vtt"),
+            selection.skipped.map { it.candidate.fileName },
+        )
+        assertTrue(
+            selection.skipped.all { it.reason == SubtitleAutoMatchSkipReason.DIRECTORY_MISMATCH },
+        )
+    }
+
+    @Test
+    fun storage_relative_directory_combines_folder_and_parent_path_with_root_handling() {
+        assertEquals("Show/Season 1", SubtitleAutoMatchPolicy.storageRelativeDirectory("Show", "Season 1"))
+        assertEquals("Show", SubtitleAutoMatchPolicy.storageRelativeDirectory("Show", ""))
+        assertEquals("Season 1", SubtitleAutoMatchPolicy.storageRelativeDirectory("", "Season 1"))
+        assertEquals("", SubtitleAutoMatchPolicy.storageRelativeDirectory("", ""))
+        assertEquals("Movies/Show", SubtitleAutoMatchPolicy.storageRelativeDirectory("/Movies/", "Show/"))
+        assertEquals("", SubtitleAutoMatchPolicy.storageRelativeDirectory("/", "."))
+        assertEquals("Show", SubtitleAutoMatchPolicy.storageRelativeDirectory("Show\\", ""))
+    }
+
+    @Test
+    fun directory_key_normalizes_slashes_and_case_and_root_matches_only_root() {
+        assertEquals("", SubtitleAutoMatchPolicy.normalizeDirectory(""))
+        assertEquals("", SubtitleAutoMatchPolicy.normalizeDirectory("/"))
+        assertEquals("", SubtitleAutoMatchPolicy.normalizeDirectory(" . "))
+        assertEquals("Movies/Season 1", SubtitleAutoMatchPolicy.normalizeDirectory("/Movies//Season 1/"))
+        assertEquals("movies/season 1", SubtitleAutoMatchPolicy.directoryKey("\\Movies\\Season 1\\"))
+        assertEquals("", SubtitleAutoMatchPolicy.directoryKey(""))
+
+        val rootSelection = SubtitleAutoMatchPolicy.select(
+            mediaFileName = "ep1.mkv",
+            mediaRelativePath = "",
+            candidates = listOf(
+                candidate("ep1.srt", relativePath = ""),
+                candidate("ep1.ass", relativePath = "Show"),
+            ),
+        )
+        assertEquals("ep1.srt", rootSelection.subtitle?.fileName)
+        assertEquals(1, rootSelection.skipped.size)
         assertEquals(
             SubtitleAutoMatchSkipReason.DIRECTORY_MISMATCH,
-            selection.skipped.single().reason,
+            rootSelection.skipped.single().reason,
         )
+    }
+
+    @Test
+    fun select_matches_real_storage_relative_directory_from_import_folder_and_parent_path() {
+        val directory = SubtitleAutoMatchPolicy.storageRelativeDirectory("", "Show")
+        val selection = SubtitleAutoMatchPolicy.select(
+            mediaFileName = "ep1.mkv",
+            mediaRelativePath = directory,
+            candidates = listOf(
+                candidate("ep1.srt", relativePath = "Show/"),
+                candidate("ep1.lrc", relativePath = "Show"),
+            ),
+        )
+        assertEquals("ep1.srt", selection.subtitle?.fileName)
+        assertEquals("ep1.lrc", selection.lyrics?.fileName)
+        assertTrue(selection.skipped.isEmpty())
+
+        val nestedDirectory = SubtitleAutoMatchPolicy.storageRelativeDirectory("Movies", "Season 1")
+        val nested = SubtitleAutoMatchPolicy.select(
+            mediaFileName = "ep1.mkv",
+            mediaRelativePath = nestedDirectory,
+            candidates = listOf(candidate("ep1.zh.srt", relativePath = "Movies/Season 1/")),
+        )
+        assertEquals("ep1.zh.srt", nested.subtitle?.fileName)
+    }
+
+    @Test
+    fun directory_scan_supported_only_through_api_29() {
+        assertTrue(SubtitleAutoMatchPolicy.isSubtitleDirectoryScanSupported(26))
+        assertTrue(SubtitleAutoMatchPolicy.isSubtitleDirectoryScanSupported(28))
+        assertTrue(SubtitleAutoMatchPolicy.isSubtitleDirectoryScanSupported(29))
+        assertFalse(SubtitleAutoMatchPolicy.isSubtitleDirectoryScanSupported(30))
+        assertFalse(SubtitleAutoMatchPolicy.isSubtitleDirectoryScanSupported(33))
+        assertFalse(SubtitleAutoMatchPolicy.isSubtitleDirectoryScanSupported(35))
     }
 
     @Test

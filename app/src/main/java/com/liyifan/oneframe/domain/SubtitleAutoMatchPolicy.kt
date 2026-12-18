@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 SubtitleFilePolicy.inferLanguage 识别语言后缀，使用 Kotlin 标准库与 java.util.Locale
-[OUTPUT]: 导出 SubtitleAutoMatchKind、SubtitleAutoMatchCandidate、SubtitleAutoMatchSkipReason、SubtitleAutoMatchSkipped、SubtitleAutoMatchSelection 与 SubtitleAutoMatchPolicy（mediaStem、select：同目录同名外挂字幕/歌词匹配、扩展名白名单、确定性优先级与跳过原因）
-[POS]: domain 层的同目录同名外挂字幕/歌词自动匹配纯规则。给定媒体文件名、相对目录与候选列表，去扩展名并大小写不敏感比较媒体名，接受 `.zh` 等语言后缀与 `.forced`/`.sdh` 等标记后缀；候选按字幕（srt/ass/ssa/vtt/ttml）与歌词（lrc）分池，优先语言后缀、其次字幕扩展名 srt 优先，并以解码后的名称与 URI 兜底保证顺序无关；每个未入选候选给出跳过原因。供 data.SubtitleCandidateScanner 与 PlayerExternalSubtitle/PlayerLyrics 自动附加路径使用，不依赖 Android。
+[OUTPUT]: 导出 SubtitleAutoMatchKind、SubtitleAutoMatchCandidate、SubtitleAutoMatchSkipReason、SubtitleAutoMatchSkipped、SubtitleAutoMatchSelection 与 SubtitleAutoMatchPolicy（mediaStem、storageRelativeDirectory、normalizeDirectory、directoryKey、isSubtitleDirectoryScanSupported、select：同目录同名外挂字幕/歌词匹配、扩展名白名单、确定性优先级与跳过原因）
+[POS]: domain 层的同目录同名外挂字幕/歌词自动匹配纯规则。路径坐标统一为存储根相对目录：storageRelativeDirectory 合成导入文件夹 sourcePath 与条目 parentPath，normalizeDirectory 统一斜杠并去掉首尾斜杠与 `.` 段（根目录为空串），directoryKey 在规范化目录上统一小写供策略与扫描器共用同一坐标；给定媒体文件名、存储根相对目录与候选列表，去扩展名并大小写不敏感比较媒体名，目录只比较 directoryKey（根目录空键仅匹配根目录候选），接受 `.zh` 等语言后缀与 `.forced`/`.sdh` 等标记后缀；候选按字幕（srt/ass/ssa/vtt/ttml）与歌词（lrc）分池，优先语言后缀、其次字幕扩展名 srt 优先，并以解码后的名称与 URI 兜底保证顺序无关；每个未入选候选给出跳过原因；isSubtitleDirectoryScanSupported 仅在 API ≤ 29 的 MediaStore.Files 可枚举非媒体文件平台放行自动目录扫描，Android 11+ 不扫描。供 data.SubtitleCandidateScanner 与 PlayerExternalSubtitle/PlayerLyrics 自动附加路径使用，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,6 +71,37 @@ object SubtitleAutoMatchPolicy {
         "dub",
     )
 
+    /** MediaStore.Files 仍可枚举非媒体文件（外挂字幕/歌词）的最高 API：Android 10（API 29）；Android 11+ 分区存储隐藏非媒体文件。 */
+    const val MAX_SUBTITLE_DIRECTORY_SCAN_SDK_INT: Int = 29
+
+    /** 此 API 级别是否允许以 MediaStore.Files 扫描同目录非媒体字幕/歌词候选。 */
+    fun isSubtitleDirectoryScanSupported(sdkInt: Int): Boolean =
+        sdkInt <= MAX_SUBTITLE_DIRECTORY_SCAN_SDK_INT
+
+    /**
+     * 规范化为存储根相对目录（保留大小写）：统一反斜杠、去掉首尾空白与首尾斜杠、丢弃空段与 `.` 段。
+     * 存储根目录返回空串；扫描器与策略使用同一坐标，根目录不执行目录扫描。
+     */
+    fun normalizeDirectory(relativeDirectory: String): String =
+        relativeDirectory.trim()
+            .replace('\\', '/')
+            .split('/')
+            .filter { segment -> segment.isNotEmpty() && segment != "." }
+            .joinToString("/")
+
+    /** 目录比较键：在规范化存储根相对目录上统一小写；根目录键为空串。 */
+    fun directoryKey(relativeDirectory: String): String =
+        normalizeDirectory(relativeDirectory).lowercase(Locale.ROOT)
+
+    /** 由导入文件夹 sourcePath 与条目 parentPath 合成存储根相对目录；根目录返回空串。 */
+    fun storageRelativeDirectory(sourcePath: String, parentPath: String): String {
+        val source = normalizeDirectory(sourcePath)
+        val parent = normalizeDirectory(parentPath)
+        return listOf(source, parent)
+            .filter { segment -> segment.isNotEmpty() }
+            .joinToString("/")
+    }
+
     /** 去除目录与扩展名后的媒体文件名主干；空文件名或仅前导点返回空串。 */
     fun mediaStem(fileName: String): String {
         val baseName = baseName(fileName)
@@ -104,7 +135,7 @@ object SubtitleAutoMatchPolicy {
             )
         }
         val mediaStemLower = mediaStem.lowercase(Locale.ROOT)
-        val mediaDirectory = normalizeDirectory(mediaRelativePath)
+        val mediaDirectoryKey = directoryKey(mediaRelativePath)
         val subtitleMatches = ArrayList<RankedCandidate>()
         val lyricsMatches = ArrayList<RankedCandidate>()
         val skipped = ArrayList<SubtitleAutoMatchSkipped>()
@@ -117,15 +148,12 @@ object SubtitleAutoMatchPolicy {
                 )
                 continue
             }
-            if (mediaDirectory.isNotEmpty()) {
-                val candidateDirectory = normalizeDirectory(candidate.relativePath)
-                if (candidateDirectory.isNotEmpty() && candidateDirectory != mediaDirectory) {
-                    skipped += SubtitleAutoMatchSkipped(
-                        candidate,
-                        SubtitleAutoMatchSkipReason.DIRECTORY_MISMATCH,
-                    )
-                    continue
-                }
+            if (directoryKey(candidate.relativePath) != mediaDirectoryKey) {
+                skipped += SubtitleAutoMatchSkipped(
+                    candidate,
+                    SubtitleAutoMatchSkipReason.DIRECTORY_MISMATCH,
+                )
+                continue
             }
             val extensionDot = baseName.lastIndexOf('.')
             if (extensionDot <= 0 || extensionDot == baseName.length - 1) {
@@ -183,12 +211,6 @@ object SubtitleAutoMatchPolicy {
             .substringAfterLast('/')
             .substringAfterLast('\\')
             .trim()
-
-    private fun normalizeDirectory(path: String): String =
-        path.trim()
-            .replace('\\', '/')
-            .trim('/')
-            .lowercase(Locale.ROOT)
 
     private fun matchStem(mediaStemLower: String, candidateStem: String): StemMatch? {
         val candidateStemLower = candidateStem.lowercase(Locale.ROOT)

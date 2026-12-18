@@ -2,7 +2,7 @@ module: test/ui/player/
 level: L2
 parent: ../CLAUDE.md
 members:
-  PlayerSubtitleAutoMatchWiringTest.kt: 同目录同名字幕/歌词自动匹配结构门禁（扫描器 IO 线程与 MediaStore RELATIVE_PATH/DISPLAY_NAME 前缀过滤及取消重抛、播放页仅视频传字幕/音频传歌词媒体文件名与相对目录并注入轨道偏好存储、字幕自动匹配尊重手动移除关闭标记与关闭/改选字幕偏好并复用 attachExternalSubtitle forceSelect=false、歌词自动匹配尊重关闭标记并使用既有已添加提示资源、领域规则不引用 Android 资源，5 个用例）
+  PlayerSubtitleAutoMatchWiringTest.kt: 同目录同名字幕/歌词自动匹配结构门禁（扫描器 IO 线程、MediaStore RELATIVE_PATH/DISPLAY_NAME 前缀过滤、取消重抛及共享目录规范化与 API ≤ 29 平台能力门禁、播放页经 getFolderById sourcePath+item.parentPath 合成存储根相对目录并只传目录、字幕自动匹配尊重关闭标记与偏好并复用 attachExternalSubtitle forceSelect=false 且引擎已附加同字幕时跳过 HUD、歌词自动匹配经去重键与 rememberSaveable 展示记录不重复弹 HUD、领域规则不引用 Android 资源，5 个用例）
   PlayerResidualCleanupTest.kt: 播放器残余清单项结构门禁（TopBarOverlay/PlayerBottomControls 删除死参数与 @Suppress UNUSED_PARAMETER、PlayerTopBarOverlay/PlayerBottomControls/PlayerBottomControlsLive 的 modifier 位于可选参数首位、ui/player 反馈/动效延迟全部引用 domain.InteractionTiming 且无裸数字 delay，3 个用例）
   PlayerRound22StructureTest.kt: 第二十二轮验收结构门禁与纯规则（顶栏相邻 48dp 图标按钮 Row + AppSpacing.controlGap 8dp 间距与底栏工具间距保持、画面比例行改为 AppDropdownMenu 选择器并显示当前值/焦点归还/中英提示、当前项 accent 着色与「已选中」描述、formatPlaybackSpeed 1.05/1.15/2.1/2.35 取整一致、无痕徽标焦点经外层 Column modifier 纳入 controlsHaveFocus、底栏 BoxWithConstraints 扣除内边距按可用宽度拆行、RTL 步进按钮、手势 HUD 与 seekTo 快退/快进 HUD 镜像，6 个用例）
   PlayerRound19StructureTest.kt: 第十九轮验收结构门禁与纯规则（标签弹层先关设置再开与 pendingTagOpen/tagDialogVisible 纳入 modalVisible 焦点按序归还、步进按钮自适应胶囊不裁剪、倍速作用域芯片大字号窄宽单列与 ChoiceChip 三行、底栏定时/A-B 状态行 weight 限行且 A-B 不压缩、音频中心控制组 304dp 紧凑阈值与五键可操作、itemId+uri 媒体键换 URI 重置、轨道恢复键 itemId+uri+playRequestId 与完成后再写入、同一媒体重播保留外挂字幕与轨道覆盖、错误页/系统返回 markUserExit 清理共享会话、API 26 浅色主题深色导航 scrim 图标配色与 PlaybackService 有效会话忽略未授权启动，11 个用例）
