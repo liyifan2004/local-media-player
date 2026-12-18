@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HistoryViewModel/HistoryUiState/HistoryEntry/HistoryMessage、data（MediaRepository/ImportedFolderEntity/MediaItemEntity/MediaTagCrossRef/TagEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、类型/收藏/未看完/标签筛选及删除回落、收藏成功与失败及标记看完结果消息、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目、清空历史重置筛选与撤销快照、SavedStateHandle 筛选与标签持久化恢复）
+[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、类型/收藏/未看完/标签筛选及删除回落、收藏成功与失败及标记看完结果消息、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目、清空历史重置筛选与撤销快照、SavedStateHandle 筛选与标签持久化恢复、隐藏且已播放条目计数不计未播放隐藏条目）
 [POS]: ui/history ViewModel 的 JVM 单元测试，用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -658,12 +658,32 @@ class HistoryViewModelTest {
         val viewModel = fixture.viewModel
         val ready = viewModel.awaitReady { state -> state.hiddenCount == 1 }
         assertEquals(
-            "全库隐藏媒体数进入 Ready 供全隐藏空态区分",
+            "隐藏且已播放条目数进入 Ready 供全隐藏空态区分",
             1,
             ready.hiddenCount,
         )
         viewModel.hideEntry(ready.entries.first())
         viewModel.awaitReady { state -> state.hiddenCount == 2 }
+    }
+
+    @Test
+    fun hidden_count_ignores_unplayed_hidden_items_and_clears_with_history() = withFixture { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitReady { state -> state.hiddenCount == 1 }
+        fixture.mediaDao.setItems(
+            fixture.mediaDao.currentItems().map { item ->
+                if (item.id == 4L) item.copy(isHidden = true, lastPlayedAt = null) else item
+            },
+        )
+        val firstEntry = viewModel.awaitReady().entries.first()
+        viewModel.hideEntry(firstEntry)
+        val afterHide = viewModel.awaitReady { state -> state.hiddenCount == 2 }
+        assertEquals("未播放过的隐藏条目不计入隐藏历史数", 2, afterHide.hiddenCount)
+        viewModel.clearHistory()
+        val cleared = viewModel.awaitReady { state ->
+            state.allEntryCount == 0 && state.hiddenCount == 0
+        }
+        assertEquals("清空历史后隐藏且已播放条目数归零", 0, cleared.hiddenCount)
     }
 
     @Test

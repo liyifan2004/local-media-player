@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryMediaItemRow.kt、HistoryRowMenu.kt 与 strings_history 中英资源
-[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点（已播完 accent、重置 error）、日期分组标题 titleMedium 与 heading 语义及大字号条数下移独占一行、全部历史被隐藏空态与跳转隐藏媒体页、清空文本按钮移除显式 labelLarge 覆盖、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、历史复用共享撤销 Snackbar 组件且无私有展示循环、错误态采用 EmptyState 默认中性样式与筛选 Column 分组独立 FlowRow 换行源码门禁，9 个用例）
+[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点（已播完 accent、重置 error）、日期分组标题 titleMedium 与 heading 语义及大字号条数下移独占一行、全部历史被隐藏空态（仅隐藏且已播放条目计数）与跳转隐藏媒体页、清空文本按钮移除显式 labelLarge 覆盖、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、历史复用共享撤销 Snackbar 组件且无私有展示循环、错误态采用 EmptyState 默认中性样式与筛选 Column 分组独立 FlowRow 换行源码门禁，9 个用例）
 [POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见；历史行提取至 HistoryMediaItemRow.kt 后仍保留行内星标与重置确认焦点归还；日期分组标题与区块标题层级一致；错误态采用 EmptyState 默认中性样式，筛选标签与状态经 Column 分组且 FlowRow 互不嵌套。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -120,6 +120,7 @@ class HistoryUxRegressionTest {
     @Test
     fun history_hidden_empty_state_opens_hidden_media_and_has_copy() {
         val screen = source("ui/history/HistoryScreen.kt")
+        val viewModel = source("ui/history/HistoryViewModel.kt")
         assertTrue(
             "全部历史对应媒体被隐藏时展示隐藏说明与前往隐藏媒体主按钮",
             screen.contains("state.hiddenCount") &&
@@ -127,6 +128,12 @@ class HistoryUxRegressionTest {
                 screen.contains("R.plurals.history_hidden_empty_description") &&
                 screen.contains("R.string.history_hidden_empty_open_hidden") &&
                 screen.contains("onClick = onOpenHidden"),
+        )
+        assertTrue(
+            "历史隐藏计数仅统计隐藏且 lastPlayedAt 大于 0 的条目，不使用全库隐藏计数",
+            viewModel.contains("repository.observeHiddenItems()") &&
+                viewModel.contains("(item.lastPlayedAt ?: 0L) > 0L") &&
+                !viewModel.contains("observeHiddenCount"),
         )
         val nav = source("ui/navigation/AppNavHost.kt")
         assertTrue(

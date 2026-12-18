@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation 无、androidx.lifecycle（ViewModel、ViewModelProvider、SavedStateHandle）、kotlinx.coroutines（Dispatchers、ExperimentCoroutinesApi、flow 操作符含 flatMapLatest/catch/first）；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
 [OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/deselectAll/hideMedia/removeMedia/hideSelectedMedia/removeSelectedMedia/undoLastRemoval/undoLastHide/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow；文件内 internal 纯函数 resolveFolderInitialPath 与 internal 常量 FOLDER_STATE_CURRENT_PATH（folder_current_path）
-[POS]: ui/folder 的状态持有者。初始化恢复偏好（注入 preferencesDispatcher 在 IO 异步读取偏好，加载前以安全默认值渲染，加载失败记录 AppLog 并回退默认；用户已改或 SavedStateHandle 已有的字段不被覆盖）并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH（供导航层读取目录条目真实路径），后续写入时同步保存以支持进程重建；首次载入校验初始相对路径是否存在，不存在则回落根目录并提示；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合单独叠加避免每次勾选重算；观察流异常映射为加载失败态并经 retryLoad 重订阅；经 repository.observeHiddenCount 维护全库隐藏媒体总数 hiddenCount 供空目录区分全部媒体被隐藏；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、异常日志与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideMedia 与 hideSelectedMedia 共用隐藏管线保存隐藏 id 快照并发出带「撤销」消息，undoLastHide 恢复显示；removeMedia 与 removeSelectedMedia 共用移除管线，移除前快照标签关联与外挂字幕/歌词关联，undoLastRemoval 恢复条目、标签关联与字幕/歌词关联；deselectAll 只清空选择保持多选。
+[POS]: ui/folder 的状态持有者。初始化恢复偏好（注入 preferencesDispatcher 在 IO 异步读取偏好，加载前以安全默认值渲染，加载失败记录 AppLog 并回退默认；用户已改或 SavedStateHandle 已有的字段不被覆盖）并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH（供导航层读取目录条目真实路径），后续写入时同步保存以支持进程重建；首次载入校验初始相对路径是否存在，不存在则回落根目录并提示；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合单独叠加避免每次勾选重算；观察流异常映射为加载失败态并经 retryLoad 重订阅；经 repository.observeHiddenItems 过滤当前文件夹中 parentPath 等于当前目录的隐藏条目数 hiddenCount 供空目录区分全部媒体被隐藏，观察失败时回退 0 保留原空目录文案；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、异常日志与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideMedia 与 hideSelectedMedia 共用隐藏管线保存隐藏 id 快照并发出带「撤销」消息，undoLastHide 恢复显示；removeMedia 与 removeSelectedMedia 共用移除管线，移除前快照标签关联与外挂字幕/歌词关联，undoLastRemoval 恢复条目、标签关联与字幕/歌词关联；deselectAll 只清空选择保持多选。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -374,22 +374,26 @@ class FolderViewModel(
         }
     }.flowOn(computeDispatcher)
 
-    private val hiddenCount: StateFlow<Int> = repository.observeHiddenCount()
+    private val hiddenItems: StateFlow<List<MediaItemEntity>> = repository.observeHiddenItems()
         .catch { error ->
-            AppLog.failure("Folder", "observeHiddenCount", error, "folderId=$folderId")
-            emit(0)
+            AppLog.failure("Folder", "observeHiddenItems", error, "folderId=$folderId")
+            emit(emptyList())
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
-            initialValue = 0,
+            initialValue = emptyList(),
         )
 
     val uiState: StateFlow<FolderUiState> = combine(
         folderContent,
         selectionState,
-        hiddenCount,
-    ) { content, rawSelection, hiddenCountValue ->
+        hiddenItems,
+    ) { content, rawSelection, hiddenItemsValue ->
+        val hiddenCountValue = hiddenItemsValue.count { item ->
+            item.folderId == folderId &&
+                RelativeFolderTree.normalizePath(item.parentPath) == content.normalizedPath
+        }
         val options = content.options
         if (content.failed) {
             FolderUiState(

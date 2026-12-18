@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、隐藏/移除当前目录唯一直接媒体后停留当前目录且标题/计数/空态规则一致、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、普通信息消息）
+[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、隐藏/移除当前目录唯一直接媒体后停留当前目录且标题/计数/空态规则一致、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、普通信息消息与当前目录隐藏条目计数）
 [POS]: ui/folder ViewModel 与目录展示纯规则的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -899,20 +899,38 @@ class FolderViewModelTest {
     }
 
     @Test
-    fun hidden_count_tracks_hidden_media_for_hidden_empty_state() = withFixture { fixture ->
+    fun hidden_count_tracks_current_directory_hidden_media_for_hidden_empty_state() = withFixture { fixture ->
         val initial = fixture.viewModel.awaitUi {
             it.folder != null && !it.isLoading && it.hiddenCount == 1
         }
         assertEquals(
-            "初始隐藏条目计入 hiddenCount 供空目录区分全部媒体被隐藏",
+            "根目录直属隐藏条目计入 hiddenCount 供空目录区分全部媒体被隐藏",
             1,
             initial.hiddenCount,
         )
+        fixture.viewModel.openDirectory("Season")
+        val season = fixture.viewModel.awaitUi {
+            it.currentPath == "Season" && !it.isLoading && it.hiddenCount == 0
+        }
+        assertEquals("其他目录的隐藏条目不误报为当前目录隐藏", 0, season.hiddenCount)
+        fixture.viewModel.hideMedia(4L)
+        val seasonAfterHide = fixture.viewModel.awaitUi {
+            it.currentPath == "Season" && it.hiddenCount == 1
+        }
+        assertEquals("当前目录隐藏条目计入 hiddenCount", 1, seasonAfterHide.hiddenCount)
+        fixture.viewModel.undoLastHide()
+        fixture.viewModel.awaitUi { it.currentPath == "Season" && it.hiddenCount == 0 }
+        fixture.viewModel.navigateUp()
+        fixture.viewModel.awaitUi { it.currentPath.isEmpty() && it.hiddenCount == 1 }
         fixture.viewModel.hideMedia(2L)
-        val afterHide = fixture.viewModel.awaitUi { it.hiddenCount == 2 }
+        val afterHide = fixture.viewModel.awaitUi {
+            it.currentPath.isEmpty() && it.hiddenCount == 2
+        }
         assertEquals(2, afterHide.hiddenCount)
         fixture.viewModel.undoLastHide()
-        val afterUndo = fixture.viewModel.awaitUi { it.hiddenCount == 1 }
+        val afterUndo = fixture.viewModel.awaitUi {
+            it.currentPath.isEmpty() && it.hiddenCount == 1
+        }
         assertEquals(1, afterUndo.hiddenCount)
     }
 
