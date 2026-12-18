@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf、map）；依赖 data（MediaRepository）、domain（FolderStats、LibraryStats）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
 [OUTPUT]: 导出 LibraryStatsUiState、rememberLibraryStatsState 与 LibraryStatsSection 可组合函数
-[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 直接观察 MediaRepository.observeLibraryStats() 的 SQL 聚合流（COUNT/SUM/GROUP BY），不加载全量媒体条目到内存；LibraryStatsSection 经复数资源渲染四项总览、最多前 3 个文件夹排行与加载/空态（占位文案带单一 polite liveRegion），统计项直接以文本列排版（数值与文件夹名均允许两行避免大字号省略号截断）而不在 SettingsCard 内嵌套第二层 Surface；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 直接观察 MediaRepository.observeLibraryStats() 的 SQL 聚合流（COUNT/SUM/GROUP BY），不加载全量媒体条目到内存；LibraryStatsSection 经复数资源与占位符格式资源渲染四项总览（视频/音频数量经 settings_stats_video_audio_value_format 占位符而非硬编码分隔符拼接）、最多前 3 个文件夹排行与加载/空态（占位文案带单一 polite liveRegion），统计项直接以文本列排版（数值与文件夹名均允许两行避免大字号省略号截断）而不在 SettingsCard 内嵌套第二层 Surface；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -95,7 +95,11 @@ private fun LibraryStatsContent(stats: LibraryStats) {
         Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
             StatTile(
                 label = stringResource(R.string.settings_stats_video_audio_label),
-                value = "${stats.videoCount} / ${stats.audioCount}",
+                value = stringResource(
+                    R.string.settings_stats_video_audio_value_format,
+                    stats.videoCount,
+                    stats.audioCount,
+                ),
                 modifier = Modifier.weight(1f),
             )
             StatTile(

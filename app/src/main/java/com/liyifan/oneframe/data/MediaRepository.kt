@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、MediaAssociationSnapshot（按媒体 URI 索引的外挂字幕与歌词关联快照及 limitedTo 过滤）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、RemovedFolderSnapshot（移除文件夹前的目录实体、条目、标签关联与外挂关联快照）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow 与 getRecentHistory 有界前 N 条快照）、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹并返回撤销快照（deleteFolder）、按快照事务恢复已移除文件夹（restoreRemovedFolder，恢复目录、条目、标签关联与外挂关联，失败记录 AppLog 返回 false）、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、移除前快照与撤销时恢复外挂字幕/歌词关联（失败记录 AppLog 不抛异常）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
-[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；不删除设备原始文件。
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、MediaAssociationSnapshot（按媒体 URI 索引的外挂字幕与歌词关联快照及 limitedTo 过滤）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、RemovedFolderSnapshot（移除文件夹前的目录实体、条目、标签关联与外挂关联快照）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow 与 getRecentHistory 有界前 N 条快照）、收藏条目观察、媒体库统计观察（observeLibraryStats 经 flowOn(Dispatchers.Default) 在后台聚合组装）、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹并返回撤销快照（deleteFolder）、按快照事务恢复已移除文件夹（restoreRemovedFolder，恢复目录、条目、标签关联与外挂关联，失败记录 AppLog 返回 false）、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、移除前快照与撤销时恢复外挂字幕/歌词关联（失败记录 AppLog 不抛异常）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
+[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；observeLibraryStats 的聚合计算经 flowOn(Dispatchers.Default) 在后台执行，不占用主线程；不删除设备原始文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -216,7 +217,7 @@ class MediaRepository(
 
     /**
      * 轻量媒体库统计：SQL 只返回 COUNT/SUM 聚合与按文件夹分组计数，避免把整表实体读入 UI 内存；
-     * 组装与排序复用 LibraryStatsPolicy.computeAggregated。
+     * 组装与排序复用 LibraryStatsPolicy.computeAggregated，并经 flowOn(Dispatchers.Default) 移出主线程。
      */
     fun observeLibraryStats(): Flow<LibraryStats> = combine(
         folderDao.observeAll(),
@@ -239,7 +240,7 @@ class MediaRepository(
                 )
             },
         )
-    }
+    }.flowOn(Dispatchers.Default)
 
     suspend fun getFolderById(folderId: Long): ImportedFolderEntity? = folderDao.getById(folderId)
 

@@ -182,6 +182,7 @@
     </plurals>
     <string name="settings_stats_used_label">总占用</string>
     <string name="settings_stats_video_audio_label">视频 / 音频</string>
+    <string name="settings_stats_video_audio_value_format">%1$d / %2$d</string>
     <string name="settings_stats_imported_folders_label">已导入文件夹</string>
     <string name="settings_stats_empty_no_folders">媒体库还是空的，尚未导入任何文件夹</string>
     <string name="settings_stats_empty_no_media">媒体库还是空的，已导入的文件夹暂无媒体</string>
@@ -313,6 +314,8 @@
         <item quantity="one">覆盖 %1$d 条现有媒体记录，不可撤销</item>
         <item quantity="other">覆盖 %1$d 条现有媒体记录，不可撤销</item>
     </plurals>
+    <string name="settings_backup_export_in_progress_action">正在导出…</string>
+    <string name="settings_backup_export_in_progress_description">正在导出备份</string>
     <string name="settings_backup_import_in_progress_action">正在导入…</string>
     <string name="settings_backup_import_in_progress_description">正在导入备份</string>
 

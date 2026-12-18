@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.28
+  version: 2.29
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -142,7 +142,7 @@ omitted: []
 ### 2.2 对比度与用色规则
 
 - `textPrimary` 对 `background` / `surface` / `surfaceElevated` / `surfaceHigh` ≥ 7:1；`textSecondary`、`textTertiary`、`accent`、`warning`、`error` 对四级表面层（含 `surfaceElevated` / `surfaceHigh`）≥ 4.5:1；`onAccent` / `accent`、`accent` / `accentContainer`、`onAccentContainer` / `accentContainer`、`onError` / `error` ≥ 4.5:1。
-- 媒体遮罩按真实半透明合成验收：以白、中灰、纯黑缩略图为底，按 `HeroScrimStops` 每段 alpha 合成后，白字、`overlayAccent(darkBackground = true)` 与 `overlayWarning(darkBackground = true)` 均 ≥ 4.5:1；深色主题保留色相并在最坏遮罩合成底上提亮至达标。播放器顶栏/底栏遮罩（`PlayerControls`、`PlayerScreenLayout`）当前仍使用独立色标，接入 `MediaOverlayTokens` 后再纳入同一合成矩阵。
+- 媒体遮罩按真实半透明合成验收：以白、中灰、纯黑缩略图为底，按 `HeroScrimStops` 每段 alpha 合成后，白字、`overlayAccent(darkBackground = true)` 与 `overlayWarning(darkBackground = true)` 均 ≥ 4.5:1；深色主题保留色相并在最坏遮罩合成底上提亮至达标。播放器顶栏/底栏遮罩与常驻标题遮罩（`PlayerControls`、`PlayerScreenLayout`）统一引用 `MediaOverlayTokens.TopBarScrimStops` / `BottomBarScrimStops` / `PersistentTitleScrimStops` 固定色标，并纳入同一真实合成对比度矩阵验收。
 - 强调色只出现在：主按钮与主操作（含表单确认与候选确认）、选中态（芯片、筛选、主题卡、多选与子文件夹）、进度条与滑块、激活图标（收藏星标、导航选中与入口图标）、搜索关键词高亮、首页 Hero 的状态圆点。
 - 浅色主题靠 `borderSubtle` 1dp 发丝描边 + 表面色阶分层；深色主题同样保留 1dp `borderSubtle` 描边，维持 shadcn 式的清晰边界。
 - 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层：Hero 主按钮使用 `OverlayPrimaryBackground/Content`（白底深字，边界对遮罩 ≥3:1、文字对比 ≥4.5:1），Hero 圆点使用 `overlayAccent(darkBackground = true)`，进度条使用 `ProgressFill` 白色填充；视频覆盖层主播放键为 82% 白圆 + `PlayIconInk`，音频页主播放键使用 `accent` 底 + `onAccent` 图标。
@@ -256,7 +256,7 @@ omitted: []
 
 ### 6.1 首页
 - `AppTopBar("媒体库")`：右侧设置（`textSecondary`）与导入 `+`（`accent`）。
-- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.70→0.76→0.86→0.94）；顶部白色「继续观看/接下来观看」与「播放中 N%」（WATCHED 状态统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」）；底部白色标题/进度文案、`ProgressFill` 白进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。未看完统一经 `MediaWatchStatusPolicy.isUnfinished` 判定（含片尾 3 秒阈值），手动标记已播完后 Hero 推进同目录下一个而不是显示 100% 继续播放。
+- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp（宽屏按 16:9 限宽居中）；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.70→0.76→0.86→0.94）；顶部白色「继续观看/接下来观看」标签与行尾目录按钮（顶部不显示「播放中 N%」）；底部白色标题、时间进度文案与 `PlaybackProgressBar` 白色进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。WATCHED 状态徽标（`WatchStatusBadge`）统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」；未看完统一经 `MediaWatchStatusPolicy.isUnfinished` 判定（含片尾 3 秒阈值），手动标记已播完后 Hero 推进同目录下一个而不是显示 100% 继续播放。
 - **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动；标题行「查看全部/清空」在字号倍率 ≥1.3 时移至标题下方，按钮单行不压缩并保留 48dp 热区与标题 `heading` 语义。
 - **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `surface` 底色 + `shapes.large` 16dp 圆角、无描边，上部封面拼图（最多 4 格，内部缩略图关闭自身描边避免卡片双线），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名按 `titleMedium` 两行行高预留最小高度使同行卡片等高、位置说明、分类计数；根文件夹（路径为空）隐藏重命名入口，显示名固定为本地化根名。
 - **空状态**：`EmptyState` +「导入文件夹」主按钮，可垂直滚动居中于内容区并叠加底部/IME 安全 padding，2.0× 字体或横屏下按钮仍可达。
@@ -274,7 +274,7 @@ omitted: []
 - 权限页 `EmptyState`（锁图标）+ 主按钮；永久拒绝时追加说明与「打开系统设置」次按钮；`PermissionContent` Scaffold 显式 `contentWindowInsets = WindowInsets.safeDrawing` 并消费内边距避让显示开孔。
 - 仅授予部分媒体权限且无媒体文件时，空态直接提供「选择更多视频」「去设置」入口与重新扫描，不仅依赖有媒体时的受限访问横幅。
 - 根目录不显示面包屑；进入子目录显示 `BreadcrumbBar`。
-- 当前文件夹整夹选择卡：`surface`/选中 `accentContainer` + 描边；子文件夹分组容器（`surface` + `borderSubtle`）内 Checkbox + 内容区进入；直属媒体独立分组。
+- 当前文件夹整夹选择卡：`surface`/选中 `accentContainer` + 描边；子文件夹与直属媒体分组容器（`GroupedRowContainer`：`surface` 底色 + 分组圆角，无描边，组内以缩进 `borderSubtle` 分隔线分层）内 Checkbox + 内容区进入；直属媒体独立分组。
 - 底部操作栏仅在有选中文件夹时出现：汇总 + 全宽主按钮；导入中按钮禁用并显示加载态，ViewModel 防重复提交；配置重建后导入成功终态由 ViewModel 暴露并由当前 ImportRoute 消费后返回首页显示汇总。已选文件夹清单弹窗行与移除读屏描述展示相对根路径（如 `Movies / 2024`）并允许两行省略，底栏预览保留短名。
 - TV/键盘输入下进入子目录按 currentPath 重新请求首项焦点并滚到首项；上次路径经 `rememberSaveable` 记忆，仅路径实际变化时列表滚到首项，配置重建由 LazyListState Saver 恢复位置；返回导入页无焦点时回落请求；权限升级触发的强制重扫在首次扫描进行中取消重启。
 - 搜索结果标题、路径与卡片统一 16dp 栅格（`groupedInset` 8dp + `rowContentInset` 8dp）；扫描失败错误条左右均为 `safeStart/End + groupedInset + rowContentInset` 的对称 16dp 栅格；无结果空态消费 `bottomInset`/IME 并可滚动居中，避免清除搜索按钮被键盘遮挡。
@@ -312,7 +312,7 @@ omitted: []
 
 ### 6.6 播放器（音频）
 - 背景为 `appColors.background`，浅色主题使用纸白/白底与墨色文字，深色主题使用深色底；72dp 主播放键经 `mediaPrimaryButtonColors(onMediaOverlay = false)` 使用 `accent` 底 + `onAccent` 图标（不再使用与浅底融为一体的纯白圆）。
-- 竖屏：封面 196dp + 标题 `headlineSmall` + 目录 + 控制组 + 进度时间整体居中；横屏左侧封面信息、右侧控制组，封面按可用高度收缩。
+- 竖屏：封面自适应（请求尺寸上限 256dp，并受可用宽度与剩余高度预算约束收缩）+ 标题 `headlineSmall` + 目录 + 控制组 + 进度时间整体居中；横屏左侧封面信息、右侧控制组，封面按可用高度收缩。
 - 音频页控制始终可见；系统栏图标跟随当前主题明暗。
 
 ### 6.7 底部弹层
@@ -338,7 +338,7 @@ omitted: []
 | 触觉反馈 | 双击跳转、长按倍速起止：`LongPress`；播放/暂停、进度条起步与端点吸附：`TextHandleMove` 轻反馈；不逐帧震动 |
 | 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/300% ±0.02；规则在 `domain` 纯函数并有单测 |
 | 图标尺寸 | 统一引用 `AppIconSize`（12/14/16/18/20/22/24/28/32/36/44dp 与 inline/compact/standard/large/extraLarge 语义别名）；`DesignSystemGateTest` 禁止界面散落数字 dp 图标尺寸 |
-| 按压覆盖层 | 全局唯一按压反馈为 `AppFocusIndication` 16% accent + 12% onAccent 圆角覆盖层（与焦点环同一 indication 节点），禁用 Material3 ripple；按钮、文本按钮、可点击表面、图标按钮、芯片、媒体行、菜单项等经 `LocalIndication` 或 `clickable/selectable/toggleable(indication = focusIndication)` 接入，禁止再写 `drawPressOverlay = false` 或叠加 ripple，新控件使用非点击 Surface/Box + clickable(indication = focusIndication, role = …) |
+| 按压覆盖层 | 全局唯一按压反馈为 `AppFocusIndication` 16% accent + 12% onAccent 圆角覆盖层（与焦点环同一 indication 节点），禁用 Material3 ripple；所有交互项（含底部导航与侧栏导航项）均使用同一覆盖层，经 `LocalIndication` 或 `clickable/selectable/toggleable(indication = focusIndication)` 接入，禁止再写 `drawPressOverlay = false` 或叠加 ripple，新控件使用非点击 Surface/Box + clickable(indication = focusIndication, role = …)；`AppFocusRing` 仅叠加焦点环，相应用户控件经共享 indication 覆盖层统一绘制按压反馈 |
 | 动效时长 | 统一引用 `ui/theme/Motion.kt` 的 `MotionDuration`：Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320ms；路由前进横向轻推 220ms+淡入、退出 160ms 淡出；播放器路由缩放淡入 0.92→1；设置一级/二级页 `AnimatedContent` 横向推入与返回；顶栏标题淡入淡出；主题卡边框与说明展开动画；横竖屏切换图标 0/90° 旋转并显示 HUD；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 5s |
 | 缓动 | 统一引用 `MotionEasing.Emphasized` 强减速曲线与 `MotionSpring.Snappy/Smooth` 弹簧 (0.23, 1, 0.32, 1)；不使用 ease-in 做界面进入；HUD 缩放入场从 0.9 起；`DesignSystemGateTest` 门禁禁止界面散落数字 tween 与自定义曲线 |
 | 可中断与连续性 | 全部使用 Compose 动画 API（`AnimatedVisibility`/`tween`/`animate*AsState`）与系统 `ModalBottomSheet` 手势；弹簧/过渡可中断，不手写关键帧 |
@@ -407,6 +407,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.29 | verified | 第二十一轮验收：设置备份导出/导入按钮进行中文案与加载/读屏状态、设置概览首块顶留白收敛 8dp、字幕预览标题统一 titleMedium、统计视频/音频值资源占位符化、媒体库统计后台 flowOn 聚合、设计规范与实现同构（播放器遮罩 token、Hero 顶部无百分比、导入分组无描边、竖屏音频封面上限 256dp、按压覆盖层覆盖导航项、主题卡 controlBorder 注释） |
 | 2.28 | verified | 第二十轮验收：统一 AppFocusIndication 按压覆盖层并禁用 ripple、空态唯一救援动作统一 AppPrimaryButton、SectionHeader 标题权重与 meta 大字号下移、步进按钮语义与 RTL 进度/气泡、播放器 modalVisible 单宿主、PlayerView 释放解绑、PlaybackService 全路径非粘性、设置等宽分段与搜索分词 |
 | 2.27 | verified | 第二十轮验收：设置搜索按空白分词与中文复合词覆盖、倍速范围/双击步长等宽分段与窄宽大字号降列、字幕概览带标签摘要、单向系统设置跳转 suppressPause=false 保留后台暂停、设计规范芯片 tonal 与 48dp 基线对齐实现 |
 | 2.26 | verified | 第十九轮验收：Snackbar 按钮独立语义、标签/弹层焦点归还与窗口焦点管理、步长/倍速芯片/底栏定时自适应大字号窄屏、音频控制组紧凑布局、列表与卡片共享焦点环、输入框占位居中、导入失败中性化、设置摘要与关于操作主次、播放页隐藏更新横幅 |

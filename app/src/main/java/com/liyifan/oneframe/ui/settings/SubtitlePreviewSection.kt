@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、layout、clip）、Material3（MaterialTheme、Text）、ui.graphics（Color、Shadow）、ui.text（style、TextAlign）、semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleStylePolicy、SubtitleTextColor）与 ui.theme（AppSpacing、Spacing、appColors）
 [OUTPUT]: 导出 SubtitlePreviewSection 字幕样式实时预览卡
-[POS]: ui/settings 的字幕页预览区。SettingsScreen 在字幕选项上方调用；按当前字幕大小、位置、背景、文字颜色经 SubtitleStylePolicy 解析成样张预览，深色画面按 heightIn 最小高度自适应并同步字号与 lineHeight，实时更新底部距离与背景/描边，语义带 heading 与 polite liveRegion，不持有状态。
+[POS]: ui/settings 的字幕页预览区。SettingsScreen 在字幕选项上方调用；按当前字幕大小、位置、背景、文字颜色经 SubtitleStylePolicy 解析成样张预览，深色画面按 heightIn 最小高度自适应并同步字号与 lineHeight，实时更新底部距离与背景/描边，标题采用与 SettingLabel/SectionHeader 一致的 titleMedium 并带 heading 语义，预览画面带 polite liveRegion，不持有状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -78,7 +78,7 @@ internal fun SubtitlePreviewSection(
     Column(modifier = modifier) {
         Text(
             text = stringResource(R.string.settings_subtitle_preview_title),
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
             color = appColors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )

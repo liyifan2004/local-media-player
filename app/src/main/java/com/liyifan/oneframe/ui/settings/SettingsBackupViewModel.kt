@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle（ViewModel、viewModelScope）、android.content.Context/Uri、kotlinx.coroutines（CancellationException、CoroutineDispatcher、Dispatchers、flow.combine、flow.first、launch、withContext）、flow（MutableStateFlow、StateFlow、asStateFlow、update）、domain（AppSettingsBackup、LibraryBackup）、data（AppSettingsRepository、MediaRepository）、R.string/plurals settings_* 资源、同包 PendingBackupImport、encode/decodePendingBackupImport、LibraryBackupExportOutcome、LibraryBackupExportPreflight、SettingsOperationEvent、isLibraryBackupWithinLimit、readBackupText、writeBackupText、backupReadFailureMessage、settingsBackupErrorMessage、libraryBackupErrorMessage、SETTINGS_BACKUP_LIMIT_LABEL、LIBRARY_BACKUP_LIMIT_LABEL 与 util.AppLog
-[OUTPUT]: 导出 SettingsBackupUiState（settingsBusy、libraryBusy、importInProgress、pendingImport、resultEvents、libraryExportPickerRequestId）与 SettingsBackupViewModel（选择器前忙态、导入导出 IO、确认导入、结果事件队列与清理）
-[POS]: ui/settings 的设置与媒体库备份状态持有者。全部文件读写与导入确认在 viewModelScope + IO 调度器执行，旋转或页面重建不取消在途任务且 busy 状态经 StateFlow 保留；结果消息写入一次性事件队列由页面展示后消费，离开页面时清空队列；待确认导入保存在 ViewModel 状态中避免重建丢失；导出/导入入口各自防重复提交；读取与确认重读失败记录 AppLog 原始异常细节，界面只经 backupReadFailureMessage / settingsBackupErrorMessage / libraryBackupErrorMessage 输出友好文案。
+[OUTPUT]: 导出 SettingsBackupOperation（EXPORT/IMPORT）、SettingsBackupUiState（settingsBusy、libraryBusy、settingsOperation、libraryOperation、importInProgress、pendingImport、resultEvents、libraryExportPickerRequestId）与 SettingsBackupViewModel（选择器前忙态、导入导出 IO、确认导入、结果事件队列与清理）
+[POS]: ui/settings 的设置与媒体库备份状态持有者。全部文件读写与导入确认在 viewModelScope + IO 调度器执行，旋转或页面重建不取消在途任务且 busy 状态与导出/导入操作类型经 StateFlow 保留，供按钮展示对应进行中文案与加载指示；结果消息写入一次性事件队列由页面展示后消费，离开页面时清空队列；待确认导入保存在 ViewModel 状态中避免重建丢失；导出/导入入口各自防重复提交；读取与确认重读失败记录 AppLog 原始异常细节，界面只经 backupReadFailureMessage / settingsBackupErrorMessage / libraryBackupErrorMessage 输出友好文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,9 +29,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal enum class SettingsBackupOperation {
+    EXPORT,
+    IMPORT,
+}
+
 internal data class SettingsBackupUiState(
     val settingsBusy: Boolean = false,
     val libraryBusy: Boolean = false,
+    val settingsOperation: SettingsBackupOperation? = null,
+    val libraryOperation: SettingsBackupOperation? = null,
     val importInProgress: Boolean = false,
     val pendingImport: PendingBackupImport? = null,
     val resultEvents: List<SettingsOperationEvent> = emptyList(),
@@ -55,7 +62,9 @@ internal class SettingsBackupViewModel(
         if (current.settingsBusy || current.importInProgress || current.pendingImport != null) {
             return false
         }
-        _state.update { it.copy(settingsBusy = true) }
+        _state.update {
+            it.copy(settingsBusy = true, settingsOperation = SettingsBackupOperation.EXPORT)
+        }
         return true
     }
 
@@ -64,17 +73,19 @@ internal class SettingsBackupViewModel(
         if (current.settingsBusy || current.importInProgress || current.pendingImport != null) {
             return false
         }
-        _state.update { it.copy(settingsBusy = true) }
+        _state.update {
+            it.copy(settingsBusy = true, settingsOperation = SettingsBackupOperation.IMPORT)
+        }
         return true
     }
 
     fun onSettingsPickerLaunchFailed() {
-        _state.update { it.copy(settingsBusy = false) }
+        _state.update { it.copy(settingsBusy = false, settingsOperation = null) }
     }
 
     fun onSettingsExportUri(uri: Uri?) {
         if (uri == null) {
-            _state.update { it.copy(settingsBusy = false) }
+            _state.update { it.copy(settingsBusy = false, settingsOperation = null) }
             return
         }
         viewModelScope.launch {
@@ -90,7 +101,7 @@ internal class SettingsBackupViewModel(
                 AppLog.w("SettingsBackupViewModel", "导出设置备份失败", error)
                 false
             }
-            _state.update { it.copy(settingsBusy = false) }
+            _state.update { it.copy(settingsBusy = false, settingsOperation = null) }
             emitResult(
                 if (success) {
                     appContext.getString(R.string.settings_backup_export_success)
@@ -106,7 +117,7 @@ internal class SettingsBackupViewModel(
 
     fun onSettingsImportUri(uri: Uri?) {
         if (uri == null) {
-            _state.update { it.copy(settingsBusy = false) }
+            _state.update { it.copy(settingsBusy = false, settingsOperation = null) }
             return
         }
         viewModelScope.launch {
@@ -155,7 +166,7 @@ internal class SettingsBackupViewModel(
                     )
                 },
             )
-            _state.update { it.copy(settingsBusy = false) }
+            _state.update { it.copy(settingsBusy = false, settingsOperation = null) }
         }
     }
 
@@ -164,7 +175,9 @@ internal class SettingsBackupViewModel(
         if (current.libraryBusy || current.importInProgress || current.pendingImport != null) {
             return false
         }
-        _state.update { it.copy(libraryBusy = true) }
+        _state.update {
+            it.copy(libraryBusy = true, libraryOperation = SettingsBackupOperation.EXPORT)
+        }
         return true
     }
 
@@ -187,12 +200,12 @@ internal class SettingsBackupViewModel(
                 }
 
                 LibraryBackupExportPreflight.TooLarge -> {
-                    _state.update { it.copy(libraryBusy = false) }
+                    _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
                     emitResult(appContext.getString(R.string.settings_library_backup_export_too_large))
                 }
 
                 LibraryBackupExportPreflight.Failed -> {
-                    _state.update { it.copy(libraryBusy = false) }
+                    _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
                     emitResult(
                         appContext.getString(
                             R.string.settings_backup_export_failed_format,
@@ -218,7 +231,7 @@ internal class SettingsBackupViewModel(
         if (requestId != null) {
             consumeLibraryExportPickerRequest(requestId)
         }
-        _state.update { it.copy(libraryBusy = false) }
+        _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
         emitResult(
             appContext.getString(
                 R.string.settings_backup_export_failed_format,
@@ -230,7 +243,7 @@ internal class SettingsBackupViewModel(
     fun onLibraryExportUri(uri: Uri?) {
         val target = mediaRepository
         if (uri == null || target == null) {
-            _state.update { it.copy(libraryBusy = false) }
+            _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
             return
         }
         viewModelScope.launch {
@@ -252,7 +265,7 @@ internal class SettingsBackupViewModel(
                     LibraryBackupExportOutcome.Failed
                 }
             }
-            _state.update { it.copy(libraryBusy = false) }
+            _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
             emitResult(
                 when (outcome) {
                     is LibraryBackupExportOutcome.Exported -> appContext.resources.getQuantityString(
@@ -280,18 +293,20 @@ internal class SettingsBackupViewModel(
             return false
         }
         if (mediaRepository == null) return false
-        _state.update { it.copy(libraryBusy = true) }
+        _state.update {
+            it.copy(libraryBusy = true, libraryOperation = SettingsBackupOperation.IMPORT)
+        }
         return true
     }
 
     fun onLibraryImportPickerLaunchFailed() {
-        _state.update { it.copy(libraryBusy = false) }
+        _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
     }
 
     fun onLibraryImportUri(uri: Uri?) {
         val target = mediaRepository
         if (uri == null || target == null) {
-            _state.update { it.copy(libraryBusy = false) }
+            _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
             return
         }
         viewModelScope.launch {
@@ -373,7 +388,7 @@ internal class SettingsBackupViewModel(
                     )
                 },
             )
-            _state.update { it.copy(libraryBusy = false) }
+            _state.update { it.copy(libraryBusy = false, libraryOperation = null) }
         }
     }
 
