@@ -279,7 +279,7 @@ class ThemeAuditScreenshotTest {
                             artworkSizeDp = 196,
                             isLandscape = false,
                             controlsShown = true,
-                            centerControls = {
+                            centerControls = { _ ->
                                 PlayerCenterControls(
                                     isPlaying = true,
                                     hasPrevious = true,

@@ -65,7 +65,7 @@ class PlayerAudioLayoutTest {
                             artworkSizeDp = if (isLandscape) 160 else 196,
                             isLandscape = isLandscape,
                             controlsShown = controlsShown,
-                            centerControls = { Text("CENTER") },
+                            centerControls = { _ -> Text("CENTER") },
                             bottomControls = { Text("BOTTOM") },
                         )
                     }

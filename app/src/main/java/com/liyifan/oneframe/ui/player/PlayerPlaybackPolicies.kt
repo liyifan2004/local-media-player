@@ -76,7 +76,7 @@ internal object SubtitleSafeAreaPolicy {
 }
 
 /** 折叠屏 tabletop 下区中心控制组的可见性、紧凑模式与底部偏移结果。 */
-internal data class TabletopCenterControlsPlacement(
+data class TabletopCenterControlsPlacement(
     val visible: Boolean,
     val bottomPaddingDp: Float,
     val compact: Boolean = false,

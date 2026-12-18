@@ -284,7 +284,9 @@ fun AudioPlayerLayout(
     artworkSizeDp: Int,
     isLandscape: Boolean,
     controlsShown: Boolean,
-    tabletopControlsPlacement: (Float) -> TabletopCenterControlsPlacement,
+    tabletopControlsPlacement: (Float) -> TabletopCenterControlsPlacement = {
+        TabletopCenterControlsPlacement(visible = false, bottomPaddingDp = 0f)
+    },
     centerControls: @Composable (primaryOnly: Boolean) -> Unit,
     bottomControls: @Composable () -> Unit,
     lyricsLines: List<LrcLine> = emptyList(),

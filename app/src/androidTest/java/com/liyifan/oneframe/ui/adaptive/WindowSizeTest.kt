@@ -133,7 +133,7 @@ class WindowSizeTest {
                                 artworkSizeDp = 160,
                                 isLandscape = true,
                                 controlsShown = true,
-                                centerControls = { Text("CENTER") },
+                                centerControls = { _ -> Text("CENTER") },
                                 bottomControls = { Text("BOTTOM") },
                             )
                         }
