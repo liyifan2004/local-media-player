@@ -50,6 +50,7 @@ import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
+import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
@@ -81,6 +82,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
+    val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val topBarVisible = !isInPip &&
         !isLocked &&
         controlsVisible &&

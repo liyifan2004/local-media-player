@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.11
+  version: 2.12
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -274,7 +274,7 @@ omitted: []
 ### 6.4 设置页
 - 顶栏仅标题「设置」；概览页为分类入口列表（每行带当前值摘要），点击进入二级页。
 - 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义；帮助页每个说明条目以共享 `MutableInteractionSource` + `rememberAppFocusIndicationForShape` 绘制可见焦点环并可聚焦（`focusGroup` + `focusable(interactionSource)` + 标题 `heading`），TV 遥控器可逐项移动焦点并滚动，初始焦点失败时 `moveFocus(Next)` 兜底。应用图标切换在 `Dispatchers.IO` 执行 `AppIconManager.apply`，期间禁用卡片选择并显示加载指示，失败回主线程回滚并 Snackbar 提示；网络媒体「清空最近」确认按钮使用 `appColors.error` 危险色。
-- **主题选择**：按浅色/深色两段分组展示九套主题卡，常规字号按宽度 2 列（宽屏 4 列），字体倍率 ≥1.5×（约 200% 字号）降为单列；卡片内 48dp 紧凑配色迷你预览（含 `borderSubtle` 描边）；标题右侧标注「浅色/深色」；`Role.RadioButton` 语义；选中 `accent` 2dp 描边，未选 `borderSubtle` 1dp 描边。同行主题卡以 `Row.height(IntrinsicSize.Max)` + 卡片 `fillMaxHeight()` 等高，常规字号标题单行、描述最多两行省略；大字体倍率下标题允许 2 行、描述允许 4 行，保证英文主题名完整可辨。
+- **主题选择**：外观页只展示 Zinc Light / Zinc Dark 两张并排主题卡（与跟随系统开关配合），强调「一浅一深」克制默认；其余 7 套历史调色板仅保留在枚举与资源中兼容旧备份与内部对比度门禁，不再出现在设置界面。卡片保留迷你配色预览、`Role.RadioButton` 语义与选中 `accent` 描边；旧存储非 Zinc 主题显示「当前使用旧主题」提示，点任一 Zinc 卡即可切换。
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
 - 开关卡片整行 `heightIn(min = 52dp).toggleable(role = Role.Switch).padding(vertical = 4dp)`，保证 ≥48dp 热区且焦点环包整行；分隔线用 `borderSubtle`。
@@ -395,6 +395,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.12 | verified | 现代设计升级一期：外观主题精简为 Zinc 浅/深双卡，设置概览改为单容器发丝分组列表；首页/目录卡片去描边改底色与 16dp 圆角，底部导航短标签单行紧凑；播放器手势提示移至顶栏下方并精修控制/音频/弹层视觉；关于与帮助页去卡片墙 |
 | 2.11 | verified | 用户追加设计原则：分隔由弱到强（外框只留给可操作对象）、位置固定承担含义、同类信息成块与长内容独占行、组件匹配信息类型；同步默认图标黑框白芯、音量上限 300%、更新下载与后台播放通知规范 |
 | 2.10 | verified | 第十三轮验收同步：TV 过扫描已由 `AppNavHost` 全局接入全部非播放页（播放器内部处理，独立窗口/弹层经安全区助手补齐），同步过扫描段落描述 |
 | 2.9 | verified | 第九轮复验修复：页面焦点成功判定改用 onFocusChanged 实际焦点状态并修正 requestFocus isSuccess 恒真；软件更新/关于页更新卡禁用态保留可聚焦状态行与 GitHub 回退并恢复重聚焦；帮助页条目补共享焦点环；目录页搜索展开经 rememberSaveable 保留且仅路径变化收起；导入已选文件夹清单使用相对根路径；目录排序按钮补 stateDescription；网络媒体清空最近确认改用 error 色；播放列表导入确认弹窗限高可滚动并折叠大字未匹配标题；六页全屏空态/错误态去除重复 imePadding；设置页应用图标切换移至 IO 线程并保留加载/回滚提示 |

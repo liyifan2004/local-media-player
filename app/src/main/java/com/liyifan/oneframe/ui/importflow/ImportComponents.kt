@@ -478,6 +478,31 @@ internal fun CurrentFolderCard(
 }
 
 @Composable
+private fun ImportedFolderMarkerLabel(
+    status: ImportedFolderStatus,
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val label = when (status) {
+        ImportedFolderStatus.NONE -> return
+        ImportedFolderStatus.EXACT -> stringResource(R.string.import_marker_imported)
+        ImportedFolderStatus.ANCESTOR_IMPORTED -> stringResource(R.string.import_marker_ancestor_imported)
+    }
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = when {
+            checked -> appColors.onAccentContainer
+            status == ImportedFolderStatus.EXACT -> appColors.accent
+            else -> appColors.textTertiary
+        },
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+@Composable
 internal fun FolderNodeRow(
     node: ImportFolderTreeNode,
     selected: Boolean,
