@@ -29,14 +29,22 @@ omitted: []
 
 > 本文件是一格 App 设计的唯一事实源。任何视觉、布局、组件状态或交互调整，先修改本规范，再同步 Compose 代码；代码是规范的渲染产物。
 
-## 0. 设计原则（分隔、位置、成块、匹配）
+## 0. 设计原则（美为第零原则）
 
-这四条原则优先于局部样式偏好；新增或调整界面时先按此判断，再落到 token 与共享组件。
+**第零原则 · 美**：美是永远不变的第零原则，设计水准必须保证，追求优雅、现代、简洁、克制、和谐。任何功能与实现不得以「能跑就行」降低视觉与交互品质；冲突时先保美，再保一致，最后才堆功能。
+
+下列四条原则优先于局部样式偏好；新增或调整界面时先按此判断，再落到 token 与共享组件。
 
 1. **用够用的最弱方式分隔**：按「留白 → 分割线 → 底色 → 外框」由轻到重尝试，够用即止。留白用 `Spacing`/`AppSpacing`；分割线用 `HorizontalDivider` + `borderSubtle`；成组底色用 `surfaceElevated`/`surfaceHigh`；外框（`BorderStroke`/`CardBorderWidth`）只留给可单独操作的对象（`AppClickableSurface`、`AppCardClickableContainer`、`ChoiceChip` 与选中态 `SelectionBorderWidth`），静态 `AppCardContainer` 不描边。
 2. **让位置承担含义**：同一类信息跨页固定位置——卡片左上 `WatchStatusBadge`、右下 `DurationBadge`、底边 `PlaybackProgressBar`；行尾/卡片操作行固定放 `AppFocusIconButton` 与 `AppDropdownMenu`，不随收藏或状态改变位置。
 3. **把零散信息组织成块**：短小、同类、常一起看的信息用 `Row`/`FlowRow` 合成一行或两列块，内联用 `tightGap`/`inlineGap`，块间用 `blockGap` 或 `HorizontalDivider`；长标题、路径与文件名独占一行并配 `TextOverflow.Ellipsis`。
 4. **让组件匹配信息的类型**：比例用 `PlaybackProgressBar`/`AppLinearProgress`/`PlayerSeekBar`；可修改状态用 `SwitchRow`/`ChoiceChip`/`RadioButton` 或 `AppDropdownMenu` 选择器；操作按使用频率分主次，高频用 `AppPrimaryButton`/`AppSecondaryButton`，低频与破坏操作收进 `AppDropdownMenu` 并配 `AppAlertDialog`。
+5. **克制与降噪**：全页只保留 1 个强调色 + 中性黑白灰；去掉多余装饰、角标、边框和废话文案，信息用留白与层级表达。
+6. **直觉交互**：用最少控件完成操作，替用户做好最优默认选择；参数按用户心智而非底层技术定义。
+7. **严格对齐**：复用现有设计系统变量；同级标题与容器左对齐，同组操作按钮等宽。
+8. **轻量操作**：列表行内次要操作用无边框文字或图标，避免一排排框线按钮。
+9. **移动端「一级概览 → 二级操作」**：先展示概览，再进入操作；禁止窄条横向滑动。
+10. **友好容错**：瞬时异常用中性状态提示并自动静默恢复，禁止向用户暴露红色技术报错。
 
 ## 1. 整体设计与全局规则
 
