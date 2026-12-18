@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState/SnackbarDuration/SnackbarResult）、foundation（Canvas、background、布局）、selection、ui.geometry（CornerRadius/Offset/Size）、ui.graphics（Path、drawscope.Stroke）、ui.text（SelectionContainer/AnnotatedString）、LocalContext、LocalClipboardManager、UriHandler、ui.semantics（heading、paneTitle、semantics）、FocusDirection、FocusManager、LocalFocusManager、onFocusChanged、rememberUpdatedState、withFrameNanos 与 lifecycle-runtime-compose（LifecycleResumeEffect）、android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 ui.components（AppTopBar、AppSnackbarHost、AppSecondaryButton、SectionHeader、initialFocusGroup、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、Spacing、appColors）、ui.update（LocalUpdateManager、UpdateSettingsCard）
 [OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（无容器品牌区与 Canvas 几何品牌标记、分「本机数据/网络与追踪」两组的隐私说明、开源许可列表与可选中复制的 GitHub 仓库 URL 文本与单一打开按钮；更新卡保持可聚焦状态行并携带版本信息，首屏初始焦点与页面无焦点补焦目标恒为更新卡）
-[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；不读取版本号、全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。品牌标记以 Compose Canvas 在 accent 圆角方形底上绘制 onAccent 圆角描边框与播放三角，黑白 Zinc 单色协调；隐私说明按本机数据与网络追踪两组分标题层级（PrivacyGroup 标题带 heading 语义），涵盖本地存储、系统云备份关闭、主动导出、媒体库备份仅含 URI/进度/收藏、无统计上报与网络用途；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle、onFocusChanged 记录页面实际焦点状态与 AppSnackbarHost，品牌区为居中留白排版，隐私说明与开源许可直接铺陈在页面背景上，区块之间以 AppSpacing.blockGap 留白、SectionHeader 标题与 borderSubtle 发丝分隔线分层，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 挂 focusRestorer。软件更新卡保留默认 statusFocusableWhenDisabled = true 状态行焦点入口，TV/键盘输入下首屏初始焦点与回退目标恒为更新卡（挂 initialFocusGroup），以 onFocusChanged 实际焦点状态判定成功并失败 moveFocus(Next) 兜底；LifecycleResume 页面无焦点时补焦更新卡；触屏手机不主动请求。
+[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；不读取版本号、全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。品牌标记以 Compose Canvas 在 accent 圆角方形底上绘制 onAccent 圆角描边框与播放三角，黑白 Zinc 单色协调；隐私说明按本机数据与网络追踪两组分标题层级（PrivacyGroup 标题带 heading 语义），涵盖本地存储、系统云备份关闭、主动导出、媒体库备份仅含 URI/进度/收藏、无统计上报与网络用途；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle、onFocusChanged 记录页面实际焦点状态与 AppSnackbarHost，品牌区为居中留白排版，隐私说明与开源许可直接铺陈在页面背景上，区块之间以 AppSpacing.blockGap 留白、SectionHeader 标题与 borderSubtle 发丝分隔线分层，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 每项声明稳定 contentType 并挂 focusRestorer。软件更新卡保留默认 statusFocusableWhenDisabled = true 状态行焦点入口，TV/键盘输入下首屏初始焦点与回退目标恒为更新卡（挂 initialFocusGroup），以 onFocusChanged 实际焦点状态判定成功并失败 moveFocus(Next) 兜底；LifecycleResume 页面无焦点时补焦更新卡；触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -244,11 +244,11 @@ private fun AboutScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
         ) {
-            item(key = "brand") {
+            item(key = "brand", contentType = "about-brand") {
                 BrandHeader()
             }
             if (updateManager != null) {
-                item(key = "update-card") {
+                item(key = "update-card", contentType = "about-update-card") {
                     Box(
                         modifier = Modifier
                             .onFocusChanged { updateCardHasFocus = it.hasFocus }
@@ -261,12 +261,12 @@ private fun AboutScreen(
                     }
                 }
             }
-            item(key = "privacy-header") {
+            item(key = "privacy-header", contentType = "about-section-header") {
                 SectionHeader(
                     title = stringResource(R.string.about_privacy_section_title),
                 )
             }
-            item(key = "privacy-card") {
+            item(key = "privacy-card", contentType = "about-privacy-card") {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
                     PrivacyGroup(
                         title = stringResource(R.string.about_privacy_device_title),
@@ -278,12 +278,12 @@ private fun AboutScreen(
                     )
                 }
             }
-            item(key = "license-header") {
+            item(key = "license-header", contentType = "about-section-header") {
                 SectionHeader(
                     title = stringResource(R.string.about_license_section_title),
                 )
             }
-            item(key = "license-card") {
+            item(key = "license-card", contentType = "about-license-card") {
                 Column {
                     Text(
                         text = stringResource(R.string.about_license_intro),

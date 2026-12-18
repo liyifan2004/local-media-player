@@ -23,6 +23,7 @@ members:
   M3uPlaylistPolicyTest.kt: M3U 播放列表纯规则测试：build 空/单/多条目、标题清洗与 emoji 截断、URI 跳过、时长转换、文件名净化；parse 标准 EXTINF/BOM/CRLF/注释/无 EXTINF/负与小数时长/坏行/超长行/2000 上限/往返；matchEntries 顺序/空库/trim/大小写/重复去重与计数（33 个用例）
   HistoryGroupingPolicyTest.kt: 历史日期分组纯规则测试：今天/昨天/同月/跨月/跨年、闰年、午夜边界、时区差异、空列表、非法时间与组内保序（9 个用例）
   HistoryPolicyTest.kt: 播放历史 lastPlayedAt 有效性、空状态判断、去重保留最新与倒序兜底、进度分组与进度比例夹取、五种筛选维度匹配与过滤保序、未看完边界、累计观看时长夹取与统计摘要求值测试（12 个用例）
+  MediaScanProgressPolicyTest.kt: 媒体扫描进度纯规则测试（初始视频阶段、视频负值夹取、音频累计视频与音频数量、每 50 条上报节流边界，4 个用例）
   MediaFolderTreeTest.kt: 系统文件夹树构建、面包屑、勾选归一化与导入计划测试（8 个用例）
   RelativeFolderTreeTest.kt: 导入文件夹内部相对目录索引与计数测试（4 个用例）
   ImportedFolderMarkerPolicyTest.kt: 导入页已导入标记纯规则测试：精确匹配、祖先导入包含多层子目录、上级目录不匹配、相似前缀排除、大小写一致、根目录、首尾斜杠、多文件夹与空集合（10 个用例）

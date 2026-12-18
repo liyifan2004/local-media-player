@@ -17,7 +17,7 @@ members:
   FolderAddedDateTest.kt: 列表添加日期本地化纯函数测试（时区分解、中文年月日与英文 M/D/YYYY 格式、非正时间戳回退未知，3 个用例）
   FolderScrollPolicyTest.kt: 目录滚动恢复纯规则与源码门禁（仅 scrollKey 变化时滚动、配置重建由 LazyState Saver 恢复、snapshotFlow 持续写回，2 个用例）
   FolderRowLayoutPolicyTest.kt: 目录媒体列表行紧凑阈值委托共享 MediaRowStackPolicy 的纯规则与源码门禁（2 个用例）
-  FolderTagDialogStructureTest.kt: 标签弹层单一 LazyColumn、无嵌套滚动/限高与保留 IME/焦点恢复、预设芯片复用 ChoiceChip enabled 与已选媒体副标题及媒体计数等宽数字门禁（3 个用例）
+  FolderTagDialogStructureTest.kt: 标签弹层单一 LazyColumn、无嵌套滚动/限高与保留 IME/焦点恢复、所有 Lazy item/items 声明稳定 contentType、预设芯片复用 ChoiceChip enabled 与已选媒体副标题及媒体计数等宽数字门禁（4 个用例）
   FolderControlsStructureTest.kt: 目录筛选折叠入口与展开 Column 分组标题独占一行、FlowRow 换行 8dp 间距与收藏独立成行、多选操作栏在权重 FlowRow 内自动换行且禁止横向滚动并保留 48dp/焦点/语义、activeFolderFilterCount 纯规则、顶栏布局结构门禁、根路径返回描述与空态通用返回上一页文案门禁与标记已播完确认弹窗门禁（默认折叠单行筛选入口与 rememberSaveable 展开状态、展开后 PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar、MarkWatchedConfirmDialog 危险确认/默认聚焦取消/liveRegion 与 FolderScreen 二次确认接线，9 个用例）
   FolderVisualModernizationTest.kt: 目录页视觉现代化门禁（子文件夹网格卡与媒体网格卡常态无描边、shapes.large 16dp 圆角与 titleMedium 标题、图标 surfaceElevated 圆角瓦片、仅选中态 accent 边框、目录顶栏下方 surfaceElevated extraLarge 胶囊工具栏成组容纳排序与视图切换并 SpaceBetween 对齐进入多选按钮，2 个用例）
   FolderGridTileHeightTest.kt: 子文件夹网格卡标题按 titleMedium 两行行高预留最小高度使同行卡片等高与禁用态无手写透明度门禁（2 个用例）

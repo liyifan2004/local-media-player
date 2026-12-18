@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore、ImportPermissionStateStore、SharedPreferencesImportPermissionStateStore、loadPermanentlyDeniedSafely
-[OUTPUT]: 导出 ImportViewModel（含 permanentlyDenied StateFlow 与 setPermanentlyDenied）、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice、completedImportResult 与 scanCancelled）、ImportCompletion、withImportSucceeded/withImportFailed/decideScanStart 纯规则、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。构造注入 ImportPermissionStateStore 并在 ioDispatcher 异步读取永久拒绝标记（首帧安全默认 false，用户写入后不被晚到读盘覆盖，保存经 ioDispatcher），避免导入页组合期主线程读 SharedPreferences；扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入或返回目录时清空搜索词并显示目录列表；首次扫描或任意刷新经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径：本页会话写入可观察 completedImportResult 供当前 ImportRoute 配置重建后消费，离开场景写入 pendingNotice；loadCandidates(force) 在扫描中取消重启并增加代际防过期回写。
+[INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary、MediaScanProgress、MediaScanProgressPolicy；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore、ImportPermissionStateStore、SharedPreferencesImportPermissionStateStore、loadPermanentlyDeniedSafely
+[OUTPUT]: 导出 ImportViewModel（含 permanentlyDenied StateFlow 与 setPermanentlyDenied）、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice、completedImportResult、scanCancelled 与 scanProgress）、ImportCompletion、withImportSucceeded/withImportFailed/decideScanStart 纯规则、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。构造注入 ImportPermissionStateStore 并在 ioDispatcher 异步读取永久拒绝标记（首帧安全默认 false，用户写入后不被晚到读盘覆盖，保存经 ioDispatcher），避免导入页组合期主线程读 SharedPreferences；扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入或返回目录时清空搜索词并显示目录列表；首次扫描或任意刷新经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，扫描进度经 onProgress 回调写入 scanProgress（仅当前代际生效，开始扫描设初始进度，完成/失败/取消清空），MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径：本页会话写入可观察 completedImportResult 供当前 ImportRoute 配置重建后消费，离开场景写入 pendingNotice；loadCandidates(force) 在扫描中取消重启并增加代际防过期回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,8 @@ import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaFolderTree
+import com.liyifan.oneframe.domain.MediaScanProgress
+import com.liyifan.oneframe.domain.MediaScanProgressPolicy
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -142,6 +144,8 @@ data class ImportUiState(
     val completedImportResult: ImportCompletion? = null,
     /** 首次扫描被用户取消且尚未生成目录树时为 true，用于区分「已取消」与「没有媒体文件」。 */
     val scanCancelled: Boolean = false,
+    /** 扫描进行中的阶段与已读取数量；未扫描或扫描结束时为 null。 */
+    val scanProgress: MediaScanProgress? = null,
 ) {
     val currentNode: ImportFolderTreeNode?
         get() = root?.let { MediaFolderTree.findNode(it, currentPath) }
@@ -257,12 +261,23 @@ class ImportViewModel(
             ScanStartDecision.START -> Unit
         }
         val generation = ++scanGeneration
-        _uiState.update { it.copy(isLoading = true, errorMessage = null, scanCancelled = false) }
+        _uiState.update {
+            it.copy(
+                isLoading = true,
+                errorMessage = null,
+                scanCancelled = false,
+                scanProgress = MediaScanProgressPolicy.initial(),
+            )
+        }
         loadJob = viewModelScope.launch {
             try {
                 val loadedBrowseState = restoredBrowseState.await()
                 val candidates = withContext(ioDispatcher) {
-                    MediaStoreScanner.scan(application.contentResolver)
+                    MediaStoreScanner.scan(application.contentResolver) { progress ->
+                        if (generation == scanGeneration) {
+                            _uiState.update { it.copy(scanProgress = progress) }
+                        }
+                    }
                 }
                 val rootName = application.getString(R.string.home_internal_storage)
                 val root = withContext(computationDispatcher) {
@@ -300,6 +315,7 @@ class ImportViewModel(
                         selectedPaths = restored.selectedPaths,
                         pendingNotice = state.pendingNotice ?: droppedNotice,
                         scanCancelled = false,
+                        scanProgress = null,
                     )
                 }
                 pendingRestoredState = ImportBrowseState()
@@ -313,6 +329,7 @@ class ImportViewModel(
                         isLoading = false,
                         errorMessage = ImportError.ScanFailed(detail = error.message),
                         scanCancelled = false,
+                        scanProgress = null,
                     )
                 }
             }
@@ -330,6 +347,7 @@ class ImportViewModel(
                 isLoading = false,
                 pendingNotice = ImportNotice.ScanCancelled,
                 scanCancelled = true,
+                scanProgress = null,
             )
         }
     }

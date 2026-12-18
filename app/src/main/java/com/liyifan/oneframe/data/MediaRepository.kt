@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、MediaAssociationSnapshot（按媒体 URI 索引的外挂字幕与歌词关联快照及 limitedTo 过滤）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow 与 getRecentHistory 有界前 N 条快照）、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、移除前快照与撤销时恢复外挂字幕/歌词关联（失败记录 AppLog 不抛异常）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
-[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；不直接触碰系统媒体文件。
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、MediaAssociationSnapshot（按媒体 URI 索引的外挂字幕与歌词关联快照及 limitedTo 过滤）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、RemovedFolderSnapshot（移除文件夹前的目录实体、条目、标签关联与外挂关联快照）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow 与 getRecentHistory 有界前 N 条快照）、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹并返回撤销快照（deleteFolder）、按快照事务恢复已移除文件夹（restoreRemovedFolder，恢复目录、条目、标签关联与外挂关联，失败记录 AppLog 返回 false）、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、移除前快照与撤销时恢复外挂字幕/歌词关联（失败记录 AppLog 不抛异常）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
+[POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；不删除设备原始文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -68,6 +68,14 @@ data class RemovedHistoryEntry(
     val mediaId: Long,
     val title: String,
     val previousLastPlayedAt: Long,
+)
+
+/** 移除文件夹前的完整撤销快照：目录实体、其下媒体条目（含进度/收藏/隐藏）、标签关联与外挂字幕/歌词关联。 */
+data class RemovedFolderSnapshot(
+    val folder: ImportedFolderEntity,
+    val items: List<MediaItemEntity>,
+    val tagIdsByMedia: Map<Long, Set<Long>> = emptyMap(),
+    val associations: MediaAssociationSnapshot = MediaAssociationSnapshot(),
 )
 
 /** 播放进度快捷操作结果：成功、时长未知无法标记、条目不存在或写库失败。 */
@@ -604,16 +612,93 @@ class MediaRepository(
         ) > 0
     }
 
-    suspend fun deleteFolder(folderId: Long) {
+    /**
+     * 从媒体库移除文件夹及其条目，不触碰设备原始文件；删除前快照目录、条目、标签与外挂关联供撤销恢复。
+     * 文件夹记录不存在时仍清理残留条目并返回 null。
+     */
+    suspend fun deleteFolder(folderId: Long): RemovedFolderSnapshot? {
+        val folder = folderDao.getById(folderId)
         val items = mediaItemDao.getByFolder(folderId)
-        persistResumeStates(items, System.currentTimeMillis())
+        val tagIdsByMedia = if (items.isEmpty()) {
+            emptyMap()
+        } else {
+            try {
+                tags.getTagIdsForMedia(items.map { it.id })
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.w(TAG, "读取文件夹标签快照失败 folderId=$folderId", error)
+                emptyMap()
+            }
+        }
         val uris = items.map { it.uri }.distinct()
+        val associations = snapshotMediaAssociations(uris).limitedTo(uris)
+        persistResumeStates(items, System.currentTimeMillis())
         if (uris.isNotEmpty()) {
             thumbnailStore?.remove(uris)
             subtitleAssociationStore?.removeAll(uris)
             lyricsAssociationStore?.removeAll(uris)
         }
         folderDao.deleteFolderWithItems(folderId)
+        return folder?.let { removed ->
+            RemovedFolderSnapshot(
+                folder = removed,
+                items = items,
+                tagIdsByMedia = tagIdsByMedia,
+                associations = associations,
+            )
+        }
+    }
+
+    /**
+     * 按快照撤销文件夹移除：在单次事务内恢复目录记录、媒体条目（保留原 id、进度、收藏与隐藏）与标签关联，
+     * 随后写回外挂字幕/歌词关联。目标路径被其他文件夹占用或写库异常记录 AppLog 并返回 false；可安全重试。
+     */
+    suspend fun restoreRemovedFolder(snapshot: RemovedFolderSnapshot): Boolean {
+        return try {
+            folderDao.runImportTransaction {
+                val existingById = folderDao.getById(snapshot.folder.id)
+                val restoredFolderId = if (existingById != null) {
+                    existingById.id
+                } else {
+                    val conflicting = folderDao.getBySourcePath(snapshot.folder.sourcePath)
+                    if (conflicting != null) {
+                        error("目标路径已被其他文件夹占用 sourcePath=${snapshot.folder.sourcePath}")
+                    }
+                    val insertedId = folderDao.insert(snapshot.folder)
+                    if (insertedId == -1L) {
+                        error("恢复文件夹记录失败 folderId=${snapshot.folder.id}")
+                    }
+                    insertedId
+                }
+                mediaItemDao.restoreAll(
+                    snapshot.items.map { item ->
+                        if (item.folderId == restoredFolderId) item else item.copy(folderId = restoredFolderId)
+                    },
+                )
+                snapshot.tagIdsByMedia.forEach { (mediaId, tagIds) ->
+                    if (tagIds.isNotEmpty()) {
+                        tags.setTagsForMedia(listOf(mediaId), tagIds)
+                    }
+                }
+                ImportSummary(
+                    foldersImported = if (existingById == null) 1 else 0,
+                    foldersReused = if (existingById == null) 0 else 1,
+                    filesImported = snapshot.items.size,
+                    filesSkipped = 0,
+                )
+            }
+            val associationsRestored = restoreMediaAssociations(snapshot.associations)
+            if (!associationsRestored) {
+                AppLog.w(TAG, "恢复文件夹外挂关联部分失败 folderId=${snapshot.folder.id}")
+            }
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.e(TAG, "恢复已移除文件夹失败 folderId=${snapshot.folder.id}", error)
+            false
+        }
     }
 
     /**

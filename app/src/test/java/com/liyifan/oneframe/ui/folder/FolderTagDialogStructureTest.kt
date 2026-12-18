@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderTagDialog.kt
-[OUTPUT]: 导出 FolderTagDialogStructureTest（标签弹层单 LazyColumn 无嵌套滚动且保留 IME 与焦点恢复、预设芯片复用 ChoiceChip enabled 与媒体计数等宽数字门禁 3 个用例）
-[POS]: test/ui/folder 的标签弹层布局门禁。防止外层 verticalScroll 嵌套限高 LazyColumn 回归，并锁定预设芯片禁用态与等宽计数。
+[OUTPUT]: 导出 FolderTagDialogStructureTest（标签弹层单 LazyColumn 无嵌套滚动且保留 IME 与焦点恢复、所有 Lazy item/items 声明稳定 contentType、预设芯片复用 ChoiceChip enabled 与媒体计数等宽数字门禁 4 个用例）
+[POS]: test/ui/folder 的标签弹层布局门禁。防止外层 verticalScroll 嵌套限高 LazyColumn 回归，并锁定每个 Lazy item 稳定 contentType、预设芯片禁用态与等宽计数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,6 +41,19 @@ class FolderTagDialogStructureTest {
             1,
             Regex("\\bLazyColumn\\s*\\(").findAll(mask).count(),
         )
+    }
+
+    @Test
+    fun all_lazy_items_declare_stable_content_type() {
+        val stripped = KotlinSourceScanner.stripComments(dialogSource)
+        val itemCalls = Regex("""\bitem\s*\(""").findAll(stripped).count()
+        val typedCalls = Regex("\\bitem\\s*\\([^)]*contentType\\s*=\\s*\"[^\"]+\"").findAll(stripped).count()
+        assertTrue("标签弹层应包含 Lazy item 声明", itemCalls >= 9)
+        assertEquals("标签弹层每个 item 都必须声明稳定 contentType", itemCalls, typedCalls)
+        val itemsCalls = Regex("""\bitems\s*\(""").findAll(stripped).count()
+        val typedItems = Regex("""\bitems\s*\([\s\S]{0,300}?contentType\s*=\s*\{\s*"[^"]+""").findAll(stripped).count()
+        assertTrue("标签弹层应包含 Lazy items 声明", itemsCalls >= 1)
+        assertEquals("标签弹层每个 items 都必须声明稳定 contentType", itemsCalls, typedItems)
     }
 
     @Test

@@ -189,8 +189,8 @@
     </plurals>
 
     <plurals name="home_delete_folder_dialog_message">
-        <item quantity="one">This removes “%1$s” and its %2$d media entry from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores playback history.</item>
-        <item quantity="other">This removes “%1$s” and its %2$d media entries from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores playback history.</item>
+        <item quantity="one">This removes “%1$s” and its %2$d media entry from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; undo from the message bar right after removal, or re-import the same path to restore playback history.</item>
+        <item quantity="other">This removes “%1$s” and its %2$d media entries from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; undo from the message bar right after removal, or re-import the same path to restore playback history.</item>
     </plurals>
 
     <plurals name="home_folder_group_title_format">
@@ -205,5 +205,8 @@
     <string name="home_folder_actions_format">Folder actions for %1$s</string>
     <string name="home_delete_folder_success_format">Removed “%1$s” from the library</string>
     <string name="home_delete_folder_success_generic">Folder removed from the library</string>
+    <string name="home_delete_folder_restore_success_format">Restored folder “%1$s”</string>
+    <string name="home_delete_folder_restore_success_generic">Folder restored</string>
+    <string name="home_delete_folder_restore_failed">Undo failed. The folder could not be restored. Try again.</string>
     <string name="home_open_containing_folder_format">Open folder containing %1$s</string>
 </resources>

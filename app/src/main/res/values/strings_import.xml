@@ -14,6 +14,14 @@
     <string name="import_search_input_label">搜索要导入的文件夹</string>
     <string name="import_rescan">重新扫描</string>
     <string name="import_scanning">正在扫描本机媒体…</string>
+    <plurals name="import_scanning_video_progress">
+        <item quantity="one">正在扫描视频… 已读取 %1$d 项</item>
+        <item quantity="other">正在扫描视频… 已读取 %1$d 项</item>
+    </plurals>
+    <plurals name="import_scanning_audio_progress">
+        <item quantity="one">正在扫描音频… 已读取 %1$d 项</item>
+        <item quantity="other">正在扫描音频… 已读取 %1$d 项</item>
+    </plurals>
     <string name="import_scan_failed_title">扫描失败</string>
     <string name="import_error_scan_failed_format">扫描媒体文件失败，请重试。</string>
     <string name="import_error_import_failed_format">导入失败，请重试。</string>
