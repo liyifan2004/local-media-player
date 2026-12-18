@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room 注解、协程 Flow；依赖同包的 MediaItemEntity 与 domain.MediaType
-[OUTPUT]: 导出 MediaLibraryTotals、FolderMediaSummary 与 MediaItemDao 接口（媒体条目观察与隐藏过滤（observeAll/observeByFolder/observeHistory 在 SQL 层排除 isHidden=1）、播放历史观察、含隐藏条目的 getHistoryIncludingHidden 完整历史快照、observeRecentHistory(limit) 有界 Flow 与 getRecentHistory(limit) 有界快照、收藏条目观察、隐藏条目观察、observeHiddenCount/observeVisibleTotals/observeVisibleFolderSummaries 轻量聚合、全库快照查询、按 id 列表查询与删除、按文件夹/兄弟查询、按标题或文件名 LIKE 搜索与 searchIdsByPattern id 投影、基于 media_items_fts MATCH 单次查询返回 id 列表的 searchIdsByFts、去重插入、按快照替换恢复、进度条件更新、仅进度精确写入 updatePosition 与 resetPlaybackProgress 重置进度并清历史、仅标题写入 updateTitle、单条与批量收藏标记更新、清空最近播放时间戳、单条置空与恢复最近播放时间戳、按 uri 写回备份条目）
-[POS]: data 层的媒体条目访问边界。仅被 MediaRepository 使用；常规列表/目录/历史/收藏查询均在 SQL 层排除隐藏条目（isHidden=0），隐藏媒体仅由 observeHidden 返回；播放历史按 lastPlayedAt 大于 0 过滤并按 lastPlayedAt、id 倒序返回，getHistoryIncludingHidden 不过滤 isHidden 供清空最近播放快照包含隐藏条目；兄弟查询返回同目录同类型的原始条目，排序由上层用 NaturalOrder 完成；搜索与兄弟查询排除隐藏条目并接收已转义带通配符的 LIKE 模式；searchIdsByFts 接收已构造的 FTS4 MATCH 表达式，在 SQL 层通过 media_items_fts.rowid 关联 media_items 并排除隐藏条目，结果按 addedAt、id 倒序返回 id 列表，供仓库单次查询后再按 id 取实体；进度更新仅在 positionMs 变化时写库以减少无效写入；updatePosition 按 id 仅写入 positionMs 并返回受影响行数，保持 lastPlayedAt 与 isFavorite 不变；resetPlaybackProgress 将 positionMs 归零且 lastPlayedAt 置空，供重置观看进度使用；updateTitle 按 id 仅写入媒体库显示标题并返回受影响行数，保持 fileName、uri、路径、进度与收藏不变；收藏更新按 id 写入 isFavorite，批量收藏按 id 列表 UPDATE（调用方按 ≤400 分块避免 SQLite 变量上限）；清空最近播放只把 lastPlayedAt 置空，保留 positionMs 进度；clearLastPlayedAt 与 restoreLastPlayedAt 按 id 精确置空或写回 lastPlayedAt，不改 positionMs 与 isFavorite；getAll 提供导出与导入匹配的全库快照；getByIds 与 deleteByIds 供批量移除按 id 查询 uri 并删除媒体库记录（调用方分块 ≤400）且批量更新/删除均返回或汇总受影响行数；restoreAll 按快照原 id 以 REPLACE 批量恢复记录；applyBackupEntry 按唯一 uri 整体写回 positionMs、lastPlayedAt、isFavorite 与 isHidden。
+[OUTPUT]: 导出 MediaLibraryTotals、FolderMediaSummary 与 MediaItemDao 接口（媒体条目观察与隐藏过滤（observeAll/observeByFolder/observeHistory 在 SQL 层排除 isHidden=1）、播放历史观察、含隐藏条目的 getHistoryIncludingHidden 完整历史快照、observeRecentHistory(limit) 有界 Flow 与 getRecentHistory(limit) 有界快照、收藏条目观察、隐藏条目观察、observeHiddenCount/observeVisibleTotals/observeVisibleFolderSummaries 轻量聚合、全库快照查询、按 id 列表查询与删除、按文件夹/兄弟查询、按多个 LIKE 模式（标题或文件名任一命中、模式间 AND）单次查询可见条目的 searchByPatterns、去重插入、按快照替换恢复、进度条件更新、仅进度精确写入 updatePosition 与 resetPlaybackProgress 重置进度并清历史、仅标题写入 updateTitle、单条与批量收藏标记更新、清空最近播放时间戳、单条置空与恢复最近播放时间戳、按 uri 写回备份条目）
+[POS]: data 层的媒体条目访问边界。仅被 MediaRepository 使用；常规列表/目录/历史/收藏查询均在 SQL 层排除隐藏条目（isHidden=0），隐藏媒体仅由 observeHidden 返回；播放历史按 lastPlayedAt 大于 0 过滤并按 lastPlayedAt、id 倒序返回，getHistoryIncludingHidden 不过滤 isHidden 供清空最近播放快照包含隐藏条目；兄弟查询返回同目录同类型的原始条目，排序由上层用 NaturalOrder 完成；搜索与兄弟查询排除隐藏条目；searchByPatterns 接收 8 个已转义带通配符的 LIKE 模式（对应 MediaSearchPolicy.MAX_QUERY_TOKENS），每个模式要求标题或文件名任一命中，模式间 AND，未使用槽位传匹配全部的模式 `%`，结果按 addedAt、id 倒序返回可见条目实体；进度更新仅在 positionMs 变化时写库以减少无效写入；updatePosition 按 id 仅写入 positionMs 并返回受影响行数，保持 lastPlayedAt 与 isFavorite 不变；resetPlaybackProgress 将 positionMs 归零且 lastPlayedAt 置空，供重置观看进度使用；updateTitle 按 id 仅写入媒体库显示标题并返回受影响行数，保持 fileName、uri、路径、进度与收藏不变；收藏更新按 id 写入 isFavorite，批量收藏按 id 列表 UPDATE（调用方按 ≤400 分块避免 SQLite 变量上限）；清空最近播放只把 lastPlayedAt 置空，保留 positionMs 进度；clearLastPlayedAt 与 restoreLastPlayedAt 按 id 精确置空或写回 lastPlayedAt，不改 positionMs 与 isFavorite；getAll 提供导出与导入匹配的全库快照；getByIds 与 deleteByIds 供批量移除按 id 查询 uri 并删除媒体库记录（调用方分块 ≤400）且批量更新/删除均返回或汇总受影响行数；restoreAll 按快照原 id 以 REPLACE 批量恢复记录；applyBackupEntry 按唯一 uri 整体写回 positionMs、lastPlayedAt、isFavorite 与 isHidden。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -129,32 +129,33 @@ interface MediaItemDao {
     @Query("SELECT * FROM media_items")
     suspend fun getAll(): List<MediaItemEntity>
 
-    @Query(
-        "SELECT * FROM media_items " +
-            "WHERE isHidden = 0 AND (title LIKE :pattern ESCAPE '\\' OR fileName LIKE :pattern ESCAPE '\\') " +
-            "ORDER BY addedAt DESC, id DESC",
-    )
-    suspend fun searchByPattern(pattern: String): List<MediaItemEntity>
-
-    /** 多词搜索后续词元只投影 id，避免把整行实体读入内存后再丢弃。 */
-    @Query(
-        "SELECT id FROM media_items " +
-            "WHERE isHidden = 0 AND (title LIKE :pattern ESCAPE '\\' OR fileName LIKE :pattern ESCAPE '\\') " +
-            "ORDER BY addedAt DESC, id DESC",
-    )
-    suspend fun searchIdsByPattern(pattern: String): List<Long>
-
     /**
-     * 基于 media_items_fts 的单次 FTS4 MATCH 搜索，仅返回按 addedAt、id 倒序排列的可见条目 id。
-     * matchQuery 由 MediaSearchPolicy.buildFtsMatchExpression 生成的多词 AND 表达式提供。
+     * 单次多词 AND 子串搜索：每个模式要求标题或文件名任一命中（不区分 ASCII 大小写），模式间 AND，排除隐藏条目。
+     * 模式由 MediaSearchPolicy.buildLikePattern 生成；未使用的模式槽位传 `%`（匹配任意非空文本）。
+     * 槽位数与 MediaSearchPolicy.MAX_QUERY_TOKENS 对齐为 8。
      */
     @Query(
-        "SELECT id FROM media_items " +
-            "WHERE isHidden = 0 AND id IN (" +
-            "SELECT rowid FROM media_items_fts WHERE media_items_fts MATCH :matchQuery" +
-            ") ORDER BY addedAt DESC, id DESC",
+        "SELECT * FROM media_items WHERE isHidden = 0 " +
+            "AND (title LIKE :pattern1 ESCAPE '\\' OR fileName LIKE :pattern1 ESCAPE '\\') " +
+            "AND (title LIKE :pattern2 ESCAPE '\\' OR fileName LIKE :pattern2 ESCAPE '\\') " +
+            "AND (title LIKE :pattern3 ESCAPE '\\' OR fileName LIKE :pattern3 ESCAPE '\\') " +
+            "AND (title LIKE :pattern4 ESCAPE '\\' OR fileName LIKE :pattern4 ESCAPE '\\') " +
+            "AND (title LIKE :pattern5 ESCAPE '\\' OR fileName LIKE :pattern5 ESCAPE '\\') " +
+            "AND (title LIKE :pattern6 ESCAPE '\\' OR fileName LIKE :pattern6 ESCAPE '\\') " +
+            "AND (title LIKE :pattern7 ESCAPE '\\' OR fileName LIKE :pattern7 ESCAPE '\\') " +
+            "AND (title LIKE :pattern8 ESCAPE '\\' OR fileName LIKE :pattern8 ESCAPE '\\') " +
+            "ORDER BY addedAt DESC, id DESC",
     )
-    suspend fun searchIdsByFts(matchQuery: String): List<Long>
+    suspend fun searchByPatterns(
+        pattern1: String,
+        pattern2: String,
+        pattern3: String,
+        pattern4: String,
+        pattern5: String,
+        pattern6: String,
+        pattern7: String,
+        pattern8: String,
+    ): List<MediaItemEntity>
 
     @Query(
         "SELECT * FROM media_items " +

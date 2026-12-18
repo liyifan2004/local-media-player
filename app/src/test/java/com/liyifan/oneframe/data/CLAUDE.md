@@ -12,7 +12,7 @@ members:
   MediaAssociationSnapshotTest.kt: 移除前外挂字幕/歌词关联快照、空输入与缺失存储回退、按 URI 过滤、移除后清理与撤销写回、读取/写回失败记录 AppLog 且不外泄异常的纯 JVM 测试（6 个用例）
   MediaRepositoryRecentHistoryTest.kt: getRecentHistory 按 lastPlayedAt/id 倒序、排除隐藏与未播放条目、limit 截断与默认上限测试；getHistoryIncludingHidden 保留隐藏已播条目顺序测试
   MediaItemProgressTest.kt: MediaItemEntity.progressFraction() 扩展单测（正常比例、越界夹取、未播放/未知时长回退 0）
-  MediaLibrarySchemaGateTest.kt: 纯 JVM 迁移/索引源码门禁（校验 schema 7.json 版本 7 与 identityHash 闭环、三个 media_items 索引建索引 SQL、media_items_fts 虚拟表与四条同步触发器，以及 MediaItemFtsEntity 声明与 MIGRATION_6_7 迁移 SQL 同构）
-  MediaRepositorySearchTest.kt: MediaRepository.searchItems 搜索路径单测（FTS 优先单次查询与多词 AND/隐藏过滤/排序、FTS 抛错回退 LIKE 同结果、长度 <2/纯特殊字符/中文查询回退 LIKE、FTS 与 LIKE 在词前缀查询下结果一致）
+  MediaLibrarySchemaGateTest.kt: 纯 JVM 迁移/索引源码门禁（校验 schema 8.json 版本 8 与 identityHash 闭环、三个 media_items 索引建索引 SQL、不含 media_items_fts 与 FTS 触发器；校验 7.json 历史基线仍保留 FTS4 配置与 6.json/7.json 存在；校验数据库 version 8、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留、FTS 实体文件已删与 DAO 无 FTS 查询）
+  MediaRepositorySearchTest.kt: MediaRepository.searchItems 搜索路径单测（单次多模式查询与多词 AND/隐藏过滤/排序、man 同时命中 Man 与 Batman 及 art 命中 Star Wars 的子串语义、词元跨标题与文件名命中、LIKE 通配符转义与空格查询不查库、与 matchesQuery 语义一致）
   PlaybackStateSnapshotStoreTest.kt: 进程内播放状态快照单测（初始未观测、noteEngineObserved、record 写入并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、并发读写快照配对一致）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

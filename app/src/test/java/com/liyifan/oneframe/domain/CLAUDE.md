@@ -70,7 +70,7 @@ members:
   MediaInfoPolicyTest.kt: 媒体信息纯规则测试：文件大小单位、时长 mm:ss/h:mm:ss 与中文详述、分辨率非法值、编码 MIME 映射与后缀回退、码率/采样率、声道标签、流摘要、画面/声音技术行、轨道摘要与轨道选取规则（16 个用例）
   LibraryStatsAggregateTest.kt: computeAggregated 从 SQL 聚合输入组装媒体库统计、缺失文件夹汇总补零、重复文件夹保留首次、排序与去重一致及负值夹取（2 个用例）
   MediaSearchQueryLimitsTest.kt: 搜索查询与历史长度上限测试：normalizeQuery tokenizeQuery 截断到 MAX_QUERY_LENGTH=200、normalizeHistoryQuery 与 updateHistory 截断、encodeHistory 总存储长度不超过 MAX_HISTORY_STORAGE_LENGTH=4096 且保留最新条目、转义换行不突破总上限（4 个用例）
-  MediaSearchPolicyTest.kt: 查询规范化、LIKE 通配符转义、标题/文件名不区分大小写匹配、未看完与类型筛选、仅收藏与标签组合筛选叠加、目录标签组装、匹配区间（空白查询、单次多次不重叠、忽略大小写、多词拆分、重叠与相邻合并、正则元字符字面量、emoji 代理对与长文本边界、大小写折叠长度变化）、多词 tokenizeQuery/AND 匹配与上限测试、搜索历史规范化/置顶/大小写去重/条数限制/删除/转义编解码与坏数据回退测试（45 个用例）
+  MediaSearchPolicyTest.kt: 查询规范化、LIKE 通配符转义、标题/文件名不区分大小写匹配、未看完与类型筛选、仅收藏与标签组合筛选叠加、目录标签组装、匹配区间（空白查询、单次多次不重叠、忽略大小写、多词拆分、重叠与相邻合并、正则元字符字面量、emoji 代理对与长文本边界、大小写折叠长度变化）、多词 tokenizeQuery/AND 匹配与上限测试、搜索历史规范化/置顶/大小写去重/条数限制/删除/转义编解码与坏数据回退测试（41 个用例）
   ImportSelectionPreviewPolicyTest.kt: 导入已选总大小纯规则测试：空/单/多选择、父子归一防重复、负值夹取、根目录、无媒体与未知路径、大小格式化边界与进位（13 个用例）
   FolderTreeSearchPolicyTest.kt: 导入文件夹树搜索纯规则测试：空白恢复全量、子节点命中保留祖先链、父名不带动子节点、大小写、共享祖先去重、斜杠路径匹配、多命中保序、根节点命中、无匹配与空白不命中（14 个用例）
   PlayerGesturePolicyTest.kt: 播放手势开关纯规则测试（横向滑动/双击/长按开关与锁定状态判定，3 个用例）

@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/schemas 导出的 7.json、MediaItemEntity.kt、MediaItemFtsEntity.kt 与 MediaLibraryDatabase.kt
-[OUTPUT]: 导出 MediaLibrarySchemaGateTest（校验 schema 7 导出版本与 identityHash 闭环、三个 media_items 索引名/列/建索引 SQL、media_items_fts 虚拟表与四条内容同步触发器、以及实体声明与 MIGRATION_6_7 的迁移 SQL 同构）
-[POS]: test/data 的纯 JVM 迁移与索引门禁。守护 media_items 索引与 media_items_fts 全文索引在实体、迁移与导出 schema 三处一致，防止 Room 版本、索引或 FTS 配置漂移。
+[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/schemas 导出的 7.json、8.json、MediaItemEntity.kt、MediaItemDao.kt 与 MediaLibraryDatabase.kt
+[OUTPUT]: 导出 MediaLibrarySchemaGateTest（校验 schema 8 导出版本与 identityHash 闭环、三个 media_items 索引、无 media_items_fts 虚拟表与同步触发器；校验 schema 7 历史基线仍保留 FTS4 配置；校验数据库 version 8、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留以及 FTS 实体与查询已移除）
+[POS]: test/data 的纯 JVM 迁移与索引门禁。守护 media_items 索引与 FTS 撤回在实体、迁移与导出 schema 三处一致，防止 Room 版本、索引或历史基线漂移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,17 +35,20 @@ class MediaLibrarySchemaGateTest {
 
     private val appDir: File get() = resolveAppDir()
 
+    private val schemaDir: File
+        get() = File(appDir, "schemas/com.liyifan.oneframe.data.MediaLibraryDatabase")
+
     private val schemaSeven: String
-        get() = File(
-            appDir,
-            "schemas/com.liyifan.oneframe.data.MediaLibraryDatabase/7.json",
-        ).readText()
+        get() = File(schemaDir, "7.json").readText()
+
+    private val schemaEight: String
+        get() = File(schemaDir, "8.json").readText()
 
     private val entitySource: String
         get() = File(appDir, "src/main/java/com/liyifan/oneframe/data/MediaItemEntity.kt").readText()
 
-    private val ftsEntitySource: String
-        get() = File(appDir, "src/main/java/com/liyifan/oneframe/data/MediaItemFtsEntity.kt").readText()
+    private val daoSource: String
+        get() = File(appDir, "src/main/java/com/liyifan/oneframe/data/MediaItemDao.kt").readText()
 
     private val databaseSource: String
         get() = File(appDir, "src/main/java/com/liyifan/oneframe/data/MediaLibraryDatabase.kt").readText()
@@ -64,34 +68,59 @@ class MediaLibrarySchemaGateTest {
         "room_fts_content_sync_media_items_fts_AFTER_INSERT",
     )
 
-    @Test
-    fun schema_v7_exports_version_identity_hash_media_item_indices_and_fts_table() {
-        val schema = schemaSeven
-        assertTrue(schema.contains("\"version\": 7"))
+    private fun assertIdentityHashClosed(schema: String, label: String) {
         val identityHash = Regex("\"identityHash\": \"([0-9a-f]{32})\"")
             .find(schema)?.groupValues?.get(1)
-        assertNotNull("schema 7 缺少 identityHash", identityHash)
+        assertNotNull("$label 缺少 identityHash", identityHash)
         assertTrue(
+            "$label 的 room_master_table 未写入 identityHash",
             schema.contains(
                 "INSERT OR REPLACE INTO room_master_table (id,identity_hash) " +
                     "VALUES(42, '$identityHash')",
             ),
         )
+    }
+
+    @Test
+    fun schema_v8_exports_version_identity_hash_media_item_indices_and_no_fts() {
+        assertTrue("缺少历史 schema 6.json", File(schemaDir, "6.json").exists())
+        assertTrue("缺少历史 schema 7.json", File(schemaDir, "7.json").exists())
+        val schema = schemaEight
+        assertTrue("schema 8 版本不是 8", schema.contains("\"version\": 8"))
+        assertIdentityHashClosed(schema, "schema 8")
         expectedIndices.forEach { expected ->
             assertTrue(
-                "schema 7 缺少索引 ${expected.name}",
+                "schema 8 缺少索引 ${expected.name}",
                 schema.contains("\"name\": \"${expected.name}\""),
             )
             val createSql = "CREATE INDEX IF NOT EXISTS `${expected.name}` " +
                 "ON `\${TABLE_NAME}` (`${expected.column}`)"
-            assertTrue("schema 7 缺少 ${expected.name} 的建索引 SQL", schema.contains(createSql))
+            assertTrue("schema 8 缺少 ${expected.name} 的建索引 SQL", schema.contains(createSql))
         }
+        assertFalse(
+            "schema 8 不应包含 media_items_fts 虚拟表",
+            schema.contains("media_items_fts"),
+        )
+        assertFalse(
+            "schema 8 不应包含 FTS4 配置",
+            schema.contains("\"ftsVersion\"") || schema.contains("\"contentTable\""),
+        )
+        expectedFtsTriggers.forEach { triggerName ->
+            assertFalse("schema 8 不应包含同步触发器 $triggerName", schema.contains(triggerName))
+        }
+    }
+
+    @Test
+    fun schema_v7_remains_as_historical_baseline_with_fts() {
+        val schema = schemaSeven
+        assertTrue("schema 7 版本不是 7", schema.contains("\"version\": 7"))
+        assertIdentityHashClosed(schema, "schema 7")
         assertTrue(
-            "schema 7 缺少 media_items_fts 虚拟表",
+            "schema 7 历史基线缺少 media_items_fts 虚拟表",
             schema.contains("\"tableName\": \"media_items_fts\""),
         )
         assertTrue(
-            "schema 7 缺少 FTS4 建表 SQL",
+            "schema 7 历史基线缺少 FTS4 建表 SQL",
             schema.contains(
                 "CREATE VIRTUAL TABLE IF NOT EXISTS `\${TABLE_NAME}` USING FTS4(" +
                     "`title` TEXT NOT NULL, `fileName` TEXT NOT NULL, " +
@@ -99,15 +128,13 @@ class MediaLibrarySchemaGateTest {
             ),
         )
         assertTrue(schema.contains("\"ftsVersion\": \"FTS4\""))
-        assertTrue(schema.contains("\"tokenizer\": \"unicode61\""))
-        assertTrue(schema.contains("\"contentTable\": \"media_items\""))
         expectedFtsTriggers.forEach { triggerName ->
-            assertTrue("schema 7 缺少同步触发器 $triggerName", schema.contains(triggerName))
+            assertTrue("schema 7 历史基线缺少同步触发器 $triggerName", schema.contains(triggerName))
         }
     }
 
     @Test
-    fun entity_and_migration_6_7_declare_matching_indices_fts_and_version_7() {
+    fun database_declares_version_8_and_migration_7_8_drops_fts_without_fts_entity_or_query() {
         val entity = entitySource
         expectedIndices.forEach { expected ->
             assertTrue(
@@ -117,32 +144,25 @@ class MediaLibrarySchemaGateTest {
                 ),
             )
         }
-        val ftsEntity = ftsEntitySource
-        assertTrue(
-            "MediaItemFtsEntity 未绑定 MediaItemEntity 作为 external content",
-            ftsEntity.contains("contentEntity = MediaItemEntity::class"),
+        assertFalse(
+            "MediaItemFtsEntity.kt 应已删除",
+            File(appDir, "src/main/java/com/liyifan/oneframe/data/MediaItemFtsEntity.kt").exists(),
         )
-        assertTrue(
-            "MediaItemFtsEntity 未使用 unicode61 分词",
-            ftsEntity.contains("tokenizer = \"unicode61\""),
-        )
-        assertTrue(
-            "MediaItemFtsEntity 表名不是 media_items_fts",
-            ftsEntity.contains("@Entity(tableName = \"media_items_fts\")"),
-        )
-        assertTrue(ftsEntity.contains("val title: String"))
-        assertTrue(ftsEntity.contains("val fileName: String"))
+        val dao = daoSource
+        assertTrue("MediaItemDao 缺少单次多模式查询 searchByPatterns", dao.contains("searchByPatterns("))
+        assertFalse("MediaItemDao 不应残留 searchIdsByFts", dao.contains("searchIdsByFts"))
+        assertFalse("MediaItemDao 不应再查询 media_items_fts", dao.contains("media_items_fts"))
 
         val database = databaseSource
-        assertTrue("数据库版本未升到 7", database.contains("version = 7"))
-        assertTrue(
-            "MediaLibraryDatabase 未注册 MediaItemFtsEntity",
-            database.contains("MediaItemFtsEntity::class"),
+        assertTrue("数据库版本未升到 8", database.contains("version = 8"))
+        assertFalse(
+            "MediaLibraryDatabase 不应再注册 MediaItemFtsEntity",
+            database.contains("MediaItemFtsEntity"),
         )
-        assertTrue("缺少 MIGRATION_6_7", database.contains("MIGRATION_6_7"))
+        assertTrue("缺少 MIGRATION_7_8", database.contains("MIGRATION_7_8"))
         assertTrue(
-            "addMigrations 未注册 MIGRATION_6_7",
-            Regex("addMigrations\\([\\s\\S]*MIGRATION_6_7[\\s\\S]*\\)").containsMatchIn(database),
+            "addMigrations 未注册 MIGRATION_7_8",
+            Regex("addMigrations\\([\\s\\S]*MIGRATION_7_8[\\s\\S]*\\)").containsMatchIn(database),
         )
         expectedIndices.forEach { expected ->
             assertTrue(
@@ -155,19 +175,18 @@ class MediaLibrarySchemaGateTest {
             )
         }
         assertTrue(
-            "MIGRATION_6_7 缺少 media_items_fts 虚拟表建表语句",
+            "MIGRATION_6_7 历史建 FTS 表语句应保留",
             database.contains("`media_items_fts` USING FTS4("),
         )
         assertTrue(
-            "MIGRATION_6_7 未配置 unicode61 与 external content",
-            database.contains("tokenize=unicode61, content=`media_items`"),
+            "MIGRATION_7_8 缺少删除 media_items_fts 虚拟表语句",
+            database.contains("DROP TABLE IF EXISTS `media_items_fts`"),
         )
         expectedFtsTriggers.forEach { triggerName ->
-            assertTrue("MIGRATION_6_7 缺少同步触发器 $triggerName", database.contains(triggerName))
+            assertTrue(
+                "MIGRATION_7_8 缺少删除触发器 $triggerName 的语句",
+                database.contains("DROP TRIGGER IF EXISTS `$triggerName`"),
+            )
         }
-        assertTrue(
-            "MIGRATION_6_7 缺少既有条目索引重建语句",
-            database.contains("INSERT INTO `media_items_fts`(`media_items_fts`) VALUES('rebuild')"),
-        )
     }
 }
