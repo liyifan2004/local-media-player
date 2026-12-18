@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（Dispatchers）、kotlinx.coroutines.test（UnconfinedTestDispatcher）、domain（SleepTimerOption、SleepTimerState）、playback.PlaybackSessionLifecycle、主源码同包 PlaybackSessionHolder/StoredSleepTimer/SleepTimerStorage 与 testing.MainDispatcherRule
-[OUTPUT]: 导出 PlaybackSessionHolderTest（多 owner 共享唯一协调器实例与状态、最后一个释放清理持久化与任务、keepSession 保留会话供系统回收后台页面后复用、服务会话结束广播清除定时、新会话不恢复旧记录）
-[POS]: test/ui/player 共享睡眠定时会话持有器单元测试。确认多播放页 ViewModel 共用同一 StateFlow 与唯一任务，退出/服务停止时清理持久化。
+[OUTPUT]: 导出 PlaybackSessionHolderTest（多 owner 共享唯一协调器实例与状态、最后一个释放清理持久化与任务、keepSession 保留会话供系统回收后台页面后复用、有活跃 owner 时服务会话结束广播保留定时、无活跃 owner 时才清理、用户退出显式清理、新会话不恢复旧记录）
+[POS]: test/ui/player 共享睡眠定时会话持有器单元测试。确认多播放页 ViewModel 共用同一 StateFlow 与唯一任务，服务销毁仅在无活跃持有者时清理，退出路径显式清理持久化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -131,7 +131,7 @@ class PlaybackSessionHolderTest {
     }
 
     @Test
-    fun playback_session_stopped_clears_storage_and_cancels_shared_timer() {
+    fun playback_session_stopped_preserves_timer_while_player_viewmodel_owner_is_active() {
         val storage = FakeStorage()
         val owner = Any()
         val coordinator = PlaybackSessionHolder.acquireSleepTimer(
@@ -144,9 +144,47 @@ class PlaybackSessionHolderTest {
 
         PlaybackSessionLifecycle.notifySessionStopped()
 
-        assertNull(storage.stored)
-        assertFalse(coordinator.isEndOfCurrent())
+        assertTrue(
+            "仍有活跃 PlayerViewModel 时服务销毁不得清空共享睡眠定时与持久化",
+            coordinator.isEndOfCurrent() && storage.stored != null,
+        )
         PlaybackSessionHolder.releaseSleepTimer(owner)
         assertNull(storage.stored)
+    }
+
+    @Test
+    fun playback_session_stopped_clears_timer_when_no_active_owners_remain() {
+        val storage = FakeStorage()
+        val owner = Any()
+        val coordinator = PlaybackSessionHolder.acquireSleepTimer(
+            owner = owner,
+            storage = storage,
+            restoreDispatcher = Dispatchers.Unconfined,
+        )
+        coordinator.applyTimerState(SleepTimerState(option = SleepTimerOption.END_OF_CURRENT), null)
+        PlaybackSessionHolder.releaseSleepTimer(owner, keepSession = true)
+        assertTrue(storage.stored != null)
+
+        PlaybackSessionLifecycle.notifySessionStopped()
+
+        assertNull(storage.stored)
+        assertFalse(coordinator.isEndOfCurrent())
+    }
+
+    @Test
+    fun explicit_user_exit_clear_releases_timer_even_with_active_owner() {
+        val storage = FakeStorage()
+        val owner = Any()
+        val coordinator = PlaybackSessionHolder.acquireSleepTimer(
+            owner = owner,
+            storage = storage,
+            restoreDispatcher = Dispatchers.Unconfined,
+        )
+        coordinator.applyTimerState(SleepTimerState(option = SleepTimerOption.END_OF_CURRENT), null)
+
+        PlaybackSessionHolder.clearSleepTimerSession()
+
+        assertNull(storage.stored)
+        assertFalse(coordinator.isEndOfCurrent())
     }
 }

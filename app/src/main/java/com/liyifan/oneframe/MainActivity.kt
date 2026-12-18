@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、androidx.core.splashscreen.SplashScreen、Media3 Player、data.PlaybackStateSnapshotStore、util.AppLog、kotlinx.coroutines（CancellationException、CompletableDeferred、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、java.util.concurrent.atomic.AtomicBoolean、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、AppThemeId、StartupThemePolicy）、playback（LocalPlaybackEngineProvider、PlaybackService）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost、UpdateStatusBannerHost）、ui.theme（OneFrameTheme、toPalette）、update.ACTION_INSTALL_READY_UPDATE、widget.ContinueWatchingWidgetProvider
-[OUTPUT]: 导出 MainActivity（单 Activity 宿主）与 internal 纯规则/策略 shouldHandleRestoredIncomingIntent(incomingFingerprint, handledFingerprint)、shouldUseDarkScrimForLightNavigationBar(isLightTheme, sdkInt)、boundPendingExternalMediaForState（保留非负 droppedCount）、restorePendingExternalMediaFromState（droppedCount 缺省 0）、boundPendingDeepLinkForState、restorePendingDeepLinkFromState、intentFingerprintForState 及保存上限常量
-[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/惰性播放引擎提供者（LocalPlaybackEngineProvider，冷启动不构造 ExoPlayer）/设置仓库/媒体库仓库/更新管理器 CompositionLocal；onCreate 仅安装 SplashScreen 并设置 keepOnScreenCondition，在进程级 IO 作用域异步预热 container.repository（避免组合期首次构造 Room 与读取 SharedPreferences），在 IO 协程经 settingsRepository 异步预读设置与 StartupThemePolicy 解析启动主题（不阻塞 super.onCreate 主线程），冷启动等待预热与设置解析完成、带缓存重建时仅在 isRepositoryWarmedUp 为 false 时异步等待预热完成后，在主线程先校验 isDestroyed 再应用对应启动主题样式、系统栏明暗与窗口底色并释放 Splash，PiP 参数与主题内容等预读完成后再访问设置仓库；启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗，浅色主题在 API 26 导航栏不支持深色图标时改用 60% 黑半透明 scrim 深色样式（白图标在浅底可见），API 27+ 保持透明浅色样式，并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，收集 PipModeState.isInPip 并在 PiP 小窗中不渲染 UpdateStatusBannerHost/UpdatePromptHost（退出 PiP 恢复）；入口 Intent 解析 ACTION_INSTALL_READY_UPDATE 时消费一次性动作并调用 updateManager.startInstall 复用前台安装与权限引导流程；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志并把 droppedCount 写入 PendingExternalMedia 供解析层提示），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权；以载荷指纹区分已消费旧载荷与新 Intent：onSaveInstanceState/restorePendingPayloads 保留未消费载荷、请求序号与最近处理的 Intent 指纹，写入 Bundle 前经策略限长限额（外部媒体 URI 数量 ≤200、单条 ≤4096 字符、总字符 ≤48000 且 MIME ≤256、droppedCount 非负且随 Bundle 保存恢复（缺省 0）；深链 raw ≤4096；超长指纹经 SHA-256 摘要收敛；超限载荷整体丢弃并记录 AppLog），带 savedInstanceState 重建时安全过滤并限额恢复旧载荷、仅处理指纹不同或未记录的新外部 Intent；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（经 PlaybackService 认证命令 Intent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建，并读取 PipModeState 应用内主动启动外部 Activity 抑制标记跳过误触发）回退自动进入并失败 Toast 提示，onResume 清除该抑制标记，视频宽高比、播放状态与应用内主动启动外部 Activity 抑制标记（PipModeState.appInitiatedActivityLaunchMarked）变化时同步刷新 PiP 参数（抑制期间关闭 setAutoEnterEnabled，返回 onResume 清除后恢复）；PiP 路径仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时惰性访问应用级播放器并挂载监听，冷启动未观测播放直接返回；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 仅移除已挂载的播放器监听。
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、androidx.core.splashscreen.SplashScreen、Media3 Player、data.PlaybackStateSnapshotStore、util.AppLog、kotlinx.coroutines（CancellationException、CompletableDeferred、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、java.util.concurrent.atomic.AtomicBoolean、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、AppThemeId、StartupThemePolicy）、playback（LocalPlaybackEngineProvider、PlaybackService、PipPlaybackToggle、resolvePipPlaybackToggle）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost、UpdateStatusBannerHost）、ui.theme（OneFrameTheme、toPalette）、update.ACTION_INSTALL_READY_UPDATE、widget.ContinueWatchingWidgetProvider
+[OUTPUT]: 导出 MainActivity（单 Activity 宿主）与 internal 纯规则/策略 shouldHandleRestoredIncomingIntent(incomingFingerprint, handledFingerprint)、shouldUseDarkScrimForLightNavigationBar(isLightTheme, sdkInt)、buildStartupContentState(themeId, followSystemTheme, fontScale, systemDark) 与 StartupContentState、boundPendingExternalMediaForState（保留非负 droppedCount）、restorePendingExternalMediaFromState（droppedCount 缺省 0）、boundPendingDeepLinkForState、restorePendingDeepLinkFromState、intentFingerprintForState 及保存上限常量
+[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/惰性播放引擎提供者（LocalPlaybackEngineProvider，冷启动不构造 ExoPlayer）/设置仓库/媒体库仓库/更新管理器 CompositionLocal；onCreate 仅安装 SplashScreen 并设置 keepOnScreenCondition，在进程级 IO 作用域异步预热 container.repository（避免组合期首次构造 Room 与读取 SharedPreferences），在 IO 协程经 settingsRepository 异步预读设置与 StartupThemePolicy 解析启动主题（不阻塞 super.onCreate 主线程），冷启动等待预热与设置解析完成、配置重建时以内存 settingsRepository.settings.value 经 buildStartupContentState 构造首帧 StartupContentState（失败回退启动缓存）并仅在 isRepositoryWarmedUp 为 false 时异步等待预热完成后，在主线程先校验 isDestroyed 再应用对应启动主题样式、系统栏明暗与窗口底色并释放 Splash，PiP 参数与主题内容等预读完成后再访问设置仓库；启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗，浅色主题在 API 26 导航栏不支持深色图标时改用 60% 黑半透明 scrim 深色样式（白图标在浅底可见），API 27+ 保持透明浅色样式，并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，收集 PipModeState.isInPip 并在 PiP 小窗中不渲染 UpdateStatusBannerHost/UpdatePromptHost（退出 PiP 恢复）；入口 Intent 解析 ACTION_INSTALL_READY_UPDATE 时消费一次性动作并调用 updateManager.startInstall 复用前台安装与权限引导流程；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志并把 droppedCount 写入 PendingExternalMedia 供解析层提示），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权；以载荷指纹区分已消费旧载荷与新 Intent：onSaveInstanceState/restorePendingPayloads 保留未消费载荷、请求序号与最近处理的 Intent 指纹，写入 Bundle 前经策略限长限额（外部媒体 URI 数量 ≤200、单条 ≤4096 字符、总字符 ≤48000 且 MIME ≤256、droppedCount 非负且随 Bundle 保存恢复（缺省 0）；深链 raw ≤4096；超长指纹经 SHA-256 摘要收敛；超限载荷整体丢弃并记录 AppLog），带 savedInstanceState 重建时安全过滤并限额恢复旧载荷、仅处理指纹不同或未记录的新外部 Intent；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（经 PlaybackService 认证命令 Intent 到 PlaybackService）更新参数，播放/暂停图标与标题按 resolvePipPlaybackToggle(playWhenReady, playbackState, hasMedia) 判定（缓冲/准备中显示暂停，结束态显示播放），API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建，并读取 PipModeState 应用内主动启动外部 Activity 抑制标记跳过误触发）回退自动进入并失败 Toast 提示，onResume 清除该抑制标记，视频宽高比、onIsPlayingChanged/onPlayWhenReadyChanged/onPlaybackStateChanged 播放状态与应用内主动启动外部 Activity 抑制标记（PipModeState.appInitiatedActivityLaunchMarked）变化时同步刷新 PiP 参数（抑制期间关闭 setAutoEnterEnabled，返回 onResume 清除后恢复）；PiP 路径仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时惰性访问应用级播放器并挂载监听，冷启动未观测播放直接返回；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 仅移除已挂载的播放器监听。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,7 +52,9 @@ import com.liyifan.oneframe.domain.ExternalFilePolicy
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.StartupThemePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngineProvider
+import com.liyifan.oneframe.playback.PipPlaybackToggle
 import com.liyifan.oneframe.playback.PlaybackService
+import com.liyifan.oneframe.playback.resolvePipPlaybackToggle
 import com.liyifan.oneframe.update.ACTION_INSTALL_READY_UPDATE
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
@@ -95,11 +97,28 @@ private data class ThemeConfig(
     val fontScale: Float,
 )
 
-private data class StartupContentState(
+internal data class StartupContentState(
     val themeId: AppThemeId,
     val followSystemTheme: Boolean,
     val fontScale: Float,
     val resolvedThemeId: AppThemeId,
+)
+
+/** 由主题设置字段与系统深浅模式构造启动主题状态；供冷启动预读与配置重建内存读取共用。 */
+internal fun buildStartupContentState(
+    themeId: AppThemeId,
+    followSystemTheme: Boolean,
+    fontScale: Float,
+    systemDark: Boolean,
+): StartupContentState = StartupContentState(
+    themeId = themeId,
+    followSystemTheme = followSystemTheme,
+    fontScale = fontScale,
+    resolvedThemeId = StartupThemePolicy.resolve(
+        storedThemeKey = themeId.storageKey,
+        followSystemTheme = followSystemTheme,
+        systemDark = systemDark,
+    ),
 )
 
 /**
@@ -221,6 +240,14 @@ class MainActivity : ComponentActivity() {
 
     private val pipPlayerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            updatePictureInPictureParams()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            updatePictureInPictureParams()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
             updatePictureInPictureParams()
         }
     }
@@ -571,6 +598,7 @@ class MainActivity : ComponentActivity() {
         }.getOrDefault(false)
         val player = observedPlaybackPlayerForPip()
         val isPlaying = runCatching { player?.isPlaying == true }.getOrDefault(false)
+        val toggle = resolvePipPlaybackToggleFor(player)
         val shouldEnter = AutoPipPolicy.shouldEnterAutoPip(
             autoPipEnabled = autoPipEnabled,
             videoActive = videoActive,
@@ -582,7 +610,7 @@ class MainActivity : ComponentActivity() {
         )
         if (!shouldEnter) return
         val entered = runCatching {
-            enterPictureInPictureMode(buildPipParams(isPlaying = isPlaying))
+            enterPictureInPictureMode(buildPipParams(toggle = toggle))
         }.onFailure { error ->
             AppLog.w(TAG, "自动进入画中画失败", error)
         }.getOrDefault(false)
@@ -629,6 +657,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val isPlaying = runCatching { player?.isPlaying == true }.getOrDefault(false)
+        val toggle = resolvePipPlaybackToggleFor(player)
         val autoPipEnabled = runCatching {
             container.settingsRepository.settings.value.autoPipEnabled
         }.getOrDefault(false)
@@ -643,20 +672,27 @@ class MainActivity : ComponentActivity() {
                 appInitiatedExternalLaunch = PipModeState.isAppInitiatedActivityLaunchMarked(),
             )
         runCatching {
-            setPictureInPictureParams(buildPipParams(isPlaying = isPlaying, autoEnter = autoEnter))
+            setPictureInPictureParams(buildPipParams(toggle = toggle, autoEnter = autoEnter))
         }.onFailure { error ->
             AppLog.w(TAG, "更新画中画参数失败", error)
         }
     }
 
+    private fun resolvePipPlaybackToggleFor(player: Player?): PipPlaybackToggle = resolvePipPlaybackToggle(
+        playWhenReady = runCatching { player?.playWhenReady == true }.getOrDefault(false),
+        playbackState = runCatching { player?.playbackState ?: Player.STATE_IDLE }
+            .getOrDefault(Player.STATE_IDLE),
+        hasMedia = runCatching { (player?.mediaItemCount ?: 0) > 0 }.getOrDefault(false),
+    )
+
     private fun buildPipParams(
-        isPlaying: Boolean,
+        toggle: PipPlaybackToggle,
         autoEnter: Boolean = false,
     ): PictureInPictureParams {
         val ratio = PipModeState.videoAspectRatio.value
         val builder = PictureInPictureParams.Builder()
             .setAspectRatio(Rational(ratio.width, ratio.height))
-            .setActions(buildPipActions(isPlaying))
+            .setActions(buildPipActions(toggle))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(autoEnter)
             builder.setSeamlessResizeEnabled(true)
@@ -664,13 +700,13 @@ class MainActivity : ComponentActivity() {
         return builder.build()
     }
 
-    private fun buildPipActions(isPlaying: Boolean): List<RemoteAction> {
-        val toggleIcon = if (isPlaying) {
+    private fun buildPipActions(toggle: PipPlaybackToggle): List<RemoteAction> {
+        val toggleIcon = if (toggle == PipPlaybackToggle.PAUSE) {
             android.R.drawable.ic_media_pause
         } else {
             android.R.drawable.ic_media_play
         }
-        val toggleLabel = if (isPlaying) R.string.player_pause else R.string.player_play
+        val toggleLabel = if (toggle == PipPlaybackToggle.PAUSE) R.string.player_pause else R.string.player_play
         return listOf(
             buildPipAction(
                 iconRes = toggleIcon,
@@ -791,14 +827,27 @@ class MainActivity : ComponentActivity() {
         }
         splashScreen.setKeepOnScreenCondition { !splashDismissed.get() }
         val cachedStartup = if (savedInstanceState != null) {
-            cachedStartupContent?.let { cached ->
-                cached.copy(
-                    resolvedThemeId = StartupThemePolicy.resolve(
-                        storedThemeKey = cached.themeId.storageKey,
-                        followSystemTheme = cached.followSystemTheme,
-                        systemDark = startupSystemDark,
-                    ),
+            // 配置重建（旋转/展开/分屏）时以内存设置仓库构造首帧主题，避免复用过期启动缓存闪旧主题。
+            runCatching {
+                val settings = container.settingsRepository.settings.value
+                buildStartupContentState(
+                    themeId = settings.themeId,
+                    followSystemTheme = settings.followSystemTheme,
+                    fontScale = settings.fontScale,
+                    systemDark = startupSystemDark,
                 )
+            }.onFailure { error ->
+                AppLog.w(TAG, "配置重建读取当前主题设置失败，回退启动缓存", error)
+            }.getOrElse {
+                cachedStartupContent?.let { cached ->
+                    cached.copy(
+                        resolvedThemeId = StartupThemePolicy.resolve(
+                            storedThemeKey = cached.themeId.storageKey,
+                            followSystemTheme = cached.followSystemTheme,
+                            systemDark = startupSystemDark,
+                        ),
+                    )
+                }
             }
         } else {
             null
@@ -829,16 +878,11 @@ class MainActivity : ComponentActivity() {
             val loaded = withContext(Dispatchers.IO) {
                 val loadedState = try {
                     val settings = container.settingsRepository.settings.value
-                    val resolvedThemeId = StartupThemePolicy.resolve(
-                        storedThemeKey = settings.themeId.storageKey,
-                        followSystemTheme = settings.followSystemTheme,
-                        systemDark = startupSystemDark,
-                    )
-                    StartupContentState(
+                    buildStartupContentState(
                         themeId = settings.themeId,
                         followSystemTheme = settings.followSystemTheme,
                         fontScale = settings.fontScale,
-                        resolvedThemeId = resolvedThemeId,
+                        systemDark = startupSystemDark,
                     )
                 } catch (cancelled: CancellationException) {
                     throw cancelled

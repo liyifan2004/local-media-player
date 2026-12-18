@@ -73,6 +73,9 @@
     <string name="player_error_remove_confirm_state">Removes only the library entry; the original file stays on the device</string>
     <string name="player_error_remove_cancel">Cancel</string>
     <string name="player_error_remove_failed">Unable to remove. Try again.</string>
+    <string name="player_error_remove_in_progress">Removing…</string>
+    <string name="player_error_remove_in_progress_state">Removing from library, please wait</string>
+    <string name="player_error_announcement_format">%1$s: %2$s</string>
     <string name="player_retry_playback">Retry playback</string>
     <string name="player_media_load_failed">Unable to load media</string>
     <string name="player_error_media_not_found">Media not found. It may have been removed from the library.</string>
@@ -219,6 +222,8 @@
     <string name="player_media_info_size">Size</string>
     <string name="player_media_info_relative_path">Relative path</string>
     <string name="player_media_info_progress">Playback progress</string>
+    <string name="player_media_info_progress_format">%1$s / %2$s</string>
+    <string name="player_media_info_separator">" · "</string>
     <string name="player_media_info_not_started">Not started</string>
     <string name="player_media_info_video">Video</string>
     <string name="player_media_info_audio">Audio</string>
@@ -277,6 +282,7 @@
     <string name="player_duration_seconds">%1$d s</string>
     <string name="player_time_unknown">Duration unknown</string>
     <string name="player_time_unknown_separator">·</string>
+    <string name="player_hud_seek_time_format">%1$s / %2$s</string>
     <string name="player_untitled_media">Untitled media</string>
     <string name="player_share_position_body">I\'m playing “%1$s” in OneFrame\nProgress %2$s / %3$s\nLocation %4$s</string>
     <string name="player_share_position_body_no_location">I\'m playing “%1$s” in OneFrame\nProgress %2$s / %3$s</string>
@@ -403,6 +409,7 @@
     <string name="player_queue_mode_one_hint">Repeat the current item</string>
     <string name="player_queue_shuffle_summary_on">Shuffle is on</string>
     <string name="player_queue_shuffle_summary_off">Shuffle is off</string>
+    <string name="player_queue_mode_summary_format">%1$s · %2$s</string>
     <string name="player_settings_tags_hint">Choose or create tags for the current media</string>
     <string name="player_settings_timer_hint">Set a sleep timer</string>
     <string name="player_settings_tracks_hint">Choose audio tracks, subtitles and lyrics</string>

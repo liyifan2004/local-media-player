@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerExternalMediaProvenance/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、后台睡眠定时停止标志写入与重播/重试/切集清除、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话、显式用户退出释放共享会话）
-[POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、后台睡眠定时停止标志写入与重播/重试/切集清除、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除、同一媒体在途移除去重、失败后恢复重试与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话、显式用户退出释放共享会话）
+[POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO（含阻塞 delete 的在途移除去重替身）与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import com.liyifan.oneframe.data.MediaItemDao
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
@@ -659,6 +660,77 @@ class PlayerViewModelTest {
         } finally {
             PlaybackSessionHolder.resetForTest()
         }
+    }
+
+    @Test
+    fun remove_current_media_from_library_dedupes_inflight_same_media_and_releases_after_completion() =
+        runBlocking {
+            val mediaDao = FakeMediaItemDao(initial = baseItems())
+            val blockingDao = object : MediaItemDao by mediaDao {
+                val deleteStarted = CompletableDeferred<Unit>()
+                val releaseDelete = CompletableDeferred<Unit>()
+                var deleteCalls = 0
+                override suspend fun deleteByIds(ids: List<Long>): Int {
+                    deleteCalls++
+                    deleteStarted.complete(Unit)
+                    releaseDelete.await()
+                    return mediaDao.deleteByIds(ids)
+                }
+            }
+            val folderDao = FakeImportedFolderDao(
+                initial = listOf(
+                    ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
+                ),
+                mediaDao = mediaDao,
+            )
+            val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repository = MediaRepository(
+                folderDao = folderDao,
+                mediaItemDao = blockingDao,
+                externalScope = externalScope,
+                tagDao = FakeTagDao(),
+            )
+            val viewModel = PlayerViewModel(repository = repository, mediaId = 1L)
+            try {
+                viewModel.awaitLoaded()
+                val firstResult = CompletableDeferred<Boolean>()
+                val duplicateResult = CompletableDeferred<Boolean>()
+                viewModel.removeCurrentMediaFromLibrary { firstResult.complete(it) }
+                withTimeout(5_000L) { blockingDao.deleteStarted.await() }
+                viewModel.removeCurrentMediaFromLibrary { duplicateResult.complete(it) }
+                assertFalse(
+                    "同一媒体在途移除期间重复调用必须被忽略且不回调",
+                    duplicateResult.isCompleted,
+                )
+                assertEquals("同一媒体在途移除只允许一次 delete", 1, blockingDao.deleteCalls)
+
+                blockingDao.releaseDelete.complete(Unit)
+                assertTrue(withTimeout(5_000L) { firstResult.await() })
+                assertNull(mediaDao.currentItems().firstOrNull { it.id == 1L })
+                assertFalse(duplicateResult.isCompleted)
+            } finally {
+                blockingDao.releaseDelete.complete(Unit)
+                externalScope.cancel()
+            }
+        }
+
+    @Test
+    fun remove_current_media_from_library_failure_restores_retry_after_inflight_cleared() = withPlayer(
+        mediaId = 1L,
+    ) { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitLoaded()
+        fixture.mediaDao.deleteFailure = IllegalStateException("delete failed")
+        val failed = CompletableDeferred<Boolean>()
+        viewModel.removeCurrentMediaFromLibrary { failed.complete(it) }
+        assertFalse(withTimeout(5_000L) { failed.await() })
+        assertTrue(fixture.mediaDao.currentItems().any { it.id == 1L })
+
+        fixture.mediaDao.deleteFailure = null
+        val retried = CompletableDeferred<Boolean>()
+        viewModel.removeCurrentMediaFromLibrary { retried.complete(it) }
+        assertTrue(withTimeout(5_000L) { retried.await() })
+        assertNull(fixture.mediaDao.currentItems().firstOrNull { it.id == 1L })
     }
 
     @Test

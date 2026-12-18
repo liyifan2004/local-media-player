@@ -73,6 +73,9 @@
     <string name="player_error_remove_confirm_state">仅从媒体库移除记录，不删除设备原始文件</string>
     <string name="player_error_remove_cancel">取消</string>
     <string name="player_error_remove_failed">移除失败，请重试</string>
+    <string name="player_error_remove_in_progress">正在移除…</string>
+    <string name="player_error_remove_in_progress_state">正在从媒体库移除，请稍候</string>
+    <string name="player_error_announcement_format">%1$s，%2$s</string>
     <string name="player_retry_playback">重试播放</string>
     <string name="player_media_load_failed">无法加载媒体</string>
     <string name="player_error_media_not_found">媒体不存在，可能已从媒体库移除</string>
@@ -219,6 +222,8 @@
     <string name="player_media_info_size">大小</string>
     <string name="player_media_info_relative_path">相对路径</string>
     <string name="player_media_info_progress">播放进度</string>
+    <string name="player_media_info_progress_format">%1$s / %2$s</string>
+    <string name="player_media_info_separator">" · "</string>
     <string name="player_media_info_not_started">未开始</string>
     <string name="player_media_info_video">画面</string>
     <string name="player_media_info_audio">声音</string>
@@ -277,6 +282,7 @@
     <string name="player_duration_seconds">%1$d 秒</string>
     <string name="player_time_unknown">时长未知</string>
     <string name="player_time_unknown_separator">·</string>
+    <string name="player_hud_seek_time_format">%1$s / %2$s</string>
     <string name="player_untitled_media">未命名媒体</string>
     <string name="player_share_position_body">我正在用一格播放《%1$s》\n进度 %2$s / %3$s\n位置 %4$s</string>
     <string name="player_share_position_body_no_location">我正在用一格播放《%1$s》\n进度 %2$s / %3$s</string>
@@ -403,6 +409,7 @@
     <string name="player_queue_mode_one_hint">单曲循环当前条目</string>
     <string name="player_queue_shuffle_summary_on">随机播放已开启</string>
     <string name="player_queue_shuffle_summary_off">随机播放未开启</string>
+    <string name="player_queue_mode_summary_format">%1$s · %2$s</string>
     <string name="player_settings_tags_hint">为当前媒体选择或新建标签</string>
     <string name="player_settings_timer_hint">设置定时停止播放</string>
     <string name="player_settings_tracks_hint">选择音轨、字幕与歌词</string>

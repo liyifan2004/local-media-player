@@ -15,12 +15,12 @@ members:
   SeekPreviewDiskCacheTest.kt: seek_previews 磁盘缓存策略测试（目录统计、字节/文件数上限最旧淘汰、空子目录清理、clear 结果与写入裁剪节流，8 个用例）
   PlayerOverlayContrastTest.kt: 播放器顶栏/底栏/常驻标题遮罩 token 对比度门禁（白/中灰/黑帧合成白字 ≥4.5:1、顶栏与常驻标题 ≥0.65、底部工具区 ≥0.75）与视频中心次级控制按钮 BadgeScrim 圆底白图标 ≥3:1/步长文字 ≥4.5:1，3 个用例
   PlayerLifecyclePolicyTest.kt: 播放生命周期与 TV 锁屏纯规则测试（退出清理仅在用户退出或 Activity finishing 触发，配置重建与系统回收后台 Activity 保持后台播放、服务端进度落盘准入要求正 mediaId/已知时长/无前台观察者/非无痕、解锁浮层仅触屏非 TalkBack 自动隐藏，3 个用例）
-  PlaybackSessionHolderTest.kt: 共享睡眠定时持有器单测（多 owner 共享同一协调器与 StateFlow、最后一个释放清理持久化、keepSession 释放保留会话供系统回收后台页面后复用、PlaybackSessionLifecycle 会话结束广播清理定时、新会话不恢复旧记录，3 个用例；注入恢复调度器验证异步恢复不阻塞）
+  PlaybackSessionHolderTest.kt: 共享睡眠定时持有器单测（多 owner 共享同一协调器与 StateFlow、最后一个释放清理持久化、keepSession 释放保留会话供系统回收后台页面后复用、PlaybackSessionLifecycle 会话结束广播清理定时、新会话不恢复旧记录，3 个用例；注入恢复调度器验证异步恢复不阻塞）；有活跃 PlayerViewModel 持有者时服务销毁广播保留定时、无活跃持有者时才清理、用户退出显式清理（5 个用例）
   PlayerProgressContrastTest.kt: 播放进度条对比度门禁（九套主题音频进度底轨/缓冲/已播/滑块 ≥3:1 与缓冲/已播 ≥1.5:1、视频最坏白帧+底栏遮罩 ScrubTrack/ScrubBufferedTrack/白填充对比、HUD 24% 白底轨与白填充 ≥3:1，3 个用例）
   PlayerDeepLinkTargetTest.kt: 播放页同目标深链忽略规则测试（同路由参数或引擎当前媒体忽略、不同目标或其他页面不忽略，1 个用例）
   PlayerMediaSharePolicyTest.kt: 媒体外部动作纯规则单测（http/https 网络直链分流分享链接/浏览器打开、content/file/自定义 scheme 保持文件分享/外部打开、动作一致性、分享 URI 分类 content/file/UNSUPPORTED、resolveMediaStoreFileLookup 从存储根解析 DISPLAY_NAME/RELATIVE_PATH 与拒绝目录/穿越路径、PlayerMediaFileActions 净化 file:// 经 MediaStore 转换且不外露门禁与 suspend 入口/无 runBlocking/withContext(Dispatchers.IO) 查询门禁，7 个用例）
   PlayerSessionSnapshotTest.kt: 会话快照与进程恢复单测（内部/外部快照编解码往返、坏数据与越界拒绝、有界编码 Full/Degraded/Skipped 与 64KiB 上限、超大队列写入 SavedStateHandle 自动降级并安全恢复当前条目、SavedStateHandle 恢复内部队列索引位置重复随机状态且内部媒体恢复以库进度覆盖旧快照位置、外部队列无交接恢复且 resumePaused 暂停、会话方向覆盖经 SavedStateHandle 跨重建保持与清除，9 个用例）
-  PlayerViewModelTest.kt: 播放 ViewModel 单测：兄弟队列自然序与循环切集、队列交接消费与回退、外部队列与缺失错误（最近外部 URI 为本地文件时返回 EXTERNAL_LOCAL_MEDIA_MISSING、网络直链返回 EXTERNAL_MEDIA_MISSING）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/重试起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、后台睡眠定时停止标志写入与重播/重试/切集清除、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话而 finish 或 markUserExit 用户退出释放（17 个用例）
+  PlayerViewModelTest.kt: 播放 ViewModel 单测：兄弟队列自然序与循环切集、队列交接消费与回退、外部队列与缺失错误（最近外部 URI 为本地文件时返回 EXTERNAL_LOCAL_MEDIA_MISSING、网络直链返回 EXTERNAL_MEDIA_MISSING）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/重试起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、后台睡眠定时停止标志写入与重播/重试/切集清除、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话而 finish 或 markUserExit 用户退出释放（17 个用例）；内部媒体移除在途去重与失败恢复重试（19 个用例）
   ExternalSubtitleValidationTest.kt: 外挂字幕预检纯规则单测（SRT UTF-8/GB18030/UTF-16 BOM、WebVTT、ASS、TTML、二进制与空样本拒绝、截断尾字节容错 9 个用例）
   ExternalSubtitleTransformTest.kt: 外挂字幕编码与时间偏移纯规则单测（GBK/Big5/UTF-8 BOM 解码、SRT/VTT/ASS/TTML 时间轴偏移与负偏移夹取、偏好编解码与偏移标签、换新字幕重置 AUTO/0 并清除旧偏好与同字幕沿用已存偏好 7 个用例）
   PlayerBrightnessPersistenceTest.kt: 播放亮度持久化纯规则与写入时序单测（夹取/跟随系统、编解码损坏回退、系统亮度换算、写入协调器代际丢弃过期在途写入与乱序旧写入不覆盖最新值，5 个用例）
@@ -29,7 +29,7 @@ members:
   QueueItemRowSemanticsTest.kt: 队列条目语义结构门禁（经 KotlinSourceScanner 遮蔽后花括号配对验证移除按钮位于整行 clickable lambda 之外为独立语义兄弟节点、可点击主体保留 weight(1f) 与最小行高、移除按钮保持 48dp IconButtonSize 与 contentDescription/stateDescription 2 个用例）
   SleepTimerPersistenceTest.kt: 睡眠定时持久化纯规则单测（elapsed/wall 截止时间往返换算、过期返回 null、过去截止时间剩余夹取、SharedPreferencesSleepTimerStorage 经 DeferredSharedPreferences 惰性获取句柄与构造期不读盘源码门禁，4 个用例）
   PlayerSessionDeepLinkTest.kt: MediaSession 会话通知深链纯规则测试（正 id 库内深链、外部/空 id 走 oneframe://player/external 会话深链、PlayerSession 解析与非法路径拒绝，3 个用例）
-  PlayerTimeLabelResourceTest.kt: 播放器文案资源断言（中英未知时长分隔符与非重试错误恢复文案键存在且一致、错误页打开所在文件夹术语统一，3 个用例）
+  PlayerTimeLabelResourceTest.kt: 播放器文案资源断言（中英未知时长分隔符、手势进度时间格式、分隔符模板与非重试错误恢复/移除进行中文案键存在且一致、错误页打开所在文件夹术语统一，4 个用例）
   PlayerOverlayInteractionPolicyTest.kt: 播放页模态焦点、手势提示与 Snackbar 分流纯规则测试（终态/错误遮罩关闭目录行/录制指示条/根节点焦点入口矩阵、真触屏且至少一项手势开启才首次展示并写已读偏好矩阵、截图优先与队列撤销单次展示矩阵，4 个用例）
   PlayerScreenLayoutStructureTest.kt: 播放页结构门禁（根 focusable 与 AudioPlayerLayout 目录回调/录制指示条终态关闭接线、手势提示门控与 clearAndSetSemantics 的关闭手势提示 onClickLabel 与 liveRegion 及中英资源、截图与队列撤销 Snackbar 拆分与抢占消费接线、队列撤销 Long 时长，3 个用例）
   PlayerScreenStateSaverTest.kt: 播放页状态 saver 纯规则单测（endedBySleepTimer 与 activeSheet 随 savePlayerScreenState 保存并经 restorePlayerScreenState 恢复、pendingSheet 先关旧再开、旧版缺字段回退 false 与常规 UI 状态往返，3 个用例）
@@ -41,7 +41,7 @@ members:
   PlayerTwelfthRoundStructureTest.kt: 第十二轮复验结构门禁与纯规则（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、PredictiveBackHandler 与 resolvePlayerBackAction 返回优先级、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题两行层级且不重复文件名、ErrorOverlay 淡入与唤出层 contentDescription，8 个用例）
   PlayerThirteenthRoundStructureTest.kt: 第十三轮复验结构门禁与纯规则（新请求准备前清除错误态与结束态并保留配置重建 ENDED 复用、顶栏标题不可点击且保留设置弹层与音频目录明确打开入口、播放器设置弹层媒体信息展开状态经 rememberSaveable 旋转保留、输入设备统一复用 rememberTelevisionOrKeyboardInput、底栏实测高度在 offset lambda 布局期读取、全屏旋转 State 下沉 graphicsLayer、chrome 快照下沉效果子组合，7 个用例）
   PlayerReenterUrlSubmitPolicyTest.kt: 重新输入链接弹窗 IME 完成提交判定纯规则（合法 HTTPS 提交、空/不安全/缺主机/格式错误给出具体错误）、非法保留焦点并 error 播报、校验错误输入框 mergeDescendants polite liveRegion 与弹窗窗口 LocalFocusManager 经 text lambda/holder 下沉源码门禁（3 个用例）
-  PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）、麦克风权限被拒弹窗重选决策与 saveable 状态/heading/returnFocusRequester 源码门禁、录音选择弹窗与麦克风被拒弹窗共用已挂载归还器的焦点门禁、player_recording_prefs 读写下沉 IO、初始 saveable 不读盘与 DeferredSharedPreferences 惰性获取源码门禁（5 个用例）
+  PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）、麦克风权限被拒弹窗重选决策与 saveable 状态/heading/returnFocusRequester 源码门禁、录音选择弹窗与麦克风被拒弹窗焦点归还接入调用方可见主播放键（无 0dp focusTarget 锚点）门禁、player_recording_prefs 读写下沉 IO、初始 saveable 不读盘与 DeferredSharedPreferences 惰性获取源码门禁（5 个用例）
   PlayerFourteenthRoundStructureTest.kt: 第十四轮复验结构门禁与纯规则（PlaybackServiceSyncGate 回前台/开播重建与去重及仅 sync 成功提交、弹层同窗口 Snackbar 可聚焦、锁定捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距含录屏通知缺失 FlowRow 与麦克风被拒弹窗次按钮 Column 间距、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 计入标题/目录/字体倍率与歌词行数、横屏中心控制组水平内边距，7 个用例）
   PlayerFifteenthRoundStructureTest.kt: 第十五轮复验结构门禁与纯规则（底栏高度非快照持有器布局期读取、PlaybackServiceSyncGate 决策只读成功提交失败重试、播放页与叠加层 tween 缓动 token、非破坏性关闭无痕/关闭定时使用 textPrimary/textSecondary 且仅破坏性确认用 error、错误视图使用中性表面 token 且不暴露 errorContainerColor/onErrorContainer，5 个用例）
   PlayerCapturePendingPublishTest.kt: 第十五轮截图 MediaStore 发布回归（shouldPublishCapturedMediaStoreEntry 仅在 update 影响行数 >0 时成功，resolver.update 返回值校验后成功、失败记录 AppLog 并删除占位条目的源码门禁，2 个用例）
@@ -49,4 +49,5 @@ members:
   PlayerUiRefinementTest.kt: 新版播放页视觉精修结构门禁（手势提示经顶栏 gestureHint 插槽排在标题下方且 FlowRow 逐项卡片、音频封面无描边 extraLarge 与标题层级及 tonal 占位徽章、视频顶栏两行单行元数据去重文件名、控制层 72dp 主播放键与 52dp 最小高度/自适应宽度步进按钮及 26dp 焦点圆角 token 及底栏等宽排版、终态/错误遮罩图标容器（错误态取中性表面）、弹层分区标题与间距统一，7 个用例）
   MediaInfoGridPolicyTest.kt: 媒体信息短字段两列网格纯规则与源码门禁（twoColumnMinWidth 与 1.3× 字体倍率退化边界、MediaInfoShortGrid 两列块与 weight、MediaInfoCell 合并语义与等宽数字、文件名/相对路径/画面/声音长行整行 MediaInfoRow，3 个用例）
   PlayerVisualPolishGateTest.kt: 播放页视觉复验门禁与纯规则（媒体工具 2 列等宽网格、功能成组不拆行与末行等宽占位、工具按钮改为无边框 surfaceElevated tonal AppTextButton 并保留 48dp/可访问名称/onClickLabel/stateDescription 且 320dp/200% 字号下自动换行、音量 >100% 中性色提示不使用 warning、竖屏音频内容居中与 256dp 封面上限，4 个用例）
+  PlayerRound21StructureTest.kt: 第二十一轮验收结构门禁与纯规则（移除当前媒体弹窗 removing 状态/禁用按钮/失败恢复/ViewModel 在途去重、播放器可见分隔符模板化、录屏弹窗焦点归还可见主播放键无 0dp 锚点、服务销毁仅在无活跃持有者时清理共享会话、配置重建内存设置构造启动状态与 buildStartupContentState 纯规则，5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

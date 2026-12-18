@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File；读取 app/src/main/res 下 values 与 values-en 的 strings_player.xml
-[OUTPUT]: 导出 PlayerTimeLabelResourceTest（中英未知时长分隔符与非重试错误恢复文案资源键存在且一致、错误恢复打开所在文件夹术语统一 3 个用例）
+[OUTPUT]: 导出 PlayerTimeLabelResourceTest（中英未知时长分隔符、手势进度时间格式、分隔符模板与非重试错误恢复/移除进行中文案资源键存在且一致、错误恢复打开所在文件夹术语统一 4 个用例）
 [POS]: test/ui/player 的播放器文案资源断言；锁定时间文案统一分隔符、不可重试错误恢复动作文案在中英资源同步存在且术语统一。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -42,6 +42,20 @@ class PlayerTimeLabelResourceTest {
         assertTrue(en.contains("""<string name="player_time_unknown_separator">·</string>"""))
         assertTrue(zh.contains("""<string name="player_time_unknown">时长未知</string>"""))
         assertTrue(en.contains("""<string name="player_time_unknown">Duration unknown</string>"""))
+        assertTrue(zh.contains("""<string name="player_hud_seek_time_format">%1$s / %2$s</string>"""))
+        assertTrue(en.contains("""<string name="player_hud_seek_time_format">%1$s / %2$s</string>"""))
+    }
+
+    @Test
+    fun player_separator_templates_exist_in_both_locales() {
+        val zh = strings("values")
+        val en = strings("values-en")
+        assertTrue(zh.contains("""<string name="player_queue_mode_summary_format">%1$s · %2$s</string>"""))
+        assertTrue(en.contains("""<string name="player_queue_mode_summary_format">%1$s · %2$s</string>"""))
+        assertTrue(zh.contains("""<string name="player_media_info_progress_format">%1$s / %2$s</string>"""))
+        assertTrue(en.contains("""<string name="player_media_info_progress_format">%1$s / %2$s</string>"""))
+        assertTrue(zh.contains("""<string name="player_media_info_separator">" · "</string>"""))
+        assertTrue(en.contains("""<string name="player_media_info_separator">" · "</string>"""))
     }
 
     @Test
@@ -55,6 +69,9 @@ class PlayerTimeLabelResourceTest {
             "player_error_remove_confirm_state",
             "player_error_remove_cancel",
             "player_error_remove_failed",
+            "player_error_remove_in_progress",
+            "player_error_remove_in_progress_state",
+            "player_error_announcement_format",
         )
         val zh = strings("values")
         val en = strings("values-en")
