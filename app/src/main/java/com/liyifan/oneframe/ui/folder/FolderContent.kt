@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BoxWithConstraints、LazyVerticalGrid/LazyColumn/布局/PaddingValues/LaunchedEffect）、ui.focus（FocusRequester、focusRestorer）、ui.res.pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）、FolderGridPolicy（folderGridColumns）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、ScreenWidthClass、FolderSearchPolicy、RelativeFolderTree）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent（均接收 Scaffold innerPadding 作为 contentPadding 基准、可选 header 首项槽位、initialScroll 与跨布局锚点 anchorMediaId，并经 onSaveScroll 写回索引、偏移与首个可见媒体 id；FolderListContent 另接收 contentAlignment，默认居中，目录页传 TopStart 起始对齐）与纯函数 folderDirectoryTitle、folderDirectoryMediaCount、isFolderDirectoryEmpty、shouldUseFolderDualPane、resolveFolderScrollRestore、folderMediaLazyIndex 与数据类 FolderScrollEntry、FolderScrollRestore；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层与目录展示纯规则。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，Lazy 状态以 scrollKey 为输入与保存键创建（键变化含跨配置重建时以锚点行或记忆位置新建状态，首帧不先回顶部再跳；同键配置重建由 Saver 恢复），并持续经 snapshotFlow 写回 FolderScrollMemory（首帧布局完成后写回索引、偏移与首个可见媒体 id），宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽，contentAlignment 决定居中或起始对齐（目录页起始对齐，使列表首列与网格首列共享同一基线），列表由容器计算紧凑标志传入行避免逐行 BoxWithConstraints；以 BoxWithConstraints 可用宽度与 LocalDensity.fontScale 经 folderGridColumns 计算网格列数（大字号按倍率降列，TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；接收 header 槽位把面包屑与筛选行作为 Lazy 首项随内容滚动，递归搜索命中子目录媒体时经 searchSubpathFor 传入相对目录路径；单条媒体标签编辑、隐藏与移除回调（onEditMediaTags 与附带触发 requester 的 onHideItem、onRequestRemoveItem）透传到网格卡与列表行；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态标题说明由 EmptyState 统一播报 polite liveRegion，空态唯一救援动作统一 AppPrimaryButton，存在主次多个动作时主按钮 AppPrimaryButton 与次按钮 AppSecondaryButton 全宽等宽、单按钮保持紧凑居中；folderDirectoryTitle 取当前目录名、folderDirectoryMediaCount 统计当前目录子树可见媒体数、isFolderDirectoryEmpty 仅在当前目录无子目录/无直属媒体且非搜索态时判定目录空态；shouldUseFolderDualPane 仅在 ScreenWidthClass.EXPANDED（≥840dp）启用双窗格。不持有业务状态。
+[POS]: ui/folder 的目录内容渲染层与目录展示纯规则。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，Lazy 状态以 scrollKey 为键创建（键变化与配置重建都以锚点行或记忆位置新建状态，首帧不先回顶部再跳；位置只取自 FolderScrollMemory，不用 Saver 保存 Lazy 状态），并持续经 snapshotFlow 写回 FolderScrollMemory（首帧布局完成后写回索引、偏移与首个可见媒体 id），宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽，contentAlignment 决定居中或起始对齐（目录页起始对齐，使列表首列与网格首列共享同一基线），列表由容器计算紧凑标志传入行避免逐行 BoxWithConstraints；以 BoxWithConstraints 可用宽度与 LocalDensity.fontScale 经 folderGridColumns 计算网格列数（大字号按倍率降列，TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；接收 header 槽位把面包屑与筛选行作为 Lazy 首项随内容滚动，递归搜索命中子目录媒体时经 searchSubpathFor 传入相对目录路径；单条媒体标签编辑、隐藏与移除回调（onEditMediaTags 与附带触发 requester 的 onHideItem、onRequestRemoveItem）透传到网格卡与列表行；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态标题说明由 EmptyState 统一播报 polite liveRegion，空态唯一救援动作统一 AppPrimaryButton，存在主次多个动作时主按钮 AppPrimaryButton 与次按钮 AppSecondaryButton 全宽等宽、单按钮保持紧凑居中；folderDirectoryTitle 取当前目录名、folderDirectoryMediaCount 统计当前目录子树可见媒体数、isFolderDirectoryEmpty 仅在当前目录无子目录/无直属媒体且非搜索态时判定目录空态；shouldUseFolderDualPane 仅在 ScreenWidthClass.EXPANDED（≥840dp）启用双窗格。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,7 +32,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -260,8 +260,9 @@ internal fun FolderGridContent(
             columns = folderColumns,
         )
     }
-    // scrollKey 同时作为输入与保存键：键变化（换目录、换筛选、单双栏切换，含跨配置重建）即以锚点行或记忆位置新建状态，首帧不先回顶部再跳；同键配置重建由 Saver 恢复。
-    val gridState = rememberSaveable(scrollKey, saver = LazyGridState.Saver, key = scrollKey) {
+    // scrollKey 作为键：键变化（换目录、换筛选、单双栏切换）与配置重建都以锚点行或记忆位置新建状态，首帧不先回顶部再跳。
+    // 位置只取自 FolderScrollMemory，不用 Saver 保存 Lazy 状态，避免布局来回切换时命中过期保存态。
+    val gridState = remember(scrollKey) {
         LazyGridState(
             firstVisibleItemIndex = anchorIndex ?: initialScroll?.getOrNull(0) ?: 0,
             firstVisibleItemScrollOffset = if (anchorIndex != null) 0 else initialScroll?.getOrNull(1) ?: 0,
@@ -446,8 +447,9 @@ internal fun FolderListContent(
             mediaPosition = uiState.items.indexOfFirst { item -> item.id == id },
         )
     }
-    // scrollKey 同时作为输入与保存键：键变化（换目录、换筛选、单双栏切换，含跨配置重建）即以锚点行或记忆位置新建状态，首帧不先回顶部再跳；同键配置重建由 Saver 恢复。
-    val listState = rememberSaveable(scrollKey, saver = LazyListState.Saver, key = scrollKey) {
+    // scrollKey 作为键：键变化（换目录、换筛选、单双栏切换）与配置重建都以锚点行或记忆位置新建状态，首帧不先回顶部再跳。
+    // 位置只取自 FolderScrollMemory，不用 Saver 保存 Lazy 状态，避免布局来回切换时命中过期保存态。
+    val listState = remember(scrollKey) {
         LazyListState(
             firstVisibleItemIndex = anchorIndex ?: initialScroll?.getOrNull(0) ?: 0,
             firstVisibleItemScrollOffset = if (anchorIndex != null) 0 else initialScroll?.getOrNull(1) ?: 0,

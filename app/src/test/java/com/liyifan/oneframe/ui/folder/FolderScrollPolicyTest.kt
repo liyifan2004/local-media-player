@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.folder 的 FolderScrollEntry、resolveFolderScrollRestore、folderMediaLazyIndex、FolderScrollMemory
-[OUTPUT]: 导出 FolderScrollPolicyTest（状态以 scrollKey 为输入与保存键重建并首帧落在锚点行或记忆位置、同布局按索引与跨布局按媒体锚点恢复、媒体惰性索引映射、滚动记忆往返与滚动恢复源码门禁 4 个用例）
-[POS]: test/ui/folder 的滚动恢复规则测试。锁定 scrollKey 变化时以锚点行或记忆位置重建状态、同键配置重建由 LazyState Saver 恢复并持续经 snapshotFlow 写回滚动记忆、双窗格与单栏切换按首个可见媒体 id 锚点定位而不复用另一形态的条目索引。
+[OUTPUT]: 导出 FolderScrollPolicyTest（状态以 scrollKey 为键重建并首帧落在锚点行或记忆位置、不用 Saver 保存 Lazy 状态、同布局按索引与跨布局按媒体锚点恢复、媒体惰性索引映射、滚动记忆往返与滚动恢复源码门禁 4 个用例）
+[POS]: test/ui/folder 的滚动恢复规则测试。锁定 scrollKey 变化与配置重建时以锚点行或记忆位置重建状态、位置只取自滚动记忆并持续经 snapshotFlow 写回、双窗格与单栏切换按首个可见媒体 id 锚点定位而不复用另一形态的条目索引。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,9 +27,13 @@ class FolderScrollPolicyTest {
         }.readText(Charsets.UTF_8)
         val code = KotlinSourceScanner.maskNonCode(content)
         assertTrue(
-            "网格与列表都必须以 scrollKey 为输入与保存键创建状态",
-            code.contains("rememberSaveable(scrollKey, saver = LazyGridState.Saver, key = scrollKey)") &&
-                code.contains("rememberSaveable(scrollKey, saver = LazyListState.Saver, key = scrollKey)"),
+            "网格与列表都必须以 scrollKey 为键创建状态",
+            code.contains("val gridState = remember(scrollKey) {") &&
+                code.contains("val listState = remember(scrollKey) {"),
+        )
+        assertFalse(
+            "不得用 Saver 保存 Lazy 状态，位置只取自滚动记忆",
+            code.contains("LazyGridState.Saver") || code.contains("LazyListState.Saver"),
         )
         assertTrue(
             "状态首帧必须落在锚点行或记忆位置",
