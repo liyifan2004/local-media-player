@@ -69,7 +69,7 @@ class SettingsThemeGridPolicyTest {
             "主题预览卡只作为 Role.Button 快捷入口并复用形状焦点环",
             cardBlock.contains("role = Role.Button") &&
                 cardBlock.contains("rememberAppFocusIndicationForShape(shape)") &&
-                cardBlock.contains("border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, shape)"),
+                cardBlock.contains("border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape)"),
         )
         assertFalse(
             "主题预览卡不得绘制独立选中描边或勾选标记",

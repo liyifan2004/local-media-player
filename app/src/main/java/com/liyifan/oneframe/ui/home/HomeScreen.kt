@@ -588,9 +588,9 @@ internal fun HomeScreen(
                 val favoritesInteractionSource = remember { MutableInteractionSource() }
                 val settingsInteractionSource = remember { MutableInteractionSource() }
                 val navItemColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = appColors.accent,
-                    selectedTextColor = appColors.accent,
-                    indicatorColor = appColors.accentContainer,
+                    selectedIconColor = appColors.onAccent,
+                    selectedTextColor = appColors.textPrimary,
+                    indicatorColor = appColors.accent,
                     unselectedIconColor = appColors.textSecondary,
                     unselectedTextColor = appColors.textSecondary,
                 )

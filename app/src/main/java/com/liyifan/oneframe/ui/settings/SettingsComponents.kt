@@ -134,6 +134,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.theme.controlBorder
 
 /** 设置摘要行数：常规字号单行，字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）允许两行避免大字号截断。 */
 internal fun settingsSummaryMaxLines(fontScale: Float): Int =
@@ -388,7 +389,7 @@ internal fun Modifier.selectableCardBorder(
     shape: Shape,
 ): Modifier {
     val borderColor = animateColorAsState(
-        targetValue = if (selected) appColors.accent else appColors.borderSubtle,
+        targetValue = if (selected) appColors.accent else appColors.controlBorder,
         animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
         label = "selectable-card-border-color",
     )

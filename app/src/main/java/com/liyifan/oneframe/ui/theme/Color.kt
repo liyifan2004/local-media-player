@@ -447,9 +447,16 @@ fun AppColors.withHighContrast(enabled: Boolean): AppColors =
         )
     }
 
-/** 交互控件边框色：使用 textTertiary 保证对背景/表面层 ≥3:1 非文本对比度。 */
+private val ControlBorderCache = java.util.concurrent.ConcurrentHashMap<AppColors, Color>()
+
+/**
+ * 交互控件边框色：从 textTertiary 向表面色回混至对 surfaceElevated 约 3.2:1，
+ * 既满足 WCAG 非文本 ≥3:1，又避免直接使用 textTertiary 形成过重的深色粗边；结果按调色板缓存。
+ */
 val AppColors.controlBorder: Color
-    get() = textTertiary
+    get() = ControlBorderCache.getOrPut(this) {
+        blendColorToContrast(surfaceHigh, textTertiary, 3.2)
+    }
 
 /**
  * 双色进度轨道分隔带：取 surface，使已播 accent 与未激活 inactiveTrack 之间形成 1dp 表面色间隙。

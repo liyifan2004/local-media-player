@@ -1101,7 +1101,7 @@ private fun SettingsScreen(
                                             color = if (notificationsEnabled) {
                                                 appColors.textSecondary
                                             } else {
-                                                appColors.error
+                                                appColors.textTertiary
                                             },
                                             modifier = Modifier.semantics {
                                                 liveRegion = LiveRegionMode.Polite

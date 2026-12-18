@@ -51,6 +51,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.toPalette
+import com.liyifan.oneframe.ui.theme.controlBorder
 
 private val AppearanceThemeGridThemes: List<AppThemeId> = listOf(
     AppThemeId.ZINC_LIGHT,
@@ -208,7 +209,7 @@ private fun ThemeCard(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, shape),
+            .border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape),
     ) {
         Column(modifier = Modifier.padding(Spacing.s12)) {
             Box(

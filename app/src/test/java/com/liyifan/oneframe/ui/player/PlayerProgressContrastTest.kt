@@ -55,7 +55,7 @@ class PlayerProgressContrastTest {
             val seek = palette.playerAudioSeekBarColors
             val background = seek.background
             val track = seek.surfaceHigh
-            val buffered = seek.controlBorder
+            val buffered = seek.textTertiary
             val played = seek.overlayAccent(darkBackground = false)
             val thumb = seek.accent
             assertTrue("${themeId.name} 轨道/背景 ${contrast(track, background)} < 3", contrast(track, background) >= 3.0)
