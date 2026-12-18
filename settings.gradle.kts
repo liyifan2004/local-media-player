@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "oneframe-player"
 include(":app")
+include(":macrobenchmark")

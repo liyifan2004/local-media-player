@@ -71,3 +71,17 @@ python3 scripts/ux-static-audit.py --check --budget path/to/budget.json
 - **白名单**：脚本内 `ALLOWLISTS` 逐条注明原因（面包屑横向滚动、挂件/旧标签分隔符、`AppSnackbarHost` 唯一 Material3 宿主实现、静态预览样张等），报告归档同步列出；新增命中不得增加，需修复或附原因入白名单。
 - **预算**：`ux-static-budget.json` 的 `ratchet.metrics` 设各指标 `min`/`max` 棘轮；`flow_budgets.journeys` 保存 6 条核心旅程的点击/字段/字符/页面预算，`--check` 会解析 `docs/flow-audit.md` 校验实际值、预算列与配置三方一致；纯 JVM 测试 `app/src/test/java/com/liyifan/oneframe/ui/ux/UxBudgetConfigTest.kt` 同步校验预算配置格式与 `docs/flow-audit.md` 对齐。
 - **边界**：设备端 `connectedDebugAndroidTest` 的真实点击计数 `UxMeter` 尚未实现（`AppPlayerFlowTest` 仍只做可见/文本断言）；当前 R1A-02 以静态指标 + flow 预算配置门禁收口。CI 工作流接入由后续工作流变更处理，本轮不修改 `.github/workflows`。
+
+## 7. 性能基线（Macrobenchmark / AND-48）
+
+- **模块**：`:macrobenchmark`（`macrobenchmark/`，`com.android.test`，`targetProjectPath = ":app"`）；被测变体为 `:app` 的 `benchmark` buildType（`initWith(release)` + debug 签名 + `isDebuggable = false` + `isProfileable = true`），复用 release 的 R8、资源精简与 Baseline Profile。
+- **用例与指标**：
+  - 冷启动 `StartupBenchmark`：`StartupTimingMetric`（`timeToInitialDisplayMs` / `timeToFullDisplayMs`，即 startupTimeMs），对比 `CompilationMode.DEFAULT` 与 `CompilationMode.None()`。
+  - 首页滚动 `ScrollBenchmark`：`FrameTimingMetric`（`frameDurationCpuMs` / `frameOverrunMs`，即 frameTiming）；启动首页后经 UiAutomator 固定上滑 5 次，空媒体库也可运行。
+- **运行命令**：
+  ```bash
+  ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest
+  ```
+  结果 JSON 输出到 `macrobenchmark/build/outputs/connected_android_test_additional_output/`。
+- **CI**：`.github/workflows/android-ci.yml` 的 `macrobenchmark` job 仅在 nightly `schedule` 与 `workflow_dispatch` 触发，在 API 34 模拟器上执行上述命令并上传 `macrobenchmark-reports` artifact（JSON 报告与测试报告）。模拟器仅验证可运行与相对回归，正式基线以真机为准。
+- **基线记录**：指标说明、记录流程与空白基线表见 `docs/backlog/audits/benchmark-baseline.md`；首次实测由主流程或真机补填。

@@ -54,6 +54,15 @@ android {
                 signingConfigs.getByName("debug")
             }
         }
+        // 仅供 :macrobenchmark 依赖的性能测试变体：沿用 release 的 R8 与资源精简，
+        // 以 debug 签名保证本机与 CI 可安装，profileable 允许 Macrobenchmark 采集 trace。
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            isProfileable = true
+        }
     }
 
     compileOptions {

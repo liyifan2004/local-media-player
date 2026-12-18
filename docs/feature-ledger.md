@@ -11,7 +11,7 @@
 | Android 工程骨架（Kotlin + Compose + Media3 + Room） | 首轮任务 | ✅ | `assembleDebug`、`lintDebug`、34→57 单测 | 版本升级时同步 Lint 基线 |
 | 分形文档 L1/L2/L3 | 全局约定 GEB | ✅ | `scripts/docs-gate.py` 校验 L3 四字段、L2 成员/父链、设计规范版本与主题基线数量；已接入 CI | 每次新增文件同步 L2 |
 | Release R8 混淆与资源精简（AND-47） | 2026-12-17 审计清单 | 🧪 | 配置：`isMinifyEnabled = true`、`isShrinkResources = true`、`app/proguard-rules.pro` | 待 `assembleRelease` + 真机核心流程冒烟验证 |
-| Baseline Profile 与 profileinstaller（AND-48） | 2026-12-17 审计清单 | 🧪 | 手写冷启动 `app/src/main/baseline-prof.txt` + 显式 `androidx.profileinstaller:1.3.1`；AGP 合并 Compose/Media3/AndroidX 库基线 | 部分完成：待接入 `:baselineprofile`/Macrobenchmark 模块生成与性能回归 |
+| Baseline Profile 与 profileinstaller（AND-48） | 2026-12-17 审计清单 | 🧪 | 手写冷启动 `app/src/main/baseline-prof.txt` + 显式 `androidx.profileinstaller:1.3.1`；AGP 合并 Compose/Media3/AndroidX 库基线；新增 `:macrobenchmark` 冷启动/首页滚动基准（`./gradlew :macrobenchmark:connectedBenchmarkAndroidTest`），CI nightly 与手动触发时运行并上传 JSON 报告 | 部分完成：首次真机实测基线待补填至 `docs/backlog/audits/benchmark-baseline.md`；`:baselineprofile` 自动生成尚未接入 |
 
 ## 2. 导入与媒体库
 

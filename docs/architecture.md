@@ -115,7 +115,7 @@ domain（纯 Kotlin，无 Android 依赖）
 | 更新源选公开 GitHub Releases | 无需自建服务器、无需在应用内保存 GitHub token；APK 与版本说明集中管理 | 仓库必须公开；使用网页端 302 重定向而非 REST API，避免匿名限流；APK 资产名固定为 app-release.apk；标签版本必须与 APK versionName 一致 |
 | 独立 release 签名密钥 + `scripts/release.sh` | 保证后续 APK 可覆盖安装；发布流程可重复；`versionName` 唯一来源为 `gradle/libs.versions.toml` 的 `appVersionName` | 密钥文件与密码必须本地备份，丢失后无法原地升级 |
 | AndroidX Test Orchestrator 与 Compose 编译器报告 | 仪器测试每用例独立进程并清空包数据；编译器将稳定性与可跳过性报告输出到 `app/build/reports/compose/` | 直接 `adb shell am instrument` 不经过 Orchestrator；报告产物位于 gitignored `build/`，由 CI 可选上传 |
-| Release 开启 R8 混淆、资源精简与 Baseline Profile | 缩减 APK 并优化启动与协程分发字节码；AGP 合并库基线与手写冷启动规则，`profileinstaller` 自动安装 | 混淆堆栈需用 `mapping.txt` 还原；当前基线为手写冷启动子集，待接入 Macrobenchmark 生成与回归 |
+| Release 开启 R8 混淆、资源精简与 Baseline Profile | 缩减 APK 并优化启动与协程分发字节码；AGP 合并库基线与手写冷启动规则，`profileinstaller` 自动安装 | 混淆堆栈需用 `mapping.txt` 还原；`:macrobenchmark` 模块提供冷启动与首页滚动可复跑基准，基线记录见 `docs/backlog/audits/benchmark-baseline.md` |
 | 休眠定时用 `elapsedRealtime` | 不受系统时间调整影响，息屏休眠后仍准确 | 进程被杀后定时不保留（随播放会话存在） |
 | 前台服务仅在播放时持唤醒锁 | 保证息屏播放不断播，暂停即释放避免耗电 | 厂商省电策略仍需真机验证 |
 | 桌面小组件保留 `RemoteViews` + 高度阈值响应式刷新（AND-32） | 复用九套主题背景 drawable、现有配色/预览/私有广播令牌与测试门禁，避免在工具链升级窗口外引入 Glance 依赖线与组合运行时 | 仅按高度分 compact/regular 两档（非多尺寸响应式布局系统）；依赖升级窗口或小组件形态扩展时按 ADR-AND-32 重新评估 Glance |
@@ -143,6 +143,19 @@ domain（纯 Kotlin，无 Android 依赖）
 - **Widget bitmap 内存上限**：按 `glance-appwidget-updates-and-memory` 评估，Android 17（API 37）的 `RemoteViews` 单次更新 bitmap 内存上限为 `6 × width × height` 字节（升级前以官方行为变更文档复核）。当前 `ContinueWatchingWidgetProvider` 只使用文本、矢量图标（`setImageViewResource` 写入 `ic_widget_play`/`ic_widget_pause`）、进度条与纯色背景，**不含任何 bitmap 图片**，未触达上限。若未来加入封面/缩略图/进度图：按 `calculateWidgetMemoryCapBytes(context) / distinctImageCount` 做字节预算，先两阶段下采样并优先 `RGB_565`/`ALPHA_8`，在 `provideGlance`/刷新路径一次性解码共享 `Bitmap`，避免每个部件重复解码。
 - **其他 API 36/37 行为变更核对项**：大屏方向与尺寸可调整性（现有 `resizeableActivity="true"`，横竖屏走系统 Activity 重建并保留导航与可保存状态）、edge-to-edge 系统栏（已 `enableEdgeToEdge()` 与 `safeDrawing` insets）、前台服务类型与后台启动限制（`PlaybackService` 为 `mediaPlayback`，`ScreenRecordingService` 为 `mediaProjection|microphone`）、媒体权限（已声明 `READ_MEDIA_VIDEO`/`READ_MEDIA_AUDIO`/`READ_MEDIA_VISUAL_USER_SELECTED`）与通知权限流程。
 - **升级排期结论**：本轮完成评估记录，不改 `compileSdk`/`targetSdk`。下一轮工具链升级与 `ENG-36` 季度升级窗口合并：先升 `compileSdk = 36` 并清理编译告警，再升 `targetSdk = 36` 完成预测性返回、大屏、前台服务与权限在模拟器/真机的回归；API 37 待 Android 17 正式 SDK 与 AGP 支持稳定后按同一流程评估。升级前复跑 `scripts/preflight.sh --with-device-tests`、单元/Lint 与 42 张主题基线对比。
+
+## Macrobenchmark 启动与滚动基准
+
+- **模块**：`:macrobenchmark`（`macrobenchmark/`，`com.android.test` 插件，`targetProjectPath = ":app"`，`namespace = com.liyifan.oneframe.macrobenchmark`，`minSdk = 26`，`compileSdk = 35`，Kotlin 2.0.21 / AGP 8.7.3）。
+- **被测变体**：`:app` 的 `benchmark` buildType，`initWith(release)` 继承 R8 混淆、资源精简与 Baseline Profile，使用 debug 签名，`isDebuggable = false`、`isProfileable = true`，`matchingFallbacks = ["release"]`。不改变既有 `debug`/`release` 变体、签名、Room schema 与 `scripts/release.sh`。
+- **依赖**：`androidx.benchmark:benchmark-macro-junit4:1.2.4` 与 `androidx.test.uiautomator:2.3.0`，统一声明于 `gradle/libs.versions.toml`（`benchmarkMacroJunit4`）。
+- **用例**：
+  - `StartupBenchmark` 使用 `StartupTimingMetric`，对比 `CompilationMode.DEFAULT` 与 `CompilationMode.None()` 的冷启动 `timeToInitialDisplayMs` / `timeToFullDisplayMs`（历史上也称 startupTimeMs）。
+  - `ScrollBenchmark` 使用 `FrameTimingMetric`，启动首页后用 UiAutomator 在屏幕中部固定上滑 5 次，产出 `frameDurationCpuMs` / `frameOverrunMs`（frameTiming）。
+  - 两个用例均可在空媒体库下运行，不依赖真实媒体数据、网络与运行时权限。
+- **运行**：`./gradlew :macrobenchmark:connectedBenchmarkAndroidTest`；结果 JSON 位于 `macrobenchmark/build/outputs/connected_android_test_additional_output/`。
+- **CI**：`.github/workflows/android-ci.yml` 的 `macrobenchmark` job 仅在 nightly `schedule` 与 `workflow_dispatch` 时于 API 34 模拟器运行并上传报告。
+- **基线记录**：`docs/backlog/audits/benchmark-baseline.md` 提供指标说明、记录流程与空白模板，首次实测数据由主流程或真机补填。
 
 ## 后续演进方向
 
