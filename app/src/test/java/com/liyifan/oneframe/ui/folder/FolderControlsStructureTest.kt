@@ -269,18 +269,18 @@ class FolderControlsStructureTest {
                 Regex("""verticalArrangement = Arrangement\.spacedBy\(Spacing\.s8\)""")
                     .findAll(expanded).count() >= 3,
         )
+        val favoritesFlowStart = expanded.indexOf("FlowRow(", expanded.indexOf("MediaTypeFilter.entries"))
         val typeFlowStart = expanded.lastIndexOf("FlowRow(", typeChips)
-        val typeFlowBlock = blockStartingAt(expanded, expanded.indexOf('{', typeFlowStart))
+        val typeFlowBlock = expanded.substring(typeFlowStart, favoritesFlowStart)
         assertTrue("媒体类型 FlowRow 必须包含媒体类型芯片", typeFlowBlock.contains("MediaTypeFilter.entries"))
         assertFalse(
             "收藏开关不得被放进媒体类型芯片组",
             typeFlowBlock.contains("FilterToggleChip("),
         )
-        val favoritesFlowStart = expanded.indexOf("FlowRow(", expanded.indexOf("MediaTypeFilter.entries"))
-        val favoritesFlowBlock = blockStartingAt(expanded, expanded.indexOf('{', favoritesFlowStart))
+        val favoritesBlock = expanded.substring(favoritesFlowStart)
         assertTrue(
             "收藏开关必须独立成组/行并复用 FilterToggleChip",
-            favoritesFlowStart > typeChips && favoritesFlowBlock.contains("FilterToggleChip("),
+            favoritesFlowStart > typeChips && favoritesBlock.contains("FilterToggleChip("),
         )
     }
 

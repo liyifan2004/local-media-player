@@ -129,7 +129,7 @@ fun VolumeSheetContent(
             Text(
                 text = VolumeGainPolicy.percentLabel(level),
                 style = MaterialTheme.typography.displaySmall.tabular(),
-                color = if (boosted) appColors.warning else appColors.textPrimary,
+                color = appColors.textPrimary,
             )
             Spacer(Modifier.weight(1f))
             Text(
@@ -142,7 +142,7 @@ fun VolumeSheetContent(
                     stringResource(R.string.player_volume_standard_range)
                 },
                 style = MaterialTheme.typography.labelMedium.tabular(),
-                color = if (boosted) appColors.warning else appColors.textSecondary,
+                color = if (boosted) appColors.textPrimary else appColors.textSecondary,
                 modifier = Modifier.padding(bottom = Spacing.s4),
             )
         }
