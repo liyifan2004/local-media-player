@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
-[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle，5 个用例）
-[POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType 与窄屏/大字号排版。
+[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览分类收进单一圆角分组容器、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle，6 个用例）
+[POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览分组列表与窄屏/大字号排版。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -89,6 +89,32 @@ class SettingsRound14GateTest {
         val typedCalls = Regex("\\bitem\\s*\\([^)]*contentType\\s*=\\s*\"[^\"]+\"").findAll(code).count()
         assertTrue("设置页应包含 Lazy 列表 item 声明", itemCalls >= 20)
         assertEquals("每个设置 Lazy 列表 item 都必须声明稳定 contentType", itemCalls, typedCalls)
+    }
+
+    @Test
+    fun settings_overview_categories_share_one_grouped_container_with_dividers() {
+        val raw = rawSource("ui/settings/SettingsScreen.kt")
+        val start = raw.indexOf("SettingsPage.OVERVIEW -> {")
+        val end = raw.indexOf("SettingsPage.APPEARANCE -> {", start)
+        assertTrue("找不到概览页区块", start >= 0 && end > start)
+        val block = raw.substring(start, end)
+        assertTrue(
+            "概览分类必须收进单一带 contentType 的 overview-group item",
+            block.contains("item(key = \"overview-group\", contentType = \"settings-category-group\")"),
+        )
+        assertFalse(
+            "概览不得再为每个分类各建独立 Lazy item",
+            block.contains("item(key = \"cat-"),
+        )
+        assertTrue(
+            "概览分类行仅在分组容器内渲染一次 SettingsCategoryRow 调用",
+            Regex("""SettingsCategoryRow\(""").findAll(block).count() == 1,
+        )
+        assertTrue(
+            "概览分组容器使用无内边距 SettingsCard 并以 1dp borderSubtle 分割线分隔行",
+            block.contains("SettingsCard(contentPadding = PaddingValues(Spacing.none))") &&
+                block.contains("HorizontalDivider(color = appColors.borderSubtle)"),
+        )
     }
 
     @Test

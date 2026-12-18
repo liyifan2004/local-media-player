@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState/SnackbarDuration/SnackbarResult）、foundation、selection、ui.text（SelectionContainer/AnnotatedString）、LocalContext、LocalClipboardManager、UriHandler、FocusDirection、FocusManager、LocalFocusManager、onFocusChanged、rememberUpdatedState、withFrameNanos 与 lifecycle-runtime-compose（LifecycleResumeEffect）、android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components（AppCardContainer、AppTopBar、AppSnackbarHost、AppSecondaryButton、SectionHeader、initialFocusGroup、rememberTelevisionOrKeyboardInput）、ui.theme、ui.update（LocalUpdateManager、UpdateSettingsCard）
-[OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（品牌区、隐私说明卡、开源许可列表与可选中复制的 GitHub 仓库 URL 文本与单一打开按钮；更新卡保持可聚焦状态行，首屏初始焦点与页面无焦点补焦目标恒为更新卡）
-[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle、onFocusChanged 记录页面实际焦点状态与 AppSnackbarHost，品牌卡与信息卡经 AppCardContainer 统一表面/描边/圆角，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 挂 focusRestorer。软件更新卡保留默认 statusFocusableWhenDisabled = true 状态行焦点入口，TV/键盘输入下首屏初始焦点与回退目标恒为更新卡（挂 initialFocusGroup），以 onFocusChanged 实际焦点状态判定成功并失败 moveFocus(Next) 兜底；LifecycleResume 页面无焦点时补焦更新卡；触屏手机不主动请求。
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState/SnackbarDuration/SnackbarResult）、foundation、selection、ui.text（SelectionContainer/AnnotatedString）、LocalContext、LocalClipboardManager、UriHandler、FocusDirection、FocusManager、LocalFocusManager、onFocusChanged、rememberUpdatedState、withFrameNanos 与 lifecycle-runtime-compose（LifecycleResumeEffect）、android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components（AppTopBar、AppSnackbarHost、AppSecondaryButton、SectionHeader、initialFocusGroup、rememberTelevisionOrKeyboardInput）、ui.theme、ui.update（LocalUpdateManager、UpdateSettingsCard）
+[OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（无容器品牌区、隐私说明段落、开源许可列表与可选中复制的 GitHub 仓库 URL 文本与单一打开按钮；更新卡保持可聚焦状态行，首屏初始焦点与页面无焦点补焦目标恒为更新卡）
+[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle、onFocusChanged 记录页面实际焦点状态与 AppSnackbarHost，品牌区为居中留白排版，隐私说明与开源许可直接铺陈在页面背景上，区块之间以 AppSpacing.blockGap 留白、SectionHeader 标题与 borderSubtle 发丝分隔线分层，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 挂 focusRestorer。软件更新卡保留默认 statusFocusableWhenDisabled = true 状态行焦点入口，TV/键盘输入下首屏初始焦点与回退目标恒为更新卡（挂 initialFocusGroup），以 onFocusChanged 实际焦点状态判定成功并失败 moveFocus(Next) 兜底；LifecycleResume 页面无焦点时补焦更新卡；触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.calculateEndPadding
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +53,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +82,6 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.ui.components.AppCardContainer
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -239,10 +236,10 @@ private fun AboutScreen(
                 top = AppSpacing.screenTop,
                 bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
             ),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
         ) {
             item(key = "brand") {
-                BrandCard()
+                BrandHeader()
             }
             if (updateManager != null) {
                 item(key = "update-card") {
@@ -261,13 +258,11 @@ private fun AboutScreen(
             item(key = "privacy-header") {
                 SectionHeader(
                     title = stringResource(R.string.about_privacy_section_title),
-                    modifier = Modifier.padding(top = Spacing.s12),
                 )
             }
             item(key = "privacy-card") {
-                AboutCard {
-                    privacyStatementResources.forEachIndexed { index, statementRes ->
-                        if (index > 0) Spacer(Modifier.height(Spacing.s12))
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                    privacyStatementResources.forEach { statementRes ->
                         BulletLine(text = stringResource(statementRes))
                     }
                 }
@@ -275,32 +270,32 @@ private fun AboutScreen(
             item(key = "license-header") {
                 SectionHeader(
                     title = stringResource(R.string.about_license_section_title),
-                    modifier = Modifier.padding(top = Spacing.s12),
                 )
             }
             item(key = "license-card") {
-                AboutCard {
+                Column {
                     Text(
                         text = stringResource(R.string.about_license_intro),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = appColors.textSecondary,
                     )
                     Spacer(Modifier.height(Spacing.s12))
-                    openSourceComponentResources.forEachIndexed { index, (component, license) ->
-                        if (index > 0) Spacer(Modifier.height(Spacing.s8))
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = stringResource(component),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = appColors.textPrimary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(Spacing.s8))
-                            Text(
-                                text = stringResource(license),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = appColors.textTertiary,
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                        openSourceComponentResources.forEach { (component, license) ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = stringResource(component),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = appColors.textPrimary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(Spacing.s8))
+                                Text(
+                                    text = stringResource(license),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = appColors.textTertiary,
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(Spacing.s12))
@@ -309,9 +304,9 @@ private fun AboutScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = appColors.textTertiary,
                     )
-                    Spacer(Modifier.height(Spacing.s12))
+                    Spacer(Modifier.height(Spacing.s16))
                     HorizontalDivider(color = appColors.borderSubtle)
-                    Spacer(Modifier.height(Spacing.s12))
+                    Spacer(Modifier.height(Spacing.s16))
                     Text(
                         text = stringResource(R.string.about_github_repo_label),
                         style = MaterialTheme.typography.titleSmall,
@@ -377,56 +372,47 @@ private fun rememberFirstEntryFocusRequester(
 }
 
 @Composable
-private fun BrandCard() {
-    AppCardContainer(padding = Spacing.none) {
-        Column(
+private fun BrandHeader() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s16, vertical = Spacing.s24),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s16, vertical = Spacing.s24),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .size(AppComponentTokens.BrandMarkSize)
+                .clip(CircleShape)
+                .background(appColors.accentContainer),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(AppComponentTokens.BrandMarkSize)
-                    .clip(CircleShape)
-                    .background(appColors.accentContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_launcher_monochrome),
-                    contentDescription = null,
-                    tint = appColors.onAccentContainer,
-                    modifier = Modifier.size(AppIconSize.s44),
-                )
-            }
-            Spacer(Modifier.height(Spacing.s12))
-            Text(
-                text = stringResource(R.string.about_brand_name),
-                style = MaterialTheme.typography.headlineSmall,
-                color = appColors.textPrimary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = stringResource(R.string.about_version_format, BuildConfig.VERSION_NAME),
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textSecondary,
-            )
-            Spacer(Modifier.height(Spacing.s12))
-            Text(
-                text = stringResource(R.string.about_brand_tagline),
-                style = MaterialTheme.typography.bodyMedium,
-                color = appColors.textSecondary,
-                textAlign = TextAlign.Center,
+            Icon(
+                painter = painterResource(R.drawable.ic_launcher_monochrome),
+                contentDescription = null,
+                tint = appColors.onAccentContainer,
+                modifier = Modifier.size(AppIconSize.s44),
             )
         }
-    }
-}
-
-@Composable
-private fun AboutCard(content: @Composable () -> Unit) {
-    AppCardContainer(padding = Spacing.s16) {
-        content()
+        Spacer(Modifier.height(Spacing.s12))
+        Text(
+            text = stringResource(R.string.about_brand_name),
+            style = MaterialTheme.typography.headlineSmall,
+            color = appColors.textPrimary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = stringResource(R.string.about_version_format, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.labelMedium,
+            color = appColors.textSecondary,
+        )
+        Spacer(Modifier.height(Spacing.s12))
+        Text(
+            text = stringResource(R.string.about_brand_tagline),
+            style = MaterialTheme.typography.bodyMedium,
+            color = appColors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -435,13 +421,13 @@ private fun BulletLine(text: String) {
     Row(verticalAlignment = Alignment.Top) {
         Text(
             text = "•",
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = appColors.textTertiary,
         )
         Spacer(Modifier.width(Spacing.s8))
         Text(
             text = text,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = appColors.textSecondary,
             modifier = Modifier.weight(1f),
         )

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局/selectableGroup、remember、rememberUpdatedState、mutableIntStateOf、mutableStateMapOf、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus（focusRequester、focusRestorer、onFocusChanged）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig、kotlinx.coroutines（Dispatchers、withContext）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard、rememberUpdateUiState、updateSettingsCardHasFocusableAction）、ui.theme 与 system.AppIconManager；依赖同包 AppIconStyleApply；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数、applyAppIconStyleOnIo、SettingsPage 枚举与 themeToPersistOnFollowSystemChange、shouldRestoreSettingsOverviewFocus 纯规则
-[POS]: ui/settings 的设置页面入口与分组编排。帮助页将 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动；各二级页焦点目标经 onFocusChanged 记录实际焦点状态，二级页初始焦点失败时 moveFocus(FocusDirection.Next) 兜底。输入模式经 rememberUpdatedState 读取且不作为首焦与 Resume 补焦 effect 的键，触屏首按硬件键盘不重跑首焦；从二级页返回概览时经 shouldRestoreSettingsOverviewFocus 与 overviewFocusEpoch 轮换首焦 key 重新聚焦原分区入口，首次进入概览与输入模式翻转不重复请求。选项读屏描述经 settings_option_content_description_format 中英资源模板拼装（不使用硬编码全角冒号）。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；软件更新页在更新卡由禁用态恢复可聚焦时重新请求焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标切换经进程级 AppIconStyleApplyCoordinator 在应用作用域串行执行（AppIconManager.apply 在 Dispatchers.IO 执行，离开页面或旋转不取消，持久化实际已应用样式并在入口核对补做/重试），协调器状态驱动加载态与 Snackbar，失败回滚到实际已应用样式，应用期间禁用图标样式选择并显示加载指示；主界面为分类入口概览，每行显示当前值摘要（摘要允许两行不裁切，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；关闭跟随系统前经 themeToPersistOnFollowSystemChange 把当前生效主题保存为显式主题，避免系统换深浅后跳回旧主题；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；LazyColumn 每个 item 声明稳定 contentType；播放页的自动下一集与常驻标题两个开关合于同一 SettingsCard 并以 HorizontalDivider 分隔；通知权限状态行经 FlowRow 在窄屏与大字号下自动换行避免按钮挤压状态文案；备份导出/导入结果不在页内常驻，由 ViewModel 一次性事件经 Snackbar 展示；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
+[POS]: ui/settings 的设置页面入口与分组编排。帮助页直接渲染 SettingsHelpSection（不再包外层卡片）并把 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动；各二级页焦点目标经 onFocusChanged 记录实际焦点状态，二级页初始焦点失败时 moveFocus(FocusDirection.Next) 兜底。输入模式经 rememberUpdatedState 读取且不作为首焦与 Resume 补焦 effect 的键，触屏首按硬件键盘不重跑首焦；从二级页返回概览时经 shouldRestoreSettingsOverviewFocus 与 overviewFocusEpoch 轮换首焦 key 重新聚焦原分区入口，首次进入概览与输入模式翻转不重复请求。选项读屏描述经 settings_option_content_description_format 中英资源模板拼装（不使用硬编码全角冒号）。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；软件更新页在更新卡由禁用态恢复可聚焦时重新请求焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标切换经进程级 AppIconStyleApplyCoordinator 在应用作用域串行执行（AppIconManager.apply 在 Dispatchers.IO 执行，离开页面或旋转不取消，持久化实际已应用样式并在入口核对补做/重试），协调器状态驱动加载态与 Snackbar，失败回滚到实际已应用样式，应用期间禁用图标样式选择并显示加载指示；主界面为分类入口概览，全部入口收进单个无描边 SettingsCard 圆角容器（key = overview-group，contentType = settings-category-group），行间以 1dp borderSubtle HorizontalDivider 分隔；每行使用无外框透明 AppClickableSurface（shapes.medium 焦点环、48dp+ 触达），显示图标、bodyLarge 标题与 bodySmall textTertiary 当前值摘要（摘要允许两行不裁切，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；关闭跟随系统前经 themeToPersistOnFollowSystemChange 把当前生效主题保存为显式主题，避免系统换深浅后跳回旧主题；外观页主题网格改为 Zinc 浅色/深色两张并排卡片（旧存储主题仍兼容生效但不选中并显示提示），其余主题留在枚举与调色板中；各二级页选项卡片统一使用无描边 SettingsCard 与 16dp 横向卡片内边距，开关组卡片使用 16dp 横向 / 4dp 纵向内边距；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；LazyColumn 卡片间使用 AppSpacing.blockGap 留白，每个 item 声明稳定 contentType；播放页的自动下一集与常驻标题两个开关合于同一 SettingsCard 并以 HorizontalDivider 分隔；通知权限状态行经 FlowRow 在窄屏与大字号下自动换行避免按钮挤压状态文案；备份导出/导入结果不在页内常驻，由 ViewModel 一次性事件经 Snackbar 展示；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -129,7 +129,6 @@ import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -646,141 +645,41 @@ private fun SettingsScreen(
                         top = AppLayout.topBarDividerGap,
                         bottom = AppLayout.screenBottom + bottomInset,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(AppSettingsLayout.menuRowGap),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
                 ) {
                     when (currentPage) {
                         SettingsPage.OVERVIEW -> {
-                            item(key = "cat-appearance", contentType = "settings-category") {
-                                SettingsCategoryRow(
-                                    icon = AppIcons.Settings,
-                                    title = stringResource(R.string.settings_section_appearance),
-                                    subtitle = appearanceSummary,
-                                    modifier = if (overviewFocusTarget == SettingsPage.APPEARANCE) {
-                                        Modifier.focusRequester(overviewFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                    onClick = { navigateTo(currentPage, SettingsPage.APPEARANCE) },
+                            item(key = "overview-group", contentType = "settings-category-group") {
+                                val categories = overviewCategories(
+                                    includeUpdates = updateManager != null,
+                                    appearanceSummary = appearanceSummary,
+                                    playbackSummary = playbackSummary,
+                                    gesturesSummary = gesturesSummary,
+                                    subtitlesSummary = subtitlesSummary,
+                                    screenSummary = screenSummary,
+                                    librarySummary = librarySummary,
+                                    advancedSummary = advancedSummary,
+                                    updatesSummary = updatesSummary,
+                                    aboutSummary = aboutSummary,
                                 )
-                            }
-                            item(key = "cat-playback", contentType = "settings-category") {
-                                SettingsCategoryRow(
-                                    icon = AppIcons.PlayArrow,
-                                    title = stringResource(R.string.settings_section_playback),
-                                    subtitle = playbackSummary,
-                                    modifier = if (overviewFocusTarget == SettingsPage.PLAYBACK) {
-                                        Modifier.focusRequester(overviewFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                    onClick = { navigateTo(currentPage, SettingsPage.PLAYBACK) },
-                                )
-                            }
-                            item(key = "cat-gestures", contentType = "settings-category") {
-                                SettingsCategoryRow(
-                                    icon = AppIcons.FastForward,
-                                    title = stringResource(R.string.settings_section_gestures),
-                                    subtitle = gesturesSummary,
-                                    modifier = if (overviewFocusTarget == SettingsPage.GESTURES) {
-                                        Modifier.focusRequester(overviewFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                    onClick = { navigateTo(currentPage, SettingsPage.GESTURES) },
-                                )
-                            }
-                            item(key = "cat-subtitles", contentType = "settings-category") {
-                                SettingsCategoryRow(
-                                    icon = AppIcons.Subtitles,
-                                    title = stringResource(R.string.settings_section_subtitles),
-                                    subtitle = subtitlesSummary,
-                                    modifier = if (overviewFocusTarget == SettingsPage.SUBTITLES) {
-                                        Modifier.focusRequester(overviewFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                    onClick = { navigateTo(currentPage, SettingsPage.SUBTITLES) },
-                                )
-                            }
-                            item(key = "cat-screen", contentType = "settings-category") {
-                                SettingsCategoryRow(
-                                    icon = AppIcons.PictureInPictureAlt,
-                                    title = stringResource(R.string.settings_section_screen_background),
-                                    subtitle = screenSummary,
-                                    modifier = if (overviewFocusTarget == SettingsPage.SCREEN) {
-                                        Modifier.focusRequester(overviewFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                    onClick = { navigateTo(currentPage, SettingsPage.SCREEN) },
-                                )
-                            }
-                            item(key = "cat-library", contentType = "settings-category") {
-                                SettingsCategoryRow(
-                                    icon = AppIcons.FolderOpen,
-                                    title = stringResource(R.string.settings_section_library),
-                                    subtitle = librarySummary,
-                                    modifier = if (overviewFocusTarget == SettingsPage.LIBRARY) {
-                                        Modifier.focusRequester(overviewFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                    onClick = { navigateTo(currentPage, SettingsPage.LIBRARY) },
-                                )
-                            }
-                            item(key = "cat-advanced", contentType = "settings-category") {
-                                SettingsCategoryRow(
-                                    icon = AppIcons.Lock,
-                                    title = stringResource(R.string.settings_section_advanced),
-                                    subtitle = advancedSummary,
-                                    modifier = if (overviewFocusTarget == SettingsPage.ADVANCED) {
-                                        Modifier.focusRequester(overviewFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                    onClick = { navigateTo(currentPage, SettingsPage.ADVANCED) },
-                                )
-                            }
-                            if (updateManager != null) {
-                                item(key = "cat-updates", contentType = "settings-category") {
-                                    SettingsCategoryRow(
-                                        icon = AppIcons.Refresh,
-                                        title = stringResource(R.string.settings_section_updates),
-                                        subtitle = updatesSummary,
-                                        modifier = if (overviewFocusTarget == SettingsPage.UPDATES) {
-                                            Modifier.focusRequester(overviewFocusRequester)
-                                        } else {
-                                            Modifier
-                                        },
-                                        onClick = { navigateTo(currentPage, SettingsPage.UPDATES) },
-                                    )
+                                SettingsCard(contentPadding = PaddingValues(Spacing.none)) {
+                                    categories.forEachIndexed { index, category ->
+                                        if (index > 0) {
+                                            HorizontalDivider(color = appColors.borderSubtle)
+                                        }
+                                        SettingsCategoryRow(
+                                            icon = category.icon,
+                                            title = category.title,
+                                            subtitle = category.subtitle,
+                                            modifier = if (overviewFocusTarget == category.page) {
+                                                Modifier.focusRequester(overviewFocusRequester)
+                                            } else {
+                                                Modifier
+                                            },
+                                            onClick = { navigateTo(currentPage, category.page) },
+                                        )
+                                    }
                                 }
-                            }
-                            item(key = "cat-about", contentType = "settings-category") {
-                                SettingsCategoryRow(
-                                    icon = AppIcons.Info,
-                                    title = stringResource(R.string.settings_section_about_data),
-                                    subtitle = aboutSummary,
-                                    modifier = if (overviewFocusTarget == SettingsPage.ABOUT) {
-                                        Modifier.focusRequester(overviewFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                    onClick = { navigateTo(currentPage, SettingsPage.ABOUT) },
-                                )
-                            }
-                            item(key = "cat-help", contentType = "settings-category") {
-                                SettingsCategoryRow(
-                                    icon = AppIcons.Search,
-                                    title = stringResource(R.string.settings_section_help),
-                                    subtitle = stringResource(R.string.settings_help_entry_subtitle),
-                                    modifier = if (overviewFocusTarget == SettingsPage.HELP) {
-                                        Modifier.focusRequester(overviewFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                    onClick = { navigateTo(currentPage, SettingsPage.HELP) },
-                                )
                             }
                         }
 
@@ -809,7 +708,7 @@ private fun SettingsScreen(
                                 }
                             }
                             item(key = "follow-system-theme", contentType = "settings-switch-card") {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
+                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
                                     SwitchRow(
                                         title = stringResource(R.string.settings_follow_system_title),
                                         subtitle = stringResource(R.string.settings_follow_system_subtitle),
@@ -916,7 +815,7 @@ private fun SettingsScreen(
                                 }
                             }
                             item(key = "playback-switches-card", contentType = "settings-switch-card") {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
+                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
                                     SwitchRow(
                                         title = stringResource(R.string.settings_auto_play_next_title),
                                         subtitle = stringResource(R.string.settings_auto_play_next_subtitle),
@@ -942,14 +841,14 @@ private fun SettingsScreen(
                                         .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
+                                SettingsCard {
                                     Column {
                                         val doubleTapTitle = stringResource(R.string.settings_double_tap_title)
                                         SettingLabel(
                                             title = doubleTapTitle,
                                             subtitle = stringResource(R.string.settings_double_tap_subtitle),
                                         )
-                                        Spacer(Modifier.height(Spacing.s8))
+                                        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
                                         FlowRow(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -967,7 +866,9 @@ private fun SettingsScreen(
                                                 )
                                             }
                                         }
-                                        Spacer(Modifier.height(Spacing.s8))
+                                        Spacer(Modifier.height(Spacing.s12))
+                                        HorizontalDivider(color = appColors.borderSubtle)
+                                        Spacer(Modifier.height(Spacing.s12))
                                         PlayerGestureSettingsSection(
                                             horizontalSeekEnabled = settings.gestureHorizontalSeekEnabled,
                                             doubleTapSeekEnabled = settings.gestureDoubleTapSeekEnabled,
@@ -1088,7 +989,7 @@ private fun SettingsScreen(
                                         .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
+                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
                                     SwitchRow(
                                         title = stringResource(R.string.settings_keep_screen_on_title),
                                         subtitle = stringResource(R.string.settings_keep_screen_on_subtitle),
@@ -1161,7 +1062,7 @@ private fun SettingsScreen(
                                         .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
+                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
                                     Column {
                                         TagsEntryRow(tagCount = tagCount, onClick = onTagsClick)
                                         HorizontalDivider(color = appColors.borderSubtle)
@@ -1258,7 +1159,7 @@ private fun SettingsScreen(
                                 }
                             }
                             item(key = "advanced-privacy-card", contentType = "settings-group-card") {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
+                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
                                     SwitchRow(
                                         title = stringResource(R.string.settings_ab_repeat_title),
                                         subtitle = stringResource(R.string.settings_ab_repeat_subtitle),
@@ -1309,15 +1210,13 @@ private fun SettingsScreen(
 
                         SettingsPage.HELP -> {
                             item(key = "help-card", contentType = "settings-card") {
-                                SettingsCard {
-                                    SettingsHelpSection(
-                                        firstEntryModifier = Modifier
-                                            .onFocusChanged {
-                                                subPageFocusStates[SettingsPage.HELP] = it.hasFocus
-                                            }
-                                            .then(Modifier.focusRequester(subPageFocusRequester)),
-                                    )
-                                }
+                                SettingsHelpSection(
+                                    firstEntryModifier = Modifier
+                                        .onFocusChanged {
+                                            subPageFocusStates[SettingsPage.HELP] = it.hasFocus
+                                        }
+                                        .then(Modifier.focusRequester(subPageFocusRequester)),
+                                )
                             }
                         }
 
@@ -1329,7 +1228,7 @@ private fun SettingsScreen(
                                         .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
-                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
+                                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
                                     AboutEntryRow(onClick = onAboutClick)
                                     HorizontalDivider(color = appColors.borderSubtle)
                                     BackupSection(
@@ -1440,6 +1339,92 @@ internal enum class SettingsPage {
 }
 
 @Composable
+private fun overviewCategories(
+    includeUpdates: Boolean,
+    appearanceSummary: String,
+    playbackSummary: String,
+    gesturesSummary: String,
+    subtitlesSummary: String,
+    screenSummary: String,
+    librarySummary: String,
+    advancedSummary: String,
+    updatesSummary: String,
+    aboutSummary: String,
+): List<SettingsOverviewCategory> {
+    val categories = mutableListOf<SettingsOverviewCategory>()
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Settings,
+        title = stringResource(R.string.settings_section_appearance),
+        subtitle = appearanceSummary,
+        page = SettingsPage.APPEARANCE,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.PlayArrow,
+        title = stringResource(R.string.settings_section_playback),
+        subtitle = playbackSummary,
+        page = SettingsPage.PLAYBACK,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.FastForward,
+        title = stringResource(R.string.settings_section_gestures),
+        subtitle = gesturesSummary,
+        page = SettingsPage.GESTURES,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Subtitles,
+        title = stringResource(R.string.settings_section_subtitles),
+        subtitle = subtitlesSummary,
+        page = SettingsPage.SUBTITLES,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.PictureInPictureAlt,
+        title = stringResource(R.string.settings_section_screen_background),
+        subtitle = screenSummary,
+        page = SettingsPage.SCREEN,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.FolderOpen,
+        title = stringResource(R.string.settings_section_library),
+        subtitle = librarySummary,
+        page = SettingsPage.LIBRARY,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Lock,
+        title = stringResource(R.string.settings_section_advanced),
+        subtitle = advancedSummary,
+        page = SettingsPage.ADVANCED,
+    )
+    if (includeUpdates) {
+        categories += SettingsOverviewCategory(
+            icon = AppIcons.Refresh,
+            title = stringResource(R.string.settings_section_updates),
+            subtitle = updatesSummary,
+            page = SettingsPage.UPDATES,
+        )
+    }
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Info,
+        title = stringResource(R.string.settings_section_about_data),
+        subtitle = aboutSummary,
+        page = SettingsPage.ABOUT,
+    )
+    categories += SettingsOverviewCategory(
+        icon = AppIcons.Search,
+        title = stringResource(R.string.settings_section_help),
+        subtitle = stringResource(R.string.settings_help_entry_subtitle),
+        page = SettingsPage.HELP,
+    )
+    return categories
+}
+
+private data class SettingsOverviewCategory(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: String,
+    val subtitle: String,
+    val page: SettingsPage,
+)
+
+@Composable
 private fun SettingsCategoryRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
@@ -1453,10 +1438,6 @@ private fun SettingsCategoryRow(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            AppComponentTokens.CardBorderWidth,
-            appColors.borderSubtle,
-        ),
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = AppSettingsLayout.menuRowMinHeight),
@@ -1478,7 +1459,7 @@ private fun SettingsCategoryRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = appColors.textPrimary,
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))
@@ -1494,8 +1475,7 @@ private fun SettingsCategoryRow(
                 imageVector = AppIcons.ChevronRight,
                 contentDescription = null,
                 tint = appColors.textTertiary,
-                modifier = Modifier
-                    .size(AppIconSize.s24)
+                modifier = Modifier.size(AppIconSize.s24)
                     .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
             )
         }

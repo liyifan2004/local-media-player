@@ -26,10 +26,12 @@
     <string name="settings_font_size_large">大</string>
     <string name="settings_font_size_xlarge">超大</string>
 
+    <string name="settings_theme_section_title">主题</string>
+    <string name="settings_theme_legacy_hint">当前使用旧主题，选择下方主题即可切换</string>
     <string name="settings_theme_zinc_light_title">锌白石墨</string>
-    <string name="settings_theme_zinc_light_description">日间通用，中性灰配色，清晰边框</string>
+    <string name="settings_theme_zinc_light_description">中性灰阶，近黑强调，清晰发丝描边</string>
     <string name="settings_theme_zinc_dark_title">锌夜石墨</string>
-    <string name="settings_theme_zinc_dark_description">夜间通用，深灰配色，柔和边框</string>
+    <string name="settings_theme_zinc_dark_description">深灰层级，近白强调，柔和低对比描边</string>
     <string name="settings_theme_paper_cinnabar_title">宣纸朱砂</string>
     <string name="settings_theme_paper_cinnabar_description">日间阅读，暖纸底，墨色文字，朱砂强调</string>
     <string name="settings_theme_ink_gilt_title">墨夜鎏金</string>
@@ -45,10 +47,6 @@
     <string name="settings_theme_amoled_black_title">纯黑 OLED</string>
     <string name="settings_theme_amoled_black_description">夜间省电，纯黑底，高亮强调色</string>
     <string name="settings_theme_current_description">当前主题</string>
-    <string name="settings_theme_group_light">浅色主题</string>
-    <string name="settings_theme_group_dark">深色主题</string>
-    <string name="settings_theme_light">浅色</string>
-    <string name="settings_theme_dark">深色</string>
 
     <string name="settings_player_orientation_title">播放器屏幕方向</string>
     <string name="settings_player_orientation_subtitle">仅在紧凑手机的播放页生效，离开后恢复系统方向</string>

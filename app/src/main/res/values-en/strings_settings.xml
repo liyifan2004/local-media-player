@@ -26,10 +26,12 @@
     <string name="settings_font_size_large">Large</string>
     <string name="settings_font_size_xlarge">Extra large</string>
 
+    <string name="settings_theme_section_title">Theme</string>
+    <string name="settings_theme_legacy_hint">Using a legacy theme; choose a theme below to switch</string>
     <string name="settings_theme_zinc_light_title">Zinc Light</string>
-    <string name="settings_theme_zinc_light_description">Daytime general, neutral gray tones, crisp borders</string>
+    <string name="settings_theme_zinc_light_description">Neutral zinc grays, near-black accent, crisp hairlines</string>
     <string name="settings_theme_zinc_dark_title">Zinc Dark</string>
-    <string name="settings_theme_zinc_dark_description">Nighttime general, deep gray tones, soft borders</string>
+    <string name="settings_theme_zinc_dark_description">Deep zinc grays, near-white accent, soft low-contrast borders</string>
     <string name="settings_theme_paper_cinnabar_title">Paper Cinnabar</string>
     <string name="settings_theme_paper_cinnabar_description">Daytime reading, warm paper base, ink text, cinnabar accent</string>
     <string name="settings_theme_ink_gilt_title">Ink Gilt</string>
@@ -45,10 +47,6 @@
     <string name="settings_theme_amoled_black_title">AMOLED Black</string>
     <string name="settings_theme_amoled_black_description">Night battery saving, pure black base, bright accent</string>
     <string name="settings_theme_current_description">Current theme</string>
-    <string name="settings_theme_group_light">Light themes</string>
-    <string name="settings_theme_group_dark">Dark themes</string>
-    <string name="settings_theme_light">Light</string>
-    <string name="settings_theme_dark">Dark</string>
 
     <string name="settings_player_orientation_title">Player orientation</string>
     <string name="settings_player_orientation_subtitle">Applies only on the player screen of compact phones; restores the system orientation after leaving</string>

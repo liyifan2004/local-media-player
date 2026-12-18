@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、InkGiltPalette、domain.AppThemeId 与 R.string 的 settings_theme_*_title 字符串资源
-[OUTPUT]: 导出 SettingsScreenTest（点击墨夜鎏金主题卡后选中态、全局强调色与持久化同步更新，以及 1.5×/2.0× 大字号下设置主题分组仍可见 2 个仪器测试，并备份/恢复本机设置）
-[POS]: androidTest 的设置页主题切换测试。挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、卡片单选语义、主题令牌生效与 SharedPreferences 持久化；主题卡文案从 targetContext 字符串资源动态读取以兼容中英文环境。
+[INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、ZincDarkPalette、domain.AppThemeId 与 R.string 的 settings_theme_*_title 字符串资源
+[OUTPUT]: 导出 SettingsScreenTest（点击锌夜石墨主题卡后选中态、全局强调色与持久化同步更新，跟随系统下点击主题卡关闭跟随，1.5×/2.0× 字号与 320dp 小屏横屏最大字号下设置外观与「主题」区标题可见，说明文案常显，5 个仪器测试，并备份/恢复本机设置）
+[POS]: androidTest 的设置页主题切换测试。挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、Zinc 浅深双卡单选语义、主题令牌生效与 SharedPreferences 持久化；主题卡文案从 targetContext 字符串资源动态读取以兼容中英文环境。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,7 +27,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -39,8 +38,8 @@ import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
-import com.liyifan.oneframe.ui.theme.InkGiltPalette
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
+import com.liyifan.oneframe.ui.theme.ZincDarkPalette
 import com.liyifan.oneframe.ui.theme.appColors
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -81,7 +80,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun selecting_ink_gilt_theme_updates_selection_palette_and_persistence() {
+    fun selecting_zinc_dark_theme_updates_selection_palette_and_persistence() {
         val repository = AppSettingsRepository(context)
         val thumbnailStore = ThumbnailStore(context)
         composeRule.setContent {
@@ -94,8 +93,8 @@ class SettingsScreenTest {
                     Box(modifier = Modifier.fillMaxSize()) {
                         SettingsRoute(onBack = {})
                         Text(
-                            text = if (appColors.accent == InkGiltPalette.accent) {
-                                "GILT_ACTIVE"
+                            text = if (appColors.accent == ZincDarkPalette.accent) {
+                                "ZINC_DARK_ACTIVE"
                             } else {
                                 "OTHER_THEME"
                             },
@@ -106,24 +105,25 @@ class SettingsScreenTest {
             }
         }
         val zincLightTitle = context.getString(R.string.settings_theme_zinc_light_title)
-        val inkGiltTitle = context.getString(R.string.settings_theme_ink_gilt_title)
+        val zincDarkTitle = context.getString(R.string.settings_theme_zinc_dark_title)
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
         composeRule.onNodeWithText(appearanceTitle).performClick()
         composeRule.waitForIdle()
         composeRule.onNode(hasText(zincLightTitle) and isSelectable()).assertIsSelected()
         composeRule.onNodeWithText("OTHER_THEME").assertIsDisplayed()
 
-        composeRule.onNode(hasText(inkGiltTitle) and isSelectable()).performClick()
+        composeRule.onNode(hasText(zincDarkTitle) and isSelectable()).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNode(hasText(inkGiltTitle) and isSelectable()).assertIsSelected()
+        composeRule.onNode(hasText(zincDarkTitle) and isSelectable()).assertIsSelected()
         composeRule.onNode(hasText(zincLightTitle) and isSelectable()).assertIsNotSelected()
-        composeRule.onNodeWithText("GILT_ACTIVE").assertIsDisplayed()
-        assertEquals(AppThemeId.INK_GILT, repository.settings.value.themeId)
-        assertEquals(AppThemeId.INK_GILT, AppSettingsRepository(context).settings.value.themeId)
+        composeRule.onNodeWithText("ZINC_DARK_ACTIVE").assertIsDisplayed()
+        assertEquals(AppThemeId.ZINC_DARK, repository.settings.value.themeId)
+        assertEquals(AppThemeId.ZINC_DARK, AppSettingsRepository(context).settings.value.themeId)
     }
+
     @Test
-    fun large_font_scale_keeps_settings_theme_groups_visible() {
+    fun large_font_scale_keeps_settings_theme_section_visible() {
         val repository = AppSettingsRepository(context)
         val thumbnailStore = ThumbnailStore(context)
         val scale = mutableStateOf(1.5f)
@@ -132,26 +132,26 @@ class SettingsScreenTest {
                 LocalAppSettingsRepository provides repository,
                 LocalThumbnailStore provides thumbnailStore,
             ) {
-                OneFrameTheme(themeId = AppThemeId.PAPER_CINNABAR, fontScale = scale.value) {
+                OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, fontScale = scale.value) {
                     SettingsRoute(onBack = {})
                 }
             }
         }
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
-        val lightGroup = context.getString(R.string.settings_theme_group_light)
+        val themeSectionTitle = context.getString(R.string.settings_theme_section_title)
         composeRule.onNodeWithText(appearanceTitle).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
+        composeRule.onNodeWithText(themeSectionTitle).assertIsDisplayed()
         composeRule.onAllNodesWithText(appearanceTitle).onFirst().assertIsDisplayed()
 
         composeRule.runOnUiThread { scale.value = 2.0f }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
+        composeRule.onNodeWithText(themeSectionTitle).assertIsDisplayed()
         composeRule.onAllNodesWithText(appearanceTitle).onFirst().assertIsDisplayed()
     }
 
     @Test
-    fun compact_landscape_and_max_font_keep_settings_header_and_theme_group_visible() {
+    fun compact_landscape_and_max_font_keep_settings_header_and_theme_section_visible() {
         val repository = AppSettingsRepository(context)
         val thumbnailStore = ThumbnailStore(context)
         composeRule.setContent {
@@ -160,22 +160,22 @@ class SettingsScreenTest {
                 LocalThumbnailStore provides thumbnailStore,
             ) {
                 Box(modifier = Modifier.width(320.dp).height(320.dp)) {
-                    OneFrameTheme(themeId = AppThemeId.PINE_PERSIMMON, fontScale = 2.0f) {
+                    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, fontScale = 2.0f) {
                         SettingsRoute(onBack = {})
                     }
                 }
             }
         }
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
-        val lightGroup = context.getString(R.string.settings_theme_group_light)
+        val themeSectionTitle = context.getString(R.string.settings_theme_section_title)
         composeRule.onNodeWithText(appearanceTitle).performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText(appearanceTitle).onFirst().assertIsDisplayed()
-        composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
+        composeRule.onNodeWithText(themeSectionTitle).assertIsDisplayed()
     }
 
     @Test
-    fun setting_descriptions_collapse_until_info_icon_is_tapped() {
+    fun appearance_descriptions_are_always_visible() {
         val repository = AppSettingsRepository(context)
         val thumbnailStore = ThumbnailStore(context)
         composeRule.setContent {
@@ -190,11 +190,7 @@ class SettingsScreenTest {
         }
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
         val subtitle = context.getString(R.string.settings_follow_system_subtitle)
-        val showDetails = context.getString(R.string.components_show_details)
         composeRule.onNodeWithText(appearanceTitle).performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText(subtitle).assertDoesNotExist()
-        composeRule.onAllNodesWithContentDescription(showDetails).onFirst().performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText(subtitle).onFirst().assertIsDisplayed()
     }
@@ -219,18 +215,17 @@ class SettingsScreenTest {
         }
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
         val followTitle = context.getString(R.string.settings_follow_system_title)
-        val inkGiltTitle = context.getString(R.string.settings_theme_ink_gilt_title)
+        val zincDarkTitle = context.getString(R.string.settings_theme_zinc_dark_title)
         composeRule.onNodeWithText(appearanceTitle).performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText(followTitle).onFirst().performClick()
         composeRule.waitForIdle()
         assertEquals(true, repository.settings.value.followSystemTheme)
 
-        composeRule.onNode(hasText(inkGiltTitle) and isSelectable()).performClick()
+        composeRule.onNode(hasText(zincDarkTitle) and isSelectable()).performClick()
         composeRule.waitForIdle()
         assertEquals(false, repository.settings.value.followSystemTheme)
-        assertEquals(AppThemeId.INK_GILT, repository.settings.value.themeId)
-        composeRule.onNode(hasText(inkGiltTitle) and isSelectable()).assertIsSelected()
+        assertEquals(AppThemeId.ZINC_DARK, repository.settings.value.themeId)
+        composeRule.onNode(hasText(zincDarkTitle) and isSelectable()).assertIsSelected()
     }
-
 }
