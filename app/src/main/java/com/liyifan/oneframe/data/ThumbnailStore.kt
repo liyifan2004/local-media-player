@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.os.Build、MediaMetadataRetriever、BitmapFactory、LruCache、R.string/R.plurals 缓存错误资源、util.AppLog、util.withAppLocale、kotlinx.coroutines（含 CancellationException）与 domain.MediaType；依赖同包 ThumbnailDecodePolicy
+[INPUT]: 依赖 android.content.Context、android.os.Build、MediaMetadataRetriever、R.string/R.plurals 缓存错误资源、util.AppLog、util.withAppLocale、kotlinx.coroutines（含 CancellationException）与 domain.MediaType；依赖同包 ThumbnailDecodePolicy、ThumbnailCachePolicy 与 FrameCache（FrameMemoryCache、FrameDiskCache、MediaFrameExtractor）
 [OUTPUT]: 导出 ThumbnailStore（视频帧/音频内嵌封面提取、内存 LRU 与磁盘 JPEG 缓存、按 URI 清理缓存、缓存统计 cacheUsage 与全量清理 clearCache）及 ThumbnailCacheUsage、ThumbnailCacheClearResult 数据类
-[POS]: data 层的媒体缩略图读取器。构造期不执行磁盘操作，thumbnails 目录在首次加载并写入缓存时于 IO 线程按需创建；UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；同 URI 加载互斥使用固定 64 段 Mutex 条带（按 uri.hashCode 映射，无按 URI 增长的内存表）；API 27+ 视频经 getScaledFrameAtTime 按 ThumbnailDecodePolicy 计算的目标尺寸直接缩放抽帧，API 26 回退全尺寸抽帧后缩放；提取、磁盘解码、缩放与内嵌封面解码均捕获 OutOfMemoryError，视频抽帧按 ThumbnailDecodePolicy.fallbackFrameBounds 逐档降半重试，仍不足或其它路径内存不足时记录 AppLog 并返回 null 占位不崩溃；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；每次写入磁盘缓存后经 ThumbnailCachePolicy.filesToEvict 把 thumbnails 目录压回 128MB 上限（按最旧修改时间淘汰至 85%）；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常记录 AppLog 并返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身（失败明细经当前应用语言资源读取），并用清除代数保证清理期间在途提取完成后不写回旧缓存；提取、写缓存、淘汰、释放与清理异常均记录 AppLog 后降级。
+[POS]: data 层的媒体缩略图读取器，基于 FrameCache 共享内核。构造期不执行磁盘操作，thumbnails 目录在首次加载并写入缓存时于 IO 线程按需创建；UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；同 URI 加载互斥使用固定 64 段 Mutex 条带（按 uri.hashCode 映射，无按 URI 增长的内存表）；内存 LRU 由 FrameMemoryCache 承载 16MB 字节预算，磁盘文件名由 FrameDiskCache 以 SHA-1 生成，缩略图策略保留目标尺寸 480、1 秒关键帧、JPEG 质量 82 与 128MB 上限；依赖 MediaFrameExtractor 统一 retriever 创建/释放、API 27+ getScaledFrameAtTime 抽帧（按 ThumbnailDecodePolicy.fallbackFrameBounds 逐档降半重试）、API 26 回退全尺寸抽帧后缩放、内嵌封面与磁盘 JPEG 采样解码及缩放；提取、解码、缩放 OOM 经共享内核记录 AppLog 后返回 null 占位不崩溃；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；每次写入磁盘缓存后经 ThumbnailCachePolicy.filesToEvict 把 thumbnails 目录压回 128MB 上限（按最旧修改时间淘汰至 85%）；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常记录 AppLog 并返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身（失败明细经当前应用语言资源读取），并用清除代数保证清理期间在途提取完成后不写回旧缓存。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,11 +9,9 @@ package com.liyifan.oneframe.data
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
-import android.util.LruCache
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.util.AppLog
@@ -26,7 +24,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.security.MessageDigest
 
 data class ThumbnailCacheUsage(
     val bytes: Long,
@@ -54,9 +51,10 @@ class ThumbnailStore(context: Context) {
     @Volatile
     private var cacheGeneration = 0L
 
-    private val memoryCache = object : LruCache<String, Bitmap>(MEMORY_CACHE_BYTES) {
-        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
-    }
+    private val memoryCache = FrameMemoryCache<String>(
+        maxSizeBytes = MEMORY_CACHE_BYTES,
+        sizeOf = { _, value -> value.byteCount },
+    )
 
     /** 同步读取内存缓存，用于首帧立即显示已加载过的缩略图。 */
     fun peek(uri: String): Bitmap? = memoryCache.get(uri)
@@ -70,11 +68,7 @@ class ThumbnailStore(context: Context) {
                 memoryCache.get(uri)?.let { return@withLock it }
                 val generation = cacheMutationLock.withLock { cacheGeneration }
                 val cacheFile = File(thumbnailDirectory, cacheFileName(uri))
-                val fromDisk = if (cacheFile.exists()) {
-                    decodeFileSafely(cacheFile.absolutePath, uri)
-                } else {
-                    null
-                }
+                val fromDisk = if (cacheFile.exists()) decodeDiskThumbnail(cacheFile, uri) else null
                 if (fromDisk != null) {
                     cacheMutationLock.withLock {
                         if (cacheGeneration == generation) {
@@ -100,9 +94,15 @@ class ThumbnailStore(context: Context) {
                         if (cacheGeneration == generation) {
                             try {
                                 thumbnailDirectory.mkdirs()
-                                cacheFile.outputStream().use { stream ->
-                                    extracted.compress(Bitmap.CompressFormat.JPEG, 82, stream)
-                                }
+                                FrameDiskCache.writeJpeg(
+                                    file = cacheFile,
+                                    bitmap = extracted,
+                                    quality = JPEG_QUALITY,
+                                    atomic = false,
+                                    onFailure = { error ->
+                                        AppLog.w(TAG, "写入缩略图缓存失败 uri=$uri", error)
+                                    },
+                                )
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
@@ -125,11 +125,10 @@ class ThumbnailStore(context: Context) {
         withContext(Dispatchers.IO) {
             for (uri in uniqueUris) {
                 memoryCache.remove(uri)
-                try {
-                    File(thumbnailDirectory, cacheFileName(uri)).delete()
-                } catch (error: Exception) {
-                    AppLog.w(TAG, "删除缩略图磁盘缓存失败 uri=$uri", error)
-                }
+                FrameDiskCache.deleteFile(
+                    file = File(thumbnailDirectory, cacheFileName(uri)),
+                    onError = { error -> AppLog.w(TAG, "删除缩略图磁盘缓存失败 uri=$uri", error) },
+                )
             }
         }
     }
@@ -137,19 +136,13 @@ class ThumbnailStore(context: Context) {
     /** 统计磁盘缩略图缓存大小与文件数；目录不存在或统计异常时返回 0。 */
     suspend fun cacheUsage(): ThumbnailCacheUsage = withContext(Dispatchers.IO) {
         try {
-            val files = thumbnailDirectory.listFiles()
-            if (files == null) {
-                ThumbnailCacheUsage(bytes = 0L, fileCount = 0)
-            } else {
-                var bytes = 0L
-                var fileCount = 0
-                for (file in files) {
-                    if (!file.isFile || !file.name.endsWith(CACHE_FILE_SUFFIX)) continue
-                    bytes += file.length()
-                    fileCount++
-                }
-                ThumbnailCacheUsage(bytes = bytes, fileCount = fileCount)
-            }
+            val usage = FrameDiskCache.usage(
+                root = thumbnailDirectory,
+                recursive = false,
+                accept = { file -> file.isFile && file.name.endsWith(CACHE_FILE_SUFFIX) },
+                onError = { error -> AppLog.w(TAG, "统计缩略图缓存失败", error) },
+            )
+            ThumbnailCacheUsage(bytes = usage.bytes, fileCount = usage.fileCount)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -164,47 +157,28 @@ class ThumbnailStore(context: Context) {
             cacheMutationLock.withLock {
                 cacheGeneration++
                 memoryCache.evictAll()
-                val files = thumbnailDirectory.listFiles()
-                if (files == null) {
-                    if (thumbnailDirectory.exists()) {
-                        ThumbnailCacheClearResult(
-                            0L,
-                            0,
-                            appContext.withAppLocale().getString(
-                                R.string.settings_cache_error_unreadable_dir,
-                            ),
-                        )
-                    } else {
-                        ThumbnailCacheClearResult(0L, 0)
-                    }
-                } else {
-                    var clearedBytes = 0L
-                    var clearedFiles = 0
-                    var failedFiles = 0
-                    for (file in files) {
-                        if (!file.isFile || !file.name.endsWith(CACHE_FILE_SUFFIX)) continue
-                        val length = file.length()
-                        when {
-                            file.delete() -> {
-                                clearedBytes += length
-                                clearedFiles++
-                            }
-                            file.exists() -> failedFiles++
-                        }
-                    }
-                    if (failedFiles > 0) {
-                        ThumbnailCacheClearResult(
-                            clearedBytes,
-                            clearedFiles,
-                            appContext.withAppLocale().resources.getQuantityString(
-                                R.plurals.settings_cache_error_delete_partial_format,
-                                failedFiles,
-                                failedFiles,
-                            ),
-                        )
-                    } else {
-                        ThumbnailCacheClearResult(clearedBytes, clearedFiles)
-                    }
+                val result = FrameDiskCache.clearFlat(
+                    root = thumbnailDirectory,
+                    accept = { file -> file.name.endsWith(CACHE_FILE_SUFFIX) },
+                )
+                when {
+                    result.unreadableDirectory -> ThumbnailCacheClearResult(
+                        0L,
+                        0,
+                        appContext.withAppLocale().getString(
+                            R.string.settings_cache_error_unreadable_dir,
+                        ),
+                    )
+                    result.failed -> ThumbnailCacheClearResult(
+                        result.clearedBytes,
+                        result.clearedFiles,
+                        appContext.withAppLocale().resources.getQuantityString(
+                            R.plurals.settings_cache_error_delete_partial_format,
+                            result.failedFiles,
+                            result.failedFiles,
+                        ),
+                    )
+                    else -> ThumbnailCacheClearResult(result.clearedBytes, result.clearedFiles)
                 }
             }
         } catch (error: CancellationException) {
@@ -226,27 +200,31 @@ class ThumbnailStore(context: Context) {
         trimLock.withLock {
             try {
                 cacheMutationLock.withLock {
-                    val files = thumbnailDirectory.listFiles() ?: return@withLock
-                    val entries = files.asSequence()
-                        .filter { it.isFile && it.name.endsWith(CACHE_FILE_SUFFIX) }
-                        .map { file ->
-                            ThumbnailCacheFile(
-                                name = file.name,
-                                sizeBytes = file.length(),
-                                lastModifiedMs = file.lastModified(),
-                            )
-                        }
-                        .toList()
-                    val evictedNames = ThumbnailCachePolicy.filesToEvict(entries)
-                    for (name in evictedNames) {
-                        try {
-                            if (!File(thumbnailDirectory, name).delete()) {
-                                AppLog.w(TAG, "删除淘汰缩略图缓存失败 name=$name")
+                    FrameDiskCache.trimSelected(
+                        root = thumbnailDirectory,
+                        recursive = false,
+                        accept = { file -> file.isFile && file.name.endsWith(CACHE_FILE_SUFFIX) },
+                        pruneEmptyDirs = false,
+                        onDeleteFailure = { file, error ->
+                            if (error == null) {
+                                AppLog.w(TAG, "删除淘汰缩略图缓存失败 name=${file.name}")
+                            } else {
+                                AppLog.w(TAG, "删除淘汰缩略图缓存异常 name=${file.name}", error)
                             }
-                        } catch (error: Exception) {
-                            AppLog.w(TAG, "删除淘汰缩略图缓存异常 name=$name", error)
-                        }
-                    }
+                        },
+                        onError = { error -> AppLog.w(TAG, "裁剪缩略图磁盘缓存失败", error) },
+                        select = { files ->
+                            val entries = files.map { file ->
+                                ThumbnailCacheFile(
+                                    name = file.name,
+                                    sizeBytes = file.length(),
+                                    lastModifiedMs = file.lastModified(),
+                                )
+                            }
+                            val evictedNames = ThumbnailCachePolicy.filesToEvict(entries).toSet()
+                            files.filter { file -> file.name in evictedNames }
+                        },
+                    )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -256,53 +234,49 @@ class ThumbnailStore(context: Context) {
         }
     }
 
-    private fun extractBitmap(uri: String, mediaType: MediaType): Bitmap? {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(appContext, Uri.parse(uri))
+    private fun extractBitmap(uri: String, mediaType: MediaType): Bitmap? =
+        MediaFrameExtractor.extractWithRetriever(
+            context = appContext,
+            uri = Uri.parse(uri),
+            onOutOfMemory = { error ->
+                AppLog.w(TAG, "提取缩略图内存不足 uri=$uri type=$mediaType", error)
+            },
+            onError = { error ->
+                AppLog.w(TAG, "提取缩略图失败 uri=$uri type=$mediaType", error)
+            },
+            onReleaseError = { error ->
+                AppLog.w(TAG, "释放 MediaMetadataRetriever 失败 uri=$uri", error)
+            },
+        ) { retriever ->
             if (mediaType == MediaType.VIDEO) {
                 extractVideoFrame(retriever, uri)
             } else {
                 extractEmbeddedPicture(retriever, uri)
             }
-        } catch (error: OutOfMemoryError) {
-            AppLog.w(TAG, "提取缩略图内存不足 uri=$uri type=$mediaType", error)
-            null
-        } finally {
-            try {
-                retriever.release()
-            } catch (error: Exception) {
-                AppLog.w(TAG, "释放 MediaMetadataRetriever 失败 uri=$uri", error)
-            }
         }
-    }
 
     private fun extractVideoFrame(retriever: MediaMetadataRetriever, uri: String): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            var target = scaledFrameBounds(retriever)
-            while (true) {
-                try {
-                    val frame = retriever.getScaledFrameAtTime(
-                        FRAME_TIME_US,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        target.width,
-                        target.height,
-                    ) ?: retriever.getScaledFrameAtTime(
-                        0L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        target.width,
-                        target.height,
-                    )
-                    return frame
-                } catch (error: OutOfMemoryError) {
+            return MediaFrameExtractor.extractScaledVideoFrame(
+                retriever = retriever,
+                timeUs = FRAME_TIME_US,
+                option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                initialBounds = scaledFrameBounds(retriever),
+                fallbackBounds = { target -> ThumbnailDecodePolicy.fallbackFrameBounds(target) },
+                onOutOfMemory = { error, target ->
                     AppLog.w(TAG, "缩放抽帧内存不足，降低尺寸重试 uri=$uri width=${target.width}", error)
-                    target = ThumbnailDecodePolicy.fallbackFrameBounds(target) ?: return null
-                }
-            }
+                },
+                onError = { error -> AppLog.w(TAG, "提取缩略图失败 uri=$uri", error) },
+            )
         }
-        val raw = retriever.getFrameAtTime(FRAME_TIME_US, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            ?: retriever.getFrameAtTime()
-            ?: return null
+        val raw = MediaFrameExtractor.extractFrame(
+            retriever = retriever,
+            timeUs = FRAME_TIME_US,
+            option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+            fallback = MediaFrameExtractor.FallbackKind.FIRST_FRAME,
+            onOutOfMemory = { error -> AppLog.w(TAG, "提取缩略图内存不足 uri=$uri", error) },
+            onError = { error -> AppLog.w(TAG, "提取缩略图失败 uri=$uri", error) },
+        ) ?: return null
         return scaleToTarget(raw, uri)
     }
 
@@ -321,53 +295,42 @@ class ThumbnailStore(context: Context) {
 
     private fun extractEmbeddedPicture(retriever: MediaMetadataRetriever, uri: String): Bitmap? {
         val bytes = retriever.embeddedPicture ?: return null
-        return try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            val sampleSize = ThumbnailDecodePolicy.sampleSizeForWidth(bounds.outWidth)
-            val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
-            scaleToTarget(decoded, uri)
-        } catch (error: OutOfMemoryError) {
-            AppLog.w(TAG, "解码内嵌封面内存不足 uri=$uri", error)
-            null
-        }
+        val decoded = MediaFrameExtractor.decodeEmbeddedPicture(
+            bytes = bytes,
+            sampleSizeForWidth = { width -> ThumbnailDecodePolicy.sampleSizeForWidth(width) },
+            onOutOfMemory = { error -> AppLog.w(TAG, "解码内嵌封面内存不足 uri=$uri", error) },
+            onError = { error -> AppLog.w(TAG, "解码内嵌封面失败 uri=$uri", error) },
+        ) ?: return null
+        return scaleToTarget(decoded, uri)
     }
 
     private fun scaleToTarget(bitmap: Bitmap, uri: String): Bitmap? {
         val target = ThumbnailDecodePolicy.scaledSize(bitmap.width, bitmap.height) ?: return bitmap
-        if (target.width == bitmap.width && target.height == bitmap.height) return bitmap
-        return try {
-            val scaled = Bitmap.createScaledBitmap(bitmap, target.width, target.height, true)
-            if (scaled !== bitmap) bitmap.recycle()
-            scaled
-        } catch (error: OutOfMemoryError) {
-            AppLog.w(TAG, "缩放缩略图内存不足 uri=$uri width=${bitmap.width} height=${bitmap.height}", error)
-            runCatching { bitmap.recycle() }
-            null
-        }
+        return MediaFrameExtractor.scaleBitmap(
+            bitmap = bitmap,
+            targetWidth = target.width,
+            targetHeight = target.height,
+            onOutOfMemory = { error, failedBitmap ->
+                AppLog.w(
+                    TAG,
+                    "缩放缩略图内存不足 uri=$uri width=${failedBitmap.width} height=${failedBitmap.height}",
+                    error,
+                )
+            },
+            recycleOnFailure = true,
+        )
     }
 
-    private fun decodeFileSafely(path: String, uri: String): Bitmap? = try {
-        decodeFile(path)
-    } catch (error: OutOfMemoryError) {
-        AppLog.w(TAG, "解码磁盘缩略图内存不足 uri=$uri", error)
-        null
-    }
+    private fun decodeDiskThumbnail(file: File, uri: String): Bitmap? =
+        MediaFrameExtractor.decodeSampledFile(
+            file = file,
+            sampleSizeForWidth = { width -> ThumbnailDecodePolicy.sampleSizeForWidth(width) },
+            onOutOfMemory = { error -> AppLog.w(TAG, "解码磁盘缩略图内存不足 uri=$uri", error) },
+            onError = { error -> AppLog.w(TAG, "解码磁盘缩略图失败 uri=$uri", error) },
+        )
 
-    private fun decodeFile(path: String): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
-        if (bounds.outWidth <= 0) return null
-        val sampleSize = ThumbnailDecodePolicy.sampleSizeForWidth(bounds.outWidth)
-        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        return BitmapFactory.decodeFile(path, options)
-    }
-
-    private fun cacheFileName(uri: String): String {
-        val digest = MessageDigest.getInstance("SHA-1").digest(uri.toByteArray())
-        return digest.joinToString("") { byte -> "%02x".format(byte) } + CACHE_FILE_SUFFIX
-    }
+    private fun cacheFileName(uri: String): String =
+        FrameDiskCache.sha1FileName(uri, CACHE_FILE_SUFFIX)
 
     private companion object {
         const val TAG = "ThumbnailStore"
@@ -375,5 +338,6 @@ class ThumbnailStore(context: Context) {
         const val MEMORY_CACHE_BYTES = 16 * 1024 * 1024
         const val FRAME_TIME_US = 1_000_000L
         const val CACHE_FILE_SUFFIX = ".jpg"
+        const val JPEG_QUALITY = 82
     }
 }

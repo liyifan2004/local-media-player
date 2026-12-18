@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、util.AppLog；依赖 domain.SubtitleFilePolicy（associationKey、encodeAssociation、decodeAssociation）、domain.SubtitleAssociation 与同包 AppPreferences
 [OUTPUT]: 导出 SubtitleAssociationAccess 接口（get、put、removeAll）与实现它的 SubtitleAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
-[POS]: data 层的外挂字幕关联持久化入口。使用 AppPreferences 封装的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联，并以独立前缀键记录用户手动移除外挂字幕后的自动匹配关闭标记；PlayerScreen 添加字幕时写入并清除自动匹配关闭标记，手动移除时删除关联并写入关闭标记，自动恢复发现文件不可读时仅删除关联，进入播放页时读取并在 IO 线程校验可读性，自动匹配路径先查询关闭标记再扫描同目录同名文件；MediaRepository 经 SubtitleAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时调用 removeAll 同时清理关联与关闭标记；损坏条目清理与读写失败均记录 AppLog 后安全回退。
+[POS]: data 层的外挂字幕关联持久化入口。使用 AppPreferences 封装的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联，并以独立前缀键记录用户手动移除外挂字幕后的自动匹配关闭标记；PlayerScreen 添加字幕时写入并清除自动匹配关闭标记，手动移除时删除关联并写入关闭标记，自动恢复发现文件不可读时仅删除关联，进入播放页时读取并在 IO 线程校验可读性，自动匹配路径先查询关闭标记再扫描同目录同名文件；MediaRepository 经 SubtitleAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时调用 removeAll 同时清理关联与关闭标记；损坏条目清理与读写失败均记录 AppLog 后安全回退；提供可注入 AppPreferences 的内部构造供单测替换。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,8 +19,10 @@ interface SubtitleAssociationAccess {
     fun removeAll(mediaUris: Collection<String>)
 }
 
-class SubtitleAssociationStore(context: Context) : SubtitleAssociationAccess {
-    private val preferences = AppPreferences(context, PREFERENCES_NAME, TAG)
+class SubtitleAssociationStore internal constructor(
+    private val preferences: AppPreferences,
+) : SubtitleAssociationAccess {
+    constructor(context: Context) : this(AppPreferences(context, PREFERENCES_NAME, TAG))
 
     /** 读取媒体 URI 对应的外挂字幕关联；缺失、损坏或非法条目返回 null，损坏条目会被静默清理。 */
     override fun get(mediaUri: String): SubtitleAssociation? {

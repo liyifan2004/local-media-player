@@ -5986,7 +5986,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：帧抽取、Bitmap 缩放、磁盘 JPEG 写入、并发与释放逻辑重复；缓存清理、格式升级、OOM 修复都要改两处，且两处磁盘缓存互不知晓。
 - 优化建议：抽取 `FrameBitmapCache`/`MediaFrameExtractor` 基础设施（或让 `PlayerSeekPreview` 复用 `ThumbnailStore` 的 IO 提取与 LRU 管理），统一缓存目录、容量上限与清理入口。
 - 技能依据：`simplify-changes`（寻找可复用既有实现）；honest-engineering 重复代码与职责边界。
-- 状态：未修复（v0.9.33 复核：缩略图与进度预览仍是两套帧提取/缓存）
+- 状态：已修复（ENG-10 数据层收口：新增 `data/FrameCache.kt` 共享帧缓存内核，ThumbnailStore 与 ui/player/PlayerSeekPreview 仅保留尺寸/时间/质量/上限策略，缓存目录名与上限常量不变，并补 FrameCacheTest 与源码门禁）
 
 ## [ENG-11] 收敛六个 SharedPreferences 存储的重复样板
 - 优先级：P2
@@ -5995,7 +5995,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：异常处理策略（静默回退、损坏清理）、键前缀、线程调用、测试替身各自为政；新增一个偏好项就要复制一套样板，且没有统一的位置约束主线程读写。
 - 优化建议：建立统一 `AppPreferences` 封装（或迁移到 DataStore），集中处理异步写入、失败记录与键命名空间；各领域 store 只保留编解码规则；附带一个可注入内存实现供单测。
 - 技能依据：`kotlin-api-design`（平台细节下沉到叶子）；`kotlin-concurrency-and-flow`（明确异步拥有者）；`testing-setup`（为平台实体提供 fake）。
-- 状态：部分修复（v0.9.33 复核：仅部分 store 迁入 AppPreferences）
+- 状态：部分修复（ENG-11 数据层收口：AppPreferences 统一惰性获取/类型读写/安全编辑 apply+commit/异常日志/可注入假后端，AppSettingsRepository、LyricsAssociationStore、SubtitleAssociationStore 已迁入并补 AppPreferencesTest 与源码门禁；FolderPreferences、NetworkMediaHistoryStore、ImportBrowseStateStore、PlayerNotificationPermission、SearchViewModel 等 UI 存储仍待迁移）
 
 ## [ENG-12] 清理 9 个未被引用的字符串资源
 - 优先级：P2

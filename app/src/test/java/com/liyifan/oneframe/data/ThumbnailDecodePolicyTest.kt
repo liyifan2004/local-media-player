@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖 data.ThumbnailDecodePolicy/ThumbnailSize 与主源码 data/ThumbnailStore.kt
-[OUTPUT]: 导出 ThumbnailDecodePolicyTest（缩放目标尺寸、已知/未知源抽帧包围、OOM 降级阶梯、磁盘采样率纯规则测试与 ThumbnailStore 缩放抽帧/OOM 捕获源码门禁）
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖 data.ThumbnailDecodePolicy/ThumbnailSize 与主源码 data/ThumbnailStore.kt、data/FrameCache.kt
+[OUTPUT]: 导出 ThumbnailDecodePolicyTest（缩放目标尺寸、已知/未知源抽帧包围、OOM 降级阶梯、磁盘采样率纯规则测试与 ThumbnailStore/共享帧内核的缩放抽帧、采样解码与 OOM 捕获源码门禁）
 [POS]: test/data 的缩略图解码尺寸与内存不足降级测试。锁定 4K/8K 视频不解码全尺寸与 OutOfMemoryError 降级不崩溃边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -80,20 +80,21 @@ class ThumbnailDecodePolicyTest {
     fun thumbnail_store_uses_scaled_frames_and_catches_out_of_memory_errors() {
         val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
         val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
-        val code = KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first {
-                KotlinSourceScanner.relativePath(it, mainJavaDir) == "data/ThumbnailStore.kt"
-            }
-            .readText(Charsets.UTF_8)
-        assertTrue("视频抽帧必须使用缩放抽帧 API", code.contains("getScaledFrameAtTime("))
+        val sources = KotlinSourceScanner.kotlinSources(mainJavaDir).associateBy {
+            KotlinSourceScanner.relativePath(it, mainJavaDir)
+        }
+        val storeCode = sources.getValue("data/ThumbnailStore.kt").readText(Charsets.UTF_8)
+        val kernelCode = sources.getValue("data/FrameCache.kt").readText(Charsets.UTF_8)
+        val code = storeCode + "\n" + kernelCode
+        assertTrue("视频抽帧必须使用缩放抽帧 API", kernelCode.contains("getScaledFrameAtTime("))
         assertTrue(
             "视频抽帧必须按降级阶梯重试",
-            code.contains("ThumbnailDecodePolicy.fallbackFrameBounds(target)"),
+            storeCode.contains("ThumbnailDecodePolicy.fallbackFrameBounds(target)"),
         )
         assertTrue(
             "磁盘与封面解码必须使用采样/缩放策略",
-            code.contains("ThumbnailDecodePolicy.sampleSizeForWidth(") &&
-                code.contains("ThumbnailDecodePolicy.scaledSize("),
+            storeCode.contains("ThumbnailDecodePolicy.sampleSizeForWidth(") &&
+                storeCode.contains("ThumbnailDecodePolicy.scaledSize("),
         )
         assertTrue(
             "提取与解码路径必须捕获 OutOfMemoryError 并记录 AppLog",

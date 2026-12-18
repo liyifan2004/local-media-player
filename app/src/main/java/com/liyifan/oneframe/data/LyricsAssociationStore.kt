@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、java.util.Base64、util.AppLog 与同包 AppPreferences
 [OUTPUT]: 导出 LyricsAssociationAccess 接口（get、put、removeAll）与实现它的 LyricsAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
-[POS]: data 层的外挂歌词关联持久化入口。使用 AppPreferences 封装的 lyrics_associations 文件，按媒体 URI 的 URL 安全 Base64 键保存单个 LRC 歌词 URI，并以独立前缀键记录用户手动移除歌词后的自动匹配关闭标记；PlayerLyricsController 选择歌词时写入并清除关闭标记、手动移除时删除关联并写入关闭标记、损坏关联仅在读取时删除、进入播放页时读取并校验可读性、自动匹配路径查询关闭标记后扫描同目录同名 lrc；MediaRepository 经 LyricsAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时清理关联与关闭标记；损坏条目清理并记录 AppLog，读写失败经 AppPreferences 记录日志后安全回退；非法键值忽略。
+[POS]: data 层的外挂歌词关联持久化入口。使用 AppPreferences 封装的 lyrics_associations 文件，按媒体 URI 的 URL 安全 Base64 键保存单个 LRC 歌词 URI，并以独立前缀键记录用户手动移除歌词后的自动匹配关闭标记；PlayerLyricsController 选择歌词时写入并清除关闭标记、手动移除时删除关联并写入关闭标记、损坏关联仅在读取时删除、进入播放页时读取并校验可读性、自动匹配路径查询关闭标记后扫描同目录同名 lrc；MediaRepository 经 LyricsAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时清理关联与关闭标记；损坏条目清理并记录 AppLog，读写失败经 AppPreferences 记录日志后安全回退；非法键值忽略；提供可注入 AppPreferences 的内部构造供单测替换。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,8 +18,10 @@ interface LyricsAssociationAccess {
     fun removeAll(mediaUris: Collection<String>)
 }
 
-class LyricsAssociationStore(context: Context) : LyricsAssociationAccess {
-    private val preferences = AppPreferences(context, PREFERENCES_NAME, TAG)
+class LyricsAssociationStore internal constructor(
+    private val preferences: AppPreferences,
+) : LyricsAssociationAccess {
+    constructor(context: Context) : this(AppPreferences(context, PREFERENCES_NAME, TAG))
 
     /** 读取媒体 URI 对应的 LRC 歌词 URI；缺失、损坏或非法条目返回 null，损坏条目会被静默清理。 */
     override fun get(mediaUri: String): String? {

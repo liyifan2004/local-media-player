@@ -188,3 +188,12 @@
 | R1A-06 | 已修复（脚本入库与报告归档；CI 待工作流变更） | 新增纯标准库只读 `scripts/ux-static-audit.py`，扫描 `ui/` 统计 EmptyState 数量与主按钮规则、Snackbar 统一宿主、硬编码分隔符/可见文案/长资源、48dp 触控、裸 IconButton、clickable role、liveRegion/heading、横向滚动、裸 dp 等；白名单逐条注明原因；支持 `--json`/`--write-report`/`--check`/`--budget`；归档 `docs/backlog/audits/ux-static-audit-report.md` 与 `.json`；CLI 用法写入 `docs/regression-matrix.md` §6，发布清单与回归命令同步补充；未改 `.github/workflows`，CI 接入由后续工作流变更完成。 | `scripts/ux-static-audit.py`；`docs/backlog/audits/ux-static-audit-report.md`；`docs/backlog/audits/ux-static-audit-report.json`；`docs/regression-matrix.md` §6 |
 
 > 本批回填后主清单状态计数（脚本核对）：已修复 609 / 部分修复 22 / 未修复 25 / 暂缓 1，合计 657；本批 4 项回填状态均为「已修复（...）」。
+
+## data 层残余项收口摘要（ENG-10 / ENG-11 数据层）
+
+本轮按 data 层边界处理 ENG-10 与 ENG-11 数据层部分；未运行 gradle/编译/测试，未修改 ui 其余页面、playback/**、update/**、recording/** 与数据库语义。
+
+| 编号 | 状态 | 收口说明 | 主要证据 |
+|---|---|---|---|
+| ENG-10 | 已修复 | 新增 `data/FrameCache.kt` 共享帧缓存内核（`FrameMemoryCache` 内存 LRU、`FrameDiskCache` SHA-1/预览命名与用量/清理/最旧淘汰/JPEG 落盘、`MediaFrameExtractor` retriever 生命周期/普通与缩放抽帧/OOM 降半重试/采样解码/缩放）；`ThumbnailStore` 与 `ui/player/PlayerSeekPreview` 仅保留策略参数，`SeekPreviewDiskCache` 委托共享磁盘内核；缓存目录名 thumbnails/seek_previews、16MB/8MB 内存预算、128MB/64MB+2048 文件上限、RGB_565、JPEG 82/84、1 秒关键帧与 64MB 清理语义保持不变；补充 `FrameCacheTest`、`FrameCacheConvergenceGateTest` 并更新 `ThumbnailDecodePolicyTest` 门禁。 | `app/src/main/java/com/liyifan/oneframe/data/FrameCache.kt`；`data/ThumbnailStore.kt`；`ui/player/PlayerSeekPreview.kt`；`app/src/test/java/com/liyifan/oneframe/data/FrameCacheTest.kt`；`FrameCacheConvergenceGateTest.kt` |
+| ENG-11 | 部分修复（数据层收口，UI 存储在范围外） | `AppPreferences` 统一惰性 `lazy(SYNCHRONIZED)` 获取、类型读取、`edit` 安全编辑器（apply 异步/commit 同步语义不变）、异常记录 AppLog、可注入 `PreferenceFile` 后端；`AppSettingsRepository` 与歌词/字幕关联存储迁入并支持测试注入；`AppLanguageStore` 保留 attachBaseContext 传入 Context 直接读取例外；补充 `AppPreferencesTest`、`PreferencesConvergenceGateTest`。`FolderPreferences`、`NetworkMediaHistoryStore`、`ImportBrowseStateStore`、`PlayerNotificationPermission`、`SearchViewModel` 及 ui/player 偏好存储仍直接使用 SharedPreferences，需主流程在后续 UI 收口中迁移。 | `data/AppPreferences.kt`；`data/AppSettingsRepository.kt`；`data/LyricsAssociationStore.kt`；`data/SubtitleAssociationStore.kt`；`app/src/test/java/com/liyifan/oneframe/data/AppPreferencesTest.kt`；`PreferencesConvergenceGateTest.kt` |
