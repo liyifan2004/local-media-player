@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、androidx.annotation.StringRes、ui.components（AppUndoSnackbarMessage、resolveAppSnackbarText）、R.string 的 history_* 字符串资源；依赖 data.RemovedHistoryEntry
-[OUTPUT]: 导出 HistoryMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带 undoMediaId 目标）、HistoryMessage.resolveText(context) 与 HistoryMessage.toAppUndoSnackbarMessage 的文本纯重载和 Context 重载、HistoryUndoSlot（按媒体 id 保存多条可撤销移除快照的纯状态）、historyRemovalMessage 与 historyRemovalUndoable 消息函数
-[POS]: ui/history 的消息模型、可撤销快照规则与共享提示映射层。HistoryViewModel 用 HistoryUndoSlot 按媒体 id 记录/移除/清空撤销快照并发出带目标 id 的 HistoryMessage；HistoryRoute 以 collectLatest 将消息映射为共享 AppUndoSnackbarMessage 后经 showAppUndoSnackbar 展示，Undoable/LocalizedUndoable 带「撤销」操作并在点击时把目标媒体 id 回传撤销回调，Localized 文案经共享 resolveAppSnackbarText 解析。
+[INPUT]: 依赖 android.content.Context、androidx.annotation.StringRes、ui.components（AppUiMessage、AppUiUndoAction、AppUndoSnackbarMessage、appUiResource、appUiText、resolveAppSnackbarText）；依赖 R.string 的 history_* 字符串资源；依赖 data.RemovedHistoryEntry
+[OUTPUT]: 导出 HistoryMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带 undoMediaId 目标）、HistoryMessage.toUiMessage() 统一消息薄映射、HistoryMessage.resolveText(context) 与 HistoryMessage.toAppUndoSnackbarMessage 的文本纯重载和 Context 重载、HistoryUndoSlot（按媒体 id 保存多条可撤销移除快照的纯状态）、historyRemovalMessage 与 historyRemovalUndoable 消息函数
+[POS]: ui/history 的消息模型、可撤销快照规则与共享提示映射层。HistoryViewModel 用 HistoryUndoSlot 按媒体 id 记录/移除/清空撤销快照并发出带目标 id 的 HistoryMessage；HistoryMessage 经 toUiMessage 映射到共享 AppUiMessage，文案经共享 resolveAppSnackbarText 解析；HistoryRoute 以 collectLatest 将消息映射为共享 AppUndoSnackbarMessage 后经 showAppUndoSnackbar 展示，Undoable/LocalizedUndoable 带「撤销」操作并在点击时把目标媒体 id 回传撤销回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,7 +11,11 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.RemovedHistoryEntry
+import com.liyifan.oneframe.ui.components.AppUiMessage
+import com.liyifan.oneframe.ui.components.AppUiUndoAction
 import com.liyifan.oneframe.ui.components.AppUndoSnackbarMessage
+import com.liyifan.oneframe.ui.components.appUiResource
+import com.liyifan.oneframe.ui.components.appUiText
 import com.liyifan.oneframe.ui.components.resolveAppSnackbarText
 
 /** 历史页一次性提示消息；Undoable/LocalizedUndoable 由页面展示带「撤销」操作的长时 Snackbar。 */
@@ -41,6 +45,30 @@ sealed interface HistoryMessage {
         val args: List<Any> = emptyList(),
         override val undoMediaId: Long? = null,
     ) : HistoryMessage
+}
+
+/** 历史消息到统一一次性消息模型的薄映射：可撤销消息保留目标媒体 id。 */
+internal fun HistoryMessage.toUiMessage(): AppUiMessage = when (this) {
+    is HistoryMessage.Info -> appUiText(text)
+    is HistoryMessage.Undoable -> appUiText(
+        text = text,
+        undoAction = AppUiUndoAction(
+            kind = "UNDO",
+            targets = listOfNotNull(undoMediaId),
+        ),
+    )
+    is HistoryMessage.LocalizedInfo -> appUiResource(
+        resId = resId,
+        args = args,
+    )
+    is HistoryMessage.LocalizedUndoable -> appUiResource(
+        resId = resId,
+        args = args,
+        undoAction = AppUiUndoAction(
+            kind = "UNDO",
+            targets = listOfNotNull(undoMediaId),
+        ),
+    )
 }
 
 /** 按媒体 id 保存的可撤销移除快照集合；pending 为最近记录的一条，撤销成功后移除对应条目。 */
@@ -114,10 +142,10 @@ internal fun HistoryMessage.toAppUndoSnackbarMessage(
     onUndo = onUndo,
 )
 
-/** 按当前 Context 语言解析消息文案。 */
-internal fun HistoryMessage.resolveText(context: Context): String = when (this) {
-    is HistoryMessage.Info -> text
-    is HistoryMessage.Undoable -> text
-    is HistoryMessage.LocalizedInfo -> resolveAppSnackbarText(context, resId, args)
-    is HistoryMessage.LocalizedUndoable -> resolveAppSnackbarText(context, resId, args)
+/** 按当前 Context 语言解析消息文案：直出文本优先，其余委托共享资源解析。 */
+internal fun HistoryMessage.resolveText(context: Context): String {
+    val message = toUiMessage()
+    val rawText = message.text
+    if (rawText != null) return rawText
+    return resolveAppSnackbarText(context, message.resId, message.args, message.quantity)
 }

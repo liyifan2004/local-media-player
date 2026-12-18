@@ -6,7 +6,7 @@ members:
   FolderRemovalUndoTest.kt: 目录页批量移除撤销纯逻辑测试（移除/缺失/恢复提示文案、可撤销快照转换、标签关联与外挂字幕/歌词关联快照按被移除条目过滤、结果默认快照、FolderMessage 文本与共享 AppUndoSnackbarMessage 映射，9 个用例）
   FolderRenameFocusReturnTest.kt: 单条重命名弹窗关闭归还实际挂载行菜单触发 requester 与旋转后按选择模式回退搜索按钮持久锚点的源码门禁（FocusRequester 透传、单条/多选触发区分与搜索按钮锚点注入，2 个用例）
   FolderTagFocusReturnTest.kt: 单条标签菜单触发 requester 透传、FolderScreen 弹层关闭经 rememberFocusReturnOnDismiss 归还焦点且无无条件移焦 effect、FolderTagDialog 可选 returnFocusRequester 与弹窗窗口 LocalFocusManager 下沉的源码门禁（2 个用例）
-  FolderClickTargetFocusRingTest.kt: 子文件夹列表行、媒体列表行、网格媒体卡与标签行点击目标经 MutableInteractionSource + rememberAppFocusIndicationForShape 接入共享焦点环并保留 Role/onClickLabel 语义的源码门禁（1 个用例）
+  FolderClickTargetFocusRingTest.kt: 子文件夹列表行、目录媒体列表行（复用共享 MediaListRow 并传递长按/点击标签，共享行接入共享焦点环）、网格媒体卡与标签行点击目标经 MutableInteractionSource + rememberAppFocusIndicationForShape 接入共享焦点环并保留 Role/onClickLabel 语义的源码门禁（1 个用例）
   FolderPreferencesTest.kt: 目录偏好编解码/默认回退测试（默认值、所有枚举往返、大小写空白、空/未知/异常值、网格解析与单键损坏保留其余键、SharedPreferences 句柄 by lazy 懒获取源码门禁，11 个用例）
   FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试与 RenameMediaDialog 错误态 polite liveRegion、弹窗窗口 LocalFocusManager 下沉源码门禁（5 个用例）
   FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退、条目过多/文件过大拒绝文案映射与不引导重试、控制器 onRejected 与目录适配层接线源码门禁，4 个用例）
@@ -29,6 +29,6 @@ members:
   FullScreenImePaddingGateTest.kt: 六页全屏空态/错误态不重复叠加 safeDrawing padding 与 imePadding 的源码门禁（1 个用例）
   FolderSearchAutoFocusTest.kt: 目录搜索自动聚焦纯规则与 FolderSearchInput/FolderRoute 源码门禁（仅点击展开、未处理、空搜索词且触屏时经 requestFocusBestEffort 聚焦弹键盘、失败 moveFocusOrClear，旋转恢复与返回不弹键盘，3 个用例）
   FolderPendingPlaylistImportResetTest.kt: 待确认 M3U 导入 resetKey 变化纯规则与 rememberSaveable lastResetKey 首帧/配置重建不清空源码门禁（2 个用例）
-  FolderMetaAndActionGateTest.kt: 目录列表行类型与排序依据经 MediaMetaText 合并为单个单行等宽文本（禁止 MetaSeparator 拆行，合并格式中英资源一致）并与状态/标签合入同一 FlowRow、网格卡短信息块、收藏星标与更多按钮固定槽位且位置不随收藏状态改变、列表行固定预留两个 48dp 操作位、列表行与网格卡相邻操作按钮间距 AppSpacing.controlGap 8dp、行尾图标色统一 textTertiary 与列表行/缩略图 shapes.small 圆角对齐共享 MediaListRow 的源码门禁（4 个用例）
+  FolderMetaAndActionGateTest.kt: 目录媒体列表行复用共享 MediaListRow 且元信息经 FolderMediaMetaBlock 单个 FlowRow 与 MediaMetaText 合并为单行等宽文本（禁止 MetaSeparator 拆行，合并格式中英资源一致）、网格卡复用 AppMediaCard 且短信息块保留、收藏星标与更多按钮经 FolderRowActions 在堆叠/非堆叠布局固定显示且顺序/间距 AppSpacing.controlGap 8dp 不变、行尾图标色统一 textTertiary 与共享 MediaListRow shapes.small 圆角对齐的源码门禁（4 个用例）
   ScaffoldEdgeToEdgeGateTest.kt: 隐藏/收藏/目录/导入/历史五页滚动空态与错误态把 Scaffold 内边距放进滚动内容内边距、仅加载态保留居中 padding(padding)、列表经 contentPadding/bottomInset 承接底部安全区且不重复叠加 imePadding 的源码门禁（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

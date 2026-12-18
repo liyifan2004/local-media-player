@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt 与 FolderMediaGridTile.kt
-[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录列表行与网格卡短信息块合并、收藏星标固定槽位与操作顺序、相邻操作按钮间距 >= AppSpacing.controlGap、行尾图标色与列表行/缩略图 shapes.small 圆角统一源码门禁，4 个用例）
+[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录媒体列表行复用共享 MediaListRow 与 FolderMediaMetaBlock 短信息块合并、网格卡复用 AppMediaCard、FolderRowActions 固定收藏星标/更多按钮槽位与操作顺序、相邻操作按钮间距 >= AppSpacing.controlGap、行尾图标色与共享 MediaListRow shapes.small 圆角统一源码门禁，4 个用例）
 [POS]: test/ui/folder 的目录条目设计原则回归门禁。锁定类型/状态/排序依据合入同一 FlowRow 短信息块，以及网格卡与列表行操作区固定显示收藏星标与更多按钮且位置不随收藏状态变化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,16 +25,18 @@ class FolderMetaAndActionGateTest {
     @Test
     fun short_meta_fields_share_one_flow_row_block_in_list_row_and_grid_tile() {
         val items = codeOf("ui/folder/FolderMediaItems.kt")
-        val bodyStart = items.indexOf("private fun RowScope.MediaListRowBody(")
-        val bodyEnd = items.indexOf("internal fun shouldStackFolderMediaRowActions(", bodyStart)
-        assertTrue("应找到 MediaListRowBody", bodyStart >= 0 && bodyEnd > bodyStart)
-        val body = items.substring(bodyStart, bodyEnd)
-        val flowStart = body.indexOf("FlowRow(")
+        assertTrue(
+            "目录媒体列表行必须复用共享 ui.components.MediaListRow",
+            items.contains("SharedMediaListRow(") &&
+                !items.contains("private fun RowScope.MediaListRowBody("),
+        )
+        val flowStart = items.indexOf("FlowRow(")
         assertTrue("列表行必须用 FlowRow 组织短信息块", flowStart >= 0)
-        val flowBlock = body.substring(flowStart, matchingBraceEnd(body, body.indexOf('{', flowStart)))
+        val flowBlock = items.substring(flowStart, matchingBraceEnd(items, items.indexOf('{', flowStart)))
         assertTrue(
             "类型与排序依据必须合并为单个单行元信息文本，与观看状态及标签芯片同处一个短信息块",
-            flowBlock.contains("MediaMetaText(item = item, sortMetaText = sortMetaText)") &&
+            items.contains("FolderMediaMetaBlock(") &&
+                flowBlock.contains("MediaMetaText(item = item, sortMetaText = sortMetaText)") &&
                 flowBlock.contains("WatchStatusBadge(") &&
                 flowBlock.contains("MediaTagChips("),
         )
@@ -43,6 +45,12 @@ class FolderMetaAndActionGateTest {
             flowBlock.contains("MetaSeparator") ||
                 items.contains("private fun MetaSeparator") ||
                 flowBlock.contains("text = sortMetaText"),
+        )
+        val sharedRow = codeOf("ui/components/MediaListRow.kt")
+        assertTrue(
+            "共享 MediaListRow 必须渲染高亮标题并经 metadata 槽承接短信息块",
+            sharedRow.contains("HighlightedText(") &&
+                sharedRow.contains("if (metadata != null)"),
         )
         val metaStart = items.indexOf("internal fun MediaMetaText(")
         assertTrue("应找到 MediaMetaText", metaStart >= 0)
@@ -59,16 +67,12 @@ class FolderMetaAndActionGateTest {
             Regex("""\bText\(""").findAll(metaCode).count() != 1 ||
                 metaCode.contains("maxLines = 2"),
         )
-        assertTrue(
-            "长标题必须先于短信息块独立成行",
-            body.indexOf("HighlightedText(") in 0 until flowStart,
-        )
-        assertFalse(
-            "排序依据不得再单独占据第三行 Text 块",
-            body.substring(flowBlock.length + flowStart).contains("sortMetaText"),
-        )
 
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
+        assertTrue(
+            "目录媒体网格卡必须复用共享 AppMediaCard 渲染缩略图/时长/进度/标题/元信息",
+            grid.contains("AppMediaCard("),
+        )
         val gridFlowStart = grid.indexOf("FlowRow(")
         assertTrue("网格卡必须用 FlowRow 组织短信息块", gridFlowStart >= 0)
         val gridFlowBlock = grid.substring(
@@ -116,9 +120,12 @@ class FolderMetaAndActionGateTest {
             "列表行堆叠与非堆叠两种布局都固定显示收藏星标按钮",
             Regex("""FavoriteToggleButton\(""").findAll(items).count() == 2,
         )
+        val sharedRow = codeOf("ui/components/MediaListRow.kt")
         assertTrue(
-            "列表行正文尾部固定预留两个 48dp 操作位",
-            items.contains("AppComponentTokens.TouchTarget + AppComponentTokens.TouchTarget"),
+            "列表行经共享 MediaListRow 尾部插槽在堆叠与非堆叠布局固定渲染收藏/更多操作",
+            items.contains("FolderRowActions(") &&
+                sharedRow.contains("mainRow(Modifier.weight(1f))") &&
+                sharedRow.contains("trailing?.invoke()"),
         )
     }
 
@@ -165,17 +172,17 @@ class FolderMetaAndActionGateTest {
         )
         val items = codeOf("ui/folder/FolderMediaItems.kt")
         val mediaRowStart = items.indexOf("internal fun MediaListRow(")
-        val mediaRowEnd = items.indexOf("private fun RowScope.MediaListRowBody(", mediaRowStart)
+        val mediaRowEnd = items.indexOf("@Composable\nprivate fun FolderRowActions(", mediaRowStart)
         assertTrue("应找到 MediaListRow", mediaRowStart >= 0 && mediaRowEnd > mediaRowStart)
         val mediaRow = items.substring(mediaRowStart, mediaRowEnd)
-        val bodyBlock = items.substring(mediaRowEnd)
+        val sharedRow = codeOf("ui/components/MediaListRow.kt")
         assertTrue(
-            "目录媒体列表行与共享 MediaListRow 一致使用 shapes.small 圆角",
-            mediaRow.contains("val shape = MaterialTheme.shapes.small") &&
+            "目录媒体列表行复用共享 MediaListRow 并沿用 shapes.small 圆角",
+            mediaRow.contains("SharedMediaListRow(") &&
                 !mediaRow.contains("MaterialTheme.shapes.medium") &&
-                bodyBlock.contains(".clip(MaterialTheme.shapes.small)") &&
-                bodyBlock.contains("shape = MaterialTheme.shapes.small") &&
-                !bodyBlock.contains("MaterialTheme.shapes.medium"),
+                sharedRow.contains("val shape = MaterialTheme.shapes.small") &&
+                sharedRow.contains(".clip(shape)") &&
+                sharedRow.contains("shape = shape,"),
         )
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
         assertTrue(

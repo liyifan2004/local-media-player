@@ -1,0 +1,106 @@
+/*
+[INPUT]: 依赖 Compose foundation（Box/BoxScope/Column/Spacer/aspectRatio/fillMaxWidth/height/padding）、Material3.MaterialTheme、runtime.Composable、ui.draw.clip、ui.graphics（Color/Shape）、ui.text（TextStyle/TextOverflow）、ui.unit.Dp、domain.MediaType；依赖同包 MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText；依赖 ui.theme（AppIconSize、MediaOverlayTokens、Spacing、appColors）
+[OUTPUT]: 导出 AppMediaCard（统一媒体卡片：可选比例缩略图 + 左上叠加槽 + 时长角标 + 续播进度条 + 两行高亮标题 + 可选副标题/元信息槽，16:10 网格默认、16:9 轨道与圆角可配）
+[POS]: ui/components 的共享媒体卡片。目录媒体网格卡与首页最近/收藏轨道卡统一经由它渲染缩略图、时长角标、进度条、标题与元信息；点击、焦点环、长按菜单与收藏/更多操作槽由调用方包在外层，不持有业务状态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+@Composable
+fun AppMediaCard(
+    title: String,
+    uri: String,
+    mediaType: MediaType,
+    modifier: Modifier = Modifier,
+    durationMs: Long = 0L,
+    progressFraction: Float = 0f,
+    highlightQuery: String = "",
+    thumbnailAspectRatio: Float = 16f / 10f,
+    shape: Shape = MaterialTheme.shapes.medium,
+    thumbnailShape: Shape = shape,
+    thumbnailIconSize: Dp = AppIconSize.s28,
+    durationBadgePadding: Dp = Spacing.s8,
+    titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
+    titleColor: Color = appColors.textPrimary,
+    thumbnailOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    subtitle: (@Composable () -> Unit)? = null,
+    meta: (@Composable () -> Unit)? = null,
+) {
+    val progress = progressFraction.coerceIn(0f, 1f)
+    Column(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(thumbnailAspectRatio)
+                .clip(thumbnailShape),
+        ) {
+            MediaThumbnail(
+                uri = uri,
+                mediaType = mediaType,
+                modifier = Modifier.matchParentSize(),
+                shape = thumbnailShape,
+                iconSize = thumbnailIconSize,
+                showBorder = false,
+            )
+            thumbnailOverlay?.invoke(this)
+            if (durationMs > 0L) {
+                DurationBadge(
+                    durationMs = durationMs,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(durationBadgePadding),
+                )
+            }
+            if (progress > 0f) {
+                PlaybackProgressBar(
+                    progress = progress,
+                    trackColor = MediaOverlayTokens.ProgressTrack,
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
+        }
+        Spacer(Modifier.height(Spacing.s8))
+        HighlightedText(
+            text = title,
+            query = highlightQuery,
+            style = titleStyle,
+            color = titleColor,
+            highlightColor = appColors.accent,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (subtitle != null) {
+            Spacer(Modifier.height(Spacing.s4))
+            subtitle()
+        }
+        if (meta != null) {
+            Spacer(Modifier.height(Spacing.s4))
+            meta()
+        }
+    }
+}

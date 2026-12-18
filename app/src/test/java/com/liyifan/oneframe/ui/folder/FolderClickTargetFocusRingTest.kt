@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder 下 FolderMediaItems.kt、FolderMediaGridTile.kt、FolderTagDialog.kt 源码
 [OUTPUT]: 导出 FolderClickTargetFocusRingTest（列表子文件夹行、媒体列表行、网格媒体卡与标签行接入共享焦点环并保留 Role/onClickLabel 语义的源码门禁，1 个用例）
-[POS]: test/ui/folder 的点击目标焦点环门禁。锁定目录页自有 clickable/combinedClickable/triStateToggleable 统一经 MutableInteractionSource 与 rememberAppFocusIndicationForShape 绘制焦点环，避免键盘/TV 聚焦时无视觉反馈。
+[POS]: test/ui/folder 的点击目标焦点环门禁。锁定子文件夹列表行、网格媒体卡与标签行自有 clickable/combinedClickable/triStateToggleable 统一经 MutableInteractionSource 与 rememberAppFocusIndicationForShape 绘制焦点环，并锁定目录媒体列表行复用共享 MediaListRow 的 combinedClickable 焦点环与长按/点击标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,19 +38,27 @@ class FolderClickTargetFocusRingTest {
                 subfolderRow.contains("R.string.folder_action_open_folder"),
         )
         val mediaStart = items.indexOf("internal fun MediaListRow(")
-        val mediaEnd = items.indexOf("private fun RowScope.MediaListRowBody(", mediaStart)
+        val mediaEnd = items.indexOf("@Composable\nprivate fun FolderRowActions(", mediaStart)
         assertTrue("应找到 MediaListRow", mediaStart >= 0 && mediaEnd > mediaStart)
         val mediaRow = items.substring(mediaStart, mediaEnd)
+        val sharedRow = codeOf("ui/components/MediaListRow.kt")
         assertTrue(
-            "媒体列表行 combinedClickable 必须接入共享焦点环并保留 Role.Button 与点击/长按标签",
-            mediaRow.contains("MutableInteractionSource()") &&
-                mediaRow.contains("rememberAppFocusIndicationForShape(") &&
-                mediaRow.contains("combinedClickable(") &&
-                mediaRow.contains("interactionSource = interactionSource") &&
-                mediaRow.contains("indication = focusIndication") &&
-                mediaRow.contains("role = Role.Button") &&
+            "目录媒体列表行必须复用共享 MediaListRow 并传递长按与点击标签",
+            mediaRow.contains("SharedMediaListRow(") &&
                 mediaRow.contains("onClickLabel = clickLabel") &&
-                mediaRow.contains("onLongClickLabel = longClickLabel"),
+                mediaRow.contains("onLongClickLabel = longClickLabel") &&
+                mediaRow.contains("onLongClick ="),
+        )
+        assertTrue(
+            "共享 MediaListRow 的 combinedClickable 必须接入共享焦点环并保留 Role.Button 与点击/长按标签",
+            sharedRow.contains("MutableInteractionSource()") &&
+                sharedRow.contains("rememberAppFocusIndicationForShape(") &&
+                sharedRow.contains("combinedClickable(") &&
+                sharedRow.contains("interactionSource = interactionSource") &&
+                sharedRow.contains("indication = focusIndication") &&
+                sharedRow.contains("role = Role.Button") &&
+                sharedRow.contains("onClickLabel = onClickLabel") &&
+                sharedRow.contains("onLongClickLabel = onLongClickLabel"),
         )
 
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")

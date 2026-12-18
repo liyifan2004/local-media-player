@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、android.content（ComponentCallbacks、Context、ContentResolver）、android.content.res.Configuration、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_*（含 home_restore_recently_played_failed）与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败、util.withAppLocale 按当前应用语言读取根目录与未命名文件夹名
-[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目与含隐藏媒体的 mediaCount）、ContinueCardState、HomeUndoAction（CLEAR_RECENT / RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText；构造支持注入根目录名与未命名文件夹回退名提供者（工厂提供经 withAppLocale() 按当前语言实时读取的 lambda），语言切换由 notifyAppLanguageChanged() 与注册到 Application 的 ComponentCallbacks 触发重订阅刷新
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息，撤销失败写入 home_restore_recently_played_failed 提示并在成功后清空快照；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
+[INPUT]: 依赖 android.app.Application、android.content（ComponentCallbacks、Context、ContentResolver）、android.content.res.Configuration、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_*（含 home_restore_recently_played_failed）与 folder_alias_error_* 字符串资源；依赖 data（MediaRepository、FolderRenameResult、RemovedHistoryEntry、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner）；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.components（AppUiMessage、AppUiUndoAction、UiActionResult、launchUiAction、runUiAction、resolveText）；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败、util.withAppLocale 按当前应用语言读取根目录与未命名文件夹名
+[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目与含隐藏媒体的 mediaCount）、ContinueCardState、HomeUndoAction（CLEAR_RECENT / RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）与 HomeMessage.toUiMessage() 统一消息薄映射、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText（经共享模型解析）；构造支持注入根目录名与未命名文件夹回退名提供者（工厂提供经 withAppLocale() 按当前语言实时读取的 lambda），语言切换由 notifyAppLanguageChanged() 与注册到 Application 的 ComponentCallbacks 触发重订阅刷新
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；HomeMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留直出文本、复数参数与撤销动作；全部一次性写库动作经共享 launchUiAction/runUiAction 统一取消重抛、AppLog 失败记录、忙碌/在途在 finally 释放与消息映射；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息，撤销失败写入 home_restore_recently_played_failed 提示并在成功后清空快照；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消，终态消息与扫描状态清理经 launchUiAction finally 按代际一致提交；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,11 +45,15 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.RelativeFolderTree
+import com.liyifan.oneframe.ui.components.AppUiMessage
+import com.liyifan.oneframe.ui.components.AppUiUndoAction
+import com.liyifan.oneframe.ui.components.launchUiAction
+import com.liyifan.oneframe.ui.components.resolveText
+import com.liyifan.oneframe.ui.components.runUiAction
 import com.liyifan.oneframe.ui.importflow.MediaPermissions
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.withAppLocale
 import kotlin.coroutines.coroutineContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -67,7 +71,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 data class FolderSummary(
     val folder: ImportedFolderEntity,
@@ -130,20 +133,33 @@ data class HomeMessage(
     val undoFolderId: Long? = null,
 )
 
-/** 按当前 Context 语言解析 HomeMessage 文案。 */
-internal fun HomeMessage.resolveText(context: Context): String {
-    rawText?.let { return it }
-    val quantity = quantity
-    return when {
-        quantity != null -> context.resources.getQuantityString(
-            resId,
-            quantity,
-            *args.toTypedArray(),
+/** 首页消息到统一一次性消息模型的薄映射：保留直出文本、复数参数与撤销动作。 */
+internal fun HomeMessage.toUiMessage(): AppUiMessage {
+    val action = if (undoable) {
+        if (undoAction == HomeUndoAction.RESTORE_FOLDER) {
+            AppUiUndoAction.of(kind = undoAction.name, id = undoFolderId)
+        } else {
+            AppUiUndoAction(kind = undoAction.name)
+        }
+    } else {
+        null
+    }
+    val directText = rawText
+    return if (directText != null) {
+        AppUiMessage(text = directText, undoAction = action)
+    } else {
+        AppUiMessage(
+            resId = resId,
+            args = args,
+            quantity = quantity,
+            undoAction = action,
         )
-        args.isEmpty() -> context.getString(resId)
-        else -> context.getString(resId, *args.toTypedArray())
     }
 }
+
+/** 按当前 Context 语言解析 HomeMessage 文案。 */
+internal fun HomeMessage.resolveText(context: Context): String =
+    toUiMessage().resolveText(context)
 
 /** 重新扫描状态：scanningFolderId 非空时表示正在扫描该文件夹；scanProgress 为实时扫描进度；message 为待展示一次的结果消息。 */
 data class RescanUiState(
@@ -241,52 +257,53 @@ class HomeViewModel(
     /** 移除导入文件夹并保存撤销快照；同一文件夹移除进行中时忽略重复请求，成功与失败均写入提示消息。 */
     fun deleteFolder(folderId: Long) {
         if (!deletingFolderIds.add(folderId)) return
-        viewModelScope.launch {
-            val folder = try {
+        viewModelScope.launchUiAction(
+            tag = "Home",
+            action = "deleteFolder",
+            detail = { "folderId=$folderId" },
+            onFailure = {
+                _rescanState.update {
+                    it.copy(message = HomeMessage(R.string.home_delete_folder_failed))
+                }
+            },
+            onFinally = { deletingFolderIds.remove(folderId) },
+        ) {
+            val lookup = runUiAction(
+                tag = "Home",
+                action = "deleteFolder.lookup",
+                detail = { "folderId=$folderId" },
+            ) {
                 repository.getFolderById(folderId)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Home", "deleteFolder.lookup", error, "folderId=$folderId")
-                null
             }
+            val folder = if (lookup.isSuccess) lookup.value else null
             val displayName = folder?.let {
                 FolderAliasPolicy.displayName(it.name, it.sourcePath, unnamedFolderName)
             }
-            try {
-                val snapshot = repository.deleteFolder(folderId)
-                if (snapshot != null) {
-                    removedFolderUndoSnapshots[folderId] = snapshot
-                }
-                val undoable = snapshot != null
-                val undoFolderId = if (snapshot != null) folderId else null
-                _rescanState.update {
-                    it.copy(
-                        message = if (displayName != null) {
-                            HomeMessage(
-                                R.string.home_delete_folder_success_format,
-                                listOf(displayName),
-                                undoable = undoable,
-                                undoAction = HomeUndoAction.RESTORE_FOLDER,
-                                undoFolderId = undoFolderId,
-                            )
-                        } else {
-                            HomeMessage(
-                                R.string.home_delete_folder_success_generic,
-                                undoable = undoable,
-                                undoAction = HomeUndoAction.RESTORE_FOLDER,
-                                undoFolderId = undoFolderId,
-                            )
-                        },
-                    )
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Home", "deleteFolder", error, "folderId=$folderId")
-                _rescanState.update { it.copy(message = HomeMessage(R.string.home_delete_folder_failed)) }
-            } finally {
-                deletingFolderIds.remove(folderId)
+            val snapshot = repository.deleteFolder(folderId)
+            if (snapshot != null) {
+                removedFolderUndoSnapshots[folderId] = snapshot
+            }
+            val undoable = snapshot != null
+            val undoFolderId = if (snapshot != null) folderId else null
+            _rescanState.update {
+                it.copy(
+                    message = if (displayName != null) {
+                        HomeMessage(
+                            R.string.home_delete_folder_success_format,
+                            listOf(displayName),
+                            undoable = undoable,
+                            undoAction = HomeUndoAction.RESTORE_FOLDER,
+                            undoFolderId = undoFolderId,
+                        )
+                    } else {
+                        HomeMessage(
+                            R.string.home_delete_folder_success_generic,
+                            undoable = undoable,
+                            undoAction = HomeUndoAction.RESTORE_FOLDER,
+                            undoFolderId = undoFolderId,
+                        )
+                    },
+                )
             }
         }
     }
@@ -296,9 +313,11 @@ class HomeViewModel(
         val snapshot = removedFolderUndoSnapshots[folderId] ?: return
         if (undoRemovedFolderInFlight) return
         undoRemovedFolderInFlight = true
-        viewModelScope.launch {
-            try {
-                val restored = repository.restoreRemovedFolder(snapshot)
+        viewModelScope.launchUiAction(
+            tag = "Home",
+            action = "undoRemovedFolder",
+            detail = { "folderId=${snapshot.folder.id}" },
+            onSuccess = { restored ->
                 if (restored) {
                     removedFolderUndoSnapshots.remove(folderId)
                     val displayName = FolderAliasPolicy.displayName(
@@ -324,16 +343,15 @@ class HomeViewModel(
                         it.copy(message = HomeMessage(R.string.home_delete_folder_restore_failed))
                     }
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Home", "undoRemovedFolder", error, "folderId=${snapshot.folder.id}")
+            },
+            onFailure = {
                 _rescanState.update {
                     it.copy(message = HomeMessage(R.string.home_delete_folder_restore_failed))
                 }
-            } finally {
-                undoRemovedFolderInFlight = false
-            }
+            },
+            onFinally = { undoRemovedFolderInFlight = false },
+        ) {
+            repository.restoreRemovedFolder(snapshot)
         }
     }
 
@@ -344,42 +362,48 @@ class HomeViewModel(
     fun renameFolder(folderId: Long, newName: String, onResult: (HomeMessage?) -> Unit = {}) {
         if (_renamingFolderId.value != null) return
         _renamingFolderId.value = folderId
-        viewModelScope.launch {
-            val normalized = FolderAliasPolicy.normalizeAlias(newName)
-            val error = try {
-                folderRenameResultMessage(repository.renameFolder(folderId, newName))
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                HomeMessage(R.string.home_rename_failed)
-            } finally {
+        viewModelScope.launchUiAction(
+            tag = "Home",
+            action = "renameFolder",
+            detail = { "folderId=$folderId" },
+            onSuccess = { error ->
                 _renamingFolderId.value = null
-            }
-            if (error == null) {
-                _rescanState.update {
-                    it.copy(
-                        message = HomeMessage(
-                            R.string.home_rename_success_format,
-                            listOf(normalized),
-                        ),
-                    )
+                if (error == null) {
+                    val normalized = FolderAliasPolicy.normalizeAlias(newName)
+                    _rescanState.update {
+                        it.copy(
+                            message = HomeMessage(
+                                R.string.home_rename_success_format,
+                                listOf(normalized),
+                            ),
+                        )
+                    }
                 }
-            }
-            onResult(error)
+                onResult(error)
+            },
+            onFailure = {
+                _renamingFolderId.value = null
+                onResult(HomeMessage(R.string.home_rename_failed))
+            },
+            onFinally = { _renamingFolderId.value = null },
+        ) {
+            folderRenameResultMessage(repository.renameFolder(folderId, newName))
         }
     }
 
     /** 把同一父级下的已导入文件夹合并归入父级文件夹。 */
     fun mergeFoldersIntoParent(parentSourcePath: String) {
         if (folderOperationJob?.isActive == true) return
-        folderOperationJob = viewModelScope.launch {
-            val result = try {
-                repository.mergeGroupIntoParent(parentSourcePath)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                FolderOrganizationResult(success = false)
-            }
+        folderOperationJob = viewModelScope.launchUiAction(
+            tag = "Home",
+            action = "mergeFoldersIntoParent",
+            onFailure = {
+                _rescanState.update {
+                    it.copy(message = HomeMessage(R.string.home_folder_operation_failed))
+                }
+            },
+        ) {
+            val result = repository.mergeGroupIntoParent(parentSourcePath)
             val message = when {
                 !result.success -> HomeMessage(R.string.home_folder_operation_failed)
                 result.foldersChanged == 0 -> HomeMessage(R.string.home_folder_operation_empty)
@@ -408,23 +432,27 @@ class HomeViewModel(
     /** 把已导入父文件夹按子目录拆分成多个独立文件夹。 */
     fun expandFolderIntoChildren(folderId: Long) {
         if (folderOperationJob?.isActive == true) return
-        folderOperationJob = viewModelScope.launch {
-            val folderName = try {
+        folderOperationJob = viewModelScope.launchUiAction(
+            tag = "Home",
+            action = "expandFolderIntoChildren",
+            detail = { "folderId=$folderId" },
+            onFailure = {
+                _rescanState.update {
+                    it.copy(message = HomeMessage(R.string.home_folder_operation_failed))
+                }
+            },
+        ) {
+            val lookup = runUiAction(
+                tag = "Home",
+                action = "expandFolderIntoChildren.lookup",
+                detail = { "folderId=$folderId" },
+            ) {
                 repository.getFolderById(folderId)?.let { folder ->
                     FolderAliasPolicy.displayName(folder.name, folder.sourcePath, unnamedFolderName)
                 }.orEmpty()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                ""
             }
-            val result = try {
-                repository.expandFolderIntoChildren(folderId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                FolderOrganizationResult(success = false)
-            }
+            val folderName = if (lookup.isSuccess) lookup.value else ""
+            val result = repository.expandFolderIntoChildren(folderId)
             val message = when {
                 !result.success -> HomeMessage(R.string.home_folder_operation_failed)
                 result.foldersChanged == 0 -> HomeMessage(R.string.home_folder_operation_empty)
@@ -447,24 +475,10 @@ class HomeViewModel(
     fun clearRecentlyPlayed() {
         if (clearRecentInFlight) return
         clearRecentInFlight = true
-        viewModelScope.launch {
-            try {
-                val historySnapshot = repository.getHistoryIncludingHidden()
-                val snapshot = withContext(computationDispatcher) {
-                    historySnapshot.mapNotNull { item ->
-                        val playedAt = item.lastPlayedAt
-                        if (playedAt == null || playedAt <= 0L) {
-                            null
-                        } else {
-                            RemovedHistoryEntry(
-                                mediaId = item.id,
-                                title = item.title,
-                                previousLastPlayedAt = playedAt,
-                            )
-                        }
-                    }
-                }
-                repository.clearRecentlyPlayed()
+        viewModelScope.launchUiAction(
+            tag = "Home",
+            action = "clearRecentlyPlayed",
+            onSuccess = { snapshot ->
                 clearRecentUndoEntries = snapshot
                 _rescanState.update {
                     it.copy(
@@ -476,14 +490,31 @@ class HomeViewModel(
                         ),
                     )
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Home", "clearRecentlyPlayed", error)
-                _rescanState.update { it.copy(message = HomeMessage(R.string.home_clear_recently_played_failed)) }
-            } finally {
-                clearRecentInFlight = false
+            },
+            onFailure = {
+                _rescanState.update {
+                    it.copy(message = HomeMessage(R.string.home_clear_recently_played_failed))
+                }
+            },
+            onFinally = { clearRecentInFlight = false },
+        ) {
+            val historySnapshot = repository.getHistoryIncludingHidden()
+            val snapshot = withContext(computationDispatcher) {
+                historySnapshot.mapNotNull { item ->
+                    val playedAt = item.lastPlayedAt
+                    if (playedAt == null || playedAt <= 0L) {
+                        null
+                    } else {
+                        RemovedHistoryEntry(
+                            mediaId = item.id,
+                            title = item.title,
+                            previousLastPlayedAt = playedAt,
+                        )
+                    }
+                }
             }
+            repository.clearRecentlyPlayed()
+            snapshot
         }
     }
 
@@ -491,9 +522,10 @@ class HomeViewModel(
     fun undoClearRecentlyPlayed() {
         val entries = clearRecentUndoEntries
         if (entries.isEmpty()) return
-        viewModelScope.launch {
-            try {
-                entries.forEach { repository.restoreHistoryEntry(it) }
+        viewModelScope.launchUiAction(
+            tag = "Home",
+            action = "undoClearRecentlyPlayed",
+            onSuccess = {
                 clearRecentUndoEntries = emptyList()
                 _rescanState.update {
                     it.copy(
@@ -504,14 +536,14 @@ class HomeViewModel(
                         ),
                     )
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Home", "undoClearRecentlyPlayed", error)
+            },
+            onFailure = {
                 _rescanState.update {
                     it.copy(message = HomeMessage(R.string.home_restore_recently_played_failed))
                 }
-            }
+            },
+        ) {
+            entries.forEach { repository.restoreHistoryEntry(it) }
         }
     }
 
@@ -542,27 +574,23 @@ class HomeViewModel(
                 message = null,
             )
         }
-        rescanJob = viewModelScope.launch {
-            var message = HomeMessage(R.string.home_rescan_failed)
-            try {
-                message = performRescan(folderId, resolver, generation)
+        var rescanMessage: HomeMessage? = null
+        rescanJob = viewModelScope.launchUiAction(
+            tag = "Home",
+            action = "rescanFolder",
+            detail = { "folderId=$folderId" },
+            onSuccess = { message -> rescanMessage = message },
+            onFailure = { rescanMessage = HomeMessage(R.string.home_rescan_failed) },
+            onFinally = {
                 if (rescanGeneration == generation) {
                     _rescanState.update { it.copy(scanningFolderId = null, scanProgress = null) }
+                    rescanMessage?.let { message ->
+                        _rescanState.update { it.copy(message = message) }
+                    }
                 }
-            } catch (error: CancellationException) {
-                if (rescanGeneration == generation) {
-                    _rescanState.update { it.copy(scanningFolderId = null, scanProgress = null) }
-                }
-                throw error
-            } catch (_: Exception) {
-                message = HomeMessage(R.string.home_rescan_failed)
-                if (rescanGeneration == generation) {
-                    _rescanState.update { it.copy(scanningFolderId = null, scanProgress = null) }
-                }
-            }
-            if (rescanGeneration == generation) {
-                _rescanState.update { it.copy(message = message) }
-            }
+            },
+        ) {
+            performRescan(folderId, resolver, generation)
         }
     }
 
@@ -672,14 +700,14 @@ class HomeViewModel(
 
     private suspend fun removeStaleMedia(folderId: Long, staleIds: List<Long>): Int {
         if (staleIds.isEmpty()) return 0
-        return try {
+        val outcome = runUiAction(
+            tag = "Home",
+            action = "rescan.removeStale",
+            detail = { "folderId=$folderId" },
+        ) {
             repository.removeMediaByIds(staleIds).removedCount
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Exception) {
-            AppLog.failure("Home", "rescan.removeStale", error, "folderId=$folderId")
-            0
         }
+        return if (outcome.isSuccess) outcome.value else 0
     }
 
     private fun buildReadyState(

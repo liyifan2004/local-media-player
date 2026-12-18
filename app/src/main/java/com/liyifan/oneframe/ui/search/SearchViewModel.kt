@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
+[INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair；依赖 ui.components（UiActionResult、runUiAction、launchUiAction）
 [OUTPUT]: 导出 SearchViewModel（含 clearSessionOnLeave 离开清理会话）、SearchUiState、SearchPhase、visibleSearchPlaybackIds 可见结果队列纯函数、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / FavoriteUpdated(title, isFavorite) / Hidden(title, mediaId) / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem（含结构化 isRootLocation）、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField、sortDirection、libraryEmpty、hiddenCount 与 message）
-[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；注入 computationDispatcher（默认 Dispatchers.Default）与 ioDispatcher（默认 Dispatchers.IO），结果筛选/排序与标签索引构建经 withContext 移出主线程并以 resultsRevision 阻止过期回写；SharedPreferencesSearchHistoryStore 与 SharedPreferencesSearchSessionStore 的 SharedPreferences 句柄经 by lazy 按需获取，构造期不读盘，loadPersistedState 在 ioDispatcher 首次访问完成懒加载（失败记录 AppLog 并回退安全默认值）；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty 及 observeHiddenCount 维护 hiddenCount 供全部媒体被隐藏空态区分；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter（未播完传入 lastPlayedAt 排除已看完）、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；clearSessionOnLeave 在返回/离开搜索页时记录有效查询到最近搜索、取消在途查询并重置查询/筛选/标签/排序与内存结果、清空会话存储，且以 sessionCleared 忽略晚到的旧会话恢复，使再次进入搜索页从空闲空查询开始并自动聚焦输入框；乐观切换结果收藏并对同媒体防重复提交，写库成功写入 SearchMessage.FavoriteUpdated、失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；隐藏结果按媒体 id 保存可撤销快照并供 undoHide(mediaId) 只恢复对应条目，删除历史按查询保存快照并供 undoRemoveHistory(query) 只恢复对应历史；仅在 uiState 有订阅者时订阅感知地观察 observeAllItems() 将播放返回后的进度与观看状态同步回 rawResults（离开搜索页即停止全表观察，非 Results 阶段 early-return 不重建结果）；失败提示隐藏失败。
+[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；注入 computationDispatcher（默认 Dispatchers.Default）与 ioDispatcher（默认 Dispatchers.IO），结果筛选/排序与标签索引构建经 withContext 移出主线程并以 resultsRevision 阻止过期回写；SharedPreferencesSearchHistoryStore 与 SharedPreferencesSearchSessionStore 的 SharedPreferences 句柄经 by lazy 按需获取，构造期不读盘，loadPersistedState 在 ioDispatcher 首次访问完成懒加载（失败经共享 runUiAction 记录 AppLog 并回退安全默认值）；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty 及 observeHiddenCount 维护 hiddenCount 供全部媒体被隐藏空态区分；接收输入后立即进入 Loading 并按 200ms 防抖经 runUiAction 执行 searchAndApplyResults 调用 repository.searchItems（取消重抛、异常记录 AppLog 后映射 SearchPhase.Error），空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter（未播完传入 lastPlayedAt 排除已看完）、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；clearSessionOnLeave 在返回/离开搜索页时记录有效查询到最近搜索、取消在途查询并重置查询/筛选/标签/排序与内存结果、清空会话存储，且以 sessionCleared 忽略晚到的旧会话恢复，使再次进入搜索页从空闲空查询开始并自动聚焦输入框；乐观切换结果收藏并对同媒体防重复提交，写库经 launchUiAction 成功写入 SearchMessage.FavoriteUpdated、失败回滚结果并写入 SearchMessage.FavoriteUpdateFailed；隐藏结果与撤销隐藏经 launchUiAction 保存可撤销快照并供 undoHide(mediaId) 只恢复对应条目，删除历史按查询保存快照并供 undoRemoveHistory(query) 只恢复对应历史；仅在 uiState 有订阅者时订阅感知地观察 observeAllItems() 将播放返回后的进度与观看状态同步回 rawResults（离开搜索页即停止全表观察，非 Results 阶段 early-return 不重建结果）；失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,8 +25,8 @@ import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
-import com.liyifan.oneframe.util.AppLog
-import kotlinx.coroutines.CancellationException
+import com.liyifan.oneframe.ui.components.launchUiAction
+import com.liyifan.oneframe.ui.components.runUiAction
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -293,17 +293,14 @@ class SearchViewModel(
                 _uiState.update { it.copy(libraryEmpty = stats.totalCount == 0) }
             }
         }
-        viewModelScope.launch {
-            try {
-                repository.observeHiddenCount().collect { count ->
-                    _uiState.update { state ->
-                        if (state.hiddenCount == count) state else state.copy(hiddenCount = count)
-                    }
+        viewModelScope.launchUiAction(
+            tag = "SearchViewModel",
+            action = "observeHiddenCount",
+        ) {
+            repository.observeHiddenCount().collect { count ->
+                _uiState.update { state ->
+                    if (state.hiddenCount == count) state else state.copy(hiddenCount = count)
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("SearchViewModel", "observeHiddenCount", error)
             }
         }
         viewModelScope.launch {
@@ -352,16 +349,15 @@ class SearchViewModel(
 
     /** 在 ioDispatcher 协程中加载最近搜索与会话，避免 ViewModel 构造阶段在主线程序列化磁盘读取。 */
     private suspend fun loadPersistedState() {
-        val loaded = try {
+        val outcome = runUiAction(
+            tag = "SearchViewModel",
+            action = "loadPersistedState",
+        ) {
             withContext(ioDispatcher) {
                 historyStore.load() to sessionStore.load()
             }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Exception) {
-            AppLog.failure("SearchViewModel", "loadPersistedState", error)
-            null
         }
+        val loaded = if (outcome.isSuccess) outcome.value else null
         val loadedHistory = loaded?.first ?: emptyList()
         val restored = if (sessionCleared) null else loaded?.second
         history = loadedHistory
@@ -542,21 +538,22 @@ class SearchViewModel(
             if (item.id == current.id) item.copy(isFavorite = target) else item
         }
         rebuildResultsInBackground()
-        viewModelScope.launch {
-            try {
-                repository.setFavorite(current.id, target)
+        viewModelScope.launchUiAction(
+            tag = "SearchViewModel",
+            action = "toggleFavorite",
+            detail = { "mediaId=${current.id}" },
+            onSuccess = {
                 _uiState.update {
                     it.copy(message = SearchMessage.FavoriteUpdated(current.title, target))
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("SearchViewModel", "toggleFavorite", error, "mediaId=${current.id}")
+            },
+            onFailure = {
                 applyFavorite(current.id, !target)
                 _uiState.update { it.copy(message = SearchMessage.FavoriteUpdateFailed) }
-            } finally {
-                inFlightFavorites.remove(current.id)
-            }
+            },
+            onFinally = { inFlightFavorites.remove(current.id) },
+        ) {
+            repository.setFavorite(current.id, target)
         }
     }
 
@@ -574,9 +571,11 @@ class SearchViewModel(
             favoritesOnly = searchState.favoritesOnly,
             selectedTagId = searchState.selectedTagId,
         )
-        viewModelScope.launch {
-            try {
-                val hidden = repository.setHidden(current.id, hidden = true)
+        viewModelScope.launchUiAction(
+            tag = "SearchViewModel",
+            action = "hideResult",
+            detail = { "mediaId=${current.id}" },
+            onSuccess = { hidden ->
                 if (hidden) {
                     hiddenSnapshots[current.id] = snapshot
                     rawResults = rawResults.filterNot { it.id == current.id }
@@ -587,13 +586,13 @@ class SearchViewModel(
                 } else {
                     _uiState.update { it.copy(message = SearchMessage.HideFailed) }
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            },
+            onFailure = {
                 _uiState.update { it.copy(message = SearchMessage.HideFailed) }
-            } finally {
-                inFlightHides.remove(current.id)
-            }
+            },
+            onFinally = { inFlightHides.remove(current.id) },
+        ) {
+            repository.setHidden(current.id, hidden = true)
         }
     }
 
@@ -602,9 +601,11 @@ class SearchViewModel(
         val targetId = mediaId ?: hiddenSnapshots.keys.lastOrNull() ?: return
         val snapshot = hiddenSnapshots[targetId] ?: return
         if (!inFlightHides.add(snapshot.item.id)) return
-        viewModelScope.launch {
-            try {
-                val restored = repository.setHidden(snapshot.item.id, hidden = false)
+        viewModelScope.launchUiAction(
+            tag = "SearchViewModel",
+            action = "undoHide",
+            detail = { "mediaId=${snapshot.item.id}" },
+            onSuccess = { restored ->
                 if (restored) {
                     if (hiddenSnapshots[snapshot.item.id] == snapshot) {
                         hiddenSnapshots.remove(snapshot.item.id)
@@ -625,26 +626,24 @@ class SearchViewModel(
                         restoredItems.add(snapshot.index.coerceIn(0, restoredItems.size), snapshot.item)
                         rawResults = restoredItems
                         refreshResultsInCurrentCoroutine()
+                        _uiState.update { it.copy(message = SearchMessage.Restored(snapshot.item.title)) }
                     } else {
                         // 查询/筛选/标签已变化：不把旧条目塞回新结果，改为按当前条件重新查库校验。
                         _uiState.update { it.copy(message = SearchMessage.Restored(snapshot.item.title)) }
                         if (MediaSearchPolicy.normalizeQuery(searchState.query).isNotEmpty()) {
                             retry()
                         }
-                        return@launch
                     }
-                    _uiState.update { it.copy(message = SearchMessage.Restored(snapshot.item.title)) }
                 } else {
                     _uiState.update { it.copy(message = SearchMessage.UndoFailed) }
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("SearchViewModel", "undoHide", error)
+            },
+            onFailure = {
                 _uiState.update { it.copy(message = SearchMessage.UndoFailed) }
-            } finally {
-                inFlightHides.remove(snapshot.item.id)
-            }
+            },
+            onFinally = { inFlightHides.remove(snapshot.item.id) },
+        ) {
+            repository.setHidden(snapshot.item.id, hidden = false)
         }
     }
 
@@ -762,19 +761,62 @@ class SearchViewModel(
 
     private suspend fun runSearch(normalizedQuery: String) {
         _uiState.update { it.copy(phase = SearchPhase.Loading) }
-        try {
-            val results = repository.searchItems(normalizedQuery)
+        val outcome = runUiAction(
+            tag = "SearchViewModel",
+            action = "searchItems",
+            detail = { "query=$normalizedQuery" },
+        ) {
+            searchAndApplyResults(normalizedQuery)
+        }
+        if (outcome.isFailure) {
             currentCoroutineContext().ensureActive()
             if (!isCurrentQuery(normalizedQuery)) return
-            rawResults = results
-            resultsRevision++
-            val revision = resultsRevision
-            var snapshot = _uiState.value
-            var allowedIds = allowedMediaIdsFor(snapshot.selectedTagId)
-            val tagsSnapshot = tagsByMedia
-            val folderSnapshot = folderNames
-            val folderSourceSnapshot = folderSourcePaths
-            var phase = withContext(computationDispatcher) {
+            _uiState.update { state ->
+                state.copy(
+                    phase = SearchPhase.Error(SearchError.Failed(detail = outcome.error?.message)),
+                )
+            }
+        }
+    }
+
+    private suspend fun searchAndApplyResults(normalizedQuery: String) {
+        val results = repository.searchItems(normalizedQuery)
+        currentCoroutineContext().ensureActive()
+        if (!isCurrentQuery(normalizedQuery)) return
+        rawResults = results
+        resultsRevision++
+        val revision = resultsRevision
+        var snapshot = _uiState.value
+        var allowedIds = allowedMediaIdsFor(snapshot.selectedTagId)
+        val tagsSnapshot = tagsByMedia
+        val folderSnapshot = folderNames
+        val folderSourceSnapshot = folderSourcePaths
+        var phase = withContext(computationDispatcher) {
+            buildResultsPhase(
+                results = results,
+                filter = snapshot.filter,
+                favoritesOnly = snapshot.favoritesOnly,
+                allowedMediaIds = allowedIds,
+                sortField = snapshot.sortField,
+                sortDirection = snapshot.sortDirection,
+                tagsByMedia = tagsSnapshot,
+                folderNames = folderSnapshot,
+                folderSourcePaths = folderSourceSnapshot,
+            )
+        }
+        currentCoroutineContext().ensureActive()
+        if (!isCurrentQuery(normalizedQuery)) return
+        val latest = _uiState.value
+        if (
+            latest.filter != snapshot.filter ||
+            latest.favoritesOnly != snapshot.favoritesOnly ||
+            latest.selectedTagId != snapshot.selectedTagId ||
+            latest.sortField != snapshot.sortField ||
+            latest.sortDirection != snapshot.sortDirection
+        ) {
+            snapshot = latest
+            allowedIds = allowedMediaIdsFor(snapshot.selectedTagId)
+            phase = withContext(computationDispatcher) {
                 buildResultsPhase(
                     results = results,
                     filter = snapshot.filter,
@@ -787,46 +829,10 @@ class SearchViewModel(
                     folderSourcePaths = folderSourceSnapshot,
                 )
             }
-            currentCoroutineContext().ensureActive()
-            if (!isCurrentQuery(normalizedQuery)) return
-            val latest = _uiState.value
-            if (
-                latest.filter != snapshot.filter ||
-                latest.favoritesOnly != snapshot.favoritesOnly ||
-                latest.selectedTagId != snapshot.selectedTagId ||
-                latest.sortField != snapshot.sortField ||
-                latest.sortDirection != snapshot.sortDirection
-            ) {
-                snapshot = latest
-                allowedIds = allowedMediaIdsFor(snapshot.selectedTagId)
-                phase = withContext(computationDispatcher) {
-                    buildResultsPhase(
-                        results = results,
-                        filter = snapshot.filter,
-                        favoritesOnly = snapshot.favoritesOnly,
-                        allowedMediaIds = allowedIds,
-                        sortField = snapshot.sortField,
-                        sortDirection = snapshot.sortDirection,
-                        tagsByMedia = tagsSnapshot,
-                        folderNames = folderSnapshot,
-                        folderSourcePaths = folderSourceSnapshot,
-                    )
-                }
-            }
-            if (revision != resultsRevision) return
-            _uiState.update { state ->
-                if (!isCurrentQuery(normalizedQuery)) state else state.copy(phase = phase)
-            }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (error: Exception) {
-            currentCoroutineContext().ensureActive()
-            if (!isCurrentQuery(normalizedQuery)) return
-            _uiState.update { state ->
-                state.copy(
-                    phase = SearchPhase.Error(SearchError.Failed(detail = error.message)),
-                )
-            }
+        }
+        if (revision != resultsRevision) return
+        _uiState.update { state ->
+            if (!isCurrentQuery(normalizedQuery)) state else state.copy(phase = phase)
         }
     }
 

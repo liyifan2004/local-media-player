@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 R.string 的 folder_* 字符串资源；依赖 kotlinx.coroutines（CoroutineScope、Job、flow 更新与收集）；依赖 data.MediaRepository、TagWriteResult；依赖 domain（TagPolicy、TagSelection、TagNameError、TagSummary）；依赖同包 FolderMessage（含 LocalizedInfo 资源消息）
+[INPUT]: 依赖 R.string 的 folder_* 字符串资源；依赖 kotlinx.coroutines（CoroutineScope、Job、flow 更新与收集）；依赖 data.MediaRepository、TagWriteResult；依赖 domain（TagPolicy、TagSelection、TagNameError、TagSummary）；依赖 ui.components（UiActionResult、runUiAction、launchUiAction）；依赖同包 FolderMessage（含 LocalizedInfo 资源消息）
 [OUTPUT]: 导出 FolderTagError 枚举、FolderTagUiState（含 error: FolderTagError?）与 internal FolderTagController（标签弹层状态、打开时加载标签与所选媒体映射、逐项三态切换与乐观更新、弹层内快速新建并自动关联、关闭与清理）
-[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标，写库失败回滚并写入 FolderTagError；dismiss/reset 取消加载与在途写入/新建任务并清空临时状态，避免旧任务阻塞新弹层交互；快速新建后关联失败返回 ASSOCIATE_FAILED 并保留弹窗输入供重试。
+[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标；加载、切换、创建与关联写库经共享 runUiAction/launchUiAction 统一取消重抛、AppLog 失败记录、回滚与消息映射；dismiss/reset 取消加载与在途写入/新建任务并清空临时状态，避免旧任务阻塞新弹层交互；快速新建后关联失败返回 ASSOCIATE_FAILED 并保留弹窗输入供重试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,7 +14,8 @@ import com.liyifan.oneframe.domain.TagNameError
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSelection
 import com.liyifan.oneframe.domain.TagSummary
-import kotlinx.coroutines.CancellationException
+import com.liyifan.oneframe.ui.components.launchUiAction
+import com.liyifan.oneframe.ui.components.runUiAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,18 +81,22 @@ internal class FolderTagController(
             )
         }
         loadJob = scope.launch {
-            try {
-                val map = repository.tags.getTagIdsForMedia(ids)
+            val outcome = runUiAction(
+                tag = "FolderTagController",
+                action = "openTags",
+                detail = { "count=${ids.size}" },
+            ) {
+                repository.tags.getTagIdsForMedia(ids)
+            }
+            if (outcome.isSuccess) {
                 _state.update { current ->
                     if (current.visible && current.selectedMediaIds == ids) {
-                        current.copy(tagIdsByMedia = map, loading = false)
+                        current.copy(tagIdsByMedia = outcome.value, loading = false)
                     } else {
                         current
                     }
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            } else {
                 _state.update { current ->
                     if (current.visible && current.selectedMediaIds == ids) {
                         current.copy(
@@ -157,24 +162,11 @@ internal class FolderTagController(
                 error = null,
             )
         }
-        mutationJob = scope.launch {
-            try {
-                if (selection == TagSelection.ALL) {
-                    repository.tags.removeTagFromMedia(tagId, current.selectedMediaIds)
-                } else {
-                    repository.tags.addTagToMedia(tagId, current.selectedMediaIds)
-                }
-                val refreshed = repository.tags.getTagIdsForMedia(current.selectedMediaIds)
-                _state.update { latest ->
-                    if (latest.visible && latest.selectedMediaIds == current.selectedMediaIds) {
-                        latest.copy(tagIdsByMedia = refreshed)
-                    } else {
-                        latest
-                    }
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+        mutationJob = scope.launchUiAction(
+            tag = "FolderTagController",
+            action = "toggleTag",
+            detail = { "tagId=$tagId" },
+            onFailure = {
                 _state.update { latest ->
                     if (latest.visible && latest.selectedMediaIds == current.selectedMediaIds) {
                         latest.copy(
@@ -186,13 +178,28 @@ internal class FolderTagController(
                     }
                 }
                 messageSink(FolderMessage.LocalizedInfo(R.string.folder_tag_update_failed))
-            } finally {
+            },
+            onFinally = {
                 _state.update { latest ->
                     if (latest.visible) {
                         latest.copy(pendingTagIds = latest.pendingTagIds - tagId)
                     } else {
                         latest
                     }
+                }
+            },
+        ) {
+            if (selection == TagSelection.ALL) {
+                repository.tags.removeTagFromMedia(tagId, current.selectedMediaIds)
+            } else {
+                repository.tags.addTagToMedia(tagId, current.selectedMediaIds)
+            }
+            val refreshed = repository.tags.getTagIdsForMedia(current.selectedMediaIds)
+            _state.update { latest ->
+                if (latest.visible && latest.selectedMediaIds == current.selectedMediaIds) {
+                    latest.copy(tagIdsByMedia = refreshed)
+                } else {
+                    latest
                 }
             }
         }
@@ -211,11 +218,27 @@ internal class FolderTagController(
         val mediaIds = current.selectedMediaIds
         val normalized = TagPolicy.normalizeName(rawName)
         _state.update { it.copy(creating = true, error = null) }
-        createJob = scope.launch {
-            try {
-                when (val result = repository.tags.createTag(normalized)) {
+        createJob = scope.launchUiAction(
+            tag = "FolderTagController",
+            action = "createTag",
+            detail = { "nameLength=${normalized.length}" },
+            onFailure = { onResult(FolderTagError.CREATE_FAILED) },
+            onFinally = { _state.update { it.copy(creating = false) } },
+        ) {
+            val outcome = runUiAction(
+                tag = "FolderTagController",
+                action = "createTag.create",
+            ) {
+                repository.tags.createTag(normalized)
+            }
+            if (outcome.isSuccess) {
+                when (val result = outcome.value) {
                     is TagWriteResult.Success -> {
-                        val associateError = try {
+                        val associated = runUiAction(
+                            tag = "FolderTagController",
+                            action = "createTag.associate",
+                            detail = { "tagId=${result.tag.id}" },
+                        ) {
                             repository.tags.addTagToMedia(result.tag.id, mediaIds)
                             val refreshed = repository.tags.getTagIdsForMedia(mediaIds)
                             _state.update { latest ->
@@ -225,10 +248,10 @@ internal class FolderTagController(
                                     latest
                                 }
                             }
+                        }
+                        val associateError: FolderTagError? = if (associated.isSuccess) {
                             null
-                        } catch (cancellation: CancellationException) {
-                            throw cancellation
-                        } catch (_: Exception) {
+                        } else {
                             _state.update { latest ->
                                 if (latest.visible) {
                                     latest.copy(error = FolderTagError.ASSOCIATE_FAILED)
@@ -237,7 +260,9 @@ internal class FolderTagController(
                                 }
                             }
                             messageSink(
-                                FolderMessage.LocalizedInfo(R.string.folder_tag_create_associate_failed),
+                                FolderMessage.LocalizedInfo(
+                                    R.string.folder_tag_create_associate_failed,
+                                ),
                             )
                             FolderTagError.ASSOCIATE_FAILED
                         }
@@ -248,12 +273,8 @@ internal class FolderTagController(
                         result.toFolderTagError() ?: FolderTagError.CREATE_FAILED,
                     )
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            } else {
                 onResult(FolderTagError.CREATE_FAILED)
-            } finally {
-                _state.update { it.copy(creating = false) }
             }
         }
     }

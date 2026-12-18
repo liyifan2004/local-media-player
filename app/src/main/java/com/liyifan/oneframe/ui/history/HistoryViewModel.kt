@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、SavedStateHandle、viewmodel.initializer、viewModelFactory、createSavedStateHandle、kotlinx.coroutines（Job、CancellationException、CoroutineDispatcher、Dispatchers、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、flowOn、map、distinctUntilChanged、stateIn、update、collect）、R.string 的 history_message_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats、MediaTagPair、TagSummary）；依赖同包 HistoryMessage（含 LocalizedInfo / LocalizedUndoable）、HistoryUndoSlot、historyRemovalUndoable、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage、historyStats、effectiveHistoryTagId、filterHistoryRecords
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、SavedStateHandle、viewmodel.initializer、viewModelFactory、createSavedStateHandle、kotlinx.coroutines（Job、CoroutineDispatcher、Dispatchers、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、flowOn、map、distinctUntilChanged、stateIn、update、collect）、R.string 的 history_message_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats、MediaTagPair、TagSummary）；依赖 ui.components.launchUiAction；依赖同包 HistoryMessage（含 LocalizedInfo / LocalizedUndoable）、HistoryUndoSlot、historyRemovalUndoable、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage、historyStats、effectiveHistoryTagId、filterHistoryRecords
 [OUTPUT]: 导出 HistoryViewModel（可选 SavedStateHandle 持久化筛选类型与标签 id）、HistoryUiState（Loading / Error / Ready，Ready 含 entries、allEntryCount、stats、filter、selectedTagId、tags、hiddenCount）与 HistoryEntry（含结构化 isRootLocation）；HistoryViewModel 暴露 uiState、messages、setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（成功发收藏/取消收藏反馈消息）、markWatched、resetProgress、removeEntry、undoRemove、hideEntry、undoHide、undoLastAction、clearHistory；保留纯文本常量 REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE 供兼容
-[POS]: ui/history 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，经 repository.observeHiddenItems 统计隐藏且 lastPlayedAt 大于 0 的条目数 hiddenCount 供空历史态区分，观察失败回退 0；将历史条目、索引与统计派生到 historyBase（仅在历史或文件夹流变化时重算并去重缓存）并对 historyBase/uiState 派生链应用 flowOn(computationDispatcher)，再与筛选选项及标签上下文合并输出筛选结果，标签流变化不再重建历史列表与统计，标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动（retryLoad 重启全部收集），并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，筛选类型与标签 id 经 SavedStateHandle 持久化并在进程重建后恢复，标签删除时自动把 selectedTagId 回落 null；提供 setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（同媒体防重复提交，写库成功发资源化收藏/取消收藏成功消息，失败发失败消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 单飞防重复并捕获异常，成功后清 lastPlayedAt 并重置筛选、标签筛选与撤销快照，失败发清空失败资源消息且保留原状态；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、按媒体 id 写入 HistoryUndoSlot 并发出携带目标 undoMediaId 的资源化可撤销消息；undoRemove(mediaId) 只恢复指定媒体原时间戳并移除对应快照；hideEntry 经 repository.setHidden(mediaId, true) 隐藏条目、按媒体 id 保存隐藏快照并发出携带目标 undoMediaId 的资源化「撤销」消息；undoHide(mediaId) 只写回指定媒体的 isHidden=false 并提示恢复结果；undoLastAction(mediaId) 按目标媒体 id 分派隐藏或移除撤销，null 时回退最近快照；历史数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；消息文案由 HistoryRoute 按当前语言资源解析。
+[POS]: ui/history 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，经 repository.observeHiddenItems 统计隐藏且 lastPlayedAt 大于 0 的条目数 hiddenCount 供空历史态区分，观察失败回退 0；将历史条目、索引与统计派生到 historyBase（仅在历史或文件夹流变化时重算并去重缓存）并对 historyBase/uiState 派生链应用 flowOn(computationDispatcher)，再与筛选选项及标签上下文合并输出筛选结果，标签流变化不再重建历史列表与统计，标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动（retryLoad 重启全部收集），并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，筛选类型与标签 id 经 SavedStateHandle 持久化并在进程重建后恢复，标签删除时自动把 selectedTagId 回落 null；提供 setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（同媒体防重复提交，写库经 launchUiAction 成功发资源化收藏/取消收藏成功消息，失败发失败消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用以媒体 id 为键的在途集合防重复提交，经 launchUiAction 按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 单飞防重复并捕获异常，成功后清 lastPlayedAt 并重置筛选、标签筛选与撤销快照，失败发清空失败资源消息且保留原状态；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、按媒体 id 写入 HistoryUndoSlot 并发出携带目标 undoMediaId 的资源化可撤销消息；undoRemove(mediaId) 只恢复指定媒体原时间戳并移除对应快照；hideEntry 经 repository.setHidden(mediaId, true) 隐藏条目、按媒体 id 保存隐藏快照并发出携带目标 undoMediaId 的资源化「撤销」消息；undoHide(mediaId) 只写回指定媒体的 isHidden=false 并提示恢复结果；undoLastAction(mediaId) 按目标媒体 id 分派隐藏或移除撤销，null 时回退最近快照；全部一次性写库动作经共享 launchUiAction 统一取消重抛、AppLog 失败记录与 finally 清理；历史数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；消息文案由 HistoryRoute 按当前语言资源解析。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,8 +26,8 @@ import com.liyifan.oneframe.domain.HistoryRecord
 import com.liyifan.oneframe.domain.HistoryStats
 import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.components.launchUiAction
 import com.liyifan.oneframe.util.AppLog
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,7 +48,6 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 internal const val REMOVE_FAILED_MESSAGE = "移除记录失败，请重试"
 internal const val RESTORE_FAILED_MESSAGE = "恢复失败，请重试"
@@ -175,26 +174,23 @@ class HistoryViewModel(
     }
 
     init {
-        viewModelScope.launch {
-            try {
-                retryTrigger.flatMapLatest {
-                    repository.tags.observeSummaries().catch { error ->
-                        AppLog.failure("HistoryViewModel", "observeTags", error)
-                        emit(emptyList())
-                    }
-                }.collect { summaries ->
-                    tagSummaries.value = summaries
-                    val currentTagId = selectedTagId.value
-                    if (currentTagId != null && summaries.none { tag -> tag.id == currentTagId }) {
-                        if (selectedTagId.compareAndSet(currentTagId, null)) {
-                            savedStateHandle?.set<Long?>(KEY_TAG_ID, null)
-                        }
+        viewModelScope.launchUiAction(
+            tag = "HistoryViewModel",
+            action = "observeTags",
+        ) {
+            retryTrigger.flatMapLatest {
+                repository.tags.observeSummaries().catch { error ->
+                    AppLog.failure("HistoryViewModel", "observeTags", error)
+                    emit(emptyList())
+                }
+            }.collect { summaries ->
+                tagSummaries.value = summaries
+                val currentTagId = selectedTagId.value
+                if (currentTagId != null && summaries.none { tag -> tag.id == currentTagId }) {
+                    if (selectedTagId.compareAndSet(currentTagId, null)) {
+                        savedStateHandle?.set<Long?>(KEY_TAG_ID, null)
                     }
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("HistoryViewModel", "observeTags", error)
             }
         }
     }
@@ -293,9 +289,11 @@ class HistoryViewModel(
     fun toggleFavorite(item: MediaItemEntity) {
         if (!inFlightFavorites.add(item.id)) return
         val target = !item.isFavorite
-        viewModelScope.launch {
-            try {
-                repository.setFavorite(item.id, target)
+        viewModelScope.launchUiAction(
+            tag = "HistoryViewModel",
+            action = "toggleFavorite",
+            detail = { "mediaId=${item.id}" },
+            onSuccess = {
                 _messages.tryEmit(
                     HistoryMessage.LocalizedInfo(
                         if (target) {
@@ -306,13 +304,13 @@ class HistoryViewModel(
                         listOf(item.title),
                     ),
                 )
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            },
+            onFailure = {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_favorite_failed))
-            } finally {
-                inFlightFavorites.remove(item.id)
-            }
+            },
+            onFinally = { inFlightFavorites.remove(item.id) },
+        ) {
+            repository.setFavorite(item.id, target)
         }
     }
 
@@ -320,17 +318,19 @@ class HistoryViewModel(
     fun markWatched(entry: HistoryEntry) {
         val mediaId = entry.item.id
         if (!inFlightProgressUpdates.add(mediaId)) return
-        viewModelScope.launch {
-            try {
-                val result = repository.markAsWatched(mediaId)
+        viewModelScope.launchUiAction(
+            tag = "HistoryViewModel",
+            action = "markWatched",
+            detail = { "mediaId=$mediaId" },
+            onSuccess = { result ->
                 _messages.tryEmit(markWatchedResultLocalizedMessage(result))
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            },
+            onFailure = {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_action_failed))
-            } finally {
-                inFlightProgressUpdates.remove(mediaId)
-            }
+            },
+            onFinally = { inFlightProgressUpdates.remove(mediaId) },
+        ) {
+            repository.markAsWatched(mediaId)
         }
     }
 
@@ -338,17 +338,19 @@ class HistoryViewModel(
     fun resetProgress(entry: HistoryEntry) {
         val mediaId = entry.item.id
         if (!inFlightProgressUpdates.add(mediaId)) return
-        viewModelScope.launch {
-            try {
-                val result = repository.resetPlaybackProgress(mediaId)
+        viewModelScope.launchUiAction(
+            tag = "HistoryViewModel",
+            action = "resetProgress",
+            detail = { "mediaId=$mediaId" },
+            onSuccess = { result ->
                 _messages.tryEmit(resetProgressResultLocalizedMessage(result))
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            },
+            onFailure = {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_action_failed))
-            } finally {
-                inFlightProgressUpdates.remove(mediaId)
-            }
+            },
+            onFinally = { inFlightProgressUpdates.remove(mediaId) },
+        ) {
+            repository.resetPlaybackProgress(mediaId)
         }
     }
 
@@ -359,9 +361,11 @@ class HistoryViewModel(
     fun hideEntry(entry: HistoryEntry) {
         val mediaId = entry.item.id
         if (!inFlightHides.add(mediaId)) return
-        viewModelScope.launch {
-            try {
-                val hidden = repository.setHidden(mediaId, hidden = true)
+        viewModelScope.launchUiAction(
+            tag = "HistoryViewModel",
+            action = "hideEntry",
+            detail = { "mediaId=$mediaId" },
+            onSuccess = { hidden ->
                 if (hidden) {
                     pendingHides[mediaId] = HiddenHistoryMedia(mediaId = mediaId, title = entry.item.title)
                     _messages.tryEmit(
@@ -374,13 +378,13 @@ class HistoryViewModel(
                 } else {
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_hide_failed))
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            },
+            onFailure = {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_hide_failed))
-            } finally {
-                inFlightHides.remove(mediaId)
-            }
+            },
+            onFinally = { inFlightHides.remove(mediaId) },
+        ) {
+            repository.setHidden(mediaId, hidden = true)
         }
     }
 
@@ -393,9 +397,11 @@ class HistoryViewModel(
             inFlightHides.remove(target.mediaId)
             return
         }
-        viewModelScope.launch {
-            try {
-                val shown = repository.setHidden(target.mediaId, hidden = false)
+        viewModelScope.launchUiAction(
+            tag = "HistoryViewModel",
+            action = "undoHide",
+            detail = { "mediaId=${target.mediaId}" },
+            onSuccess = { shown ->
                 if (shown) {
                     if (pendingHides[target.mediaId] == target) pendingHides.remove(target.mediaId)
                     _messages.tryEmit(
@@ -407,15 +413,16 @@ class HistoryViewModel(
                 } else {
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_unhide_failed))
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("HistoryViewModel", "undoHide", error)
+            },
+            onFailure = {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_unhide_failed))
-            } finally {
+            },
+            onFinally = {
                 inFlightHides.remove(target.mediaId)
                 inFlightUndoMedia.remove(target.mediaId)
-            }
+            },
+        ) {
+            repository.setHidden(target.mediaId, hidden = false)
         }
     }
 
@@ -442,22 +449,24 @@ class HistoryViewModel(
      */
     fun removeEntry(mediaId: Long) {
         if (!inFlightRemovals.add(mediaId)) return
-        viewModelScope.launch {
-            try {
-                val removed = repository.removeHistoryEntry(mediaId)
+        viewModelScope.launchUiAction(
+            tag = "HistoryViewModel",
+            action = "removeEntry",
+            detail = { "mediaId=$mediaId" },
+            onSuccess = { removed ->
                 if (removed == null) {
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_remove_failed))
-                    return@launch
+                } else {
+                    _pendingUndo.value = _pendingUndo.value.record(removed)
+                    _messages.tryEmit(historyRemovalUndoable(removed.title, removed.mediaId))
                 }
-                _pendingUndo.value = _pendingUndo.value.record(removed)
-                _messages.tryEmit(historyRemovalUndoable(removed.title, removed.mediaId))
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            },
+            onFailure = {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_remove_failed))
-            } finally {
-                inFlightRemovals.remove(mediaId)
-            }
+            },
+            onFinally = { inFlightRemovals.remove(mediaId) },
+        ) {
+            repository.removeHistoryEntry(mediaId)
         }
     }
 
@@ -468,40 +477,45 @@ class HistoryViewModel(
     fun undoRemove(mediaId: Long? = null) {
         val pending = _pendingUndo.value.find(mediaId) ?: return
         if (!inFlightUndoMedia.add(pending.mediaId)) return
-        viewModelScope.launch {
-            try {
-                if (repository.restoreHistoryEntry(pending)) {
+        viewModelScope.launchUiAction(
+            tag = "HistoryViewModel",
+            action = "undoRemove",
+            detail = { "mediaId=${pending.mediaId}" },
+            onSuccess = { restored ->
+                if (restored) {
                     _pendingUndo.update { slot -> slot.consume(pending) }
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restored))
                 } else {
                     _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restore_failed))
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            },
+            onFailure = {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restore_failed))
-            } finally {
-                inFlightUndoMedia.remove(pending.mediaId)
-            }
+            },
+            onFinally = { inFlightUndoMedia.remove(pending.mediaId) },
+        ) {
+            repository.restoreHistoryEntry(pending)
         }
     }
 
     fun clearHistory() {
         if (clearJob?.isActive == true) return
-        clearJob = viewModelScope.launch {
-            try {
-                repository.clearRecentlyPlayed()
+        clearJob = viewModelScope.launchUiAction(
+            tag = "HistoryViewModel",
+            action = "clearHistory",
+            onSuccess = {
                 filter.value = HistoryFilter.ALL
                 selectedTagId.value = null
                 savedStateHandle?.set(KEY_FILTER, HistoryFilter.ALL.name)
                 savedStateHandle?.set<Long?>(KEY_TAG_ID, null)
                 pendingHides.clear()
                 _pendingUndo.value = HistoryUndoSlot.EMPTY
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            },
+            onFailure = {
                 _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_clear_failed))
-            }
+            },
+        ) {
+            repository.clearRecentlyPlayed()
         }
     }
 

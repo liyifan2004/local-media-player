@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes、androidx.lifecycle（ViewModel、ViewModelProvider、viewModelScope、viewModelFactory）、kotlinx.coroutines（CancellationException、Channel、Job、flow、launch）、R.string 与 R.plurals 的 hidden_* 字符串资源、data（MediaItemEntity、MediaRepository）与 util.AppLog
-[OUTPUT]: 导出 HiddenMediaUiState、HiddenMediaMessage（资源 ID、参数、复数数量与 undoable 标记）、HiddenMediaError（LoadFailed）、HiddenMediaUndoSnapshot、HiddenMediaUndoStore、HiddenUndoResult 与 resolveHiddenUndoResult 纯规则，以及 HiddenMediaViewModel（加载/重试、单条取消隐藏与全部恢复的防重复提交、保存最近恢复快照、undoUnhide 批量重新隐藏与异常捕获资源化消息）
-[POS]: ui/hidden 的状态持有者。HiddenMediaRoute 通过 factory 注入 MediaRepository 并收集状态与消息；所有写库与错误处理离开 Composable 回调，单条/批量/撤销操作维护忙碌状态供页面禁用按钮；单条与全部恢复成功后保存最近快照并在成功消息上标记 undoable，undoUnhide 校验实际受影响数后清除快照或保留重试；消息经 Channel 一次性交付。
+[INPUT]: 依赖 androidx.annotation.StringRes、androidx.lifecycle（ViewModel、ViewModelProvider、viewModelScope、viewModelFactory）、kotlinx.coroutines（Channel、Job、flow）、R.string 与 R.plurals 的 hidden_* 字符串资源、ui.components（AppUiMessage、AppUiUndoAction、launchUiAction）、data（MediaItemEntity、MediaRepository）与 util.AppLog
+[OUTPUT]: 导出 HiddenMediaUiState、HiddenMediaMessage（资源 ID、参数、复数数量与 undoable 标记）与 HiddenMediaMessage.toUiMessage() 统一消息薄映射、HiddenMediaError（LoadFailed）、HiddenMediaUndoSnapshot、HiddenMediaUndoStore、HiddenUndoResult 与 resolveHiddenUndoResult 纯规则，以及 HiddenMediaViewModel（加载/重试、单条取消隐藏与全部恢复的防重复提交、保存最近恢复快照、undoUnhide 批量重新隐藏与异常捕获资源化消息）
+[POS]: ui/hidden 的状态持有者。HiddenMediaRoute 通过 factory 注入 MediaRepository 并收集状态与消息；所有写库动作经共享 launchUiAction 统一取消重抛、AppLog 失败记录、忙碌态与 finally 清理，单条/批量/撤销操作维护忙碌状态供页面禁用按钮；单条与全部恢复成功后保存最近快照并在成功消息上标记 undoable，undoUnhide 校验实际受影响数后清除快照或保留重试；消息经 Channel 一次性交付，页面经 toUiMessage 薄映射与共享解析器渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,8 +16,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.ui.components.AppUiMessage
+import com.liyifan.oneframe.ui.components.AppUiUndoAction
+import com.liyifan.oneframe.ui.components.launchUiAction
 import com.liyifan.oneframe.util.AppLog
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -27,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /** 隐藏媒体页加载失败分类；文案由页面按当前语言资源渲染。 */
 enum class HiddenMediaError {
@@ -40,6 +41,14 @@ data class HiddenMediaMessage(
     val args: List<Any> = emptyList(),
     val quantity: Int? = null,
     val undoable: Boolean = false,
+)
+
+/** 隐藏媒体消息到统一一次性消息模型的薄映射：保留资源参数、复数数量与可撤销标记。 */
+internal fun HiddenMediaMessage.toUiMessage(): AppUiMessage = AppUiMessage(
+    resId = resId,
+    args = args,
+    quantity = quantity,
+    undoAction = if (undoable) AppUiUndoAction(kind = "UNDO_UNHIDE") else null,
 )
 
 /** 最近一次恢复显示的快照：撤销时按这些媒体 id 批量重新隐藏。 */
@@ -118,9 +127,11 @@ class HiddenMediaViewModel(
         val current = _uiState.value
         if (current.operationBusy || item.id in current.busyIds) return
         _uiState.update { it.copy(busyIds = it.busyIds + item.id) }
-        viewModelScope.launch {
-            try {
-                val hidden = repository?.setHidden(item.id, hidden = false) == true
+        viewModelScope.launchUiAction(
+            tag = "Hidden",
+            action = "unhide",
+            detail = { "mediaId=${item.id}" },
+            onSuccess = { hidden ->
                 if (hidden) {
                     undoStore.record(HiddenMediaUndoSnapshot(listOf(item.id)))
                 }
@@ -135,14 +146,11 @@ class HiddenMediaViewModel(
                         HiddenMediaMessage(R.string.hidden_unhide_failed)
                     },
                 )
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Hidden", "unhide", error, "mediaId=${item.id}")
-                postMessage(HiddenMediaMessage(R.string.hidden_unhide_failed))
-            } finally {
-                _uiState.update { it.copy(busyIds = it.busyIds - item.id) }
-            }
+            },
+            onFailure = { postMessage(HiddenMediaMessage(R.string.hidden_unhide_failed)) },
+            onFinally = { _uiState.update { it.copy(busyIds = it.busyIds - item.id) } },
+        ) {
+            repository?.setHidden(item.id, hidden = false) == true
         }
     }
 
@@ -153,9 +161,11 @@ class HiddenMediaViewModel(
         val ids = current.items.map { it.id }
         if (ids.isEmpty()) return
         _uiState.update { it.copy(busyAll = true) }
-        viewModelScope.launch {
-            try {
-                val affected = repository?.setHiddenBatch(ids, hidden = false) ?: 0
+        viewModelScope.launchUiAction(
+            tag = "Hidden",
+            action = "unhideAll",
+            detail = { "count=${ids.size}" },
+            onSuccess = { affected ->
                 val notRestored = (ids.size - affected).coerceAtLeast(0)
                 if (affected > 0) {
                     undoStore.record(HiddenMediaUndoSnapshot(ids))
@@ -176,14 +186,11 @@ class HiddenMediaViewModel(
                     else -> HiddenMediaMessage(R.string.hidden_unhide_all_failed)
                 }
                 postMessage(message)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Hidden", "unhideAll", error, "count=${ids.size}")
-                postMessage(HiddenMediaMessage(R.string.hidden_unhide_all_failed))
-            } finally {
-                _uiState.update { it.copy(busyAll = false) }
-            }
+            },
+            onFailure = { postMessage(HiddenMediaMessage(R.string.hidden_unhide_all_failed)) },
+            onFinally = { _uiState.update { it.copy(busyAll = false) } },
+        ) {
+            repository?.setHiddenBatch(ids, hidden = false) ?: 0
         }
     }
 
@@ -193,9 +200,11 @@ class HiddenMediaViewModel(
         if (current.operationBusy) return
         val snapshot = undoStore.current ?: return
         _uiState.update { it.copy(undoing = true) }
-        viewModelScope.launch {
-            try {
-                val affected = repository?.setHiddenBatch(snapshot.mediaIds, hidden = true) ?: 0
+        viewModelScope.launchUiAction(
+            tag = "Hidden",
+            action = "undoUnhide",
+            detail = { "count=${snapshot.mediaIds.size}" },
+            onSuccess = { affected ->
                 when (resolveHiddenUndoResult(affected, snapshot.mediaIds.size)) {
                     HiddenUndoResult.RESTORED_TO_HIDDEN -> {
                         undoStore.clear()
@@ -211,14 +220,11 @@ class HiddenMediaViewModel(
                         postMessage(HiddenMediaMessage(R.string.hidden_undo_failed))
                     }
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Hidden", "undoUnhide", error, "count=${snapshot.mediaIds.size}")
-                postMessage(HiddenMediaMessage(R.string.hidden_undo_failed))
-            } finally {
-                _uiState.update { it.copy(undoing = false) }
-            }
+            },
+            onFailure = { postMessage(HiddenMediaMessage(R.string.hidden_undo_failed)) },
+            onFinally = { _uiState.update { it.copy(undoing = false) } },
+        ) {
+            repository?.setHiddenBatch(snapshot.mediaIds, hidden = true) ?: 0
         }
     }
 
@@ -230,19 +236,18 @@ class HiddenMediaViewModel(
             }
             return
         }
-        observeJob = viewModelScope.launch {
-            try {
-                repo.observeHiddenItems().collect { items ->
-                    _uiState.update { state ->
-                        state.copy(isLoading = false, items = items, error = null)
-                    }
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Hidden", "observeHiddenItems", error)
+        observeJob = viewModelScope.launchUiAction(
+            tag = "Hidden",
+            action = "observeHiddenItems",
+            onFailure = {
                 _uiState.update { state ->
                     state.copy(isLoading = false, error = HiddenMediaError.LOAD_FAILED)
+                }
+            },
+        ) {
+            repo.observeHiddenItems().collect { items ->
+                _uiState.update { state ->
+                    state.copy(isLoading = false, items = items, error = null)
                 }
             }
         }

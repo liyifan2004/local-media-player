@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状、heightIn、interaction.MutableInteractionSource）、Material3（Icon/Text）、图标（FolderOpen/ChevronRight）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 folder_* 资源；依赖 ui.platform.LocalDensity、ui.components（AppClickableSurface、DurationBadge、HighlightedText、MediaRowStackPolicy、MediaTagChips、MediaThumbnail、PlaybackProgressBar、WatchStatusBadge、interactivePointerIcon）、ui.theme（含 tabular、rememberAppFocusIndicationForShape 与 tvFocusScale）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy、MediaWatchStatusPolicy）、同包 FolderMediaActionsMenu/SelectionMarker/MediaMoreActionsButton/FavoriteToggleButton
-[OUTPUT]: 导出内部 SubfolderGridTile、SubfolderListRow、MediaListRow（含可选 sortField 与 stackActions 参数）、shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy）；文件内私有 MediaListRowBody、subfolderMetaText、folderListMetaText、mediaMetaText；导出 internal MediaMetaText（可选 sortMetaText）
-[POS]: ui/folder 的条目视觉层（网格媒体卡在 FolderMediaGridTile.kt，操作菜单与按钮原子在 FolderMediaItemMenu.kt）。子文件夹网格卡无描边、surface 底色与 shapes.large 16dp 圆角，图标置于 surfaceElevated 圆角瓦片，标题 titleMedium 按两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦，禁用时仅切换 textTertiary 文本色而不叠加手写透明度），计数文本大字号（字体倍率 ≥1.3）经 shouldWrapSubfolderMetaText 允许两行并按 bodySmall 两行行高预留 minHeight 保持同行等高，列表行带 Role.Button 与打开文件夹 onClickLabel，主点击目标经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环；媒体列表行 combinedClickable 声明 Role.Button 并同样经共享焦点环绘制聚焦态，非多选态的操作行固定显示收藏星标按钮（FavoriteToggleButton 随 isFavorite 切换实心/描边，位于整行 combinedClickable 之外的同级节点，可访问名称带媒体标题）与 48dp 更多操作按钮，相邻操作间距 AppSpacing.controlGap 8dp，二者位置不随收藏状态改变，行主体尾部固定预留两个 48dp 操作位；长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的触发 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；列表行与缩略图统一 shapes.small 圆角（与共享 MediaListRow/搜索/收藏/历史一致，网格卡保持 shapes.large），列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、标签芯片仅作展示不嵌套可点击节点，标题经 HighlightedText 高亮并允许两行；类型与仅非名称排序时经 folderListMetaText 生成的排序依据合入 MediaMetaText 单个单行等宽文本（folder_list_meta_combined_format 连接，不可拆分换行），该文本与观看状态徽标、标签芯片共用同一个 FlowRow 短信息块，FlowRow 只负责徽标与标签换行，名称排序不重复显示相对路径；列表行紧凑标志由列表容器经 shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy，低于 308dp 或字体倍率 ≥1.3）计算传入，行内不逐行使用 BoxWithConstraints；递归搜索命中子目录媒体时在标题下展示其相对目录路径。子文件夹列表行与媒体列表行外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并经 interactivePointerIcon 显示桌面手型指针；SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（clickable、background、布局）、Material3（Icon/Text）、图标（FolderOpen/ChevronRight）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 folder_* 资源；依赖 ui.platform.LocalDensity、ui.components（AppClickableSurface、MediaRowStackPolicy、MediaTagChips、WatchStatusBadge、MediaListRow as SharedMediaListRow、interactivePointerIcon）、ui.theme（含 tabular、rememberAppFocusIndicationForShape 与 tvFocusScale）、data（MediaItemEntity、progressFraction）、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy、MediaWatchStatusPolicy、TagSummary）、同包 FolderMediaActionsMenu/SelectionMarker/MediaMoreActionsButton/FavoriteToggleButton
+[OUTPUT]: 导出内部 SubfolderGridTile、SubfolderListRow、MediaListRow（复用共享 MediaListRow 并传前导/长按/选中/尾操作插槽，含可选 sortField 与 stackActions 参数）、shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy）；文件内私有 FolderRowActions、FolderMediaMetaBlock、subfolderMetaText、folderListMetaText、mediaMetaText；导出 internal MediaMetaText（可选 sortMetaText）
+[POS]: ui/folder 的条目视觉层（网格媒体卡在 FolderMediaGridTile.kt，操作菜单与按钮原子在 FolderMediaItemMenu.kt）。子文件夹网格卡无描边、surface 底色与 shapes.large 16dp 圆角，图标置于 surfaceElevated 圆角瓦片，标题 titleMedium 按两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦，禁用时仅切换 textTertiary 文本色而不叠加手写透明度），计数文本大字号（字体倍率 ≥1.3）经 shouldWrapSubfolderMetaText 允许两行并按 bodySmall 两行行高预留 minHeight 保持同行等高，列表行带 Role.Button 与打开文件夹 onClickLabel，主点击目标经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环；媒体列表行复用共享 ui.components.MediaListRow（shared 提供 shapes.small 无描边缩略图、时长角标、续播进度条、两行高亮标题、共享焦点环与 48dp 最小行高），以 leading 槽承载多选 SelectionMarker、onLongClick 槽承载长按菜单/切换选择、selected 槽声明选中态（accentContainer 底与紧凑 accent 描边）、metadata 槽承载 FolderMediaMetaBlock 单个 FlowRow（MediaMetaText 合并类型与排序依据 + WatchStatusBadge + MediaTagChips），trailing 槽经 FolderRowActions 在非多选态固定显示收藏星标按钮（随 isFavorite 切换实心/描边）与 48dp 更多操作按钮（相邻间距 AppSpacing.controlGap 8dp，堆叠时移至正文下方并右对齐），行主体与缩略图统一 shapes.small 圆角；长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的触发 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、标签芯片仅作展示不嵌套可点击节点；类型与仅非名称排序时经 folderListMetaText 生成的排序依据合入 MediaMetaText 单个单行等宽文本（folder_list_meta_combined_format 连接，不可拆分换行），名称排序不重复显示相对路径；列表行紧凑标志由列表容器经 shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy，低于 308dp 或字体倍率 ≥1.3）计算传入，行内不逐行使用 BoxWithConstraints；递归搜索命中子目录媒体时在标题下展示其相对目录路径。子文件夹列表行与媒体列表行外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并经 interactivePointerIcon 显示桌面手型指针；SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.data.progressFraction
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.FolderListMetaPolicy
 import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
@@ -67,6 +68,7 @@ import com.liyifan.oneframe.ui.components.HighlightedText
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.MediaTagChips
 import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.MediaListRow as SharedMediaListRow
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
@@ -245,11 +247,7 @@ internal fun MediaListRow(
     onRequestRemove: ((FocusRequester) -> Unit)? = null,
     stackActions: Boolean = false,
 ) {
-    val progress = if (item.durationMs > 0L) {
-        (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
+    val progress = item.progressFraction()
     val sortMetaText = folderListMetaText(
         sortField = sortField,
         sizeBytes = item.sizeBytes,
@@ -258,13 +256,6 @@ internal fun MediaListRow(
         durationMs = item.durationMs,
         lastPlayedAt = item.lastPlayedAt,
     )
-    val shape = MaterialTheme.shapes.small
-    val interactionSource = remember { MutableInteractionSource() }
-    val focusIndication = rememberAppFocusIndicationForShape(
-        shape = shape,
-        drawPressOverlay = true,
-    )
-    val focusScale = Modifier.tvFocusScale(interactionSource)
     val clickLabel = stringResource(
         if (isSelectionMode) R.string.folder_action_select else R.string.folder_action_play,
     )
@@ -275,27 +266,65 @@ internal fun MediaListRow(
     var menuOpenedFromButton by remember { mutableStateOf(false) }
     val rowMenuTriggerRequester = remember { FocusRequester() }
     val moreButtonRequester = remember { FocusRequester() }
-    val surfaceModifier = Modifier
-        .fillMaxWidth()
-        .then(focusScale)
-        .interactivePointerIcon()
-        .clip(shape)
-        .background(if (isSelected) appColors.accentContainer else Color.Transparent, shape)
-        .then(
-            if (isSelected) {
-                Modifier.border(AppComponentTokens.SelectionBorderWidthCompact, appColors.accent, shape)
-            } else {
-                Modifier
-            },
-        )
-    val interactionModifier = Modifier
-        .focusRequester(rowMenuTriggerRequester)
-        .combinedClickable(
-            interactionSource = interactionSource,
-            indication = focusIndication,
+    Box(modifier = Modifier.fillMaxWidth()) {
+        SharedMediaListRow(
+            title = item.title,
+            uri = item.uri,
+            mediaType = item.mediaType,
+            onClick = onClick,
+            durationMs = item.durationMs,
+            progressFraction = progress,
+            stackActions = stackActions,
             onClickLabel = clickLabel,
-            onLongClickLabel = longClickLabel,
-            role = Role.Button,
+            highlightQuery = highlightQuery,
+            subtitle = if (searchSubpath.isNotBlank()) {
+                {
+                    Text(
+                        text = searchSubpath,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                null
+            },
+            metadata = {
+                FolderMediaMetaBlock(
+                    item = item,
+                    sortMetaText = sortMetaText,
+                    tags = tags,
+                    isSelectionMode = isSelectionMode,
+                )
+            },
+            trailing = if (isSelectionMode) {
+                null
+            } else {
+                {
+                    FolderRowActions(
+                        item = item,
+                        stackActions = stackActions,
+                        onToggleFavorite = onToggleFavorite,
+                        onMoreClick = {
+                            menuOpenedFromButton = true
+                            menuExpanded = true
+                        },
+                        moreButtonRequester = moreButtonRequester,
+                    )
+                }
+            },
+            mainRowModifier = Modifier.focusRequester(rowMenuTriggerRequester),
+            leading = if (isSelectionMode) {
+                {
+                    SelectionMarker(
+                        isSelected = isSelected,
+                        modifier = Modifier.padding(end = Spacing.s8),
+                    )
+                }
+            } else {
+                null
+            },
             onLongClick = {
                 if (isSelectionMode) {
                     onLongClick()
@@ -304,112 +333,9 @@ internal fun MediaListRow(
                     menuExpanded = true
                 }
             },
-            onClick = onClick,
+            onLongClickLabel = longClickLabel,
+            selected = if (isSelectionMode) isSelected else null,
         )
-        .semantics { if (isSelectionMode) selected = isSelected }
-    val rowPadding = Modifier.padding(
-        horizontal = AppList.rowPaddingHorizontal,
-        vertical = AppList.rowPaddingVertical,
-    )
-    Box(modifier = Modifier.fillMaxWidth()) {
-        if (stackActions) {
-            Column(modifier = surfaceModifier) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(interactionModifier)
-                        .then(rowPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MediaListRowBody(
-                        item = item,
-                        isSelectionMode = isSelectionMode,
-                        isSelected = isSelected,
-                        progress = progress,
-                        highlightQuery = highlightQuery,
-                        searchSubpath = searchSubpath,
-                        sortMetaText = sortMetaText,
-                        tags = tags,
-                    )
-                }
-                if (!isSelectionMode) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = AppList.rowPaddingHorizontal,
-                                end = AppList.rowPaddingHorizontal,
-                                bottom = Spacing.s4,
-                            ),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            AppSpacing.controlGap,
-                            Alignment.End,
-                        ),
-                    ) {
-                        FavoriteToggleButton(
-                            title = item.title,
-                            isFavorite = item.isFavorite,
-                            onClick = onToggleFavorite,
-                        )
-                        MediaMoreActionsButton(
-                            title = item.title,
-                            onClick = {
-                                menuOpenedFromButton = true
-                                menuExpanded = true
-                            },
-                            focusRequester = moreButtonRequester,
-                        )
-                    }
-                }
-            }
-        } else {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = surfaceModifier
-                        .then(interactionModifier)
-                        .then(rowPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MediaListRowBody(
-                        item = item,
-                        isSelectionMode = isSelectionMode,
-                        isSelected = isSelected,
-                        progress = progress,
-                        highlightQuery = highlightQuery,
-                        searchSubpath = searchSubpath,
-                        sortMetaText = sortMetaText,
-                        tags = tags,
-                    )
-                    if (!isSelectionMode) {
-                        Spacer(
-                            Modifier.width(
-                                AppComponentTokens.TouchTarget + AppComponentTokens.TouchTarget,
-                            ),
-                        )
-                    }
-                }
-                if (!isSelectionMode) {
-                    Row(
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        FavoriteToggleButton(
-                            title = item.title,
-                            isFavorite = item.isFavorite,
-                            onClick = onToggleFavorite,
-                        )
-                        MediaMoreActionsButton(
-                            title = item.title,
-                            onClick = {
-                                menuOpenedFromButton = true
-                                menuExpanded = true
-                            },
-                            focusRequester = moreButtonRequester,
-                        )
-                    }
-                }
-            }
-        }
         val menuReturnRequester = if (menuOpenedFromButton) {
             moreButtonRequester
         } else {
@@ -435,90 +361,79 @@ internal fun MediaListRow(
     }
 }
 
+@Composable
+private fun FolderRowActions(
+    item: MediaItemEntity,
+    stackActions: Boolean,
+    onToggleFavorite: () -> Unit,
+    onMoreClick: () -> Unit,
+    moreButtonRequester: FocusRequester,
+) {
+    if (stackActions) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = AppList.rowPaddingHorizontal,
+                    end = AppList.rowPaddingHorizontal,
+                    bottom = Spacing.s4,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(
+                AppSpacing.controlGap,
+                Alignment.End,
+            ),
+        ) {
+            FavoriteToggleButton(
+                title = item.title,
+                isFavorite = item.isFavorite,
+                onClick = onToggleFavorite,
+            )
+            MediaMoreActionsButton(
+                title = item.title,
+                onClick = onMoreClick,
+                focusRequester = moreButtonRequester,
+            )
+        }
+    } else {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FavoriteToggleButton(
+                title = item.title,
+                isFavorite = item.isFavorite,
+                onClick = onToggleFavorite,
+            )
+            MediaMoreActionsButton(
+                title = item.title,
+                onClick = onMoreClick,
+                focusRequester = moreButtonRequester,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RowScope.MediaListRowBody(
+private fun FolderMediaMetaBlock(
     item: MediaItemEntity,
-    isSelectionMode: Boolean,
-    isSelected: Boolean,
-    progress: Float,
-    highlightQuery: String,
-    searchSubpath: String,
     sortMetaText: String,
     tags: List<TagSummary>,
+    isSelectionMode: Boolean,
 ) {
-    if (isSelectionMode) {
-        SelectionMarker(
-            isSelected = isSelected,
-            modifier = Modifier.padding(end = Spacing.s8),
-        )
-    }
-    Box(
-        modifier = Modifier
-            .width(AppList.mediaThumbWidth)
-            .height(AppList.mediaThumbHeight)
-            .clip(MaterialTheme.shapes.small),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
-        MediaThumbnail(
-            uri = item.uri,
-            mediaType = item.mediaType,
-            modifier = Modifier.matchParentSize(),
-            shape = MaterialTheme.shapes.small,
-            iconSize = AppIconSize.s24,
-            showBorder = false,
+        MediaMetaText(item = item, sortMetaText = sortMetaText)
+        WatchStatusBadge(
+            positionMs = item.positionMs,
+            durationMs = item.durationMs,
+            lastPlayedAt = item.lastPlayedAt,
         )
-        if (item.durationMs > 0L) {
-            DurationBadge(
-                durationMs = item.durationMs,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(Spacing.s4),
-            )
-        }
-        if (item.positionMs > 0L && item.durationMs > 0L) {
-            PlaybackProgressBar(
-                progress = progress,
-                trackColor = MediaOverlayTokens.ProgressTrack,
-                modifier = Modifier.align(Alignment.BottomStart),
-            )
-        }
-    }
-    Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-    Column(modifier = Modifier.weight(1f)) {
-        HighlightedText(
-            text = item.title,
-            query = highlightQuery,
-            style = MaterialTheme.typography.titleSmall,
-            color = appColors.textPrimary,
-            highlightColor = appColors.accent,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (searchSubpath.isNotBlank()) {
-            Spacer(Modifier.height(Spacing.s4))
-            Text(
-                text = searchSubpath,
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.height(Spacing.s4))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-        ) {
-            MediaMetaText(item = item, sortMetaText = sortMetaText)
-            WatchStatusBadge(
-                positionMs = item.positionMs,
-                durationMs = item.durationMs,
-                lastPlayedAt = item.lastPlayedAt,
-            )
-            if (!isSelectionMode) {
-                MediaTagChips(tags = tags, onEditTags = null)
-            }
+        if (!isSelectionMode) {
+            MediaTagChips(tags = tags, onEditTags = null)
         }
     }
 }

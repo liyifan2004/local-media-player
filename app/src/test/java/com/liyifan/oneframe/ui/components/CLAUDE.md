@@ -24,4 +24,6 @@ members:
   MediaRowStackPolicyTest.kt: 共享媒体行紧凑阈值纯 JVM 测试（307/308/309dp 与 1.29/1.3/1.31× 边界切换、宽行普通字号不堆叠，3 个用例）
   ComponentRound14GateTest.kt: 第十四轮组件源码门禁（AppDropdownMenu 焦点兜底改用弹窗内容区自身 LocalFocusManager 不逃向父窗、AppClickableSurface/AppCardClickableContainer onClickLabel 语义写入、TagFilterChip 计数 tabular() 等宽、AppTextButton 默认禁用内容色 appColors.textTertiary 且保留显式 colors 覆盖、PlayerSeekBar 以 onSizeChanged 宽度持有器替代 BoxWithConstraints 并保留气泡夹取/RTL/语义，5 个用例）
   DesignPrincipleSeparationGateTest.kt: 设计原则源码门禁（静态 AppCardContainer 不描边且可点击 AppCardClickableContainer 保留 borderSubtle 外框、非交互 WatchStatusBadge 无描边且可点击标签保留 controlBorder、LongPressInfoRow 无 Surface/额外底色与描边且直接铺陈在 SettingsCard 表面、LimitedAccessBanner/全局更新横幅底色分层无外框、FolderGroupHeader 留白标题分级与行尾合并按钮、Hero 顶部不重复百分比、受改动组件无内联 FontWeight，6 个用例）
+  UiActionConvergenceGateTest.kt: ENG-62 统一消息与异步动作收敛测试（各页消息 toUiMessage 映射保留语义与撤销目标、runUiAction 成功/失败日志/取消重抛、launchUiAction 忙碌闸门与 finally 释放；源码门禁禁止目标 ViewModel/控制器保留私有 CancellationException catch 模板、限制重复消息 sealed interface 基类并锁定各页 toUiMessage 映射，4 个用例）
+  AppMediaCardConvergenceGateTest.kt: DSAD-08 媒体卡与媒体行收敛源码门禁（AppMediaCard 统一缩略图/时长角标/进度条/标题/副标题与元信息槽且目录网格卡与首页轨道卡复用并移除私有重复组合；目录 MediaListRow 复用共享组件并传递前导/长按/选中/尾操作插槽且移除私有正文实现，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

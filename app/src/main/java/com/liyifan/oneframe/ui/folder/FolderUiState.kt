@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes 与 R.string 的 folder_* 字符串资源；依赖 data（ImportedFolderEntity、MediaItemEntity、MediaAssociationSnapshot、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）
-[OUTPUT]: 导出 toSelectionTarget、MediaUndo（含标签关联与外挂字幕/歌词关联快照）、FolderUndoAction、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带撤销动作）、FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
-[POS]: ui/folder 的页面状态与提示消息模型。FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源、参数与可选复数 quantity 供 FolderMessages 按当前语言渲染；移除/恢复提示文案含「项媒体」对象说明；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态，hiddenCount 表示当前目录直属隐藏条目数，支持空目录区分全部媒体被隐藏），FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，items 仅保存筛选后可见媒体。
+[INPUT]: 依赖 androidx.annotation.StringRes 与 R.string 的 folder_* 字符串资源；依赖 data（ImportedFolderEntity、MediaItemEntity、MediaAssociationSnapshot、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）；依赖 ui.components（AppUiMessage、AppUiUndoAction、appUiResource、appUiText）
+[OUTPUT]: 导出 toSelectionTarget、MediaUndo（含标签关联与外挂字幕/歌词关联快照）、FolderUndoAction、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带撤销动作）、FolderMessage.toUiMessage() 统一消息薄映射、FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
+[POS]: ui/folder 的页面状态与提示消息模型。FolderMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留撤销动作类型；FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源、参数与可选复数 quantity 供 FolderMessages 按当前语言渲染；移除/恢复提示文案含「项媒体」对象说明；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态，hiddenCount 表示当前目录直属隐藏条目数，支持空目录区分全部媒体被隐藏），FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，items 仅保存筛选后可见媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,10 @@ import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.components.AppUiMessage
+import com.liyifan.oneframe.ui.components.AppUiUndoAction
+import com.liyifan.oneframe.ui.components.appUiResource
+import com.liyifan.oneframe.ui.components.appUiText
 
 internal fun MediaItemEntity.toSelectionTarget(): MediaSelectionTarget = MediaSelectionTarget(
     id = id,
@@ -69,6 +73,26 @@ sealed interface FolderMessage {
         val quantity: Int? = null,
         override val undoAction: FolderUndoAction = FolderUndoAction.REMOVAL,
     ) : FolderMessage
+}
+
+/** 目录消息到统一一次性消息模型的薄映射：保留撤销动作类型与复数参数。 */
+internal fun FolderMessage.toUiMessage(): AppUiMessage = when (this) {
+    is FolderMessage.Info -> appUiText(text)
+    is FolderMessage.Undoable -> appUiText(
+        text = text,
+        undoAction = AppUiUndoAction(kind = undoAction.name),
+    )
+    is FolderMessage.LocalizedInfo -> appUiResource(
+        resId = resId,
+        args = args,
+        quantity = quantity,
+    )
+    is FolderMessage.LocalizedUndoable -> appUiResource(
+        resId = resId,
+        args = args,
+        quantity = quantity,
+        undoAction = AppUiUndoAction(kind = undoAction.name),
+    )
 }
 
 internal const val REMOVAL_FAILED_MESSAGE = "移除失败，请重试"

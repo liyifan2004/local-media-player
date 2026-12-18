@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（CancellationException、Job、flow 操作符 collect/combine/stateIn）；依赖 data.MediaRepository、TagWriteResult、TagMergeResult；依赖 domain（MediaTagPair、TagSummary、TagPolicy、TagNameError、TagMergeError）；依赖同包 TagsError、TagsMessage 与扩展映射 toTagsError；依赖 util.AppLog
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、flow 操作符 collect/combine/stateIn）；依赖 data.MediaRepository、TagWriteResult、TagMergeResult；依赖 domain（MediaTagPair、TagSummary、TagPolicy、TagNameError、TagMergeError）；依赖 ui.components（UiActionResult、launchUiAction、runUiAction）；依赖同包 TagsError、TagsMessage 与扩展映射 toTagsError
 [OUTPUT]: 导出 TagsLoadStatus（LOADING/READY/ERROR）、TagsUiState（全部标签、searchQuery、loadStatus 与派生 visibleTags/isSearchActive）与 TagsViewModel（观察标签摘要、按名称搜索过滤标签、加载失败转 ERROR 并支持 retryLoad 重订阅、创建/重命名/删除/合并标签、删除前快照名称与关联媒体 id 并以自增 deleteId 定向 undoDelete(deleteId)、每次合并生成 mergeId 并以快照表定向 undoMerge(mergeId)、busy 防重复提交状态与 TagsMessage 消息流）与 factory
-[POS]: ui/tags 的状态持有者。只通过 MediaRepository.tags 读写标签，不直接接触 DAO；将标签摘要流与搜索词合并为 TagsUiState，上层观察流经 catch 转为 ERROR 并可重订阅；过滤经 TagPolicy.filterSummaries 保持自然序；创建、重命名、删除与合并统一经 launchExclusive 单飞闸门执行，协程结束或取消时在 finally 释放 busy；创建与重命名先经 TagPolicy 同步校验并以 TagsError 回调，重名与缺失映射为错误枚举；删除成功后保存标签名与关联媒体 id 快照并随 TagsMessage.Deleted(tagName, deleteId) 发出，undoDelete(deleteId) 重建同名标签并恢复原媒体关联（缺省撤销最近一次），成功/失败写 DeleteUndone/DeleteUndoFailed 消息；合并标签先经 TagPolicy.validateMerge 校验同 id 与存在性，并由 observeMediaTagPairs 快照记录来源/目标关联，每次成功合并生成自增 mergeId 写入快照表并随 TagsMessage.Merged 发出，失败通过回调返回 TagsError；undoMerge(mergeId) 定向撤销指定合并（缺省撤销最近一次），重建来源标签、恢复来源关联并只从原本不含目标标签的媒体移除目标关联，成功/失败写 MergeUndone/MergeUndoFailed 消息；写库异常转为 TagsError，删除结果写入单次 TagsMessage 消息流供页面按当前语言渲染 Snackbar。
+[POS]: ui/tags 的状态持有者。只通过 MediaRepository.tags 读写标签，不直接接触 DAO；将标签摘要流与搜索词合并为 TagsUiState，上层观察流经 launchUiAction 记录失败日志、转为 ERROR 并可重订阅；过滤经 TagPolicy.filterSummaries 保持自然序；创建、重命名、删除与合并统一经 launchExclusive 单飞闸门（busy 状态闸门）执行，协程结束或取消时在 finally 释放 busy；创建与重命名先经 TagPolicy 同步校验并以 TagsError 回调，重名与缺失映射为错误枚举，写库经 runUiAction 统一取消重抛与 AppLog 失败记录；删除成功后保存标签名与关联媒体 id 快照并随 TagsMessage.Deleted(tagName, deleteId) 发出，undoDelete(deleteId) 重建同名标签并恢复原媒体关联（缺省撤销最近一次），成功/失败写 DeleteUndone/DeleteUndoFailed 消息；合并标签先经 TagPolicy.validateMerge 校验同 id 与存在性，并由 observeMediaTagPairs 快照记录来源/目标关联，每次成功合并生成自增 mergeId 写入快照表并随 TagsMessage.Merged 发出，失败通过回调返回 TagsError；undoMerge(mergeId) 定向撤销指定合并（缺省撤销最近一次），重建来源标签、恢复来源关联并只从原本不含目标标签的媒体移除目标关联，成功/失败写 MergeUndone/MergeUndoFailed 消息；写库异常经共享执行器记录并转为 TagsError，删除结果写入单次 TagsMessage 消息流供页面按当前语言渲染 Snackbar。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,8 +19,8 @@ import com.liyifan.oneframe.data.TagWriteResult
 import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
-import com.liyifan.oneframe.util.AppLog
-import kotlinx.coroutines.CancellationException
+import com.liyifan.oneframe.ui.components.launchUiAction
+import com.liyifan.oneframe.ui.components.runUiAction
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /** 标签摘要流加载阶段：首次观察前为 LOADING，观察失败为 ERROR 并可由页面重试。 */
 enum class TagsLoadStatus {
@@ -88,15 +87,12 @@ class TagsViewModel(
     private val _searchQuery = MutableStateFlow("")
 
     init {
-        viewModelScope.launch {
-            try {
-                repository.tags.observeMediaTagPairs().collect { pairs ->
-                    mediaTagPairs = pairs
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Tags", "observeMediaTagPairs", error)
+        viewModelScope.launchUiAction(
+            tag = "Tags",
+            action = "observeMediaTagPairs",
+        ) {
+            repository.tags.observeMediaTagPairs().collect { pairs ->
+                mediaTagPairs = pairs
             }
         }
         startObservingTags()
@@ -105,17 +101,14 @@ class TagsViewModel(
     private fun startObservingTags() {
         observeJob?.cancel()
         _loadStatus.value = TagsLoadStatus.LOADING
-        observeJob = viewModelScope.launch {
-            try {
-                repository.tags.observeSummaries().collect { summaries ->
-                    _tagSummaries.value = summaries
-                    _loadStatus.value = TagsLoadStatus.READY
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Tags", "observeSummaries", error)
-                _loadStatus.value = TagsLoadStatus.ERROR
+        observeJob = viewModelScope.launchUiAction(
+            tag = "Tags",
+            action = "observeSummaries",
+            onFailure = { _loadStatus.value = TagsLoadStatus.ERROR },
+        ) {
+            repository.tags.observeSummaries().collect { summaries ->
+                _tagSummaries.value = summaries
+                _loadStatus.value = TagsLoadStatus.READY
             }
         }
     }
@@ -158,16 +151,15 @@ class TagsViewModel(
 
     /** 以单飞 busy 闸门执行写操作；无论正常结束、异常还是协程取消都在 finally 释放 busy。 */
     private fun launchExclusive(block: suspend () -> Unit): Boolean {
-        if (_busy.value) return false
-        _busy.value = true
-        viewModelScope.launch {
-            try {
-                block()
-            } finally {
-                _busy.value = false
-            }
+        val job = viewModelScope.launchUiAction(
+            tag = "Tags",
+            action = "exclusiveAction",
+            busy = _busy,
+            onFinally = { _busy.value = false },
+        ) {
+            block()
         }
-        return true
+        return job != null
     }
 
     fun createTag(rawName: String, onResult: (TagsError?) -> Unit) {
@@ -177,13 +169,13 @@ class TagsViewModel(
             return
         }
         launchExclusive {
-            val error = try {
+            val outcome = runUiAction(
+                tag = "Tags",
+                action = "createTag",
+            ) {
                 repository.tags.createTag(rawName).toTagsError()
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                TagsError.CREATE_FAILED
             }
+            val error = if (outcome.isSuccess) outcome.value else TagsError.CREATE_FAILED
             onResult(error)
         }
     }
@@ -195,13 +187,14 @@ class TagsViewModel(
             return
         }
         launchExclusive {
-            val error = try {
+            val outcome = runUiAction(
+                tag = "Tags",
+                action = "renameTag",
+                detail = { "tagId=$tagId" },
+            ) {
                 repository.tags.renameTag(tagId, rawName).toTagsError()
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                TagsError.RENAME_FAILED
             }
+            val error = if (outcome.isSuccess) outcome.value else TagsError.RENAME_FAILED
             onResult(error)
         }
     }
@@ -213,9 +206,15 @@ class TagsViewModel(
                 .filter { pair -> pair.tagId == tagId }
                 .map { pair -> pair.mediaId }
                 .toSet()
-            try {
-                val deleted = repository.tags.deleteTag(tagId)
-                if (deleted) {
+            val outcome = runUiAction(
+                tag = "Tags",
+                action = "deleteTag",
+                detail = { "tagId=$tagId" },
+            ) {
+                repository.tags.deleteTag(tagId)
+            }
+            if (outcome.isSuccess) {
+                if (outcome.value) {
                     val deleteId = ++nextDeleteId
                     deleteUndoSnapshots[deleteId] = DeleteUndoSnapshot(
                         deleteId = deleteId,
@@ -229,9 +228,7 @@ class TagsViewModel(
                 } else {
                     _message.value = TagsMessage.NotFound
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
+            } else {
                 _message.value = TagsMessage.DeleteFailed
             }
         }
@@ -245,7 +242,11 @@ class TagsViewModel(
         val targetId = deleteId ?: deleteUndoSnapshots.keys.lastOrNull() ?: return
         val snapshot = deleteUndoSnapshots[targetId] ?: return
         launchExclusive {
-            val restored = try {
+            val outcome = runUiAction(
+                tag = "Tags",
+                action = "undoDelete",
+                detail = { "deleteId=$targetId" },
+            ) {
                 when (val created = repository.tags.createTag(snapshot.tagName)) {
                     is TagWriteResult.Success -> {
                         val restoredTagId = created.tag.id
@@ -264,12 +265,8 @@ class TagsViewModel(
                     TagWriteResult.TooLong,
                     TagWriteResult.InvalidCharacter -> false
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("Tags", "undoDelete", error, "deleteId=$targetId")
-                false
             }
+            val restored = if (outcome.isSuccess) outcome.value else false
             if (!restored) {
                 _message.value = TagsMessage.DeleteUndoFailed
             }
@@ -302,7 +299,11 @@ class TagsViewModel(
                 .filter { pair -> pair.tagId == targetId }
                 .map { pair -> pair.mediaId }
                 .toSet()
-            val error = try {
+            val outcome = runUiAction(
+                tag = "Tags",
+                action = "mergeTags",
+                detail = { "sourceId=$sourceId targetId=$targetId" },
+            ) {
                 when (val result = repository.tags.mergeTags(sourceId, targetId)) {
                     is TagMergeResult.Success -> {
                         val mergeId = ++nextMergeId
@@ -324,11 +325,8 @@ class TagsViewModel(
                     TagMergeResult.TargetNotFound -> TagsError.MERGE_TARGET_MISSING
                     TagMergeResult.Failure -> TagsError.MERGE_FAILED
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                TagsError.MERGE_FAILED
             }
+            val error = if (outcome.isSuccess) outcome.value else TagsError.MERGE_FAILED
             onResult(error)
         }
     }
@@ -341,7 +339,11 @@ class TagsViewModel(
         val targetId = mergeId ?: mergeUndoSnapshots.keys.lastOrNull() ?: return
         val snapshot = mergeUndoSnapshots[targetId] ?: return
         launchExclusive {
-            val error = try {
+            val outcome = runUiAction(
+                tag = "Tags",
+                action = "undoMerge",
+                detail = { "mergeId=$targetId" },
+            ) {
                 when (val created = repository.tags.createTag(snapshot.sourceName)) {
                     is TagWriteResult.Success -> {
                         val restoredTagId = created.tag.id
@@ -364,11 +366,8 @@ class TagsViewModel(
                     TagWriteResult.TooLong,
                     TagWriteResult.InvalidCharacter -> TagsError.MERGE_FAILED
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                TagsError.MERGE_FAILED
             }
+            val error = if (outcome.isSuccess) outcome.value else TagsError.MERGE_FAILED
             if (error != null) {
                 _message.value = TagsMessage.MergeUndoFailed
             }

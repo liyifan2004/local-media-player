@@ -1,13 +1,17 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、FlowRow、heightIn、布局）、Material3.MaterialTheme、runtime.remember、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar）、ui.theme（AppSpacing、Spacing、AppComponentTokens、AppList、AppIconSize、MediaOverlayTokens、appColors、rememberAppFocusIndicationForShape、tvFocusScale）与同包 InputDeviceFocus.interactivePointerIcon
-[OUTPUT]: 导出 MediaListRow 共享平铺媒体行（112×63 无描边缩略图、行内边距、时长角标、续播进度条、标题高亮与尾部装饰、副标题/元数据/进度/状态徽标/标签插槽、尾部操作插槽、可访问名称与 onClickLabel、共享形状焦点环、TV/键盘焦点缩放、桌面手型指针、48dp 最小行高、紧凑堆叠）
-[POS]: ui/components 的四页共享平铺媒体行。搜索、收藏、历史与隐藏页统一经由它渲染无描边缩略图、8dp 行内边距、48dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape 按 small 圆角对齐的共享焦点环与标题两行省略；点击主体外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并以 interactivePointerIcon 显示桌面手型指针；progressFraction 大于 0 时在缩略图底部叠加 MediaOverlayTokens.ProgressTrack 进度条；stackActions 为 true 时尾部操作右对齐移至正文下方；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
+[INPUT]: 依赖 Compose foundation（clickable、combinedClickable、interaction.MutableInteractionSource、FlowRow、heightIn、background、border、布局）、Material3.MaterialTheme、runtime.remember、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar）、ui.theme（AppSpacing、Spacing、AppComponentTokens、AppList、AppIconSize、MediaOverlayTokens、appColors、rememberAppFocusIndicationForShape、tvFocusScale）与同包 InputDeviceFocus.interactivePointerIcon
+[OUTPUT]: 导出 MediaListRow 共享平铺媒体行（可选前导槽、112×63 无描边缩略图、行内边距、时长角标、续播进度条、标题高亮与尾部装饰、副标题/元数据/进度/状态徽标/标签插槽、可长按与选中态、尾部操作插槽、可访问名称与 onClickLabel、共享形状焦点环、TV/键盘焦点缩放、桌面手型指针、48dp 最小行高、紧凑堆叠）
+[POS]: ui/components 的六页共享平铺媒体行。搜索、收藏、历史、隐藏与目录页统一经由它渲染无描边缩略图、8dp 行内边距、48dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape 按 small 圆角对齐的共享焦点环与标题两行省略；点击主体外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并以 interactivePointerIcon 显示桌面手型指针；progressFraction 大于 0 时在缩略图底部叠加 MediaOverlayTokens.ProgressTrack 进度条；stackActions 为 true 时尾部操作右对齐移至正文下方；onLongClick 启用长按（目录页长按开菜单或切换选择），selected 非空时声明选中语义并在选中态叠加 accentContainer 底与紧凑 accent 描边，leading 承载目录选择标记；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.domain.MediaType
@@ -64,8 +70,35 @@ fun MediaListRow(
     tags: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     mainRowModifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    selected: Boolean? = null,
 ) {
     val clampedProgress = progressFraction.coerceIn(0f, 1f)
+    val rowShape = MaterialTheme.shapes.small
+    val selectionModifier = if (selected != null) {
+        Modifier
+            .fillMaxWidth()
+            .clip(rowShape)
+            .background(
+                if (selected) appColors.accentContainer else Color.Transparent,
+                rowShape,
+            )
+            .then(
+                if (selected) {
+                    Modifier.border(
+                        AppComponentTokens.SelectionBorderWidthCompact,
+                        appColors.accent,
+                        rowShape,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+    } else {
+        Modifier.fillMaxWidth()
+    }
     val mainRow: @Composable (Modifier) -> Unit = { rowModifier ->
         MediaListRowMain(
             title = title,
@@ -76,7 +109,11 @@ fun MediaListRow(
             highlightQuery = highlightQuery,
             onClick = onClick,
             onClickLabel = onClickLabel,
+            onLongClick = onLongClick,
+            onLongClickLabel = onLongClickLabel,
+            selected = selected,
             contentDescription = contentDescription,
+            leading = leading,
             titleAdornment = titleAdornment,
             subtitle = subtitle,
             metadata = metadata,
@@ -86,7 +123,7 @@ fun MediaListRow(
             modifier = rowModifier.then(mainRowModifier),
         )
     }
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier.then(selectionModifier)) {
         if (stackActions) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 mainRow(Modifier.fillMaxWidth())
@@ -111,7 +148,7 @@ fun MediaListRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun MediaListRowMain(
     title: String,
@@ -122,7 +159,11 @@ private fun MediaListRowMain(
     highlightQuery: String,
     onClick: (() -> Unit)?,
     onClickLabel: String?,
+    onLongClick: (() -> Unit)?,
+    onLongClickLabel: String?,
+    selected: Boolean?,
     contentDescription: String?,
+    leading: (@Composable () -> Unit)?,
     titleAdornment: (@Composable () -> Unit)?,
     subtitle: (@Composable () -> Unit)?,
     metadata: (@Composable () -> Unit)?,
@@ -135,8 +176,19 @@ private fun MediaListRowMain(
     val interactionSource = remember { MutableInteractionSource() }
     val focusIndication = rememberAppFocusIndicationForShape(shape)
     val focusScale = Modifier.tvFocusScale(interactionSource)
-    val interactionModifier = if (onClick != null) {
-        Modifier
+    val interactionModifier = when {
+        onLongClick != null -> Modifier
+            .clip(shape)
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = focusIndication,
+                onClickLabel = onClickLabel,
+                onLongClickLabel = onLongClickLabel,
+                role = Role.Button,
+                onClick = onClick ?: {},
+                onLongClick = onLongClick,
+            )
+        onClick != null -> Modifier
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -145,8 +197,7 @@ private fun MediaListRowMain(
                 role = Role.Button,
                 onClick = onClick,
             )
-    } else {
-        Modifier.clip(shape)
+        else -> Modifier.clip(shape)
     }
     Row(
         modifier = focusScale
@@ -158,6 +209,9 @@ private fun MediaListRowMain(
                 if (contentDescription != null) {
                     this.contentDescription = contentDescription
                 }
+                if (selected != null) {
+                    this.selected = selected
+                }
             }
             .padding(
                 horizontal = AppList.rowPaddingHorizontal,
@@ -165,6 +219,7 @@ private fun MediaListRowMain(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        leading?.invoke()
         Box(
             modifier = Modifier
                 .width(AppList.mediaThumbWidth)

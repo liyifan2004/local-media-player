@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、SavedStateHandle、viewmodel.initializer、viewModelFactory、createSavedStateHandle、kotlinx.coroutines（CoroutineDispatcher、Dispatchers）与 kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、flowOn、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
-[OUTPUT]: 导出 FavoritesViewModel（可选 SavedStateHandle 持久化筛选类型、标签 id 与排序）、FavoritesUiState（Loading / Error / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount、hiddenFavoritesCount、totalFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemovedBatch / RestoredBatch / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
-[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，筛选类型、标签 id、排序字段与排序方向经 SavedStateHandle 持久化并在进程重建后恢复，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动，retryLoad 同时重启收藏/文件夹与标签收集；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选可见收藏总数供空库判定、hiddenFavoritesCount 记录隐藏中的收藏数量与 totalFavoritesCount 提供全量计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite、removeFavorites（批量取消收藏所选保存快照并发出 RemovedBatch 消息）与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoRemoveFavorites(mediaIds)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏含隐藏中的收藏并提示总数/失败）与 consumeMessage；收藏数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；收藏页顶栏复用共享 AppPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、SavedStateHandle、viewmodel.initializer、viewModelFactory、createSavedStateHandle、kotlinx.coroutines（CoroutineDispatcher、Dispatchers）与 kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、flowOn、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair；依赖 ui.components（AppUiMessage、AppUiUndoAction、appUiResource、appUiText、launchUiAction）
+[OUTPUT]: 导出 FavoritesViewModel（可选 SavedStateHandle 持久化筛选类型、标签 id 与排序）、FavoritesUiState（Loading / Error / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount、hiddenFavoritesCount、totalFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemovedBatch / RestoredBatch / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）与 FavoritesMessage.toUiMessage() 统一消息薄映射、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
+[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，筛选类型、标签 id、排序字段与排序方向经 SavedStateHandle 持久化并在进程重建后恢复，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动，retryLoad 同时重启收藏/文件夹与标签收集；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选可见收藏总数供空库判定、hiddenFavoritesCount 记录隐藏中的收藏数量与 totalFavoritesCount 提供全量计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite、removeFavorites（批量取消收藏所选保存快照并发出 RemovedBatch 消息）与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoRemoveFavorites(mediaIds)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏含隐藏中的收藏并提示总数/失败）与 consumeMessage；全部一次性写库动作经共享 launchUiAction 统一取消重抛、AppLog 失败记录、忙碌/在途清理与消息映射；收藏数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；收藏页顶栏复用共享 AppPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
@@ -27,8 +28,12 @@ import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.components.AppUiMessage
+import com.liyifan.oneframe.ui.components.AppUiUndoAction
+import com.liyifan.oneframe.ui.components.appUiResource
+import com.liyifan.oneframe.ui.components.appUiText
+import com.liyifan.oneframe.ui.components.launchUiAction
 import com.liyifan.oneframe.util.AppLog
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -84,6 +89,47 @@ sealed interface FavoritesMessage {
     data class ClearedAll(val count: Int) : FavoritesMessage
 
     data object ClearAllFailed : FavoritesMessage
+}
+
+/** 收藏消息到统一一次性消息模型的薄映射：保留各消息语义与撤销目标。 */
+internal fun FavoritesMessage.toUiMessage(): AppUiMessage = when (this) {
+    is FavoritesMessage.Removed -> appUiResource(
+        R.string.favorites_message_removed,
+        undoAction = AppUiUndoAction.of(kind = "REMOVE", id = mediaId),
+    )
+    is FavoritesMessage.Restored -> appUiResource(
+        R.string.favorites_message_restored_format,
+        args = listOf(title),
+    )
+    is FavoritesMessage.RemovedBatch -> appUiResource(
+        R.plurals.favorites_message_removed_selected_format,
+        args = listOf(mediaIds.size),
+        quantity = mediaIds.size,
+        undoAction = AppUiUndoAction.ofIds(kind = "REMOVE_BATCH", ids = mediaIds),
+    )
+    is FavoritesMessage.RestoredBatch -> appUiResource(
+        R.plurals.favorites_message_restored_selected_format,
+        args = listOf(count),
+        quantity = count,
+    )
+    FavoritesMessage.RemoveFailed -> appUiResource(R.string.favorites_message_remove_failed)
+    is FavoritesMessage.Hidden -> appUiResource(
+        R.string.favorites_message_hidden_format,
+        args = listOf(title),
+        undoAction = AppUiUndoAction.of(kind = "HIDE", id = mediaId),
+    )
+    is FavoritesMessage.Unhidden -> appUiResource(
+        R.string.favorites_message_unhidden_format,
+        args = listOf(title),
+    )
+    FavoritesMessage.HideFailed -> appUiResource(R.string.favorites_message_hide_failed)
+    FavoritesMessage.UndoFailed -> appUiResource(R.string.favorites_message_undo_failed)
+    is FavoritesMessage.ClearedAll -> appUiResource(
+        R.plurals.favorites_message_cleared_all_format,
+        args = listOf(count),
+        quantity = count,
+    )
+    FavoritesMessage.ClearAllFailed -> appUiResource(R.string.favorites_message_clear_all_failed)
 }
 
 sealed interface FavoritesUiState {
@@ -189,55 +235,46 @@ class FavoritesViewModel(
     }
 
     init {
-        viewModelScope.launch {
-            try {
-                repository.observeFavorites().collect { favorites ->
-                    allFavoriteIds = favorites.map { item -> item.id }
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("FavoritesViewModel", "trackFavoriteIds", error)
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "trackFavoriteIds",
+        ) {
+            repository.observeFavorites().collect { favorites ->
+                allFavoriteIds = favorites.map { item -> item.id }
             }
         }
-        viewModelScope.launch {
-            try {
-                repository.observeHiddenItems().collect { hiddenItems ->
-                    hiddenFavoriteIds.value = hiddenItems
-                        .filter { item -> item.isFavorite }
-                        .map { item -> item.id }
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("FavoritesViewModel", "trackHiddenFavoriteIds", error)
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "trackHiddenFavoriteIds",
+        ) {
+            repository.observeHiddenItems().collect { hiddenItems ->
+                hiddenFavoriteIds.value = hiddenItems
+                    .filter { item -> item.isFavorite }
+                    .map { item -> item.id }
             }
         }
-        viewModelScope.launch {
-            try {
-                retryTrigger.flatMapLatest {
-                    repository.tags.observeSummaries().catch { error ->
-                        AppLog.failure("FavoritesViewModel", "observeTags", error)
-                        emit(emptyList())
-                    }
-                }.collect { summaries ->
-                    tagSummaries.value = summaries
-                    val selectedTagId = browseOptions.value.selectedTagId
-                    if (selectedTagId != null && summaries.none { tag -> tag.id == selectedTagId }) {
-                        browseOptions.update { options ->
-                            if (options.selectedTagId == selectedTagId) {
-                                savedStateHandle?.set<Long?>(KEY_TAG_ID, null)
-                                options.copy(selectedTagId = null)
-                            } else {
-                                options
-                            }
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "observeTags",
+        ) {
+            retryTrigger.flatMapLatest {
+                repository.tags.observeSummaries().catch { error ->
+                    AppLog.failure("FavoritesViewModel", "observeTags", error)
+                    emit(emptyList())
+                }
+            }.collect { summaries ->
+                tagSummaries.value = summaries
+                val selectedTagId = browseOptions.value.selectedTagId
+                if (selectedTagId != null && summaries.none { tag -> tag.id == selectedTagId }) {
+                    browseOptions.update { options ->
+                        if (options.selectedTagId == selectedTagId) {
+                            savedStateHandle?.set<Long?>(KEY_TAG_ID, null)
+                            options.copy(selectedTagId = null)
+                        } else {
+                            options
                         }
                     }
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("FavoritesViewModel", "observeTags", error)
             }
         }
     }
@@ -369,18 +406,18 @@ class FavoritesViewModel(
     /** 取消收藏；同媒体防重复提交，写库成功保存可撤销快照，失败提示重试，界面由 Room Flow 保持原值。 */
     fun removeFavorite(item: MediaItemEntity) {
         if (!inFlightFavorites.add(item.id)) return
-        viewModelScope.launch {
-            try {
-                repository.setFavorite(item.id, false)
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "removeFavorite",
+            detail = { "mediaId=${item.id}" },
+            onSuccess = {
                 removedSnapshots[item.id] = UndoSnapshot(mediaId = item.id, title = item.title)
                 message.value = FavoritesMessage.Removed(item.id, item.title)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                message.value = FavoritesMessage.RemoveFailed
-            } finally {
-                inFlightFavorites.remove(item.id)
-            }
+            },
+            onFailure = { message.value = FavoritesMessage.RemoveFailed },
+            onFinally = { inFlightFavorites.remove(item.id) },
+        ) {
+            repository.setFavorite(item.id, false)
         }
     }
 
@@ -392,21 +429,19 @@ class FavoritesViewModel(
         if (clearingAll) return
         val targets = items.distinctBy { it.id }.filter { item -> inFlightFavorites.add(item.id) }
         if (targets.isEmpty()) return
-        viewModelScope.launch {
-            try {
-                repository.setFavoriteBatch(targets.map { item -> item.id }, false)
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "removeFavorites",
+            onSuccess = {
                 targets.forEach { item ->
                     removedSnapshots[item.id] = UndoSnapshot(mediaId = item.id, title = item.title)
                 }
                 message.value = FavoritesMessage.RemovedBatch(targets.map { item -> item.id })
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("FavoritesViewModel", "removeFavorites", error)
-                message.value = FavoritesMessage.RemoveFailed
-            } finally {
-                targets.forEach { item -> inFlightFavorites.remove(item.id) }
-            }
+            },
+            onFailure = { message.value = FavoritesMessage.RemoveFailed },
+            onFinally = { targets.forEach { item -> inFlightFavorites.remove(item.id) } },
+        ) {
+            repository.setFavoriteBatch(targets.map { item -> item.id }, false)
         }
     }
 
@@ -419,45 +454,43 @@ class FavoritesViewModel(
             .mapNotNull { id -> removedSnapshots[id] }
             .filter { snapshot -> inFlightFavorites.add(snapshot.mediaId) }
         if (targets.isEmpty()) return
-        viewModelScope.launch {
-            try {
-                repository.setFavoriteBatch(targets.map { snapshot -> snapshot.mediaId }, true)
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "undoRemoveFavorites",
+            onSuccess = {
                 targets.forEach { snapshot ->
                     if (removedSnapshots[snapshot.mediaId] == snapshot) {
                         removedSnapshots.remove(snapshot.mediaId)
                     }
                 }
                 message.value = FavoritesMessage.RestoredBatch(targets.size)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("FavoritesViewModel", "undoRemoveFavorites", error)
-                message.value = FavoritesMessage.UndoFailed
-            } finally {
-                targets.forEach { snapshot -> inFlightFavorites.remove(snapshot.mediaId) }
-            }
+            },
+            onFailure = { message.value = FavoritesMessage.UndoFailed },
+            onFinally = { targets.forEach { snapshot -> inFlightFavorites.remove(snapshot.mediaId) } },
+        ) {
+            repository.setFavoriteBatch(targets.map { snapshot -> snapshot.mediaId }, true)
         }
     }
 
     /** 隐藏收藏条目：同媒体防重复提交，写 isHidden 成功保存可撤销快照并提示标题，失败提示重试。 */
     fun hideFavorite(item: MediaItemEntity) {
         if (!inFlightHides.add(item.id)) return
-        viewModelScope.launch {
-            try {
-                val hidden = repository.setHidden(item.id, hidden = true)
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "hideFavorite",
+            detail = { "mediaId=${item.id}" },
+            onSuccess = { hidden ->
                 if (hidden) {
                     hiddenSnapshots[item.id] = UndoSnapshot(mediaId = item.id, title = item.title)
                     message.value = FavoritesMessage.Hidden(item.title, item.id)
                 } else {
                     message.value = FavoritesMessage.HideFailed
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                message.value = FavoritesMessage.HideFailed
-            } finally {
-                inFlightHides.remove(item.id)
-            }
+            },
+            onFailure = { message.value = FavoritesMessage.HideFailed },
+            onFinally = { inFlightHides.remove(item.id) },
+        ) {
+            repository.setHidden(item.id, hidden = true)
         }
     }
 
@@ -466,21 +499,20 @@ class FavoritesViewModel(
         val targetId = mediaId ?: removedSnapshots.keys.lastOrNull() ?: return
         val removed = removedSnapshots[targetId] ?: return
         if (!inFlightFavorites.add(removed.mediaId)) return
-        viewModelScope.launch {
-            try {
-                repository.setFavorite(removed.mediaId, true)
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "undoRemoveFavorite",
+            detail = { "mediaId=${removed.mediaId}" },
+            onSuccess = {
                 if (removedSnapshots[removed.mediaId] == removed) {
                     removedSnapshots.remove(removed.mediaId)
                 }
                 message.value = FavoritesMessage.Restored(removed.title)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("FavoritesViewModel", "undoRemoveFavorite", error)
-                message.value = FavoritesMessage.UndoFailed
-            } finally {
-                inFlightFavorites.remove(removed.mediaId)
-            }
+            },
+            onFailure = { message.value = FavoritesMessage.UndoFailed },
+            onFinally = { inFlightFavorites.remove(removed.mediaId) },
+        ) {
+            repository.setFavorite(removed.mediaId, true)
         }
     }
 
@@ -489,9 +521,11 @@ class FavoritesViewModel(
         val targetId = mediaId ?: hiddenSnapshots.keys.lastOrNull() ?: return
         val hidden = hiddenSnapshots[targetId] ?: return
         if (!inFlightHides.add(hidden.mediaId)) return
-        viewModelScope.launch {
-            try {
-                val restored = repository.setHidden(hidden.mediaId, hidden = false)
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "undoHideFavorite",
+            detail = { "mediaId=${hidden.mediaId}" },
+            onSuccess = { restored ->
                 if (restored) {
                     if (hiddenSnapshots[hidden.mediaId] == hidden) {
                         hiddenSnapshots.remove(hidden.mediaId)
@@ -500,14 +534,11 @@ class FavoritesViewModel(
                 } else {
                     message.value = FavoritesMessage.UndoFailed
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("FavoritesViewModel", "undoHideFavorite", error)
-                message.value = FavoritesMessage.UndoFailed
-            } finally {
-                inFlightHides.remove(hidden.mediaId)
-            }
+            },
+            onFailure = { message.value = FavoritesMessage.UndoFailed },
+            onFinally = { inFlightHides.remove(hidden.mediaId) },
+        ) {
+            repository.setHidden(hidden.mediaId, hidden = false)
         }
     }
 
@@ -533,20 +564,18 @@ class FavoritesViewModel(
         val ids = (allFavoriteIds + hiddenFavoriteIds.value).distinct()
         if (clearingAll || ids.isEmpty()) return
         clearingAll = true
-        viewModelScope.launch {
-            try {
-                repository.setFavoriteBatch(ids, false)
+        viewModelScope.launchUiAction(
+            tag = "FavoritesViewModel",
+            action = "clearAllFavorites",
+            onSuccess = {
                 removedSnapshots.clear()
                 hiddenSnapshots.clear()
                 message.value = FavoritesMessage.ClearedAll(ids.size)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Exception) {
-                AppLog.failure("FavoritesViewModel", "clearAllFavorites", error)
-                message.value = FavoritesMessage.ClearAllFailed
-            } finally {
-                clearingAll = false
-            }
+            },
+            onFailure = { message.value = FavoritesMessage.ClearAllFailed },
+            onFinally = { clearingAll = false },
+        ) {
+            repository.setFavoriteBatch(ids, false)
         }
     }
 
