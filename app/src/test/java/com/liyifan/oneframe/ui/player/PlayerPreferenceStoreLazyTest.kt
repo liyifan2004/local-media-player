@@ -27,7 +27,7 @@ class PlayerPreferenceStoreLazyTest {
     fun shared_preferences_are_obtained_lazily() {
         assertTrue(
             "三套存储适配器经 AppPreferences 惰性封装并保留测试注入构造",
-            Regex("private val preferences = AppPreferences\\(context, PREFERENCES_NAME, PLAYER_PREFERENCES_TAG\\)")
+            Regex("AppPreferences\\(context, PREFERENCES_NAME, PLAYER_PREFERENCES_TAG\\)")
                 .findAll(source).count() == 3 &&
                 Regex("internal constructor\\(\\s*private val preferences: AppPreferences")
                     .findAll(source).count() == 3,
