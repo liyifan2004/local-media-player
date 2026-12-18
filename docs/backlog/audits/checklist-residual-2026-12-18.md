@@ -158,3 +158,19 @@
 | R2A-05 | 商店素材命名与 `docs/design-assets/asset-naming.md` 规范不一致 | P3 | store/ 仍为 feature-graphic-ink.png、feature-graphic-warm.png 等，无尺寸后缀且缺 theme-light-editorial.png。 | `docs/design-assets/store/（5 个文件）; docs/design-assets/asset-naming.md:22-31` | 统一命名为规范尺寸格式或更新规范，并在 README/发布前检查校验命名与尺寸。 |
 | R2C-01 | 搜索使用前导通配 `LIKE '%…%'` 全表扫描，多词最多 8 次串行扫表，缺少 FTS/索引 | P2 | searchIdsByPattern 仅投影 id 减少内存，但仍 LIKE %…% 全表扫描与最多 8 次串行查询，无 FTS/排序索引。 | `data/MediaItemDao.kt:127-138; data/MediaRepository.kt:263-275` | 引入 FTS4/FTS5 或等价倒排索引并按 token 交集查询，用 EXPLAIN QUERY PLAN/Macrobenchmark 断言。 |
 
+
+---
+
+## 本轮文档/工程项收口摘要（2026-12-18）
+
+本轮仅处理文档与工程残余项共 5 项，均已完成仓库核对并回填主清单为「已修复（说明）」；未修改其余未完成条目状态。按任务约束未运行 gradle/编译/测试。
+
+| 编号 | 状态 | 收口说明 | 主要证据 |
+|---|---|---|---|
+| AND-40 | 已修复（评估记录完成，未升级 SDK） | 核对现状为 `compileSdk=35` / `targetSdk=35` / `minSdk=26`；记录 Android 16/17 预测性返回现状（Manifest 已启用 `enableOnBackInvokedCallback`，多页使用 `PredictiveBackHandler`）、Widget bitmap `6 × width × height` 上限评估（当前挂件仅文本/矢量/进度条，无 bitmap，未触达）及后续升级排期。 | `docs/architecture.md`「Android SDK 升级评估（API 36 / API 37）」；`app/build.gradle.kts:20,25`；`app/src/main/AndroidManifest.xml:95`；`ContinueWatchingWidgetProvider.kt`（仅 `setImageViewResource` 矢量图标） |
+| AND-77 | 已修复 | `docs/release.md` 新增「android-cli 发布巡检（只读，可选）」章节，基于本机 `android` CLI 1.1.17205650 实测 help 提供 `preview list/render/release`、`layout`、`screen capture --annotate`、`screen resolve`、`input`、`analyze` 命令示例；明确当前 CLI 无 `journey` 子命令，不编造，冒烟旅程改用 `android input` + 截图或 `AppPlayerFlowTest`；`scripts/preflight.sh` 增加只读安装提示，不联网不阻断。 | `docs/release.md`「android-cli 发布巡检」；`docs/release-checklist.md`；`scripts/preflight.sh` |
+| R1C-06 | 已修复 | `.github/workflows/android-ci.yml` 5 个第三方 Action 全部固定 40 位 commit SHA（checkout v4.4.0 / setup-java v4.9.1 / setup-android v3.2.2 / setup-gradle v4.4.3 / upload-artifact v4.6.2，均经 `gh api` 与 `git ls-remote` 核对），行尾保留版本注释；`runs-on` 由 `ubuntu-latest` 固定为 `ubuntu-24.04`；Dependabot `github-actions` 每周更新已配置。 | `.github/workflows/android-ci.yml:21,26,29,35,40,84,94,104`；`.github/dependabot.yml` |
+| R2A-03 | 已修复 | 主清单头部新增「目录与快速筛选（R2A-03）」：按域 01–11 锚点目录、复核补充/附录/NEW 入口、P0–P3 优先级 grep、未修复/部分修复/已修复状态 grep、编号与合并记录反查 grep、NEW-01–NEW-09 状态索引；条目格式补充「合并记录」含义；附录 A 合并索引拆为独立小节并加锚点。 | `docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md` 头部与附录 A |
+| R2A-05 | 已修复 | 商店素材统一命名并同步文档：`feature-graphic-1024x500-warm.png` / `feature-graphic-1024x500-ink.png` / `phone-01-home-1080x2400.png` / `phone-02-settings-1080x2400.png` / `icon-512.png`（grep 确认无旧文件名脚本引用）；`asset-naming.md` 与 `docs/design-assets/README.md` 更新为实际清单与命名规则；`scripts/preflight.sh` 增加 PNG 命名与像素尺寸只读校验，`docs/release-checklist.md` 增加复核勾选项。 | `docs/design-assets/store/`；`docs/design-assets/asset-naming.md`；`docs/design-assets/README.md`；`scripts/preflight.sh`；`docs/release-checklist.md` |
+
+> 回填后主清单状态计数（脚本核对）：已修复 593 / 部分修复 33 / 未修复 30 / 暂缓 1，合计 657。

@@ -26,6 +26,43 @@ python3 scripts/docs-gate.py
 echo "==> 设计系统采用度基线（scripts/design-adoption-audit.py --check）"
 python3 scripts/design-adoption-audit.py --check
 
+echo "==> 商店素材命名与尺寸（docs/design-assets/store）"
+python3 - <<'PY'
+import pathlib
+import struct
+import sys
+
+store = pathlib.Path("docs/design-assets/store")
+expected = {
+    "icon-512.png": (512, 512),
+    "feature-graphic-1024x500-warm.png": (1024, 500),
+    "feature-graphic-1024x500-ink.png": (1024, 500),
+    "phone-01-home-1080x2400.png": (1080, 2400),
+    "phone-02-settings-1080x2400.png": (1080, 2400),
+}
+errors = []
+for name, (width, height) in expected.items():
+    path = store / name
+    if not path.is_file():
+        errors.append(f"缺少 {name}")
+        continue
+    header = path.read_bytes()[:24]
+    if header[:8] != b"\x89PNG\r\n\x1a\n":
+        errors.append(f"{name} 不是 PNG")
+        continue
+    actual = struct.unpack(">II", header[16:24])
+    if actual != (width, height):
+        errors.append(f"{name} 实际尺寸 {actual[0]}x{actual[1]}，期望 {width}x{height}")
+extra = sorted(p.name for p in store.glob("*.png") if p.name not in expected)
+errors.extend(f"未登记素材 {name}" for name in extra)
+if errors:
+    print("商店素材校验失败：", file=sys.stderr)
+    for error in errors:
+        print(f"- {error}", file=sys.stderr)
+    raise SystemExit(1)
+print(f"商店素材命名与尺寸一致：{len(expected)} 个文件")
+PY
+
 echo "==> 单元测试与 Lint"
 ./gradlew testDebugUnitTest lintDebug --console=plain
 
@@ -40,6 +77,14 @@ else
   SKIP_REASON="未传入 --with-device-tests：跳过 connectedDebugAndroidTest 与 theme-audit.sh --compare，需在带模拟器/设备的环境显式运行。"
   printf '%s\n' "$SKIP_REASON" > build/preflight-skip-reason.txt
   echo "==> $SKIP_REASON"
+fi
+
+# 可选只读提示：不安装依赖、不联网、不阻断发布；命令示例见 docs/release.md「android-cli 发布巡检」。
+if command -v android >/dev/null 2>&1; then
+  ANDROID_CLI_VERSION="$(android --version 2>/dev/null || true)"
+  echo "==> android-cli 可用（${ANDROID_CLI_VERSION:-版本未知}）：可用 android preview render/layout/screen capture/analyze 做发布巡检（只读提示，不作为门禁）。"
+else
+  echo "==> 未检测到 android-cli（可选）：跳过设备/预览巡检提示，见 docs/release.md「android-cli 发布巡检」。"
 fi
 
 echo "preflight 通过。"

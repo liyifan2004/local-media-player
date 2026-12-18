@@ -6,6 +6,8 @@
 - [ ] **仪器测试与主题巡检**：在模拟器/真机上运行 `./scripts/preflight.sh --with-device-tests`（`connectedDebugAndroidTest` + `./scripts/theme-audit.sh --compare` 42 张基线）全部通过；CI 不运行设备测试，若未运行请确认 `build/preflight-skip-reason.txt` 已记录跳过原因。
 - [ ] **Lint**：`./gradlew lintDebug` 与 `./gradlew lintRelease` 通过（CI 已同时执行）。
 - [ ] **签名校验**：本地存在 `keystore.properties` 与 `keystore/`；脚本会用 `apksigner verify` 校验 `app-release.apk`，失败即中止。
+- [ ] **商店素材命名与尺寸**：`docs/design-assets/store/` 文件名与像素尺寸符合 `docs/design-assets/asset-naming.md`（`scripts/preflight.sh` 已内置只读校验：5 个 PNG 的命名与尺寸一致）。
+- [ ] **android-cli 巡检（可选）**：按 `docs/release.md`「android-cli 发布巡检」执行关键 `@Preview` 渲染、布局树/带标注截图与 APK 分析（`android preview render`、`android layout`、`android screen capture --annotate`、`android analyze`），证据输出到 `build/android-cli/`；当前 CLI 无 `journey` 子命令，冒烟旅程用 `android input` + 截图或 `AppPlayerFlowTest`。
 - [ ] **Release notes**：准备本次更新说明，作为 `scripts/release.sh` 的第二个参数传入，并同步更新 `docs/release.md` 的已发布版本记录。
 - [ ] **版本四处一致**：`app/build.gradle.kts` 的 `versionCode`（严格递增）与 `versionName`（语义递增）、Git tag `v<versionName>`、GitHub Release 标题/tag、APK 内实际版本一致；脚本发布前检查远端不存在同名 tag/Release。
 - [ ] **发布顺序**：先创建 draft Release 并上传 `app-release.apk`，再 `git push --atomic` 推送 `main` 与 tag，最后 `gh release edit --draft=false` 发布；失败时脚本自动恢复版本文件并清理本地提交与草稿。

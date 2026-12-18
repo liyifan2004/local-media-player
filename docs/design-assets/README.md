@@ -8,6 +8,7 @@
 - `contrast-matrix.md`：九套主题对比度矩阵与 OKLCH 色阶报告（`python3 scripts/design-token-audit.py` 只读生成）。
 - `color-vision-audit.md`：色觉缺陷模拟审计（protan/deutan/tritan 三色区分度测试结论）。
 - `brand-guidelines.md`：品牌专项规范（字标字重/字距/最小尺寸、品牌色映射、图标禁止项与安全区）。
+- `store/`：商店素材 5 份——`icon-512.png`（512×512）、`feature-graphic-1024x500-warm.png` / `feature-graphic-1024x500-ink.png`（暖纸编辑 / 深墨影院，1024×500）、`phone-01-home-1080x2400.png` / `phone-02-settings-1080x2400.png`（首页 / 设置截图，1080×2400）；命名与尺寸由 `scripts/preflight.sh` 只读校验。
 
 - `icons/*-export.svg`：7 套图标候选彩色导出 SVG（01 单格、02 叠格、03 悬格、04 胶片、05 取景框、06 折格、07 一口）；母版定义位于 `build_icons.py` 的 `VARIANTS`，运行脚本按需生成 `icons/svg/` 母版与 `icons/exports/` PNG 预览。
 - `proposals/ui-proposal.html`：整体 UI 改版提案（配色、组件与页面方向）。

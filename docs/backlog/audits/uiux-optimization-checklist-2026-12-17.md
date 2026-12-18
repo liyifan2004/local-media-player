@@ -21,7 +21,7 @@
 
 ## 条目格式
 
-每条包含：`编号 / 标题 / 优先级 / 类别 / 证据（源码路径:行号或命令证据）/ 现状与影响 / 优化建议 / 技能依据 / 验收 / 证据等级`。编号前缀对应下表的审计域。已合并重复条目保留在保留条目中并带「合并记录」。
+每条包含：`编号 / 标题 / 优先级 / 类别 / 证据（源码路径:行号或命令证据）/ 现状与影响 / 优化建议 / 技能依据 / 验收 / 证据等级`。编号前缀对应下表的审计域。已合并重复条目保留在保留条目中并带「合并记录」；「合并记录」列出已并入本条的旧编号/重复条目，旧编号不在正文单独出现，可在附录 A 合并索引用 grep 反查去向。
 - `验收`：可机检的关闭条件（对应单元/仪器/门禁测试、脚本或运行时复测记录）；**无验收标准不得关闭**。
 - `证据等级`：`静态扫描` / `运行时 audit` / `实测 profile`；未复现或缺少运行时证据的 P0/P1 条目额外标「待复测」。
 
@@ -54,6 +54,85 @@
 | `round3-D-coverage-closure.md` | R3D | 复核补充条目 | 1 | 0 | 0 | 1 | 0 |
 | **合计** | — | — | **657** | **7** | **94** | **353** | **203** |
 
+## 目录与快速筛选（R2A-03）
+
+> 本清单当前 657 条（2026-12-18 收口后：已修复 593 / 部分修复 33 / 未修复 30 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
+
+### 按域锚点（01–11）
+
+| 域 | 前缀 | 条目数 | 锚点入口 |
+|---|---|---:|---|
+| 01 设计系统与 Material 3 | `DS` | 59 | [01 设计系统与 Material 3](#domain-01-ds) |
+| 02 Compose 与 Kotlin 代码质量 | `CP` | 73 | [02 Compose 与 Kotlin 代码质量](#domain-02-cp) |
+| 03 Android 平台能力与系统集成 | `AND` | 56 | [03 Android 平台能力与系统集成](#domain-03-and) |
+| 04 TV / 遥控器 / 键盘 / D-pad | `TV` | 35 | [04 TV / 遥控器 / 键盘 / D-pad](#domain-04-tv) |
+| 05 无障碍 | `A11Y` | 46 | [05 无障碍](#domain-05-a11y) |
+| 06 UX 流程与文案 | `COPY`、`UX` | 101 | [06 UX 流程与文案](#domain-06-copy-ux) |
+| 07 Unslop / 设计采用度 / 设计评论 | `DSAD`、`SLOP` | 33 | [07 Unslop / 设计采用度 / 设计评论](#domain-07-dsad-slop) |
+| 08 运行时取证 | `RT` | 17 | [08 运行时取证](#domain-08-rt) |
+| 09 播放器与媒体子系统 | `PL` | 53 | [09 播放器与媒体子系统](#domain-09-pl) |
+| 10 功能行为与边界细节 | `FT` | 82 | [10 功能行为与边界细节](#domain-10-ft) |
+| 11 工程质量与可维护性 | `ENG` | 49 | [11 工程质量与可维护性](#domain-11-eng) |
+
+### 复核补充、附录与新增需求
+
+- [第 1、2 轮独立复核补充条目](#review-supplement)（`R1A`、`R1B`、`R1C`、`R1D`、`R1F`、`R2A`、`R2B`、`R2C`、`R3D`，共 53 条）
+- [附录 A：复核与去重记录](#appendix-a) ｜ [现行有效去重合并索引](#appendix-a-merge-index)
+- [附录 B：多轮独立复核确认记录](#appendix-b) ｜ [附录 C：修复批次与依赖关系](#appendix-c)
+- [用户新增需求 NEW-01 – NEW-09（2026-12-18）](#new-requirements-2026-12-18)
+
+### 按优先级筛选（P0–P3）
+
+```bash
+# 单优先级（把 P0 换成 P1/P2/P3）
+grep -n "^- 优先级：P0" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
+
+# P0 + P1 高优先
+grep -n -E "^- 优先级：P[01]" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
+```
+
+### 按状态筛选
+
+```bash
+# 待处理：未修复 + 部分修复（-B 5 同时看到编号、标题与优先级）
+grep -n -B 5 -E "^- 状态：(未修复|部分修复)" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
+
+# 仅未修复 / 仅部分修复 / 已修复
+grep -n "^- 状态：未修复" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
+grep -n "^- 状态：部分修复" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
+grep -n "^- 状态：已修复" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
+```
+
+### 按编号/前缀与合并记录定位
+
+```bash
+# 某域全部条目标题
+grep -n "^## \[AND-" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
+
+# 单条完整内容（含标题、证据、状态）
+grep -n -A 14 "^## \[AND-40\]" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
+
+# 反查被合并旧编号的去向（附录 A 合并索引）
+grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
+```
+
+### 用户新增需求索引（NEW）
+
+| 编号 | 主题 | 当前状态 |
+|---|---|---|
+| NEW-01 | 最弱方式分隔 | 已落地 |
+| NEW-02 | 位置承担含义 | 部分落地 |
+| NEW-03 | 零散信息成块 | 已落地 |
+| NEW-04 | 组件匹配信息类型 | 部分落地 |
+| NEW-05 | 默认应用图标黑框白芯 | 已修复 |
+| NEW-06 | 通知栏更新进度与后台播放控制 | 已修复（待真机复验） |
+| NEW-07 | 应用内音量上限 300% | 已修复 |
+| NEW-08 | 整体设计升级（美为第零原则） | 进行中 |
+| NEW-09 | 六条补充原则 | 部分落地 |
+
+> 详见 [用户新增需求（2026-12-18 追加）](#new-requirements-2026-12-18)。
+
+
 ## 工具与技能火力覆盖
 
 | 审计域 | 已使用技能 / 工具 |
@@ -76,6 +155,8 @@
 ## 清单正文
 
 ---
+
+<a id="domain-01-ds"></a>
 
 # 01 设计系统与 Material 3 审计清单
 
@@ -713,6 +794,8 @@
 - **本轮 `b4a7e61` 已修复不复报**：设计系统 10 个 @Preview 画廊、设置信息按钮 48dp、SwitchRow 单一语义、Search/Network 输入框 contentDescription、`requestFocus` 防护、状态遮罩 `pointerInput`、帧预览副作用、缩略图 alpha 绘制相位、ColorScheme inverse/surfaceDim/surfaceBright/errorContainer 补齐、拖拽条与进度缓冲轨 `controlBorder`、关于页 GitHub 按钮、宽屏空库导航入口、Widget 48dp 播放键/12sp/深色资源/动态描述。
 
 ---
+
+<a id="domain-02-cp"></a>
 
 # Compose 与 Kotlin 代码质量审计清单
 
@@ -1418,6 +1501,8 @@
 
 ---
 
+<a id="domain-03-and"></a>
+
 # Android 平台能力与系统集成审计清单（OneFrame Player v0.8.9）
 
 > 审计日期：2026-12-17 · 只读审计 · 未运行 gradle/模拟器
@@ -1694,7 +1779,7 @@
 - 现状与影响：当前 `compileSdk=35, targetSdk=35`，未按 `glance-appwidget-updates-and-memory` 对 Android 17 的 `RemoteViews` bitmap 内存上限（`6 * width * height` 字节）做准备；目前小组件只显示文字且不含位图，暂未触达上限，但一旦加入封面/进度图，如果没有按 `WindowMetrics` 估算并下采样（`RGB_565`/`ALPHA_8`）以及 `provideGlance` 里一次性解码共享位图，就会在 `QHD+`/折叠屏展开后触发 `RemoteViews for widget update exceeds maximum bitmap memory usage`；同时 API 36/37 的预测式返回默认开启、大屏方向/尺寸行为变化也未纳入升级计划。
 - 优化建议：在路线图中排期 compileSdk/targetSdk 升级到 36/37；若 Widget 未来显示缩略图，先实现两阶段下采样与按 `calculateWidgetMemoryCapBytes(context)/distinctImageCount` 的字节上限，优先传内存 `Bitmap`（`ImageProvider(bitmap)`）而非 `FileProvider content://` URI；在 17 行为变更清单中核对窗口/返回/前台服务规则。
 - 技能依据：`glance-appwidget-updates-and-memory`（Critical mandates、Step 2）、`navigation-event`（compileSdk 36+ 要求）
-- 状态：未修复（v0.9.33 复核：未评估 Android 17 Widget 内存上限与新行为）
+- 状态：已修复（2026-12-18：docs/architecture.md 记录 Android 16/17 预测性返回、Widget bitmap 内存上限与升级排期评估；仍 compileSdk/targetSdk 35，未升级 SDK）
 
 ## [AND-41] Widget 在后台调用 PlaybackService.sync 使用 startService，Android 8+ 失败被静默吞掉
 - 优先级：P1
@@ -1979,7 +2064,7 @@
 - 现状与影响：`android-cli` 提供 `android layout`（UI 树 JSON）、`android screen capture --annotate`（截图+标注坐标）、`android preview render`（Compose 预览无设备出图）、`android` APK/构建产物分析、journey XML 等能力；当前验证流程依赖 Gradle 测试与人工模拟器操作，未把这些可自动化、可留证据的命令纳入 release checklist/巡检脚本，导致布局/无障碍/Widget/通知/PiP 等系统集成问题验证成本高且不可复现。
 - 优化建议：在 `docs/release.md`/`scripts/` 中补充基于 android-cli 的发布前巡检清单：用 `android preview render` 渲染关键 `@Preview`（含九主题/大字号/多形态）；用 `android layout`/`android screen capture` 检查首页、搜索、设置、播放器（含输入法弹出、横屏、TV D-pad）的关键边界与 `content-desc`；用 journey XML 固化首页→搜索→播放→后台/画中画/Widget 冒烟旅程；分析 APK 资源/方法数与 baseline profile 落地效果。
 - 技能依据：`android-cli`（layout/screen/preview render/journey/APK 分析）
-- 状态：未修复（v0.9.33 复核：android-cli 检查/预览渲染未纳入流程）
+- 状态：已修复（2026-12-18：docs/release.md 新增 android-cli 发布巡检章节（preview render/layout/screen capture/APK analyze/input 冒烟）；scripts/preflight.sh 增加只读安装提示；当前 CLI 无 journey 子命令，未编造）
 
 ---
 
@@ -2001,6 +2086,8 @@
 - **其他平台集成**：外部分享 `ACTION_VIEW/SEND/SEND_MULTIPLE` 兼容 API 33 Parcelable 读取与弃用回退、ClipData 回退，并在消费后重置 Intent 防重播；`DynamicShortcutUpdater` 的签名缓存/Mutex 与失败不更新签名重试；`AppIconManager` 状态一致时跳过系统调用并使用 `DONT_KILL_APP`；`PlaybackTileService` 在 `onStopListening/onDestroy` 解绑 Player.Listener，API 34+ 使用 PendingIntent 版 `startActivityAndCollapse`；`ShortcutManager`/`MediaStore`/`Settings` 等平台调用大多有 `runCatching` 降级。
 
 ---
+
+<a id="domain-04-tv"></a>
 
 # TV / 遥控器 / 键盘 / D-pad 体验审计清单
 
@@ -2402,6 +2489,8 @@
 - 所有主要弹窗通过 M3 `AlertDialog` / `ModalBottomSheet` 托管在独立窗口，系统返回键可关闭（`onDismissRequest` 全量接入），未见确认弹窗阻挡首页退出。
 
 ---
+
+<a id="domain-05-a11y"></a>
 
 # 05 无障碍审计清单（WCAG 2.2 AA）
 
@@ -2897,6 +2986,8 @@
 - 本轮静态扫描中报告的 Icon contentDescription/IconButton tooltip 信号（如 `HomeComponents.kt`、`FolderControls.kt` 等大量命中）经逐一核验均为 `contentDescription = null` 装饰图标或已有可见文本/语义名称，或已由 `AccessibilityGateTest` 校验，属扫描器启发式误报，不计为缺陷。
 
 ---
+
+<a id="domain-06-copy-ux"></a>
 
 # 06 UX 流程与文案审计清单（一格 OneFrame Player）
 
@@ -3886,6 +3977,8 @@
 
 ---
 
+<a id="domain-07-dsad-slop"></a>
+
 # 07 · Unslop / 设计系统采用度 / 设计评论审计（一格 OneFrame Player）
 
 - 审计日期：2026-12-17
@@ -4246,6 +4339,8 @@
 
 ---
 
+<a id="domain-08-rt"></a>
+
 # 运行时取证清单（08-runtime）
 
 - 取证日期：2026-12-17
@@ -4448,6 +4543,8 @@
 - 模拟器应用数据中保留了上轮与本次搜索历史（`test`、`movie`），未清空用户数据。
 
 ---
+
+<a id="domain-09-pl"></a>
 
 # 播放器与媒体子系统只读审计清单
 
@@ -4984,6 +5081,8 @@
 - **单测覆盖面（纯规则）**：AbRepeat、AudioEqualizer、AutoPip、DeepLink、Lyrics、PlaybackError、PlaybackQueue、PlaybackResume、PlaybackShare、PlaybackShuffle、PlaybackSpeed、PlaybackTrack、PlayerControlMath、PlayerGesture、PlayerLock、SeekPreview、SleepTimer、SubtitleFile、SubtitleStyle、TileState、VolumeGain、WidgetPlayback 与录屏/外部交接均有对应单测（见 `app/src/test`、`app/src/androidTest` 文件清单）。
 
 ---
+
+<a id="domain-10-ft"></a>
 
 # 10 · 功能行为与边界细节审计清单
 
@@ -5789,6 +5888,8 @@
 
 ---
 
+<a id="domain-11-eng"></a>
+
 # 工程质量与可维护性审计清单（只读）
 
 > 审计日期：2026-12-17。范围：`app/src/main`、`app/src/test`、`app/src/androidTest`、Gradle 构建、CI、发布与巡检脚本、文档契约。未运行 Gradle、未修改任何源码或配置。
@@ -6282,6 +6383,8 @@
 
 ---
 
+<a id="review-supplement"></a>
+
 # 第 1、2 轮独立复核补充条目
 
 > 以下条目来自两轮独立复核（R1A–R1F、R2A–R2D）；已按原样并入总清单并计入汇总。
@@ -6525,7 +6628,7 @@
 - 优化建议：将全部 `uses` 固定为完整 40 位 commit SHA 并保留版本注释，启用 Dependabot 的 `github-actions` 生态自动升级；runner 镜像固定到版本化标签。
 - 技能依据：供应链安全基线；官方 `testing-setup` CI 配置建议。
 - 复核修订（R3）：.github/dependabot.yml（原引行号越界，已按当前源码移除行号） 已配置 github-actions 每周更新；本条保留固定 40 位 SHA + 版本注释 + 版本化 runner，由 Dependabot 提 SHA 升级 PR。
-- 状态：部分修复（v0.9.33 复核：Dependabot 已配，Actions 仍引用可变 tag）
+- 状态：已修复（2026-12-18：android-ci.yml 全部第三方 Action 固定 40 位 commit SHA 并保留版本注释，runs-on 固定 ubuntu-24.04；Dependabot github-actions 每周升级）
 
 ## [R1C-07] media_items 缺少 lastPlayedAt/isFavorite/isHidden 索引，历史/收藏/隐藏查询全表扫描
 - 优先级：P3
@@ -6632,7 +6735,7 @@
 - 现状与影响：后续 Agent 与协作者接续主题需要通读 5900 行才能建立全局索引；检索合并去向与复核来源成本高，长上下文易漏读。
 - 优化建议：在头部「汇总」后增加按前缀/域的锚点目录（DS/CP/AND/TV/A11Y/UX/COPY/SLOP/DSAD/RT/PL/FT/ENG/R1*）与优先级快速入口；附录 A 合并索引拆为独立小节并可折叠；在条目格式中说明「合并记录」字段含义。
 - 技能依据：GEB 宣言（L1/L2 导航性）；shackles_constitution（文档阅读信噪比）。
-- 状态：未修复（v0.9.33 复核：主清单仍无目录/锚点导航与筛选说明）
+- 状态：已修复（2026-12-18：主清单头部新增按域/附录/NEW 锚点目录、优先级与状态 grep 筛选示例；条目格式说明合并记录；附录 A 合并索引独立小节）
 
 ## [R2A-04] 图标导出脚本 `docs/design-assets/build_icons.py` 不可直接运行且与导出文档脱节
 - 优先级：P3
@@ -6653,7 +6756,7 @@
 
 
 ## 来源：第 2 轮-B UX 再检查
-- 状态：未修复（v0.9.33 复核：商店素材命名仍与规范不一致）
+- 状态：已修复（2026-12-18：store 素材重命名含尺寸与变体后缀，asset-naming.md 与 README 同步实际清单，scripts/preflight.sh 与 release-checklist 校验命名与尺寸）
 
 ## [R2B-01] 设置备份导入选中文件即覆盖全部设置，无确认、摘要或撤销
 - 优先级：P1
@@ -6811,12 +6914,20 @@
 
 ---
 
+<a id="appendix-a"></a>
+
 ## 附录 A：复核与去重记录
 
 复核文件（已归档到 docs/backlog/audits/uiux-checklist-reviews/）：round1/（A 工具覆盖 / B UX功能 / C 代码平台 / D 运行时 / E 去重质量 / F 设计无障碍）、round2/（A 闭环工具 / B UX / C 代码设计 / D 运行时 / E 质量终检）与 round3/（A 质量终检 / B UX代码 / C 平台设计 / D 工具闭环 + 确认回执）。
 
 - 原始条目：805 条；复核新增：56 条（其中 R3D-01 为补回原 RT-09）；有效删除/撤销/替换：204 条；最终条目：657 条（805 + 56 - 204 = 657）。
-- 现行有效去重合并索引（保留条 ← 已被合并、当前不在正文的条目）：
+- 现行有效去重合并索引见下节 [现行有效去重合并索引](#appendix-a-merge-index)。
+
+<a id="appendix-a-merge-index"></a>
+
+### 现行有效去重合并索引
+
+- 保留条 ← 已被合并、当前不在正文的条目：
   - `CP-01` ← CP-12, AND-50, PL-29（同一 `PlaybackProgressEffect` 每 200ms 轮询驱动整树重组的重复描述；三份证据几乎相同）
   - `CP-02` ← AND-52, PL-30（均为 `PlayerScreenActions` 每次重组 new 且破坏跳过条件）
   - `DS-17` ← CP-90, A11Y-61, AND-57（同一 `Theme.kt` 在 `remember(context)` 中只读一次 `high_text_contrast_enabled`，运行中不刷新）
@@ -6963,6 +7074,8 @@
 
 ---
 
+<a id="appendix-b"></a>
+
 ## 附录 B：多轮独立复核确认记录（2026-12-17）
 
 - **第 1 轮（6 路并行）**：A 工具覆盖与元审计、B UX/功能/文案、C 代码/平台/工程、D 运行时、E 去重质量、F 设计/无障碍；新增 35 条，识别 122 组重复簇并执行去重，产出修订台账（归档于 `docs/backlog/audits/uiux-checklist-reviews/round1/`）。
@@ -6976,6 +7089,8 @@
 - 状态：已修复（v0.9.7：分段选项允许两行不截断）
 
 ---
+
+<a id="appendix-c"></a>
 
 ## 附录 C：修复批次与依赖关系（R2A-01）
 
@@ -7017,6 +7132,8 @@
 | `ENG-37` / `ENG-50` → `ENG-40` | 前置 | 先补协程测试依赖与 ViewModel 单测，再启用覆盖率门槛 |
 | `ENG-49` → `AND-71` / `ENG-39` | 前置 | 先修复门禁解析漏检，再扩大 CI 覆盖范围 |
 | `ENG-41` / `ENG-46` / `R1A-05` | 前置门禁 | 文档、主题巡检与设计采用度门禁作为后续改动防护先落地 |
+
+<a id="new-requirements-2026-12-18"></a>
 
 ## 用户新增需求（2026-12-18 追加）
 

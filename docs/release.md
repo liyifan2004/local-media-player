@@ -45,6 +45,41 @@
 3. 如需手动复核，可运行 `./scripts/preflight.sh --with-device-tests`。
 4. 用户首次手动安装一次新签名规则的 Release APK（从 GitHub Releases 页面下载安装）；之后应用内即可自动检查、Wi‑Fi 下载并一键更新。
 
+## android-cli 发布巡检（只读，可选）
+
+> 本机 `android` CLI 版本以 `android --version` 为准（当前实测 `1.1.17205650`）。以下命令用于补充发布前的人工/自动化证据，输出统一放到被 gitignore 的 `build/android-cli/`；不属于阻断门禁，设备与预览项按需执行。命令参数以 `android <子命令> --help` 为准，不确定的子命令不要编造。
+
+1. 环境与设备确认：
+   ```bash
+   android --version
+   android info
+   android emulator list --long
+   adb devices
+   ```
+2. Compose 预览无设备出图（`ui/theme/DesignSystemPreviews.kt` 已有九主题/大字号/组件状态/RTL/确认弹窗/进度条气泡共 15 个 `@Preview`，另有首页、目录、隐藏页预览）：
+   ```bash
+   mkdir -p build/android-cli
+   android preview list :app
+   android preview render :app --fqn <从 preview list 输出的 FQN> --component-tree --output build/android-cli/preview
+   ```
+   渲染完可运行 `android preview release` 释放预览引擎资源；重点核对九主题、1.4×/2.0× 大字号、RTL 与弹层状态无裁切/重叠。
+3. 设备布局树与带标注截图（首页、搜索、设置、播放器边界：输入法弹出、横屏、TV D-pad）：
+   ```bash
+   android layout --pretty --output build/android-cli/home-layout.json
+   android screen capture --annotate --output build/android-cli/home.png
+   android screen resolve --screenshot build/android-cli/home.png --string "#3"
+   android input tap text=设置
+   android input key back
+   ```
+   `android layout` 输出 UI 树 JSON，用于核对 `content-desc`、可点击节点与焦点；`screen capture --annotate` 给元素标号，`screen resolve` 可把 `#N` 替换成中心坐标。
+4. 冒烟旅程：当前安装的 `android` CLI **没有 `journey` 子命令**（`android --help` 无此项），因此不提供虚构的 journey XML 命令。冒烟旅程用 `android input`（`tap`/`text`/`key`/`swipe`/`scroll`）逐步驱动并在关键步骤执行 `android screen capture` 留证，或直接运行已有仪器测试 `AppPlayerFlowTest`（首页→目录→播放→返回）；建议覆盖首页→搜索→播放→后台/画中画/Widget。
+5. APK 分析（在 `./gradlew assembleRelease` 之后）：
+   ```bash
+   android analyze app/build/outputs/apk/release/app-release.apk --analysis basic,permissions,optimization --format json > build/android-cli/apk-analysis.json
+   ```
+   用于核对权限、体积、资源/方法数与 baseline profile 落地情况，与 `apksigner verify`、`scripts/preflight.sh` 结果互相补充。
+6. `scripts/preflight.sh` 在结尾打印 `android-cli` 是否可用（只读提示，不联网、不阻断）；`docs/release-checklist.md` 提供可选巡检勾选项。
+
 ## 已验证流程（模拟器 Android 16）
 
 > 以下按时间倒序保留历史发布记录，其中「八套主题 / 32–38 张基线 / 旧仪器测试数」等为当时版本的事实；当前为九套主题（含纯黑 OLED）/ 42 张基线（36 主题四屏 + 6 字号），最新验证口径见 `docs/feature-ledger.md` 与 `docs/regression-matrix.md`。

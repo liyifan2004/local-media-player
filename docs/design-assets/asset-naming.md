@@ -15,11 +15,13 @@
 
 ```
 docs/design-assets/store/
-  icon-512.png            应用图标 512×512
-  feature-graphic-1024x500.png
-  phone-01-home.png       手机截图按页面编号
-  theme-light-editorial.png  主题/宣传图按背景类型命名
+  icon-512.png                         应用图标 512×512
+  feature-graphic-1024x500-warm.png    商店宣传图（暖纸编辑）1024×500
+  feature-graphic-1024x500-ink.png     商店宣传图（深墨影院）1024×500
+  phone-01-home-1080x2400.png          手机截图（首页）1080×2400
+  phone-02-settings-1080x2400.png      手机截图（设置）1080×2400
 ```
 
-- 命名统一小写 kebab-case；尺寸写入文件名；同一素材多主题以 `theme-` 前缀区分。
-- 导出源保留在 `docs/design-assets/icons/` 与 `proposals/`，正式商店素材待发布前生成。
+- 命名统一小写 kebab-case；方形图标文件名写边长（如 `icon-512.png`），矩形素材文件名写像素尺寸 `<宽>x<高>`（如 `1024x500`、`1080x2400`）。
+- 同一素材多套背景/风格在尺寸后缀之后追加变体名（如 `-warm`、`-ink`）；手机截图按 `phone-<序号>-<页面>-<宽>x<高>.png` 编号。
+- 导出源保留在 `docs/design-assets/icons/` 与 `proposals/`；`store/` 的正式商店素材清单须与上表一致，发布前运行 `scripts/preflight.sh` 校验文件名与 PNG 像素尺寸（或按 `docs/release-checklist.md` 复核）。

@@ -108,6 +108,16 @@ domain（纯 Kotlin，无 Android 依赖）
 | 休眠定时用 `elapsedRealtime` | 不受系统时间调整影响，息屏休眠后仍准确 | 进程被杀后定时不保留（随播放会话存在） |
 | 前台服务仅在播放时持唤醒锁 | 保证息屏播放不断播，暂停即释放避免耗电 | 厂商省电策略仍需真机验证 |
 
+## Android SDK 升级评估（API 36 / API 37）
+
+> 评估日期：2026-12-18。结论仅记录现状与排期，**当前未升级** `compileSdk`/`targetSdk`。
+
+- **当前基线**：`app/build.gradle.kts` 为 `compileSdk = 35`、`targetSdk = 35`、`minSdk = 26`；`AndroidManifest.xml` 已声明 `android:enableOnBackInvokedCallback="true"`、`android:supportsRtl="true"`，`MainActivity` 声明 `resizeableActivity="true"` 且未锁定 `screenOrientation`。
+- **预测性返回（Android 16 / API 36、Android 17 / API 37）**：Manifest 已启用 `enableOnBackInvokedCallback`；搜索、设置、目录、导入与播放器页面已使用 `PredictiveBackHandler` 消费返回进度，播放路由另有 `BackHandler`。升级 `targetSdk` 到 36/37 时需在模拟器/真机逐页验证系统预测性返回动画、返回拦截与播放器退出（含全屏/横屏/弹层/未保存查询）行为，确认系统默认预测性返回与现有回调不冲突。
+- **Widget bitmap 内存上限**：按 `glance-appwidget-updates-and-memory` 评估，Android 17（API 37）的 `RemoteViews` 单次更新 bitmap 内存上限为 `6 × width × height` 字节（升级前以官方行为变更文档复核）。当前 `ContinueWatchingWidgetProvider` 只使用文本、矢量图标（`setImageViewResource` 写入 `ic_widget_play`/`ic_widget_pause`）、进度条与纯色背景，**不含任何 bitmap 图片**，未触达上限。若未来加入封面/缩略图/进度图：按 `calculateWidgetMemoryCapBytes(context) / distinctImageCount` 做字节预算，先两阶段下采样并优先 `RGB_565`/`ALPHA_8`，在 `provideGlance`/刷新路径一次性解码共享 `Bitmap`，避免每个部件重复解码。
+- **其他 API 36/37 行为变更核对项**：大屏方向与尺寸可调整性（现有 `resizeableActivity="true"`，横竖屏走系统 Activity 重建并保留导航与可保存状态）、edge-to-edge 系统栏（已 `enableEdgeToEdge()` 与 `safeDrawing` insets）、前台服务类型与后台启动限制（`PlaybackService` 为 `mediaPlayback`，`ScreenRecordingService` 为 `mediaProjection|microphone`）、媒体权限（已声明 `READ_MEDIA_VIDEO`/`READ_MEDIA_AUDIO`/`READ_MEDIA_VISUAL_USER_SELECTED`）与通知权限流程。
+- **升级排期结论**：本轮完成评估记录，不改 `compileSdk`/`targetSdk`。下一轮工具链升级与 `ENG-36` 季度升级窗口合并：先升 `compileSdk = 36` 并清理编译告警，再升 `targetSdk = 36` 完成预测性返回、大屏、前台服务与权限在模拟器/真机的回归；API 37 待 Android 17 正式 SDK 与 AGP 支持稳定后按同一流程评估。升级前复跑 `scripts/preflight.sh --with-device-tests`、单元/Lint 与 42 张主题基线对比。
+
 ## 后续演进方向
 
 - **字幕**：读取同目录同名 `.srt/.ass/.vtt`，Media3 `SubtitleConfiguration` 注入并解析轨道选择；内嵌字幕轨道切换。
