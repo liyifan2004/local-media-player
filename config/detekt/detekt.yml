@@ -1,0 +1,22 @@
+# detekt 配置：在默认规则集之上按项目约定调整。
+# 存量问题记录在 config/detekt/baseline.xml，门禁只拦截新增问题；清零随重构项分阶段进行。
+build:
+  maxIssues: 0
+
+naming:
+  FunctionNaming:
+    # 组合函数按 Compose 约定使用大驼峰。
+    ignoreAnnotated:
+      - Composable
+
+style:
+  ReturnCount:
+    max: 4
+    excludeGuardClauses: true
+  MaxLineLength:
+    # L3 文件头按 GEB 约定是单行长注释（773 个文件里 829 行超过 200 字符），与行宽规则互斥，故停用。
+    active: false
+  UnusedPrivateMember:
+    # 预览函数由工具链调用，不算未使用。
+    ignoreAnnotated:
+      - Preview

@@ -254,6 +254,7 @@ internal object PlayerCapture {
                 shareUri = uri,
             )
         } catch (error: Exception) {
+            AppLog.failure(TAG, "保存截图", error)
             runCatching { resolver.delete(uri, null, null) }
             CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         }
@@ -280,6 +281,7 @@ internal object PlayerCapture {
                 CaptureResult.Failure(context.getString(R.string.player_capture_failed))
             }
         } catch (error: Exception) {
+            AppLog.failure(TAG, "保存截图", error)
             runCatching { targetFile.delete() }
             CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         }

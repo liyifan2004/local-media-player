@@ -1,0 +1,6 @@
+root = true
+
+[*.{kt,kts}]
+ktlint_code_style = intellij_idea
+# L3 文件头按 GEB 约定是单行长注释，行宽规则停用。
+max_line_length = off

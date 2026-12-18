@@ -59,6 +59,8 @@ object AppLog {
         writer = testWriter
     }
 
+    // 日志自身失败无法再记录日志，此处吞没异常是唯一安全选择。
+    @Suppress("SwallowedException")
     private fun write(level: AppLogLevel, tag: String, message: String, throwable: Throwable?) {
         val activeWriter = writer
         if (activeWriter != null) {
