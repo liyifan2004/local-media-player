@@ -42,18 +42,18 @@ class PlayerTimeLabelResourceTest {
         assertTrue(en.contains("""<string name="player_time_unknown_separator">·</string>"""))
         assertTrue(zh.contains("""<string name="player_time_unknown">时长未知</string>"""))
         assertTrue(en.contains("""<string name="player_time_unknown">Duration unknown</string>"""))
-        assertTrue(zh.contains("""<string name="player_hud_seek_time_format">%1$s / %2$s</string>"""))
-        assertTrue(en.contains("""<string name="player_hud_seek_time_format">%1$s / %2$s</string>"""))
+        assertTrue(zh.contains("""<string name="player_hud_seek_time_format">%1${'$'}s / %2${'$'}s</string>"""))
+        assertTrue(en.contains("""<string name="player_hud_seek_time_format">%1${'$'}s / %2${'$'}s</string>"""))
     }
 
     @Test
     fun player_separator_templates_exist_in_both_locales() {
         val zh = strings("values")
         val en = strings("values-en")
-        assertTrue(zh.contains("""<string name="player_queue_mode_summary_format">%1$s · %2$s</string>"""))
-        assertTrue(en.contains("""<string name="player_queue_mode_summary_format">%1$s · %2$s</string>"""))
-        assertTrue(zh.contains("""<string name="player_media_info_progress_format">%1$s / %2$s</string>"""))
-        assertTrue(en.contains("""<string name="player_media_info_progress_format">%1$s / %2$s</string>"""))
+        assertTrue(zh.contains("""<string name="player_queue_mode_summary_format">%1${'$'}s · %2${'$'}s</string>"""))
+        assertTrue(en.contains("""<string name="player_queue_mode_summary_format">%1${'$'}s · %2${'$'}s</string>"""))
+        assertTrue(zh.contains("""<string name="player_media_info_progress_format">%1${'$'}s / %2${'$'}s</string>"""))
+        assertTrue(en.contains("""<string name="player_media_info_progress_format">%1${'$'}s / %2${'$'}s</string>"""))
         assertTrue(zh.contains("""<string name="player_media_info_separator">" · "</string>"""))
         assertTrue(en.contains("""<string name="player_media_info_separator">" · "</string>"""))
     }

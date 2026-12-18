@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、java.lang.reflect.Proxy、Media3 Player 与 test/testing.KotlinSourceScanner；依赖主源码 playback（resolvePipPlaybackToggle、PipPlaybackToggle、PlaybackService、QueueAwarePlaybackPlayer、PlaybackMediaButtonReceiver、isSupportedMediaButtonKeyCode、shouldForwardMediaButtonEvent、isAuthorizedPlaybackServiceCommand、PlaybackQueueCommands/PlaybackQueueCommandHandler）与 AndroidManifest.xml、MainActivity.kt 源码
-[OUTPUT]: 导出 PlaybackRound21Test（画中画播放/暂停按 playWhenReady 与结束态判定纯规则、QueueAwarePlaybackPlayer hasPrevious/hasPreviousWindow 转发测试、媒体按键受控入口与清单非导出接收器门禁、PlaybackService 画中画切换与媒体按键命令源码门禁、MainActivity PiP 监听 playWhenReady 与参数刷新门禁）
+[OUTPUT]: 导出 PlaybackRound21Test（画中画播放/暂停按 playWhenReady 与结束态判定纯规则、QueueAwarePlaybackPlayer hasPreviousMediaItem/seekToPrevious 转发测试、媒体按键受控入口与清单非导出接收器门禁、PlaybackService 画中画切换与媒体按键命令源码门禁、MainActivity PiP 监听 playWhenReady 与参数刷新门禁）
 [POS]: test/playback 的第二十一轮验收门禁。锁定缓冲/准备中可暂停、结束态可重播、上一首能力完整转发、冷启动媒体键经私有令牌转发且第三方显式 Intent 仍被拒绝。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -114,7 +114,7 @@ class PlaybackRound21Test {
     }
 
     @Test
-    fun queue_aware_player_forwards_has_previous_and_has_previous_window() {
+    fun queue_aware_player_forwards_has_previous_media_item() {
         val handler = FakeQueueHandler(previousAvailable = true)
         PlaybackQueueCommands.register(handler)
         val delegate = Proxy.newProxyInstance(
@@ -130,13 +130,9 @@ class PlaybackRound21Test {
             }
         } as Player
         val player = QueueAwarePlaybackPlayer(delegate)
-        assertTrue(player.hasPrevious())
-        assertTrue(player.hasPreviousWindow())
         assertTrue(player.hasPreviousMediaItem())
 
         handler.previousAvailable = false
-        assertFalse(player.hasPrevious())
-        assertFalse(player.hasPreviousWindow())
         assertFalse(player.hasPreviousMediaItem())
 
         player.seekToPrevious()
@@ -163,9 +159,8 @@ class PlaybackRound21Test {
             receiver.contains("Intent(context, PlaybackService::class.java)"),
         )
         assertTrue(
-            "支持的媒体键覆盖播放/暂停/切换/耳机钩键/停止/上一首/下一首",
+            "支持的媒体键覆盖播放/暂停/耳机钩键/停止/上一首/下一首",
             isSupportedMediaButtonKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) &&
-                isSupportedMediaButtonKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_TOGGLE) &&
                 isSupportedMediaButtonKeyCode(android.view.KeyEvent.KEYCODE_HEADSETHOOK) &&
                 isSupportedMediaButtonKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PLAY) &&
                 isSupportedMediaButtonKeyCode(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) &&

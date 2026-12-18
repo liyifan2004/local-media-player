@@ -17,7 +17,6 @@ import com.liyifan.oneframe.util.AppLog
 /** 受控支持的媒体按键：播放/暂停/切换/播放/暂停/停止/上一首/下一首与耳机线控钩键。 */
 internal fun isSupportedMediaButtonKeyCode(keyCode: Int): Boolean = when (keyCode) {
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-    KeyEvent.KEYCODE_MEDIA_TOGGLE,
     KeyEvent.KEYCODE_HEADSETHOOK,
     KeyEvent.KEYCODE_MEDIA_PLAY,
     KeyEvent.KEYCODE_MEDIA_PAUSE,

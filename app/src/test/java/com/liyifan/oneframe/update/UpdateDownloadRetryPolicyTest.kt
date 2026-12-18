@@ -82,7 +82,7 @@ class UpdateDownloadRetryPolicyTest {
                 workers.contains("BackgroundCheckOutcome.FAILURE -> {") &&
                 workers.contains("BackgroundCheckOutcome.RETRY -> if (runAttemptCount < MAX_DOWNLOAD_RETRY_ATTEMPTS) {"),
         )
-        val workerBlock = workers.substringAfter("BackgroundCheckOutcome.FAILURE -> {").substringBefore("BackgroundCheckOutcome.RETRY ->")
+        val workerBlock = workers.substringAfter("class UpdateDownloadWorker").substringAfter("BackgroundCheckOutcome.FAILURE -> {").substringBefore("BackgroundCheckOutcome.RETRY ->")
         assertTrue(
             "永久失败分支必须直接返回 Result.failure() 且不调用 Result.retry()",
             workerBlock.contains("Result.failure()") && !workerBlock.contains("Result.retry()"),
@@ -92,7 +92,7 @@ class UpdateDownloadRetryPolicyTest {
             1,
             Regex("""Result\.failure\(\)""").findAll(workerBlock).count(),
         )
-        val retryBlock = workers.substringAfter("BackgroundCheckOutcome.RETRY ->")
+        val retryBlock = workers.substringAfter("class UpdateDownloadWorker").substringAfter("BackgroundCheckOutcome.RETRY ->")
         assertTrue(
             "可重试分支仅在重试次数未用尽时返回 Result.retry()",
             retryBlock.contains("if (runAttemptCount < MAX_DOWNLOAD_RETRY_ATTEMPTS) {") &&

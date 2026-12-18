@@ -57,10 +57,10 @@ class UpdatePromptCopyConsistencyTest {
         val promptCode = KotlinSourceScanner.maskNonCode(promptSource)
         val promptWithoutComments = KotlinSourceScanner.stripComments(promptSource)
         val keys = listOf(
-            "update_prompt_with_error_format" to listOf("%1$s", "%2$s"),
-            "update_prompt_with_permission_missing_format" to listOf("%1$s", "%2$s"),
-            "update_prompt_with_error_and_permission_missing_format" to listOf("%1$s", "%2$s", "%3$s"),
-            "update_banner_error_with_ready_permission_format" to listOf("%1$s", "%2$s"),
+            "update_prompt_with_error_format" to listOf("%1${'$'}s", "%2${'$'}s"),
+            "update_prompt_with_permission_missing_format" to listOf("%1${'$'}s", "%2${'$'}s"),
+            "update_prompt_with_error_and_permission_missing_format" to listOf("%1${'$'}s", "%2${'$'}s", "%3${'$'}s"),
+            "update_banner_error_with_ready_permission_format" to listOf("%1${'$'}s", "%2${'$'}s"),
         )
         assertTrue(
             "UpdatePrompt 必须经中英格式资源拼接多段正文",
@@ -76,11 +76,11 @@ class UpdatePromptCopyConsistencyTest {
             listOf("中文" to zh, "英文" to en).forEach { (language, xml) ->
                 val value = Regex("""<string name="$key">([^<]*)</string>""")
                     .find(xml)?.groupValues?.get(1).orEmpty()
-                assertTrue("$language缺少 $key 资源", value.isNotBlank())
+                assertTrue("${language}缺少 $key 资源", value.isNotBlank())
                 placeholders.forEach { placeholder ->
-                    assertTrue("$language $key 缺少占位符 $placeholder", value.contains(placeholder))
+                    assertTrue("${language} $key 缺少占位符 $placeholder", value.contains(placeholder))
                 }
-                assertTrue("$language $key 需包含段落换行格式", value.contains("\\n"))
+                assertTrue("${language} $key 需包含段落换行格式", value.contains("\\n"))
             }
         }
     }

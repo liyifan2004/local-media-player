@@ -452,8 +452,7 @@ class PlaybackService : MediaSessionService() {
             ?: KeyEvent.KEYCODE_UNKNOWN
         when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            KeyEvent.KEYCODE_MEDIA_TOGGLE,
-            KeyEvent.KEYCODE_HEADSETHOOK -> togglePlaybackFromPip()
+                    KeyEvent.KEYCODE_HEADSETHOOK -> togglePlaybackFromPip()
             KeyEvent.KEYCODE_MEDIA_PLAY -> playFromCommand(source = "媒体按键")
             KeyEvent.KEYCODE_MEDIA_PAUSE,
             KeyEvent.KEYCODE_MEDIA_STOP -> runCatching { engine.player.pause() }

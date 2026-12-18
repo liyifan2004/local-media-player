@@ -1420,7 +1420,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`ChoiceChip(text: String, expand: Boolean)` 只支持纯文本并把排列开关做成布尔形状参数；无法在选项内放置图标/计数等调用方内容，`expand` 与 `modifier.weight` 混用造成布局约束来源不清。
 - 优化建议：保留 `text` 作为语义简写或改为 `content: @Composable () -> Unit` 槽位，使用 `Modifier.fillMaxWidth()` 由调用方控制展开，移除 `expand` 布尔参数。
 - 技能依据：compose-component-design（槽位 API、避免布尔形状参数）
-- 状态：部分修复（v0.9.33 复核：ChoiceChip 已加 content 槽但仍保留 expand 布尔）
+- 状态：已修复（v0.9.39 ChoiceChip 移除 expand 参数并迁移全部调用）
 
 ## [CP-92] 音频歌词与播放器布局在组合阶段读取 200ms 位置
 - 优先级：P3
@@ -6151,7 +6151,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：版本信息与 `docs/release.md`、tag、Release notes 需要人工保持四处一致；脚本正则基于文本替换，若文件格式或出现同名标识符可能改错；构建源里混入发布流程副作用。
 - 优化建议：将版本号移入独立 `version.properties`/Gradle 属性或版本目录，构建与脚本只读该源；脚本校验 `versionName` 递增（语义化）与 tag 一致性，而非正则改写 Kotlin DSL。
 - 技能依据：`to-plan`（版本契约与验收点）；chrisbanes `gradle-run` / `release-kotlin-library`（版本发布一致性）。
-- 状态：部分修复（v0.9.33 复核：release.sh 已校验递增，版本号仍硬编码并被正则改写）
+- 状态：已修复（v0.9.39 versionName 唯一来源迁入 libs.versions.toml 并更新 release 脚本/预检）
 
 ## [ENG-36] 构建工具链与依赖版本停留在 2024 年末
 - 优先级：P2
@@ -6417,7 +6417,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：项目用 Kotlin 2.0.21 + Compose BOM 2024.12.01（Strong Skipping 默认开启），但没有任何编译器报告，无法量化哪些 Composable/参数稳定、哪些方法不可跳过；CP-01/CP-02/AND-49 等「重组范围」问题只能靠肉眼与经验，改动后也无法用同一指标回归。
 - 优化建议：在 debug 构建启用 Compose Compiler reports/metrics（输出到 `build/compose-metrics`，作为 CI 可选 artifact 而不入库）；首轮生成报告，列出不可跳过 Composable 与不稳定参数 Top 榜，驱动 `@Stable`/lambda 稳定化/状态下沉改造；把「关键页面可跳过率不下降」写入性能回归说明。
 - 技能依据：`jetpack-compose-performance`（State and stability / skipping）；`chrisbanes compose-performance`（stability/skipping）；`compose-agent`（性能诊断）。
-- 状态：未修复（v0.9.33 复核：未启用 Compose Compiler metrics/stability reports）
+- 状态：已修复（v0.9.39 启用 Compose Compiler metrics/stability reports 到 app/build/reports/compose）
 
 ## [R1A-05] 设计系统采用度只有手工近似快照，缺少可复算的自动化指标与基线
 - 优先级：P2
@@ -6650,7 +6650,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 
 
 ## 来源：第 1 轮-D 运行时
-- 状态：未修复（v0.9.33 复核：未启用 AndroidX Test Orchestrator）
+- 状态：已修复（v0.9.39 启用 AndroidX Test Orchestrator clearPackageData 与 CI 说明）
 
 ## [R1D-01] 搜索框聚焦时按硬件键盘 Enter 直接退出搜索返回首页
 - 优先级：P2
