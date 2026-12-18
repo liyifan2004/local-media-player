@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、util.AppLog；依赖 domain.SubtitleFilePolicy（associationKey、encodeAssociation、decodeAssociation）、domain.SubtitleAssociation 与同包 AppPreferences
-[OUTPUT]: 导出 SubtitleAssociationAccess 接口（get、put、removeAll）与实现它的 SubtitleAssociationStore（get、put、remove、removeAll）
-[POS]: data 层的外挂字幕关联持久化入口。使用 AppPreferences 封装的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联；PlayerScreen 添加字幕时写入，移除或自动恢复发现文件不可读时删除，进入播放页时读取并在 IO 线程校验可读性；MediaRepository 经 SubtitleAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时调用 removeAll 清理对应关联；损坏条目清理与读写失败均记录 AppLog 后安全回退。
+[OUTPUT]: 导出 SubtitleAssociationAccess 接口（get、put、removeAll）与实现它的 SubtitleAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
+[POS]: data 层的外挂字幕关联持久化入口。使用 AppPreferences 封装的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联，并以独立前缀键记录用户手动移除外挂字幕后的自动匹配关闭标记；PlayerScreen 添加字幕时写入并清除自动匹配关闭标记，手动移除时删除关联并写入关闭标记，自动恢复发现文件不可读时仅删除关联，进入播放页时读取并在 IO 线程校验可读性，自动匹配路径先查询关闭标记再扫描同目录同名文件；MediaRepository 经 SubtitleAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时调用 removeAll 同时清理关联与关闭标记；损坏条目清理与读写失败均记录 AppLog 后安全回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,7 +34,7 @@ class SubtitleAssociationStore(context: Context) : SubtitleAssociationAccess {
         return decoded
     }
 
-    /** 写入媒体 URI 对应的外挂字幕关联；参数非法或写入失败返回 false，不抛出异常。 */
+    /** 写入媒体 URI 对应的外挂字幕关联并清除自动匹配关闭标记；参数非法或写入失败返回 false，不抛出异常。 */
     override fun put(mediaUri: String, association: SubtitleAssociation): Boolean {
         val key = SubtitleFilePolicy.associationKey(mediaUri) ?: return false
         val encoded = SubtitleFilePolicy.encodeAssociation(
@@ -43,24 +43,70 @@ class SubtitleAssociationStore(context: Context) : SubtitleAssociationAccess {
             language = association.language,
             label = association.label,
         ) ?: return false
-        return preferences.putString(key, encoded, "保存字幕关联失败 length=${mediaUri.length}")
+        val written = preferences.putString(key, encoded, "保存字幕关联失败 length=${mediaUri.length}")
+        if (written) clearAutoMatchDismissed(mediaUri)
+        return written
     }
 
     /** 删除媒体 URI 对应的外挂字幕关联；缺失键或写入失败静默忽略，不抛出异常。 */
-    fun remove(mediaUri: String) = removeAll(listOf(mediaUri))
+    fun remove(mediaUri: String) {
+        val key = SubtitleFilePolicy.associationKey(mediaUri) ?: return
+        preferences.removeAll(listOf(key), "删除字幕关联失败 length=${mediaUri.length}")
+    }
 
-    /** 批量删除多个媒体 URI 的外挂字幕关联；空键或写入失败静默忽略，不抛出异常。 */
+    /** 用户手动移除外挂字幕：删除关联并记录自动匹配关闭标记，后续播放不再自动匹配同名文件。 */
+    fun removeByUser(mediaUri: String) {
+        remove(mediaUri)
+        dismissAutoMatch(mediaUri)
+    }
+
+    /** 该媒体的外挂字幕自动匹配是否已被用户手动移除关闭。 */
+    fun isAutoMatchDismissed(mediaUri: String): Boolean {
+        val key = dismissalKey(mediaUri) ?: return false
+        return preferences.getString(key, "读取字幕自动匹配关闭标记失败 length=${mediaUri.length}") ==
+            DISMISSED_VALUE
+    }
+
+    /** 记录用户手动移除外挂字幕；写入失败静默忽略，不抛出异常。 */
+    fun dismissAutoMatch(mediaUri: String) {
+        val key = dismissalKey(mediaUri) ?: return
+        preferences.putString(
+            key,
+            DISMISSED_VALUE,
+            "保存字幕自动匹配关闭标记失败 length=${mediaUri.length}",
+        )
+    }
+
+    /** 清除自动匹配关闭标记；手动写入关联或媒体从库中删除时调用。 */
+    fun clearAutoMatchDismissed(mediaUri: String) {
+        val key = dismissalKey(mediaUri) ?: return
+        preferences.removeAll(listOf(key), "清除字幕自动匹配关闭标记失败 length=${mediaUri.length}")
+    }
+
+    /** 批量删除多个媒体 URI 的外挂字幕关联与自动匹配关闭标记；空键或写入失败静默忽略，不抛出异常。 */
     override fun removeAll(mediaUris: Collection<String>) {
         val keys = mediaUris.asSequence()
-            .mapNotNull { SubtitleFilePolicy.associationKey(it) }
+            .flatMap { uri ->
+                sequenceOfNotNull(
+                    SubtitleFilePolicy.associationKey(uri),
+                    dismissalKey(uri),
+                )
+            }
             .distinct()
             .toList()
         if (keys.isEmpty()) return
         preferences.removeAll(keys, "批量删除字幕关联失败 count=${keys.size}")
     }
 
+    private fun dismissalKey(mediaUri: String): String? =
+        SubtitleFilePolicy.associationKey(mediaUri)?.let { key ->
+            DISMISSAL_KEY_PREFIX + key
+        }
+
     private companion object {
         const val TAG = "SubtitleAssociationStore"
         const val PREFERENCES_NAME = "subtitle_associations"
+        const val DISMISSAL_KEY_PREFIX = "auto_match_off:"
+        const val DISMISSED_VALUE = "1"
     }
 }

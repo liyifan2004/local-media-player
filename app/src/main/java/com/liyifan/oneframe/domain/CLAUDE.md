@@ -69,6 +69,7 @@ members:
   SleepTimerPolicy.kt: 定时停止截止、倒计时、渐弱与自定义分钟规则
   SpeedScopePolicy.kt: 倍速作用域与持久化规则
   StartupThemePolicy.kt: 启动主题键解析与深浅配对规则
+  SubtitleAutoMatchPolicy.kt: 同目录同名外挂字幕/歌词自动匹配纯规则（mediaStem 去目录去扩展名；select 按大小写不敏感媒体主干匹配候选，接受 `.zh`/`.forced`/`.sdh` 等语言与标记后缀组合，字幕扩展名白名单 srt/ass/ssa/vtt/ttml 与歌词 lrc 分池，确定性优先级为语言后缀优先于纯标记后缀优先于无后缀、同后缀下 srt 优先于其余字幕格式、再以名称与 URI 字典序兜底保证输入顺序无关；返回 SubtitleAutoMatchSelection（subtitle/lyrics/skipped）并给出 MISSING_MEDIA_NAME/EMPTY_FILE_NAME/DIRECTORY_MISMATCH/UNSUPPORTED_EXTENSION/NOT_SAME_NAME 跳过原因），供 data.SubtitleCandidateScanner 与播放页字幕/歌词自动附加使用
   SubtitleFilePolicy.kt: 外挂字幕 MIME/语言/标签、关联编解码、BOM/UTF-8/UTF-16/GB18030 内容解码与 SRT/VTT/SSA/TTML 结构校验
   SubtitleStylePolicy.kt: 字幕字号、位置、背景与文字颜色规则（NONE/OUTLINE 背景真透明、OUTLINE 黑描边、SEMI 85% 黑底、SOLID 实底；WHITE/YELLOW/AMBER/GREEN 暖调中性色，旧 cyan 存储值映射 AMBER）
   TagPolicy.kt: 媒体标签校验、匹配、切换与合并规则

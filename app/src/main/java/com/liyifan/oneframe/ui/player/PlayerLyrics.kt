@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、Stable、derivedStateOf、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf、saveable.rememberSaveable）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_*、player_lyrics 与 player_hud_lyrics_* 资源、同包 PlayerHud、PlayerAudioLayout、MediaAssociationRestoreTracker 与 isMediaAssociationPickStillCurrent；kotlinx.coroutines 与 java.nio.charset
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、Stable、derivedStateOf、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf、saveable.rememberSaveable）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy、SubtitleAutoMatchPolicy）、data（LyricsAssociationStore、SubtitleCandidateScanner）、util.AppLog、R.string.player_lyrics_*、player_lyrics 与 player_hud_lyrics_* 资源、同包 PlayerHud、PlayerAudioLayout、MediaAssociationRestoreTracker 与 isMediaAssociationPickStillCurrent；kotlinx.coroutines 与 java.nio.charset
 [OUTPUT]: 导出 PlayerLyricsController、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数（可选手动 maxLines 限制歌词行数）
-[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；选择发起时快照媒体 itemId+URI 与请求代际（跨配置重建经 rememberSaveable 保留媒体 URI），返回后经 isMediaAssociationPickStillCurrent 校验仍为当前媒体，且每次 IO 后再次校验当前媒体 URI 与请求代际才关联并写库）；显示名查询与持久授权下沉 IO，IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时重置并按新链接恢复关联），恢复守卫经 MediaAssociationRestoreTracker 仅在流程完成后置位，取消或失败可重试；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，默认不限制行数允许大字号完整换行，竖屏布局按剩余高度传入 maxLines 约束行数。
+[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；选择发起时快照媒体 itemId+URI 与请求代际（跨配置重建经 rememberSaveable 保留媒体 URI），返回后经 isMediaAssociationPickStillCurrent 校验仍为当前媒体，且每次 IO 后再次校验当前媒体 URI 与请求代际才关联并写库）；显示名查询与持久授权下沉 IO，IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时重置并按新链接恢复关联），恢复守卫经 MediaAssociationRestoreTracker 仅在流程完成后置位，取消或失败可重试；无已保存关联且未被用户手动移除关闭时，restoreForItem 在 IO 线程调用 SubtitleCandidateScanner 扫描同目录候选并交 SubtitleAutoMatchPolicy 选取同名 lrc，解析成功后展示并弹既有已添加歌词 HUD，不写入手动关联，失败静默记录日志；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；手动移除经 removeByUser 删除关联并记录自动匹配关闭标记；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，默认不限制行数允许大字号完整换行，竖屏布局按剩余高度传入 maxLines 约束行数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,8 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.LyricsAssociationStore
+import com.liyifan.oneframe.data.SubtitleCandidateScanner
 import com.liyifan.oneframe.domain.LrcLine
 import com.liyifan.oneframe.domain.LyricsPolicy
+import com.liyifan.oneframe.domain.SubtitleAutoMatchPolicy
+import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +62,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 
+private const val TAG = "PlayerLyrics"
 private const val MAX_LYRICS_FILE_BYTES = 512 * 1024
 private const val READ_BUFFER_BYTES = 8 * 1024
 private val LYRICS_PICKER_MIME_TYPES = arrayOf(
@@ -227,7 +231,7 @@ internal class PlayerLyricsController internal constructor(
         restoreTracker.clear()
         coroutineScope.launch {
             withContext(Dispatchers.IO) {
-                runCatching { store.remove(mediaUri) }
+                runCatching { store.removeByUser(mediaUri) }
             }
         }
         showHud(
@@ -238,29 +242,37 @@ internal class PlayerLyricsController internal constructor(
         )
     }
 
-    suspend fun restoreForItem(itemId: Long, mediaUri: String) {
+    suspend fun restoreForItem(
+        itemId: Long,
+        mediaUri: String,
+        mediaFileName: String = "",
+        mediaRelativePath: String = "",
+    ) {
         if (!restoreTracker.shouldAttempt(itemId, mediaUri)) return
         val currentGeneration = ++generation
         val outcome = withContext(Dispatchers.IO) {
             val storedUri = runCatching { store.get(mediaUri) }.getOrNull()
-                ?: return@withContext LyricsRestoreOutcome.Missing
-            val parsedUri = runCatching { Uri.parse(storedUri) }.getOrNull()
-            if (parsedUri == null) {
-                runCatching { store.remove(mediaUri) }
-                return@withContext LyricsRestoreOutcome.Missing
-            }
-            when (val result = readLyricsFile(context, parsedUri)) {
-                is LyricsReadResult.Success -> LyricsRestoreOutcome.Available(
-                    RestoredLyrics(
-                        lines = result.lines,
-                        fileName = resolveLyricsDocumentName(context, parsedUri)
-                            .ifEmpty { context.getString(R.string.player_lyrics_fallback) },
-                    ),
-                )
+            if (storedUri == null) {
+                resolveAutoMatchedLyrics(mediaUri, mediaFileName, mediaRelativePath)
+            } else {
+                val parsedUri = runCatching { Uri.parse(storedUri) }.getOrNull()
+                if (parsedUri == null) {
+                    runCatching { store.remove(mediaUri) }
+                    return@withContext LyricsRestoreOutcome.Missing
+                }
+                when (val result = readLyricsFile(context, parsedUri)) {
+                    is LyricsReadResult.Success -> LyricsRestoreOutcome.Available(
+                        RestoredLyrics(
+                            lines = result.lines,
+                            fileName = resolveLyricsDocumentName(context, parsedUri)
+                                .ifEmpty { context.getString(R.string.player_lyrics_fallback) },
+                        ),
+                    )
 
-                LyricsReadResult.TooLarge,
-                LyricsReadResult.EmptyOrUnsupported,
-                LyricsReadResult.Unreadable -> LyricsRestoreOutcome.Unavailable
+                    LyricsReadResult.TooLarge,
+                    LyricsReadResult.EmptyOrUnsupported,
+                    LyricsReadResult.Unreadable -> LyricsRestoreOutcome.Unavailable
+                }
             }
         }
         if (currentGeneration != generation) return
@@ -277,6 +289,21 @@ internal class PlayerLyricsController internal constructor(
                 )
             }
 
+            is LyricsRestoreOutcome.AutoMatched -> {
+                lines = outcome.lyrics.lines
+                label = outcome.lyrics.fileName
+                restoreTracker.markCompleted(itemId, mediaUri)
+                showHud(
+                    PlayerHud(
+                        AppIcons.MusicNote,
+                        context.getString(
+                            R.string.player_hud_lyrics_added,
+                            outcome.lyrics.fileName,
+                        ),
+                    ),
+                )
+            }
+
             is LyricsRestoreOutcome.Available -> {
                 lines = outcome.lyrics.lines
                 label = outcome.lyrics.fileName
@@ -285,6 +312,50 @@ internal class PlayerLyricsController internal constructor(
         }
     }
 
+    /** 在 IO 线程查找同目录同名 LRC 歌词；用户手动移除关闭时返回 Missing。 */
+    private suspend fun resolveAutoMatchedLyrics(
+        mediaUri: String,
+        mediaFileName: String,
+        mediaRelativePath: String,
+    ): LyricsRestoreOutcome {
+        if (mediaFileName.isBlank() || mediaRelativePath.isBlank()) {
+            return LyricsRestoreOutcome.Missing
+        }
+        if (store.isAutoMatchDismissed(mediaUri)) {
+            return LyricsRestoreOutcome.Missing
+        }
+        val candidates = SubtitleCandidateScanner.scan(
+            contentResolver = context.contentResolver,
+            mediaFileName = mediaFileName,
+            mediaRelativePath = mediaRelativePath,
+        )
+        val selection = SubtitleAutoMatchPolicy.select(
+            mediaFileName = mediaFileName,
+            mediaRelativePath = mediaRelativePath,
+            candidates = candidates,
+        )
+        val candidate = selection.lyrics ?: return LyricsRestoreOutcome.Missing
+        val parsedUri = runCatching { Uri.parse(candidate.uri) }.getOrNull()
+            ?: return LyricsRestoreOutcome.Missing
+        return when (val result = readLyricsFile(context, parsedUri)) {
+            is LyricsReadResult.Success -> LyricsRestoreOutcome.AutoMatched(
+                RestoredLyrics(
+                    lines = result.lines,
+                    fileName = candidate.fileName.trim()
+                        .substringAfterLast('/')
+                        .substringAfterLast('\\')
+                        .ifEmpty { context.getString(R.string.player_lyrics_fallback) },
+                ),
+            )
+
+            LyricsReadResult.TooLarge,
+            LyricsReadResult.EmptyOrUnsupported,
+            LyricsReadResult.Unreadable -> {
+                AppLog.w(TAG, "自动匹配歌词不可读或内容无效 uri=${candidate.uri}")
+                LyricsRestoreOutcome.Missing
+            }
+        }
+    }
 }
 
 private data class RestoredLyrics(
@@ -296,6 +367,7 @@ private sealed interface LyricsRestoreOutcome {
     data object Missing : LyricsRestoreOutcome
     data object Unavailable : LyricsRestoreOutcome
     data class Available(val lyrics: RestoredLyrics) : LyricsRestoreOutcome
+    data class AutoMatched(val lyrics: RestoredLyrics) : LyricsRestoreOutcome
 }
 
 @Composable

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、java.util.Base64、util.AppLog 与同包 AppPreferences
-[OUTPUT]: 导出 LyricsAssociationAccess 接口（get、put、removeAll）与实现它的 LyricsAssociationStore（get、put、remove、removeAll）
-[POS]: data 层的外挂歌词关联持久化入口。使用 AppPreferences 封装的 lyrics_associations 文件，按媒体 URI 的 URL 安全 Base64 键保存单个 LRC 歌词 URI；PlayerLyricsController 选择歌词时写入、移除或自动恢复失败时删除、进入播放页时读取并校验可读性；MediaRepository 经 LyricsAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时清理；损坏条目清理并记录 AppLog，读写失败经 AppPreferences 记录日志后安全回退；非法键值忽略。
+[OUTPUT]: 导出 LyricsAssociationAccess 接口（get、put、removeAll）与实现它的 LyricsAssociationStore（get、put、remove、removeByUser、isAutoMatchDismissed、dismissAutoMatch、clearAutoMatchDismissed、removeAll）
+[POS]: data 层的外挂歌词关联持久化入口。使用 AppPreferences 封装的 lyrics_associations 文件，按媒体 URI 的 URL 安全 Base64 键保存单个 LRC 歌词 URI，并以独立前缀键记录用户手动移除歌词后的自动匹配关闭标记；PlayerLyricsController 选择歌词时写入并清除关闭标记、手动移除时删除关联并写入关闭标记、损坏关联仅在读取时删除、进入播放页时读取并校验可读性、自动匹配路径查询关闭标记后扫描同目录同名 lrc；MediaRepository 经 LyricsAssociationAccess 读取快照、撤销时写回并在批量移除媒体条目时清理关联与关闭标记；损坏条目清理并记录 AppLog，读写失败经 AppPreferences 记录日志后安全回退；非法键值忽略。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,29 +33,70 @@ class LyricsAssociationStore(context: Context) : LyricsAssociationAccess {
         return raw
     }
 
-    /** 写入媒体 URI 对应的 LRC 歌词 URI；参数非法或写入失败返回 false，不抛出异常。 */
+    /** 写入媒体 URI 对应的 LRC 歌词 URI 并清除自动匹配关闭标记；参数非法或写入失败返回 false，不抛出异常。 */
     override fun put(mediaUri: String, lyricsUri: String): Boolean {
         val key = associationKey(mediaUri) ?: return false
         if (!isValidLyricsUri(lyricsUri)) return false
-        return preferences.putString(key, lyricsUri, "保存歌词关联失败 length=${mediaUri.length}")
+        val written = preferences.putString(key, lyricsUri, "保存歌词关联失败 length=${mediaUri.length}")
+        if (written) clearAutoMatchDismissed(mediaUri)
+        return written
     }
 
     /** 删除媒体 URI 对应的歌词关联；缺失键、非法键或写入失败静默忽略，不抛出异常。 */
     fun remove(mediaUri: String) {
-        removeAll(listOf(mediaUri))
+        val key = associationKey(mediaUri) ?: return
+        preferences.removeAll(listOf(key), "删除歌词关联失败 length=${mediaUri.length}")
     }
 
-    /** 批量删除多个媒体 URI 对应的歌词关联；空集合与无效项静默跳过，写入失败不抛出异常。 */
+    /** 用户手动移除歌词：删除关联并记录自动匹配关闭标记，后续播放不再自动匹配同名 lrc。 */
+    fun removeByUser(mediaUri: String) {
+        remove(mediaUri)
+        dismissAutoMatch(mediaUri)
+    }
+
+    /** 该媒体的外挂歌词自动匹配是否已被用户手动移除关闭。 */
+    fun isAutoMatchDismissed(mediaUri: String): Boolean {
+        val key = dismissalKey(mediaUri) ?: return false
+        return preferences.getString(key, "读取歌词自动匹配关闭标记失败 length=${mediaUri.length}") ==
+            DISMISSED_VALUE
+    }
+
+    /** 记录用户手动移除歌词；写入失败静默忽略，不抛出异常。 */
+    fun dismissAutoMatch(mediaUri: String) {
+        val key = dismissalKey(mediaUri) ?: return
+        preferences.putString(
+            key,
+            DISMISSED_VALUE,
+            "保存歌词自动匹配关闭标记失败 length=${mediaUri.length}",
+        )
+    }
+
+    /** 清除自动匹配关闭标记；手动写入关联或媒体从库中删除时调用。 */
+    fun clearAutoMatchDismissed(mediaUri: String) {
+        val key = dismissalKey(mediaUri) ?: return
+        preferences.removeAll(listOf(key), "清除歌词自动匹配关闭标记失败 length=${mediaUri.length}")
+    }
+
+    /** 批量删除多个媒体 URI 对应的歌词关联与自动匹配关闭标记；空集合与无效项静默跳过，写入失败不抛出异常。 */
     override fun removeAll(mediaUris: Collection<String>) {
-        val keys = mediaUris.mapNotNull(::associationKey)
+        val keys = mediaUris.asSequence()
+            .flatMap { uri -> sequenceOfNotNull(associationKey(uri), dismissalKey(uri)) }
+            .distinct()
+            .toList()
         if (keys.isEmpty()) return
         preferences.removeAll(keys, "批量删除歌词关联失败 count=${keys.size}")
     }
 
-    private fun associationKey(mediaUri: String): String? {
+    private fun associationKey(mediaUri: String): String? =
+        encodedMediaKey(mediaUri)?.let { encoded -> KEY_PREFIX + encoded }
+
+    private fun dismissalKey(mediaUri: String): String? =
+        encodedMediaKey(mediaUri)?.let { encoded -> DISMISSAL_KEY_PREFIX + encoded }
+
+    private fun encodedMediaKey(mediaUri: String): String? {
         if (!isValidText(mediaUri)) return null
         return try {
-            KEY_PREFIX + Base64.getUrlEncoder().withoutPadding()
+            Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(mediaUri.toByteArray(Charsets.UTF_8))
         } catch (error: Exception) {
             AppLog.w(TAG, "生成歌词关联键失败 length=${mediaUri.length}", error)
@@ -73,6 +114,8 @@ class LyricsAssociationStore(context: Context) : LyricsAssociationAccess {
         const val TAG = "LyricsAssociationStore"
         const val PREFERENCES_NAME = "lyrics_associations"
         const val KEY_PREFIX = "lyrics:"
+        const val DISMISSAL_KEY_PREFIX = "lyrics_auto_off:"
+        const val DISMISSED_VALUE = "1"
         const val MAX_VALUE_LENGTH = 8192
     }
 }
