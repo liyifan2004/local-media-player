@@ -505,6 +505,7 @@ private data class PlayerTrackSnapshot(
     val videoSize: VideoSize? = null,
     val subtitlesDisabled: Boolean = false,
     val sourceMediaId: Long? = null,
+    val sourceMediaUri: String? = null,
 )
 
 private const val TRACK_LABEL_SEPARATOR = " · "

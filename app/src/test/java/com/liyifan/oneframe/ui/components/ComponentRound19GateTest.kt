@@ -72,8 +72,8 @@ class ComponentRound19GateTest {
             "空值态通过标签行高测量与 textFieldEmptyInputOffsetPx 上移输入区对齐前置图标且不改变高度",
             field.contains("internal fun textFieldEmptyInputOffsetPx(") &&
                 field.contains("var labelHeightPx by remember(accessibleLabel) { mutableIntStateOf(0) }") &&
-                field.contains(".onTextLayout { layoutResult ->") &&
-                field.contains("labelHeightPx = layoutResult.size.height") &&
+                field.contains(".onSizeChanged { size ->") &&
+                field.contains("labelHeightPx = size.height") &&
                 field.contains(".offset {") &&
                 field.contains("textFieldEmptyInputOffsetPx(") &&
                 field.contains("IntOffset("),

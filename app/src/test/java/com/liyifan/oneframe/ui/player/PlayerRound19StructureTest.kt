@@ -218,7 +218,7 @@ class PlayerRound19StructureTest {
             .substringBefore("if (preparedExternally)")
         assertTrue(
             "换 URI 时关闭弹层并清理手动轨道覆盖、恢复键与 A-B 跟踪",
-            resetBlock.contains("ui.closeAllSheets()") &&
+            screen.contains("if (mediaChanged) {\n            ui.closeAllSheets()") &&
                 resetBlock.contains("itemUi.applyManualTrackOverride(false)") &&
                 resetBlock.contains("restoredTrackItemKey = null") &&
                 resetBlock.contains("itemUi.resetAbLoopTracking()"),

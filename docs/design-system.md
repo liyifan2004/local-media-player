@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.25
+  version: 2.26
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -405,6 +405,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.26 | verified | 第十九轮验收：Snackbar 按钮独立语义、标签/弹层焦点归还与窗口焦点管理、步长/倍速芯片/底栏定时自适应大字号窄屏、音频控制组紧凑布局、列表与卡片共享焦点环、输入框占位居中、导入失败中性化、设置摘要与关于操作主次、播放页隐藏更新横幅 |
 | 2.25 | verified | 第十九轮验收：应用图标已应用样式偏好改为 lazy(SYNCHRONIZED) 首次 IO 读写时获取、关于摘要改「备份与数据」并将「重置 / reset」归入高级设置关键词、恢复默认按钮复用 AppSecondaryButton(destructive = true)、关于页 GitHub 打开改主操作且与复制按钮等宽、warning/error 语义与首页文件夹卡/子文件夹卡无描边 shapes.large 同步实现 |
 | 2.24 | verified | 第十八轮验收：设置入口行统一复用 SettingsEntryRow、图标样式大字号单列、设置搜索关键词与结果数播报、非危险操作去红、相邻操作按钮 ≥8dp、选项组标题间距统一、多按钮空态等宽、播放步长按钮回归 52dp、顶栏/标签计数等宽、进展文案与 RTL 箭头修正 |
 | 2.23 | verified | 残余清单批次：设置概览搜索、关于页许可全文与可聚焦入口、隐藏恢复撤销与空态来源、Room v6 查询索引、五页滚动内容内边距（可滚到系统栏后）、统一进度比例函数、移除未用依赖、Gradle Wrapper 校验和 |

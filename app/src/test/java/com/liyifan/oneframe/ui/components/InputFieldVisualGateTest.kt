@@ -113,7 +113,7 @@ class InputFieldVisualGateTest {
         )
         assertTrue(
             "空值态经测量标签行高用 textFieldEmptyInputOffsetPx 垂直居中校正，不改变固定高度",
-            code.contains("onTextLayout") &&
+            code.contains("onSizeChanged") &&
                 code.contains("textFieldEmptyInputOffsetPx(") &&
                 code.contains(".offset {") &&
                 code.contains("IntOffset("),
