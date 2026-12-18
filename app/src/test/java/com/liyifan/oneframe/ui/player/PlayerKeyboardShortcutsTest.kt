@@ -416,7 +416,8 @@ class PlayerKeyboardShortcutsTest {
                 handler.contains("PlayerHud(") &&
                 handler.contains("AppIcons.VolumeUp") &&
                 handler.contains("R.string.player_hud_volume") &&
-                handler.contains("R.string.player_hud_muted") &&
+                (handler.contains("R.string.player_hud_muted") ||
+                    (handler.contains("mutedHudLabel") && layout.contains("R.string.player_hud_muted"))) &&
                 handler.contains("VolumeGainPolicy.percentLabel(target)") &&
                 Regex("actions\\.touchControls\\(\\)").findAll(handler).count() >= 6,
         )
