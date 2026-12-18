@@ -50,7 +50,7 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ### SharedPreferences（`app_settings` 及其他）
 
-- 设置持久化：`AppSettingsRepository` 读写 `app_settings`，并经 `SettingsCodec` 解析与非法值回退。字段模型、默认值与全部存储键的唯一事实源是 `domain/AppSettings.kt` 中的 `AppSettings` 与 `SettingsCodec`（覆盖九套主题与跟随系统、倍速、手势开关、触觉、屏幕方向、字幕样式、字体倍率、均衡器、画中画/离线/无痕、自动连播、A-B 循环、应用图标样式等）；新增字段同时更新模型、`SettingsCodec` 与设置备份。
+- 设置持久化：`AppSettingsRepository` 读写 `app_settings`，并经 `SettingsCodec` 解析与非法值回退。字段模型、默认值与全部存储键的唯一事实源是 `domain/AppSettings.kt` 中的 `AppSettings` 与 `SettingsCodec`（覆盖九套主题与跟随系统、应用语言、倍速、手势开关、触觉、屏幕方向、字幕样式、字体倍率、均衡器、画中画/离线/无痕、自动连播、A-B 循环、应用图标样式等）；新增字段同时更新模型、`SettingsCodec` 与设置备份。
 - 其他本地状态：搜索历史与收藏、网络媒体历史与收藏、目录视图偏好、导入浏览进度与权限标记、睡眠定时、手势提示、通知权限引导及更新状态由各自独立 SharedPreferences 文件保存，不混入 `app_settings`；字幕/歌词关联经 data 层 `AppPreferences` 封装读写异常日志。
 
 ## 数据流
@@ -66,6 +66,13 @@ domain（纯 Kotlin，无 Android 依赖）
 1. `SettingsScreen` 读取 `LocalAppSettingsRepository.settings` 并调用 setter。
 2. `AppSettingsRepository` 写入 SharedPreferences 并更新 `StateFlow`。
 3. `MainActivity` 订阅设置流 → `OneFrameTheme(themeId)` → 注入 `LocalAppColors` 与对应 Material3 ColorScheme（浅色 `lightColorScheme` / 深色 `darkColorScheme`）；同时同步系统栏图标明暗与窗口底色；全部界面立即重组换肤，重启后由 SharedPreferences 恢复。
+
+### 语言与本地化
+
+1. 设置 → 高级设置 → 应用语言提供三档：跟随系统（`SYSTEM`）、简体中文（`CHINESE`）、English（`ENGLISH`），持久化在 `app_settings` 的 `app_language` 键，默认 `SYSTEM`；设置备份 `appLanguage` 字段可选，旧备份缺省回落 `SYSTEM`，设置恢复默认后同样回到 `SYSTEM`。该设置只影响界面资源语言，与首选音轨/字幕语言互不相干。
+2. 资源默认 `values/` 为中文、`values-en/` 为英文；`res/xml/locales_config.xml` 声明 `zh-CN` 与 `en` 供 Android 13+ 系统每应用语言设置读取。
+3. `OneFrameApplication.attachBaseContext` 与 `MainActivity.attachBaseContext` 经 `AppSettingsRepository.readPersistedAppLanguage` 读取持久化应用语言，再调用纯规则 `ResourceLocalePolicy.resolveResourceLocaleOverride(locale, appLanguage)`：`CHINESE` 覆盖 `Locale.SIMPLIFIED_CHINESE`，`ENGLISH` 覆盖 `Locale.ENGLISH`，`SYSTEM` 时中/英文保留系统解析、其他系统语言归一为 `Locale.ENGLISH`（避免回退默认中文）。用户显式选择优先于系统每应用语言设置；`SYSTEM` 时由系统（含 Android 13+ 每应用语言）决定语言。
+4. 设置页切换应用语言后 `SettingsScreen` 观察到 `settings.appLanguage` 变化即调用宿主 Activity `recreate()`，以新语言重建首帧；`page` 与列表滚动状态经 `rememberSaveable` 保留。冷启动在 `attachBaseContext` 于主线程轻量读取单个字符串键以先行确定首帧语言（先于 `onCreate` 安装的 StrictMode 与异步主题预读）；应用级 `Application` 上下文仅在进程启动时解析一次，语言切换后以 Activity 重建生效。
 
 ### 播放内核、音量增益与后台播放
 

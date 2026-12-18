@@ -1,0 +1,172 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt 与 values/values-en strings_settings.xml
+[OUTPUT]: 导出 AppLanguageSettingsTest（设置页应用语言选择 UI、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板、语言变更保存后 Activity recreate、仓库 app_language 持久化与 attach 读取便捷入口、中英资源文案与键集一致性源码门禁，4 个用例）
+[POS]: test/ui/settings 的应用内语言切换回归门禁。锁定高级设置中的跟随系统/简体中文/English 入口与首选音轨/字幕语言分离，切换后经 Activity recreate 生效且中英文案同步。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.settings
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppLanguageSettingsTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun rawSource(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+
+    private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
+
+    private fun resource(relativePath: String): String {
+        val candidates = listOf(
+            File(workingDir, "src/main/res/$relativePath"),
+            File(workingDir, "app/src/main/res/$relativePath"),
+        )
+        return candidates.first { it.isFile }.readText(Charsets.UTF_8)
+    }
+
+    private fun stringValue(xml: String, name: String): String =
+        Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
+
+    @Test
+    fun settings_advanced_shows_app_language_choices_separate_from_track_languages() {
+        val screen = rawSource("ui/settings/SettingsScreen.kt")
+        val routeStart = screen.indexOf("fun SettingsRoute(")
+        val screenStart = screen.indexOf("private fun SettingsScreen(")
+        assertTrue("找不到 SettingsRoute/SettingsScreen", routeStart >= 0 && screenStart > routeStart)
+        val routeBlock = screen.substring(routeStart, screenStart)
+        assertTrue(
+            "SettingsRoute 必须把应用语言选择接到 repository::setAppLanguage",
+            routeBlock.contains("onAppLanguageSelect = repository::setAppLanguage"),
+        )
+        val languageStart = screen.indexOf("item(key = \"language-card\"")
+        val advancedStart = screen.indexOf("item(key = \"advanced-playback-card\"", languageStart)
+        assertTrue("找不到高级设置语言卡", languageStart >= 0 && advancedStart > languageStart)
+        val languageBlock = screen.substring(languageStart, advancedStart)
+        assertTrue(
+            "高级设置语言卡必须展示 AppLanguageSection 并绑定 settings.appLanguage 与 onAppLanguageSelect",
+            languageBlock.contains("AppLanguageSection(") &&
+                languageBlock.contains("selectedLanguage = settings.appLanguage") &&
+                languageBlock.contains("onSelect = onAppLanguageSelect") &&
+                languageBlock.indexOf("AppLanguageSection(") < languageBlock.indexOf("LanguagePreferenceSection("),
+        )
+        assertTrue(
+            "保留首选音轨/字幕语言两组且与 AppLanguageSection 以 divider 分层",
+            Regex("""AppLanguageSection\([\s\S]*?HorizontalDivider\(color = appColors\.borderSubtle\)[\s\S]*?LanguagePreferenceSection\(""")
+                .containsMatchIn(languageBlock),
+        )
+        val screenCode = codeOf("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "切换应用语言保存后必须经 Activity recreate 使新资源 Locale 生效",
+            screenCode.contains("LaunchedEffect(settings.appLanguage)") &&
+                screenCode.contains("appliedAppLanguage") &&
+                screenCode.contains("activity?.recreate()") &&
+                screenCode.contains("remember { mutableStateOf(settings.appLanguage) }"),
+        )
+        assertTrue(
+            "重建后设置页当前二级页由 rememberSaveable 保留",
+            screenCode.contains("var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }"),
+        )
+    }
+
+    @Test
+    fun app_language_section_reuses_choice_chip_group_accessibility_and_label_mappings() {
+        val components = rawSource("ui/settings/SettingsComponents.kt")
+        val sectionStart = components.indexOf("internal fun AppLanguageSection(")
+        val sectionEnd = components.indexOf("internal fun LanguagePreferenceSection(", sectionStart)
+        assertTrue("找不到 AppLanguageSection 实现", sectionStart >= 0 && sectionEnd > sectionStart)
+        val section = components.substring(sectionStart, sectionEnd)
+        assertTrue(
+            "AppLanguageSection 复用 FlowRow/selectableGroup/ChoiceChip 与读屏描述模板",
+            section.contains("FlowRow(") &&
+                section.contains(".selectableGroup()") &&
+                section.contains("contentDescription = title") &&
+                section.contains("R.string.settings_option_content_description_format") &&
+                section.contains("ChoiceChip(") &&
+                section.contains("shape = MaterialTheme.shapes.small") &&
+                section.contains("selected = selectedLanguage == option"),
+        )
+        assertTrue(
+            "选项来源为 AppLanguagePolicy.options，标签经 appLanguageLabelRes 映射",
+            section.contains("AppLanguagePolicy.options.forEach") &&
+                section.contains("stringResource(appLanguageLabelRes(option))") &&
+                !section.contains("PREFERRED_LANGUAGE_CODES"),
+        )
+        val mappings = rawSource("ui/settings/SettingsLabelMappings.kt")
+        assertTrue(
+            "三种应用语言选项映射到中英资源键",
+            mappings.contains("AppLanguage.SYSTEM -> R.string.settings_app_language_system") &&
+                mappings.contains("AppLanguage.CHINESE -> R.string.settings_app_language_chinese") &&
+                mappings.contains("AppLanguage.ENGLISH -> R.string.settings_app_language_english"),
+        )
+    }
+
+    @Test
+    fun repository_persists_app_language_and_exposes_attach_time_reader() {
+        val repository = codeOf("data/AppSettingsRepository.kt")
+        assertTrue(
+            "仓库读写 app_language 键并提供 setAppLanguage 与 applyBackup 处理",
+            repository.contains("SettingsCodec.KEY_APP_LANGUAGE") &&
+                repository.contains("fun setAppLanguage(") &&
+                repository.contains("appLanguage = AppLanguagePolicy.parse(") &&
+                repository.contains("encodeAppLanguageKey(next.appLanguage)") &&
+                repository.contains("_settings.value = AppSettings()"),
+        )
+        assertTrue(
+            "仓库提供 attachBaseContext 轻量读取入口并在异常时回退默认 SYSTEM",
+            repository.contains("fun readPersistedAppLanguage(context: Context): AppLanguage") &&
+                repository.contains("SettingsCodec.parseAppLanguageKey(") &&
+                repository.contains("AppLanguagePolicy.DEFAULT_OPTION"),
+        )
+        val defaults = rawSource("domain/AppSettings.kt")
+        assertTrue(
+            "AppSettings 默认应用语言为 SYSTEM 且支持 system/zh/en 键解析",
+            defaults.contains("val appLanguage: AppLanguage = AppLanguagePolicy.DEFAULT_OPTION") &&
+                defaults.contains("SYSTEM(\"system\")") &&
+                defaults.contains("CHINESE(\"zh\")") &&
+                defaults.contains("ENGLISH(\"en\")"),
+        )
+    }
+
+    @Test
+    fun app_language_strings_exist_with_matching_keys_in_both_locales() {
+        val zhXml = resource("values/strings_settings.xml")
+        val enXml = resource("values-en/strings_settings.xml")
+        val keys = listOf(
+            "settings_app_language_title",
+            "settings_app_language_subtitle",
+            "settings_app_language_system",
+            "settings_app_language_chinese",
+            "settings_app_language_english",
+        )
+        keys.forEach { key ->
+            assertTrue("中文缺少 $key", stringValue(zhXml, key).isNotEmpty())
+            assertTrue("英文缺少 $key", stringValue(enXml, key).isNotEmpty())
+        }
+        assertEquals("应用语言", stringValue(zhXml, "settings_app_language_title"))
+        assertEquals("App language", stringValue(enXml, "settings_app_language_title"))
+        assertEquals("跟随系统", stringValue(zhXml, "settings_app_language_system"))
+        assertEquals("Follow system", stringValue(enXml, "settings_app_language_system"))
+        assertEquals("简体中文", stringValue(zhXml, "settings_app_language_chinese"))
+        assertEquals("简体中文", stringValue(enXml, "settings_app_language_chinese"))
+        assertEquals("English", stringValue(zhXml, "settings_app_language_english"))
+        assertEquals("English", stringValue(enXml, "settings_app_language_english"))
+        val zhSubtitle = stringValue(zhXml, "settings_app_language_subtitle")
+        val enSubtitle = stringValue(enXml, "settings_app_language_subtitle")
+        assertTrue("中文副标题说明系统每应用语言与覆盖优先级", zhSubtitle.contains("每应用语言") && zhSubtitle.contains("覆盖系统设置"))
+        assertTrue("英文副标题说明 per-app language 与覆盖优先级", enSubtitle.contains("per-app language") && enSubtitle.contains("overrides the system setting"))
+        assertFalse("应用语言副标题与音轨首选语言文案分离", zhSubtitle.contains("音轨"))
+        val zhKeywords = stringValue(zhXml, "settings_search_keywords_advanced")
+        val enKeywords = stringValue(enXml, "settings_search_keywords_advanced")
+        assertTrue("中文高级设置搜索关键词覆盖应用语言", "应用语言" in zhKeywords)
+        assertTrue("英文高级设置搜索关键词覆盖 app language", "app language" in enKeywords)
+    }
+}

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption、EqualizerPreset、FontScalePolicy、VolumeGainPolicy、SettingsCodec、AudioEqualizerPolicy
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettings、AppSettingsBackup、AppLanguage、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption、EqualizerPreset、FontScalePolicy、VolumeGainPolicy、SettingsCodec、AudioEqualizerPolicy
 [OUTPUT]: 导出 AppSettingsDefaultsTest（AppSettings() 全部字段默认值断言、默认对象备份编码可解码 round-trip、默认值常量一致性与 resetToDefaults 目标状态校验）
-[POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：主题 ZINC_LIGHT、字体 1.0、播放手势三个开关开启、触觉反馈开启、播完自动下一集开启、屏幕方向 AUTO、应用图标 BLACK_FRAME、字幕位置 STANDARD、均衡器关闭等。
+[POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：主题 ZINC_LIGHT、字体 1.0、播放手势三个开关开启、触觉反馈开启、播完自动下一集开启、屏幕方向 AUTO、应用语言 SYSTEM、应用图标 BLACK_FRAME、字幕位置 STANDARD、均衡器关闭等。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,6 +47,7 @@ class AppSettingsDefaultsTest {
         assertEquals(EqualizerPreset.FLAT, defaults.equalizerPreset)
         assertEquals(listOf(0, 0, 0, 0, 0), defaults.equalizerBandValues)
         assertEquals(PlayerOrientationOption.AUTO, defaults.playerOrientation)
+        assertEquals(AppLanguage.SYSTEM, defaults.appLanguage)
     }
 
     @Test
@@ -68,6 +69,7 @@ class AppSettingsDefaultsTest {
         assertTrue(encoded.contains("\"hapticsEnabled\":true"))
         assertTrue(encoded.contains("\"subtitleTextColor\":\"white\""))
         assertTrue(encoded.contains("\"subtitlePosition\":\"standard\""))
+        assertTrue(encoded.contains("\"appLanguage\":\"system\""))
     }
 
     @Test
@@ -90,5 +92,6 @@ class AppSettingsDefaultsTest {
         assertEquals(AppIconStyle.BLACK_FRAME, SettingsCodec.parseAppIconStyle(null))
         assertTrue(SettingsCodec.parseHapticsEnabled(null))
         assertEquals(VolumeGainPolicy.DEFAULT_LEVEL, SettingsCodec.parseAppVolumeLevel(null), 0f)
+        assertEquals(AppLanguage.SYSTEM, SettingsCodec.parseAppLanguageKey(null))
     }
 }

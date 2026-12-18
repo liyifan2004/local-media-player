@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes、R.string 的 settings_* 字符串资源与 domain（AppThemeId、FontScaleOption、PlayerOrientationOption、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）
-[OUTPUT]: 导出 themeTitleRes、themeDescriptionRes、fontScaleLabelRes、subtitleSizeLabelRes、subtitlePositionLabelRes、subtitleBackgroundLabelRes、subtitleBackgroundSummaryRes、subtitleColorLabelRes、playerOrientationLabelRes 与 preferredLanguageLabelRes 资源映射函数
-[POS]: ui/settings 的标签资源映射层。把主题、字体倍率、字幕大小/位置/背景/颜色、播放器方向与首选语言枚举映射为 settings_* 字符串资源 id，供 SettingsScreen 与 SettingsComponents 共同调用；subtitleBackgroundSummaryRes 提供带标签的字幕概览摘要用背景文案，不持有状态、无 Compose 依赖。
+[INPUT]: 依赖 androidx.annotation.StringRes、R.string 的 settings_* 字符串资源与 domain（AppLanguage、AppThemeId、FontScaleOption、PlayerOrientationOption、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）
+[OUTPUT]: 导出 themeTitleRes、themeDescriptionRes、fontScaleLabelRes、subtitleSizeLabelRes、subtitlePositionLabelRes、subtitleBackgroundLabelRes、subtitleBackgroundSummaryRes、subtitleColorLabelRes、playerOrientationLabelRes、appLanguageLabelRes 与 preferredLanguageLabelRes 资源映射函数
+[POS]: ui/settings 的标签资源映射层。把主题、字体倍率、字幕大小/位置/背景/颜色、播放器方向、应用语言与首选语言枚举映射为 settings_* 字符串资源 id，供 SettingsScreen 与 SettingsComponents 共同调用；subtitleBackgroundSummaryRes 提供带标签的字幕概览摘要用背景文案，不持有状态、无 Compose 依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.settings
 
 import androidx.annotation.StringRes
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppLanguage
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.PlayerOrientationOption
@@ -95,6 +96,13 @@ internal fun playerOrientationLabelRes(option: PlayerOrientationOption): Int = w
     PlayerOrientationOption.AUTO -> R.string.settings_orientation_auto
     PlayerOrientationOption.LANDSCAPE -> R.string.settings_orientation_landscape
     PlayerOrientationOption.PORTRAIT -> R.string.settings_orientation_portrait
+}
+
+@StringRes
+internal fun appLanguageLabelRes(language: AppLanguage): Int = when (language) {
+    AppLanguage.SYSTEM -> R.string.settings_app_language_system
+    AppLanguage.CHINESE -> R.string.settings_app_language_chinese
+    AppLanguage.ENGLISH -> R.string.settings_app_language_english
 }
 
 @StringRes

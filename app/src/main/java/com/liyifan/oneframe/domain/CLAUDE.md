@@ -5,8 +5,8 @@ members:
   InteractionTiming.kt: 交互停留、重试与轮询时序纯常量真相源（步长键长按 350ms 延迟/150ms 间隔、HUD 停留 1100ms、控制层自动隐藏 5000ms、锁层隐藏 3000ms、弹层焦点归还等待 240ms、手势提示停留 4000ms、弹层初始焦点重试 120ms、轨道切换确认 1200ms、焦点重试 80ms、帧预览防抖 12ms、进度快照轮询 200ms、弹层退场轮询 16ms）
   AbRepeatPolicy.kt: A-B 循环点校验、循环触发与显示格式化纯规则
   AppIconStyle.kt: 桌面图标样式枚举与解析
-  AppSettings.kt: 应用设置模型、主题枚举、默认值与存储键编解码
-  AppSettingsBackup.kt: 设置备份 JSON 编解码与校验（先拒绝含媒体库 items 的文件，再校验版本 v1/v2 与至少一个已识别设置字段，否则返回 NOT_SETTINGS_BACKUP 且不覆盖现有设置）
+  AppSettings.kt: 应用设置模型、主题枚举、应用语言枚举 AppLanguage/AppLanguagePolicy（system/zh/en，默认 SYSTEM）与存储键编解码
+  AppSettingsBackup.kt: 设置备份 JSON 编解码与校验（先拒绝含媒体库 items 的文件，再校验版本 v1/v2 与至少一个已识别设置字段，否则返回 NOT_SETTINGS_BACKUP 且不覆盖现有设置；appLanguage 字段可选，缺失/非法回落 SYSTEM，类型错误触发 FIELD_TYPE_ERROR）
   AppVersion.kt: 版本标签规范化与语义版本比较
   AudioEqualizerPolicy.kt: 均衡器预设表、频段映射与自定义 5 段增益规则
   AutoPipPolicy.kt: 自动画中画进入判定（含配置重建与应用内主动启动外部 Activity 否决、API 31+ 旧回调边界）与宽高比换算入口
@@ -52,7 +52,7 @@ members:
   PlaybackQueuePolicy.kt: 播放队列上一首/下一首、循环、移除与撤销顺序规则
   PlaybackRestartPolicy.kt: 播放器播放前准备纯规则（PlaybackRestartAction NONE/PREPARE/SEEK_TO_START，resolve(isIdle, isEnded) 空闲优先 prepare、结束态回到开头、其余无需准备），供挂件与磁贴在非播放态调用 play() 前使用
   PlayerLaunchRoutePolicy.kt: 挂件/磁贴回退打开页面路由与会话通知路由纯规则（PlayerLaunchRoute：LibraryMedia(mediaId)/ExternalMedia(uri)/AppHome；resolve(mediaId, mediaUri) 正 id 优先库内深链，null/外部媒体才取受支持外部 URI，否则首页；sessionActivityDeepLink 正 id 走库内深链、外部/空 id 走 oneframe://player/external；deepLinkForLibraryMedia 委托 DynamicShortcutPolicy.deepLinkFor，mediaIdFromPlayerString 仅解析正库内 id）
-  ResourceLocalePolicy.kt: 资源语言回退纯规则（resolveResourceLocaleOverride 对非 zh/en 系统语言返回 Locale.ENGLISH 覆盖，中/英返回 null 保留系统解析，供 Application 与 MainActivity attachBaseContext 使用）
+  ResourceLocalePolicy.kt: 资源语言解析纯规则（resolveResourceLocaleOverride(locale, appLanguage)：CHINESE→Locale.SIMPLIFIED_CHINESE、ENGLISH→Locale.ENGLISH，SYSTEM 维持非 zh/en 系统语言返回 Locale.ENGLISH 覆盖、中/英返回 null 保留系统解析，供 Application 与 MainActivity attachBaseContext 使用）
   PlaybackResumePolicy.kt: 续播起点、进度落盘阈值与立即落盘准入规则
   PlaybackSharePolicy.kt: 播放时间点分享文本构建规则
   PlaybackShufflePolicy.kt: 播放队列洗牌与原始索引恢复规则

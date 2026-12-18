@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppThemeId、SpeedApplyScope、AppSettings、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
-[OUTPUT]: 导出 SettingsCodecTest（九套主题存储键、旧主题键回落默认、跟随系统深浅、倍速作用域、双击步长、长按倍速选项、播放手势三个开关键默认 true 与解析、触觉反馈键默认 true 与解析、播完自动下一集键默认 true 与解析、字幕文字颜色键解析与未知值回退白色、字幕位置键解析与未知值回退标准、字体大小四档解析回退、播放器屏幕方向键解析回退、均衡器开关/预设键/5 段增益编解码与回退测试及数值设置解析测试）
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppLanguage、AppLanguagePolicy、AppThemeId、SpeedApplyScope、AppSettings、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
+[OUTPUT]: 导出 SettingsCodecTest（九套主题存储键、旧主题键回落默认、跟随系统深浅、倍速作用域、双击步长、长按倍速选项、播放手势三个开关键默认 true 与解析、触觉反馈键默认 true 与解析、播完自动下一集键默认 true 与解析、字幕文字颜色键解析与未知值回退白色、字幕位置键解析与未知值回退标准、字体大小四档解析回退、播放器屏幕方向键解析回退、应用语言键编解码与回退、均衡器开关/预设键/5 段增益编解码与回退测试及数值设置解析测试）
 [POS]: domain 层设置编解码规则的单元测试。锁定九套新主题键、旧主题键与未知值回落锌白石墨、follow_system_theme 默认关闭、手势三个开关默认开启且解析布尔、haptics_enabled 默认开启且解析布尔、auto_play_next 默认开启且解析布尔、长按倍速仅接受 1.5/2/3x、非法步长回退 10 秒、font_scale 仅接受 0.9/1.0/1.15/1.3 与非法值回退 1.0f、player_orientation 键解析 auto/landscape/portrait 忽略大小写且非法回退 AUTO、均衡器默认关闭/FLAT/全 0、预设键小写枚举名往返、增益逗号编码夹取与非法输入回退全 0 及速度夹取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -267,6 +267,29 @@ class SettingsCodecTest {
             )
         }
         assertEquals(SubtitlePosition.STANDARD, AppSettings().subtitlePosition)
+    }
+
+    @Test
+    fun app_language_key_parses_system_chinese_english_and_falls_back_to_system() {
+        assertEquals("app_language", SettingsCodec.KEY_APP_LANGUAGE)
+        assertEquals(AppLanguage.SYSTEM, SettingsCodec.DEFAULT_APP_LANGUAGE)
+        assertEquals(AppLanguage.SYSTEM, SettingsCodec.parseAppLanguageKey("system"))
+        assertEquals(AppLanguage.CHINESE, SettingsCodec.parseAppLanguageKey("zh"))
+        assertEquals(AppLanguage.ENGLISH, SettingsCodec.parseAppLanguageKey("en"))
+        assertEquals(AppLanguage.CHINESE, SettingsCodec.parseAppLanguageKey("ZH"))
+        assertEquals(AppLanguage.ENGLISH, SettingsCodec.parseAppLanguageKey("En"))
+        listOf(null, "", "bogus", "ja", "zh-CN").forEach { raw ->
+            assertEquals(AppLanguage.SYSTEM, SettingsCodec.parseAppLanguageKey(raw))
+        }
+        listOf(AppLanguage.SYSTEM, AppLanguage.CHINESE, AppLanguage.ENGLISH).forEach { language ->
+            assertEquals(
+                language,
+                SettingsCodec.parseAppLanguageKey(SettingsCodec.encodeAppLanguageKey(language)),
+            )
+        }
+        assertEquals(AppLanguagePolicy.DEFAULT_OPTION, AppLanguage.SYSTEM)
+        assertEquals(listOf(AppLanguage.SYSTEM, AppLanguage.CHINESE, AppLanguage.ENGLISH), AppLanguagePolicy.options)
+        assertEquals(AppLanguage.SYSTEM, AppSettings().appLanguage)
     }
 
     @Test

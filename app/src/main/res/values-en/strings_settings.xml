@@ -28,7 +28,7 @@
     <string name="settings_search_keywords_subtitles">subtitles size position background color outline shade</string>
     <string name="settings_search_keywords_screen">keep screen background playback picture in picture pip notification permission screen lock</string>
     <string name="settings_search_keywords_library">tags hidden stats missing media cleanup clear cache thumbnail folder library</string>
-    <string name="settings_search_keywords_advanced">audio track subtitle language language preferred resume rewind long press speed incognito offline ab repeat reset defaults</string>
+    <string name="settings_search_keywords_advanced">app language interface language audio track subtitle language preferred resume rewind long press speed incognito offline ab repeat reset defaults</string>
     <string name="settings_search_keywords_updates">update software update version auto update check update</string>
     <string name="settings_search_keywords_about">about backup import export data privacy license version restore</string>
     <string name="settings_search_keywords_help">help guide features usage tutorial</string>
@@ -99,6 +99,11 @@
     <string name="settings_long_press_speed_title">Hold for temporary speed</string>
     <string name="settings_long_press_speed_subtitle_format">Hold the video to play at %1$s; release to resume normal speed</string>
 
+    <string name="settings_app_language_title">App language</string>
+    <string name="settings_app_language_subtitle">Affects the app interface only; Follow system uses Android\'s per-app language setting (other languages display in English), and a manual choice overrides the system setting</string>
+    <string name="settings_app_language_system">Follow system</string>
+    <string name="settings_app_language_chinese">简体中文</string>
+    <string name="settings_app_language_english">English</string>
     <string name="settings_preferred_audio_title">Preferred audio language</string>
     <string name="settings_preferred_audio_subtitle">Prefer audio in this language; Follow Default uses the media\'s own tags</string>
     <string name="settings_preferred_subtitle_title">Preferred subtitle language</string>
@@ -393,7 +398,7 @@
     <string name="settings_help_backup_cleanup_title">Backup &amp; cleanup</string>
     <string name="settings_help_backup_cleanup_body">Settings → About &amp; data exports or imports settings backups and progress, favorites, tags, and hidden-state backups. Settings → Media library checks and cleans up missing media, shows stats, and clears the thumbnail cache.</string>
     <string name="settings_help_system_title">Network media, updates &amp; system entry points</string>
-    <string name="settings_help_system_body">Open a network media URL from the home screen. Settings → Software update checks for updates, skips versions, or downloads over mobile data. Long-press the launcher icon for continue-playing shortcuts; the home widget and quick-settings tile also control playback.</string>
+    <string name="settings_help_system_body">Open a network media URL from the home screen. Settings → Software update checks for updates, skips versions, or downloads over mobile data. Long-press the launcher icon for continue-playing shortcuts; the home widget and quick-settings tile also control playback. Switch the app interface language in Settings → Advanced settings (Follow system / 简体中文 / English).</string>
     <string name="about_open_github_failed">Unable to open a browser</string>
     <string name="about_copy_github_repo">Copy repository URL</string>
     <string name="about_github_repo_copied">Repository URL copied</string>

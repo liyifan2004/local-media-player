@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow、util.AppLog；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、FontScalePolicy、AudioEqualizerPolicy、EqualizerPreset、PlayerOrientationOption、PlayerOrientationPolicy
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、横向滑动调进度/双击快进快退/长按临时倍速三个播放手势开关、触觉反馈开关、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、播完自动下一集、字幕大小、字幕位置、字幕背景、字幕文字颜色、字体大小、均衡器启用/预设/5 段增益与播放器屏幕方向；setGestureHorizontalSeekEnabled、setGestureDoubleTapSeekEnabled、setGestureLongPressSpeedEnabled、setHapticsEnabled、setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setAutoPlayNext、setSubtitleSize、setSubtitlePosition、setSubtitleBackground、setSubtitleTextColor、setFontScale、setEqualizerEnabled、setEqualizerPreset、setEqualizerBandValues、saveEqualizerState、setPlayerOrientation、setAbRepeatEnabled，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow，resetToDefaults 清空 app_settings 并回写默认 AppSettings 返回是否成功（清空异常记录 AppLog 并返回 false））
-[POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；播放手势三个开关以 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled 键存布尔，缺失默认 true；触觉反馈以 haptics_enabled 键存布尔，缺失默认 true；播完自动下一集以 auto_play_next 键存布尔，读取 getBoolean 默认 true；字体大小以 font_scale 键存 Float，仅接受四档合法倍率其余回退 1.0f；均衡器以 equalizer_enabled/equalizer_preset/equalizer_bands（逗号分隔 5 段增益）键持久化，增益写入前经 normalizeBandValues 夹取；播放器屏幕方向以 player_orientation 键存 auto/landscape/portrait；resetToDefaults 仅清空 app_settings 文件并通过 commit 确认后把 StateFlow 置为 AppSettings()，不触碰媒体库数据库、缩略图缓存与其他 SharedPreferences；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
+[INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow、util.AppLog；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、FontScalePolicy、AudioEqualizerPolicy、EqualizerPreset、PlayerOrientationOption、PlayerOrientationPolicy、AppLanguage、AppLanguagePolicy
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、横向滑动调进度/双击快进快退/长按临时倍速三个播放手势开关、触觉反馈开关、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、播完自动下一集、字幕大小、字幕位置、字幕背景、字幕文字颜色、字体大小、均衡器启用/预设/5 段增益、播放器屏幕方向与应用语言；setGestureHorizontalSeekEnabled、setGestureDoubleTapSeekEnabled、setGestureLongPressSpeedEnabled、setHapticsEnabled、setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setAutoPlayNext、setSubtitleSize、setSubtitlePosition、setSubtitleBackground、setSubtitleTextColor、setFontScale、setEqualizerEnabled、setEqualizerPreset、setEqualizerBandValues、saveEqualizerState、setPlayerOrientation、setAbRepeatEnabled、setAppLanguage，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow，resetToDefaults 清空 app_settings 并回写默认 AppSettings 返回是否成功（清空异常记录 AppLog 并返回 false）；伴生对象 readPersistedAppLanguage(context) 供 Application/MainActivity 在 attachBaseContext 轻量读取持久化应用语言并异常回退 SYSTEM）
+[POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；播放手势三个开关以 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled 键存布尔，缺失默认 true；触觉反馈以 haptics_enabled 键存布尔，缺失默认 true；播完自动下一集以 auto_play_next 键存布尔，读取 getBoolean 默认 true；字体大小以 font_scale 键存 Float，仅接受四档合法倍率其余回退 1.0f；均衡器以 equalizer_enabled/equalizer_preset/equalizer_bands（逗号分隔 5 段增益）键持久化，增益写入前经 normalizeBandValues 夹取；播放器屏幕方向以 player_orientation 键存 auto/landscape/portrait；应用语言以 app_language 键存 system/zh/en（缺失与非法回退 SYSTEM）；resetToDefaults 仅清空 app_settings 文件并通过 commit 确认后把 StateFlow 置为 AppSettings()，不触碰媒体库数据库、缩略图缓存与其他 SharedPreferences；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.data
 
 import android.content.Context
 import com.liyifan.oneframe.domain.AppIconStyle
+import com.liyifan.oneframe.domain.AppLanguage
+import com.liyifan.oneframe.domain.AppLanguagePolicy
 import com.liyifan.oneframe.domain.AppIconStylePolicy
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
@@ -83,6 +85,9 @@ class AppSettingsRepository(context: Context) {
             ),
             playerOrientation = SettingsCodec.parsePlayerOrientationKey(
                 SettingsCodec.encodePlayerOrientationKey(settings.playerOrientation),
+            ),
+            appLanguage = AppLanguagePolicy.parse(
+                AppLanguagePolicy.storageKey(settings.appLanguage),
             ),
         )
     }
@@ -200,6 +205,13 @@ class AppSettingsRepository(context: Context) {
                 playerOrientation = PlayerOrientationPolicy.parse(
                     PlayerOrientationPolicy.storageKey(option),
                 ),
+            )
+        }
+
+    fun setAppLanguage(language: AppLanguage) =
+        update {
+            it.copy(
+                appLanguage = AppLanguagePolicy.parse(AppLanguagePolicy.storageKey(language)),
             )
         }
 
@@ -378,6 +390,9 @@ class AppSettingsRepository(context: Context) {
             playerOrientation = SettingsCodec.parsePlayerOrientationKey(
                 preferences.getString(SettingsCodec.KEY_PLAYER_ORIENTATION, null),
             ),
+            appLanguage = SettingsCodec.parseAppLanguageKey(
+                preferences.getString(SettingsCodec.KEY_APP_LANGUAGE, null),
+            ),
         )
     }
 
@@ -449,6 +464,10 @@ class AppSettingsRepository(context: Context) {
                 SettingsCodec.KEY_PLAYER_ORIENTATION,
                 SettingsCodec.encodePlayerOrientationKey(next.playerOrientation),
             )
+            .putString(
+                SettingsCodec.KEY_APP_LANGUAGE,
+                SettingsCodec.encodeAppLanguageKey(next.appLanguage),
+            )
             .apply()
         _settings.value = next
     }
@@ -465,5 +484,23 @@ class AppSettingsRepository(context: Context) {
         const val KEY_PREFERRED_AUDIO_LANGUAGE = "preferred_audio_language"
         const val KEY_PREFERRED_SUBTITLE_LANGUAGE = "preferred_subtitle_language"
         const val KEY_RESUME_REWIND_SECONDS = "resume_rewind_seconds"
+
+        /**
+         * attachBaseContext 阶段读取持久化应用语言：直接使用传入 Context 的 app_settings 文件，
+         * 避免依赖尚未装配的 ApplicationContext；读取异常记录 AppLog 并回退 SYSTEM。
+         */
+        fun readPersistedAppLanguage(context: Context): AppLanguage =
+            try {
+                val preferences = context.getSharedPreferences(
+                    SettingsCodec.PREFERENCES_NAME,
+                    Context.MODE_PRIVATE,
+                )
+                SettingsCodec.parseAppLanguageKey(
+                    preferences.getString(SettingsCodec.KEY_APP_LANGUAGE, null),
+                )
+            } catch (error: Exception) {
+                AppLog.w(TAG, "读取应用语言设置失败", error)
+                AppLanguagePolicy.DEFAULT_OPTION
+            }
     }
 }
