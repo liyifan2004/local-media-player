@@ -101,7 +101,7 @@ class ImportScreenSemanticsTest {
             limited = false,
             permissionStates = listOf(true, false, true),
         )
-        assertEquals("10|101", encodePermissionSnapshot(granted))
+        assertEquals("10|1,0,1", encodePermissionSnapshot(granted))
         assertEquals(granted, decodePermissionSnapshot(encodePermissionSnapshot(granted)))
 
         val limited = PermissionSnapshot(

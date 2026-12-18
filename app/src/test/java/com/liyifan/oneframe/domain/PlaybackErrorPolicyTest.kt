@@ -282,4 +282,20 @@ class PlaybackErrorPolicyTest {
             PlaybackErrorPolicy.classifyErrorCode("ERROR_CODE_UNSPECIFIED", null).friendlyMessage,
         )
     }
+
+    @Test
+    fun local_media_network_code_is_classified_as_read_failure() {
+        val local = PlaybackErrorPolicy.classifyErrorCode(
+            errorCodeName = "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED",
+            message = "Unable to connect to content://media/external/video/media/1",
+            isRemoteMedia = false,
+        )
+        assertEquals(PlaybackErrorCategory.READ_FAILED, local.category)
+        val remote = PlaybackErrorPolicy.classifyErrorCode(
+            errorCodeName = "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED",
+            message = "Unable to connect to https://example.com/video.mp4",
+            isRemoteMedia = true,
+        )
+        assertEquals(PlaybackErrorCategory.NETWORK_CONNECTION_FAILED, remote.category)
+    }
 }

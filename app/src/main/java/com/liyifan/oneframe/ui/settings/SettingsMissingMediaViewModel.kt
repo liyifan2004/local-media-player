@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.liyifan.oneframe.util.AppLog
 
 internal sealed interface MissingMediaOperationEvent {
     val id: Long
@@ -70,7 +71,8 @@ internal class SettingsMissingMediaViewModel(
                 withContext(ioDispatcher) { target.findMissingMediaIds() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                AppLog.w("SettingsMissingMediaViewModel", "扫描失效媒体失败", error)
                 null
             }
             _state.update { it.copy(scanning = false) }
@@ -114,7 +116,8 @@ internal class SettingsMissingMediaViewModel(
                 withContext(ioDispatcher) { target.removeMediaByIds(pending.missingIds) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                AppLog.w("SettingsMissingMediaViewModel", "扫描失效媒体失败", error)
                 null
             }
             _state.update { it.copy(removing = false) }

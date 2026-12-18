@@ -39,6 +39,7 @@ import com.liyifan.oneframe.domain.IncognitoPolicy
 import com.liyifan.oneframe.domain.LockBackAction
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
+import com.liyifan.oneframe.domain.PlaybackTransportPolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.SleepTimerPolicy
@@ -736,7 +737,11 @@ internal fun PlayerScreen(
         player = player,
         onPlayerError = { error ->
             persistProgress(player.currentPosition, player.duration)
-            ui.showPlaybackError(error, state.playRequestId)
+            ui.showPlaybackError(
+                error = error,
+                playRequestId = state.playRequestId,
+                isRemoteMedia = PlaybackTransportPolicy.isRemoteUri(state.item?.uri),
+            )
         },
         onDisposeCleanup = {
             currentPersistProgress(player.currentPosition, player.duration)

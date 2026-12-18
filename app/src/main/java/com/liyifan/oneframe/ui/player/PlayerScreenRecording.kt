@@ -286,7 +286,7 @@ internal fun rememberScreenRecordingController(
     }
     Box(
         modifier = Modifier
-            .size(0.dp)
+            .size(Spacing.none)
             .focusRequester(micDeniedReturnFocusRequester)
             .focusTarget(),
     ) {

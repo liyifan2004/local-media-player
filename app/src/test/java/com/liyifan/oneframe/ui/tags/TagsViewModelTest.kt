@@ -184,7 +184,7 @@ class TagsViewModelTest {
         assertEquals(TagsMessage.DeleteUndone("Alpha"), viewModel.message.value)
         val restoredAlpha = tagDao.currentTags().first { it.name == "Alpha" }
         assertFalse(tagDao.currentTags().any { it.name == "Beta" })
-        val pairs = tagDao.observeMediaTagPairs().first()
+        val pairs = tagDao.observeAllMediaTagPairs().first()
         assertEquals(setOf(10L, 20L), pairs.filter { it.tagId == restoredAlpha.id }.map { it.mediaId }.toSet())
         assertFalse(pairs.any { it.tagId == restoredAlpha.id && it.mediaId !in setOf(10L, 20L) })
         viewModel.consumeMessage()
@@ -226,7 +226,7 @@ class TagsViewModelTest {
         advanceUntilIdle()
         assertEquals(TagsMessage.DeleteUndone("Alpha"), viewModel.message.value)
         val restored = tagDao.currentTags().first { it.name == "Alpha" }
-        val pairs = tagDao.observeMediaTagPairs().first()
+        val pairs = tagDao.observeAllMediaTagPairs().first()
         assertEquals(listOf(10L), pairs.filter { it.tagId == restored.id }.map { it.mediaId })
     }
 

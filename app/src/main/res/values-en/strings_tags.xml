@@ -10,7 +10,7 @@
     <string name="tags_name_counter_format">%1$d/%2$d</string>
     <string name="tags_create">Create</string>
     <string name="tags_empty_title">No tags yet</string>
-    <string name="tags_empty_description">Create a tag, then assign it from folder multi-select, a media item's more menu, or the player's settings.</string>
+    <string name="tags_empty_description">Create a tag, then assign it from folder multi-select, a media item\'s more menu, or the player\'s settings.</string>
     <plurals name="tags_search_result_count_format">
         <item quantity="one">%1$d tag found</item>
         <item quantity="other">%1$d tags found</item>

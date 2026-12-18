@@ -10,4 +10,5 @@ members:
   PlaybackServiceProgressTest.kt: 播放服务兜底进度协程门禁（shouldServicePersistOnTick 仅播放中且满足无观察者/正媒体 id/已知时长/非无痕才落盘、5 秒节流间隔、去除 500ms 轮询与 startProgressObserver 源码门禁、暂停/IDLE/ENDED/销毁取消协程及暂停/seek 保留立即落盘、播放开始取消前台启动看门狗、Media3 自启经 super 直接返回且不取消进度协程）
   PlaybackServiceSelfStartTest.kt: Media3 前台自启回归门禁（前台播放进行中空 action 无令牌自启通过启动校验、服务未运行时外部未授权 startForegroundService 保持拒绝、外部未知动作即使播放中也不放行、onStartCommand 自启判定顺序与未授权 stopSelf 边界及授权命令隔离源码门禁，3 个用例）
   PlaybackEqualizerPolicyTest.kt: 均衡器纯规则与线程纪律测试（毫贝转 dB 向外取整区间、5 段预设/自定义映射到设备段数并夹取毫贝、状态签名去重、PlaybackEngine 均衡器创建与 setBandLevel 必须在专用单线程执行器 off-main 串行执行的源码门禁，4 个用例）
+  PlaybackLocalDataSourceTest.kt: 本地播放数据源回归门禁（PlaybackEngine 媒体源工厂必须用 DefaultDataSource.Factory 包装 HTTP 数据源以支持本地 URI，保留网络超时配置，1 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

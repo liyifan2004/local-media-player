@@ -86,7 +86,8 @@ internal class SettingsBackupViewModel(
                 true
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                AppLog.w("SettingsBackupViewModel", "导出设置备份失败", error)
                 false
             }
             _state.update { it.copy(settingsBusy = false) }
@@ -166,7 +167,7 @@ internal class SettingsBackupViewModel(
         return true
     }
 
-    fun prepareLibraryExport(preflight: () -> LibraryBackupExportPreflight) {
+    fun prepareLibraryExport(preflight: suspend () -> LibraryBackupExportPreflight) {
         viewModelScope.launch {
             val result = withContext(ioDispatcher) {
                 try {
@@ -245,7 +246,8 @@ internal class SettingsBackupViewModel(
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    AppLog.w("SettingsBackupViewModel", "导出媒体库备份失败", error)
                     LibraryBackupExportOutcome.Failed
                 }
             }
@@ -340,7 +342,8 @@ internal class SettingsBackupViewModel(
                                     }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
-                                } catch (_: Exception) {
+                                } catch (error: Exception) {
+                                    AppLog.w("SettingsBackupViewModel", "读取媒体库备份失败", error)
                                     emitResult(
                                         appContext.getString(
                                             R.string.settings_backup_import_failed_format,
@@ -415,7 +418,8 @@ internal class SettingsBackupViewModel(
                     null
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    AppLog.w("SettingsBackupViewModel", "应用设置备份失败", error)
                     appContext.getString(
                         R.string.settings_backup_import_failed_format,
                         appContext.getString(R.string.settings_backup_error_write_file),

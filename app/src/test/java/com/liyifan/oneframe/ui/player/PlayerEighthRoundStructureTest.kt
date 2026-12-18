@@ -144,7 +144,7 @@ class PlayerEighthRoundStructureTest {
         )
         assertTrue(
             "PiP 下不得渲染 Snackbar",
-            Regex("""if \(!isInPip\)\s*\{\s*AppSnackbarHost\(""").containsMatchIn(layout),
+            Regex("""if \(!isInPip && !anySheetVisible\)\s*\{\s*AppSnackbarHost\(""").containsMatchIn(layout),
         )
     }
 }

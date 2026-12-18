@@ -103,10 +103,19 @@ object PlaybackErrorPolicy {
      * 先将 Media3 errorCodeName 归类；code 为空或未识别时按原始 message 关键词兜底；
      * 两者均无法判定时归为 UNKNOWN。原始详情折叠空白并按码点截断至 120 字符。
      */
-    fun classifyErrorCode(errorCodeName: String?, message: String?): PlaybackErrorClassification {
-        val category = categoryFromCodeName(errorCodeName)
+    fun classifyErrorCode(
+        errorCodeName: String?,
+        message: String?,
+        isRemoteMedia: Boolean = true,
+    ): PlaybackErrorClassification {
+        val rawCategory = categoryFromCodeName(errorCodeName)
             ?: categoryFromMessage(message)
             ?: PlaybackErrorCategory.UNKNOWN
+        val category = if (!isRemoteMedia && rawCategory.isNetworkCategory()) {
+            PlaybackErrorCategory.READ_FAILED
+        } else {
+            rawCategory
+        }
         return PlaybackErrorClassification(
             category = category,
             friendlyMessage = friendlyMessageFor(category),
@@ -221,4 +230,12 @@ object PlaybackErrorPolicy {
             else -> null
         }
     }
+
+
+private fun PlaybackErrorCategory.isNetworkCategory(): Boolean = when (this) {
+    PlaybackErrorCategory.NETWORK_CONNECTION_FAILED,
+    PlaybackErrorCategory.NETWORK_TIMEOUT,
+    PlaybackErrorCategory.NETWORK_HTTP_ERROR -> true
+    else -> false
+}
 }

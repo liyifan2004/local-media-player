@@ -16,10 +16,12 @@ import com.liyifan.oneframe.domain.PlaybackErrorPolicy
 internal fun PlayerScreenState.showPlaybackError(
     error: PlaybackException,
     playRequestId: Int,
+    isRemoteMedia: Boolean = true,
 ) {
     val classification = PlaybackErrorPolicy.classifyErrorCode(
         errorCodeName = error.errorCodeName,
         message = error.message,
+        isRemoteMedia = isRemoteMedia,
     )
     setPlaybackError(
         category = classification.category,
