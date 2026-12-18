@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 ui.hidden.HiddenMediaScreen 源码
-[OUTPUT]: 导出 HiddenRowLayoutPolicyTest（隐藏媒体页迁移共享 MediaListRow/MediaRowStackPolicy、保留恢复按钮、输入模式翻转不重跑首焦/补焦与仅聚焦成功才记录 lastRequestedKey 源码门禁的 3 个用例）
-[POS]: test/ui/hidden 的隐藏媒体行演化与焦点源码测试。锁定页面复用共享无描边媒体行与紧凑规则、尾部取消隐藏按钮保留，且首焦与 LifecycleResume 仅按状态 key 注册、首焦失败不占用 key。
+[OUTPUT]: 导出 HiddenRowLayoutPolicyTest（隐藏媒体页迁移共享 MediaListRow/MediaRowStackPolicy、保留恢复按钮、空态/错误态唯一主救援操作统一 AppPrimaryButton、输入模式翻转不重跑首焦/补焦与仅聚焦成功才记录 lastRequestedKey 源码门禁的 4 个用例）
+[POS]: test/ui/hidden 的隐藏媒体行演化与焦点源码测试。锁定页面复用共享无描边媒体行与紧凑规则、尾部取消隐藏按钮保留，空态/错误态唯一主救援操作统一使用 AppPrimaryButton，且首焦与 LifecycleResume 仅按状态 key 注册、首焦失败不占用 key。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,6 +47,28 @@ class HiddenRowLayoutPolicyTest {
             "取消隐藏按钮必须保留带标题的资源化可访问描述",
             source.contains("R.string.hidden_unhide_content_description") &&
                 source.contains("contentDescription = description"),
+        )
+    }
+
+    @Test
+    fun empty_and_error_rescue_actions_use_primary_button_only() {
+        val source = hiddenSource()
+        val emptyStateBlocks = KotlinSourceScanner.callBlocks(source, "EmptyState")
+        assertTrue("隐藏页应存在错误态、空态与搜索无结果三个 EmptyState", emptyStateBlocks.size == 3)
+        emptyStateBlocks.forEach { block ->
+            val text = block.text
+            assertTrue(
+                "每个空态/错误态的唯一主救援操作必须使用 AppPrimaryButton",
+                KotlinSourceScanner.callBlocks(text, "AppPrimaryButton").isNotEmpty(),
+            )
+            assertFalse(
+                "空态唯一救援操作不得使用中性 AppSecondaryButton",
+                KotlinSourceScanner.callBlocks(text, "AppSecondaryButton").isNotEmpty(),
+            )
+        }
+        assertFalse(
+            "隐藏页不得再引入 AppSecondaryButton",
+            KotlinSourceScanner.maskNonCode(source).contains("AppSecondaryButton"),
         )
     }
 

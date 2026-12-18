@@ -2,7 +2,7 @@
 <resources>
     <string name="hidden_title">Hidden media</string>
     <string name="hidden_empty_title">No hidden media</string>
-    <string name="hidden_empty_description">Media hidden from folders, search, history, or favorites is listed here. Tap Unhide to restore an item, or Unhide all in the top bar.</string>
+    <string name="hidden_empty_description">Media hidden from folders, search, history, or favorites appears here.</string>
     <string name="hidden_search_label">Search hidden media</string>
     <string name="hidden_search_placeholder">Search titles or paths</string>
     <string name="hidden_search_clear">Clear search</string>

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.hidden（HiddenMediaUndoStore、HiddenMediaUndoSnapshot、resolveHiddenUndoResult、HiddenUndoResult、HiddenMediaMessage）；读取 HiddenMediaScreen.kt、HiddenMediaViewModel.kt 与中英 strings_hidden.xml
-[OUTPUT]: 导出 HiddenMediaUndoTest（撤销快照槽记录去重/覆盖/清空与空快照忽略、撤销结果判定矩阵、撤销消息默认不可撤销标记的纯规则用例，以及取消隐藏撤销 Snackbar、undoUnhide 重新隐藏与空态动作导向短句来源/恢复入口文案源码门禁，共 3 个用例）
-[POS]: test/ui/hidden 的隐藏媒体撤销与空态文案纯 JVM 测试。锁定恢复快照只保留最近一次、撤销完整成功才清空，并检查消息机制、Snackbar 动作与中英资源接线（空态短句保留来源与两条恢复入口）。
+[OUTPUT]: 导出 HiddenMediaUndoTest（撤销快照槽记录去重/覆盖/清空与空快照忽略、撤销结果判定矩阵、撤销消息默认不可撤销标记的纯规则用例，以及取消隐藏撤销 Snackbar、undoUnhide 重新隐藏与空态纯来源说明文案源码门禁，共 3 个用例）
+[POS]: test/ui/hidden 的隐藏媒体撤销与空态文案纯 JVM 测试。锁定恢复快照只保留最近一次、撤销完整成功才清空，并检查消息机制、Snackbar 动作与中英资源接线（空态说明只列来源，不指引空列表时不存在的恢复入口）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -82,7 +82,7 @@ class HiddenMediaUndoTest {
     }
 
     @Test
-    fun unhide_undo_is_wired_through_message_channel_and_empty_copy_lists_sources_and_restore_entry() {
+    fun unhide_undo_is_wired_through_message_channel_and_empty_copy_lists_sources_only() {
         val viewModel = source("ui/hidden/HiddenMediaViewModel.kt")
         val screen = source("ui/hidden/HiddenMediaScreen.kt")
         val viewModelCode = KotlinSourceScanner.maskNonCode(viewModel)
@@ -114,11 +114,17 @@ class HiddenMediaUndoTest {
 
         val zhDescription = stringResource("values/strings_hidden.xml", "hidden_empty_description")
         val enDescription = stringResource("values-en/strings_hidden.xml", "hidden_empty_description")
-        listOf("文件夹", "搜索", "播放历史", "收藏", "取消隐藏", "全部恢复").forEach { keyword ->
-            assertTrue("中文空态说明缺少 $keyword：$zhDescription", zhDescription.contains(keyword))
+        listOf("文件夹", "搜索", "播放历史", "收藏").forEach { keyword ->
+            assertTrue("中文空态说明缺少来源 $keyword：$zhDescription", zhDescription.contains(keyword))
         }
-        listOf("folders", "search", "history", "favorites", "Unhide", "Unhide all").forEach { keyword ->
-            assertTrue("英文空态说明缺少 $keyword：$enDescription", enDescription.contains(keyword))
+        listOf("folders", "search", "history", "favorites").forEach { keyword ->
+            assertTrue("英文空态说明缺少来源 $keyword：$enDescription", enDescription.contains(keyword))
+        }
+        listOf("取消隐藏", "全部恢复", "点条目", "顶部").forEach { keyword ->
+            assertFalse("中文空态说明不得指引空列表时不存在的操作「$keyword」：$zhDescription", zhDescription.contains(keyword))
+        }
+        listOf("Unhide", "top bar", "Tap").forEach { keyword ->
+            assertFalse("英文空态说明不得指引空列表时不存在的操作「$keyword」：$enDescription", enDescription.contains(keyword))
         }
         assertTrue(stringResource("values/strings_hidden.xml", "hidden_undo") == "撤销")
         assertTrue(stringResource("values-en/strings_hidden.xml", "hidden_undo") == "Undo")
