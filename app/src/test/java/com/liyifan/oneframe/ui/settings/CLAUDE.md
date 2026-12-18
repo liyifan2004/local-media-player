@@ -19,6 +19,7 @@ members:
   SettingsRound15GateTest.kt: 图标卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、主题预览卡改为无选中态 Role.Button 快捷入口、本包 tween 动画显式指定 MotionEasing 源码门禁（2 个用例）
   SettingsPlaybackSwitchCardTest.kt: 播放页自动下一集与常驻标题两个开关合于同一 SettingsCard item 并以 HorizontalDivider 分隔、保留 SwitchRow 回调的源码门禁（1 个用例）
   SettingsOverviewGroupTest.kt: 设置概览分组纯 JVM 测试（观看/播放五入口、媒体库三入口、其他两入口的顺序与无重复完整覆盖、更新管理器不可用时省略软件更新、中英分组标题资源存在，3 个用例）
+  SettingsOverviewSearchTest.kt: 设置概览搜索纯 JVM 测试与源码门禁（空白查询保留三组全部入口、按标题/摘要过滤并隐藏空分组、无匹配返回空列表、搜索框/清除/IME/空态接线与中英资源键，2 个用例）
   AppearanceModePolicyTest.kt: 外观明暗模式纯 JVM 测试与源码门禁（followSystemTheme 映射 SYSTEM、固定主题按明暗与旧存储主题映射 LIGHT/DARK、浅色/深色目标 Zinc Light/Dark 与跟随系统 null、Zinc 预览卡到浅深模式映射、外观页顶部三段等宽 ChoiceChip 为唯一选中真相源与主题预览卡位于统一 SettingsCard/SettingLabel 层级且无重复选中态、资源接线，4 个用例）
   AboutPrivacyCopyTest.kt: 隐私说明文案纯 JVM 测试（中英 about_privacy_* 不含 Room/SharedPreferences/allowBackup/URI 等技术术语、本机存储/设置与使用记录只存本机/系统云备份关闭/主动导出不含文件名路径/无账号无追踪等事实保留且中英键集一致、不含通知引导标记等内部术语，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

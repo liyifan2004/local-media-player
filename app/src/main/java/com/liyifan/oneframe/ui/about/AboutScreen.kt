@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState/SnackbarDuration/SnackbarResult）、foundation（Canvas、background、布局）、selection、ui.geometry（CornerRadius/Offset/Size）、ui.graphics（Path、drawscope.Stroke）、ui.text（SelectionContainer/AnnotatedString）、LocalContext、LocalClipboardManager、UriHandler、ui.semantics（heading、paneTitle、semantics）、FocusDirection、FocusManager、LocalFocusManager、onFocusChanged、rememberUpdatedState、withFrameNanos 与 lifecycle-runtime-compose（LifecycleResumeEffect）、android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 ui.components（AppTopBar、AppSnackbarHost、AppSecondaryButton、SectionHeader、initialFocusGroup、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、Spacing、appColors）、ui.update（LocalUpdateManager、UpdateSettingsCard）
-[OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（无容器品牌区与 Canvas 几何品牌标记、分「本机数据/网络与追踪」两组的隐私说明、开源许可列表与可选中复制的 GitHub 仓库 URL 文本与单一打开按钮；更新卡保持可聚焦状态行并携带版本信息，首屏初始焦点与页面无焦点补焦目标恒为更新卡）
-[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；不读取版本号、全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。品牌标记以 Compose Canvas 在 accent 圆角方形底上绘制 onAccent 圆角描边框与播放三角，黑白 Zinc 单色协调；隐私说明按本机数据与网络追踪两组分标题层级（PrivacyGroup 标题带 heading 语义），涵盖本地存储、系统云备份关闭、主动导出、媒体库备份仅含 URI/进度/收藏、无统计上报与网络用途；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle、onFocusChanged 记录页面实际焦点状态与 AppSnackbarHost，品牌区为居中留白排版，隐私说明与开源许可直接铺陈在页面背景上，区块之间以 AppSpacing.blockGap 留白、SectionHeader 标题与 borderSubtle 发丝分隔线分层，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 每项声明稳定 contentType 并挂 focusRestorer。软件更新卡保留默认 statusFocusableWhenDisabled = true 状态行焦点入口，TV/键盘输入下首屏初始焦点与回退目标恒为更新卡（挂 initialFocusGroup），以 onFocusChanged 实际焦点状态判定成功并失败 moveFocus(Next) 兜底；LifecycleResume 页面无焦点时补焦更新卡；触屏手机不主动请求。
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState/SnackbarDuration/SnackbarResult、Icon、HorizontalDivider）、foundation（Canvas、background、Canvas 几何、布局、FlowRow、heightIn、rememberScrollState/verticalScroll）、selection、ui.geometry（CornerRadius/Offset/Size）、ui.graphics（Path、Color、drawscope.Stroke）、ui.text（SelectionContainer/AnnotatedString）、LocalContext、LocalClipboardManager、UriHandler、ui.semantics（heading、paneTitle、semantics）、FocusDirection、FocusManager、FocusRequester/focusRequester、LocalFocusManager、onFocusChanged、rememberUpdatedState、withFrameNanos 与 lifecycle-runtime-compose（LifecycleResumeEffect）、android.content.Intent/ACTION_VIEW；依赖 RawRes/StringRes、R.raw 的 license_apache_2_0.txt 与 license_lucide_isc.txt 许可证全文、ui.res.stringResource 与 R.string 字符串资源；依赖 ui.components（AppTopBar、AppSnackbarHost、AppAlertDialog、AlertDialogInitialFocus、AppClickableSurface、AppSecondaryButton、AppTextButton、SectionHeader、initialFocusGroup、rememberTelevisionOrKeyboardInput）、ui.theme（AppIcons、AppComponentTokens、AppIconSize、AppLayout、AppSpacing、Spacing、appColors）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 util.AppLog
+[OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（无容器品牌区与 Canvas 几何品牌标记、分「本机数据/网络与追踪」两组的隐私说明、与 build.gradle.kts 依赖一致的十项开源组件完整清单（每项经 AppClickableSurface 可聚焦打开许可证全文 AppAlertDialog，读取 res/raw 全文并支持可选中复制与读取失败提示）、可选中复制的 GitHub 仓库 URL 与统一经按钮提供的打开/复制入口；更新卡保持可聚焦状态行并携带版本信息，首屏初始焦点与页面无焦点补焦目标恒为更新卡）
+[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；不读取版本号、全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。品牌标记以 Compose Canvas 在 accent 圆角方形底上绘制 onAccent 圆角描边框与播放三角，黑白 Zinc 单色协调；隐私说明按本机数据与网络追踪两组分标题层级（PrivacyGroup 标题带 heading 语义），涵盖本地存储、系统云备份关闭、主动导出、媒体库备份仅含 URI/进度/收藏、无统计上报与网络用途；开源许可列表覆盖 Kotlin/Coroutines、Jetpack Compose/Material3、AndroidX Core/Splashscreen、Lifecycle/Activity Compose、Navigation Compose、Media3 ExoPlayer（含 HLS/DASH/UI/Session）、Room、WorkManager、ProfileInstaller 与 Lucide 图标，点击各行经 AppClickableSurface 焦点环与 Role.Button/onClickLabel 语义打开许可证全文弹窗（AppAlertDialog，正文限高 AppLayout.dialogMaxHeight 可垂直滚动，全文取自 res/raw/license_apache_2_0.txt 与 license_lucide_isc.txt，读取失败记录 AppLog 并显示中性提示，关闭归还行焦点）；仓库区保留可选中复制的 URL 文本，打开浏览器与复制地址均经带焦点环的按钮提供，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle、onFocusChanged 记录页面实际焦点状态与 AppSnackbarHost，品牌区为居中留白排版，隐私说明与开源许可直接铺陈在页面背景上，区块之间以 AppSpacing.blockGap 留白、SectionHeader 标题与 borderSubtle 发丝分隔线分层，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 每项声明稳定 contentType 并挂 focusRestorer。软件更新卡保留默认 statusFocusableWhenDisabled = true 状态行焦点入口，TV/键盘输入下首屏初始焦点与回退目标恒为更新卡（挂 initialFocusGroup），以 onFocusChanged 实际焦点状态判定成功并失败 moveFocus(Next) 兜底；LifecycleResume 页面无焦点时补焦更新卡；触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,12 +25,16 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 
 import android.content.Intent
+import androidx.annotation.RawRes
+import androidx.annotation.StringRes
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,12 +44,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -64,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -73,6 +82,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
@@ -82,21 +92,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateSettingsCard
 import kotlinx.coroutines.launch
+import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 private const val REPOSITORY_URL = "https://github.com/liyifan2004/oneframe-player"
@@ -114,13 +131,69 @@ private val privacyNetworkResources = listOf(
     R.string.about_privacy_network_usage,
 )
 
-private val openSourceComponentResources = listOf(
-    R.string.about_license_component_kotlin_coroutines to R.string.about_license_apache_2_0,
-    R.string.about_license_component_jetpack_compose to R.string.about_license_apache_2_0,
-    R.string.about_license_component_media3_exoplayer to R.string.about_license_apache_2_0,
-    R.string.about_license_component_room to R.string.about_license_apache_2_0,
-    R.string.about_license_component_workmanager to R.string.about_license_apache_2_0,
-    R.string.about_license_component_navigation_compose to R.string.about_license_apache_2_0,
+/** 随应用打包的第三方许可证全文资源。 */
+private enum class AboutLicenseDocument(@RawRes val rawResourceId: Int) {
+    APACHE_2_0(R.raw.license_apache_2_0),
+    LUCIDE_ISC(R.raw.license_lucide_isc),
+}
+
+private data class AboutOpenSourceComponent(
+    @StringRes val nameRes: Int,
+    @StringRes val licenseLabelRes: Int,
+    val licenseDocument: AboutLicenseDocument,
+)
+
+private val openSourceComponents = listOf(
+    AboutOpenSourceComponent(
+        R.string.about_license_component_kotlin_coroutines,
+        R.string.about_license_apache_2_0,
+        AboutLicenseDocument.APACHE_2_0,
+    ),
+    AboutOpenSourceComponent(
+        R.string.about_license_component_jetpack_compose,
+        R.string.about_license_apache_2_0,
+        AboutLicenseDocument.APACHE_2_0,
+    ),
+    AboutOpenSourceComponent(
+        R.string.about_license_component_androidx_core,
+        R.string.about_license_apache_2_0,
+        AboutLicenseDocument.APACHE_2_0,
+    ),
+    AboutOpenSourceComponent(
+        R.string.about_license_component_androidx_lifecycle,
+        R.string.about_license_apache_2_0,
+        AboutLicenseDocument.APACHE_2_0,
+    ),
+    AboutOpenSourceComponent(
+        R.string.about_license_component_navigation_compose,
+        R.string.about_license_apache_2_0,
+        AboutLicenseDocument.APACHE_2_0,
+    ),
+    AboutOpenSourceComponent(
+        R.string.about_license_component_media3_exoplayer,
+        R.string.about_license_apache_2_0,
+        AboutLicenseDocument.APACHE_2_0,
+    ),
+    AboutOpenSourceComponent(
+        R.string.about_license_component_room,
+        R.string.about_license_apache_2_0,
+        AboutLicenseDocument.APACHE_2_0,
+    ),
+    AboutOpenSourceComponent(
+        R.string.about_license_component_workmanager,
+        R.string.about_license_apache_2_0,
+        AboutLicenseDocument.APACHE_2_0,
+    ),
+    AboutOpenSourceComponent(
+        R.string.about_license_component_profileinstaller,
+        R.string.about_license_apache_2_0,
+        AboutLicenseDocument.APACHE_2_0,
+    ),
+    AboutOpenSourceComponent(
+        R.string.about_license_component_lucide,
+        R.string.about_license_isc,
+        AboutLicenseDocument.LUCIDE_ISC,
+    ),
 )
 
 @Composable
@@ -170,7 +243,7 @@ fun AboutRoute(onBack: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AboutScreen(
     onBack: () -> Unit,
@@ -178,6 +251,13 @@ private fun AboutScreen(
 ) {
     val updateManager = LocalUpdateManager.current
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val licenseFocusRequesters = remember {
+        List(openSourceComponents.size) { FocusRequester() }
+    }
+    var selectedLicenseIndex by remember { mutableStateOf<Int?>(null) }
+    val clipboardManager = LocalClipboardManager.current
+    val copiedMessage = stringResource(R.string.about_github_repo_copied)
+    val copyScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     var rootHasFocus by remember { mutableStateOf(false) }
     var updateCardHasFocus by remember { mutableStateOf(false) }
@@ -291,22 +371,14 @@ private fun AboutScreen(
                         color = appColors.textSecondary,
                     )
                     Spacer(Modifier.height(Spacing.s12))
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                        openSourceComponentResources.forEach { (component, license) ->
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = stringResource(component),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = appColors.textPrimary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Spacer(Modifier.width(Spacing.s8))
-                                Text(
-                                    text = stringResource(license),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = appColors.textTertiary,
-                                )
-                            }
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                        openSourceComponents.forEachIndexed { index, component ->
+                            LicenseComponentRow(
+                                name = stringResource(component.nameRes),
+                                licenseLabel = stringResource(component.licenseLabelRes),
+                                onClick = { selectedLicenseIndex = index },
+                                modifier = Modifier.focusRequester(licenseFocusRequesters[index]),
+                            )
                         }
                     }
                     Spacer(Modifier.height(Spacing.s12))
@@ -333,14 +405,44 @@ private fun AboutScreen(
                     }
                     Spacer(Modifier.height(Spacing.s12))
                     val uriHandler = LocalUriHandler.current
-                    AppSecondaryButton(
-                        text = stringResource(R.string.about_open_github_repo),
-                        onClick = { uriHandler.openUri(REPOSITORY_URL) },
-                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                    ) {
+                        AppSecondaryButton(
+                            text = stringResource(R.string.about_open_github_repo),
+                            onClick = { uriHandler.openUri(REPOSITORY_URL) },
+                        )
+                        AppTextButton(
+                            onClick = {
+                                clipboardManager.setText(AnnotatedString(REPOSITORY_URL))
+                                copyScope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(copiedMessage)
+                                }
+                            },
+                            modifier = Modifier.heightIn(min = Spacing.s48),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.about_copy_github_repo),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = appColors.accent,
+                            )
+                        }
+                    }
                 }
             }
         }
         }
+    }
+    selectedLicenseIndex?.let { index ->
+        val component = openSourceComponents.getOrNull(index) ?: return@let
+        LicenseTextDialog(
+            component = component,
+            onDismiss = { selectedLicenseIndex = null },
+            returnFocusRequester = licenseFocusRequesters.getOrNull(index),
+        )
     }
 }
 
@@ -380,6 +482,114 @@ private fun rememberFirstEntryFocusRequester(
         if (focused) lastRequestedKey = targetKey
     }
     return requester
+}
+
+@Composable
+private fun LicenseComponentRow(
+    name: String,
+    licenseLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val viewAction = stringResource(R.string.about_license_view_action_format, name)
+    AppClickableSurface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = Color.Transparent,
+        contentColor = appColors.textPrimary,
+        onClickLabel = viewAction,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = AppComponentTokens.TouchTarget),
+    ) {
+        Row(
+            modifier = Modifier.padding(vertical = Spacing.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = appColors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(Spacing.s8))
+            Text(
+                text = licenseLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = appColors.textTertiary,
+            )
+            Spacer(Modifier.width(Spacing.s4))
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = null,
+                tint = appColors.textTertiary,
+                modifier = Modifier.size(AppIconSize.s20),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LicenseTextDialog(
+    component: AboutOpenSourceComponent,
+    onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester?,
+) {
+    val context = LocalContext.current
+    val licenseText: String? = remember(component.licenseDocument) {
+        runCatching {
+            context.resources.openRawResource(component.licenseDocument.rawResourceId)
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+        }.getOrElse { error ->
+            AppLog.w("About", "readLicense:${component.licenseDocument.name}", error)
+            null
+        }
+    }
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        initialFocus = AlertDialogInitialFocus.CONFIRM,
+        returnFocusRequester = returnFocusRequester,
+        title = {
+            Text(
+                text = stringResource(component.nameRes),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = AppLayout.dialogMaxHeight)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    text = stringResource(component.licenseLabelRes),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = appColors.textTertiary,
+                )
+                Spacer(Modifier.height(Spacing.s8))
+                SelectionContainer {
+                    Text(
+                        text = licenseText ?: stringResource(R.string.about_license_load_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textSecondary,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            AppTextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = Spacing.s48),
+            ) {
+                Text(
+                    text = stringResource(R.string.components_dismiss),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = appColors.accent,
+                )
+            }
+        },
+    )
 }
 
 @Composable

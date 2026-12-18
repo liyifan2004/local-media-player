@@ -1,0 +1,128 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.hidden（HiddenMediaUndoStore、HiddenMediaUndoSnapshot、resolveHiddenUndoResult、HiddenUndoResult、HiddenMediaMessage）；读取 HiddenMediaScreen.kt、HiddenMediaViewModel.kt 与中英 strings_hidden.xml
+[OUTPUT]: 导出 HiddenMediaUndoTest（撤销快照槽记录去重/覆盖/清空与空快照忽略、撤销结果判定矩阵、撤销消息默认不可撤销标记的纯规则用例，以及取消隐藏撤销 Snackbar、undoUnhide 重新隐藏与空态来源/恢复入口文案源码门禁，共 3 个用例）
+[POS]: test/ui/hidden 的隐藏媒体撤销与空态文案纯 JVM 测试。锁定恢复快照只保留最近一次、撤销完整成功才清空，并检查消息机制、Snackbar 动作与中英资源接线。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.hidden
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.w3c.dom.Element
+
+class HiddenMediaUndoTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun source(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+
+    private fun resourceFile(relativePath: String): File {
+        val candidates = listOf(
+            File(workingDir, "src/main/res/$relativePath"),
+            File(workingDir, "app/src/main/res/$relativePath"),
+        )
+        return candidates.first { it.isFile }
+    }
+
+    private fun stringResource(relativePath: String, name: String): String {
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(resourceFile(relativePath))
+        val nodes = document.getElementsByTagName("string")
+        for (index in 0 until nodes.length) {
+            val element = nodes.item(index) as Element
+            if (element.getAttribute("name") == name) return element.textContent.trim()
+        }
+        error("$relativePath 缺少 $name")
+    }
+
+    @Test
+    fun undo_store_keeps_latest_non_empty_deduplicated_snapshot() {
+        val store = HiddenMediaUndoStore()
+        assertNull(store.current)
+        store.record(HiddenMediaUndoSnapshot(emptyList()))
+        assertNull("空快照不得覆盖或写入", store.current)
+
+        store.record(HiddenMediaUndoSnapshot(listOf(3L, 1L, 3L)))
+        assertEquals(listOf(3L, 1L), store.current?.mediaIds)
+
+        store.record(HiddenMediaUndoSnapshot(listOf(9L)))
+        assertEquals("最新一次恢复替换旧快照", listOf(9L), store.current?.mediaIds)
+
+        store.clear()
+        assertNull(store.current)
+    }
+
+    @Test
+    fun undo_result_requires_requested_items_to_be_hidden_again() {
+        assertEquals(HiddenUndoResult.RESTORED_TO_HIDDEN, resolveHiddenUndoResult(affected = 3, requested = 3))
+        assertEquals(HiddenUndoResult.RESTORED_TO_HIDDEN, resolveHiddenUndoResult(affected = 4, requested = 3))
+        assertEquals(HiddenUndoResult.PARTIAL, resolveHiddenUndoResult(affected = 2, requested = 3))
+        assertEquals(HiddenUndoResult.FAILED, resolveHiddenUndoResult(affected = 0, requested = 3))
+        assertEquals(HiddenUndoResult.FAILED, resolveHiddenUndoResult(affected = 2, requested = 0))
+        assertEquals(HiddenUndoResult.FAILED, resolveHiddenUndoResult(affected = -1, requested = 2))
+
+        assertFalse(
+            "普通消息默认不提供撤销动作",
+            HiddenMediaMessage(resId = 1).undoable,
+        )
+        assertTrue(
+            "恢复成功消息可显式标记 undoable",
+            HiddenMediaMessage(resId = 1, undoable = true).undoable,
+        )
+    }
+
+    @Test
+    fun unhide_undo_is_wired_through_message_channel_and_empty_copy_lists_sources_and_restore_entry() {
+        val viewModel = source("ui/hidden/HiddenMediaViewModel.kt")
+        val screen = source("ui/hidden/HiddenMediaScreen.kt")
+        val viewModelCode = KotlinSourceScanner.maskNonCode(viewModel)
+        val screenCode = KotlinSourceScanner.maskNonCode(screen)
+        assertTrue(
+            "ViewModel 必须保存最近恢复快照并在单条/全部恢复成功后标记 undoable",
+            viewModelCode.contains("private val undoStore = HiddenMediaUndoStore()") &&
+                viewModelCode.contains("undoStore.record(HiddenMediaUndoSnapshot(listOf(item.id)))") &&
+                viewModelCode.contains("undoStore.record(HiddenMediaUndoSnapshot(ids))") &&
+                Regex("""HiddenMediaMessage\([\s\S]{0,200}undoable = true""").containsMatchIn(viewModelCode),
+        )
+        assertTrue(
+            "ViewModel 必须提供 undoUnhide 批量重新隐藏并在完整成功后清空快照",
+            viewModelCode.contains("fun undoUnhide()") &&
+                viewModelCode.contains("repository?.setHiddenBatch(snapshot.mediaIds, hidden = true)") &&
+                viewModelCode.contains("resolveHiddenUndoResult(affected, snapshot.mediaIds.size)") &&
+                viewModelCode.contains("undoStore.clear()") &&
+                viewModelCode.contains("R.plurals.hidden_undo_success") &&
+                viewModelCode.contains("R.string.hidden_undo_failed"),
+        )
+        assertTrue(
+            "隐藏页必须复用消息通道的 undoable 标记展示带「撤销」动作的 Snackbar",
+            screenCode.contains("actionLabel = undoLabel") &&
+                screenCode.contains("SnackbarDuration.Long") &&
+                screenCode.contains("SnackbarResult.ActionPerformed") &&
+                screenCode.contains("viewModel.undoUnhide()") &&
+                screenCode.contains("R.string.hidden_undo"),
+        )
+
+        val zhDescription = stringResource("values/strings_hidden.xml", "hidden_empty_description")
+        val enDescription = stringResource("values-en/strings_hidden.xml", "hidden_empty_description")
+        listOf("文件夹", "搜索", "播放历史", "收藏", "取消隐藏", "全部恢复").forEach { keyword ->
+            assertTrue("中文空态说明缺少 $keyword：$zhDescription", zhDescription.contains(keyword))
+        }
+        listOf("folders", "search", "history", "favorites", "Unhide", "Unhide all").forEach { keyword ->
+            assertTrue("英文空态说明缺少 $keyword：$enDescription", enDescription.contains(keyword))
+        }
+        assertTrue(stringResource("values/strings_hidden.xml", "hidden_undo") == "撤销")
+        assertTrue(stringResource("values-en/strings_hidden.xml", "hidden_undo") == "Undo")
+        assertTrue(resourceFile("values/strings_hidden.xml").readText().contains("<plurals name=\"hidden_undo_success\">"))
+        assertTrue(resourceFile("values-en/strings_hidden.xml").readText().contains("<plurals name=\"hidden_undo_success\">"))
+    }
+}

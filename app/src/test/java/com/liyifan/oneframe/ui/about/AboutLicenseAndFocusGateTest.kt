@@ -1,0 +1,155 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File、javax.xml.parsers.DocumentBuilderFactory 与 test/testing.KotlinSourceScanner；读取 ui/about/AboutScreen.kt、res/raw 许可证全文、values/strings.xml 与 values-en/strings.xml
+[OUTPUT]: 导出 AboutLicenseAndFocusGateTest（Apache 2.0 与 Lucide ISC 全文资源存在且内容完整、开源组件清单与中英字符串覆盖实际依赖且页脚不再宣称仓库查看、许可行与 GitHub 链接统一使用可聚焦组件与可见焦点环并带可读许可证弹窗源码门禁，共 3 个用例）
+[POS]: test/ui/about 的关于页开源许可与链接焦点回归门禁。锁定许可证全文随包分发、组件清单完整、每个链接/许可能达 D-pad 焦点且许可详情弹窗可读可滚。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.about
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.w3c.dom.Element
+
+class AboutLicenseAndFocusGateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun resourceFile(relativePath: String): File {
+        val candidates = listOf(
+            File(workingDir, "src/main/res/$relativePath"),
+            File(workingDir, "app/src/main/res/$relativePath"),
+        )
+        return candidates.first { it.isFile }
+    }
+
+    private fun readStrings(relativePath: String): Map<String, String> {
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(resourceFile(relativePath))
+        val nodes = document.getElementsByTagName("string")
+        val result = linkedMapOf<String, String>()
+        for (index in 0 until nodes.length) {
+            val element = nodes.item(index) as Element
+            val name = element.getAttribute("name")
+            if (name.startsWith("about_license_")) {
+                result[name] = element.textContent.trim()
+            }
+        }
+        return result
+    }
+
+    private fun rawSource(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+
+    @Test
+    fun raw_license_texts_are_bundled_with_full_content() {
+        val apache = resourceFile("raw/license_apache_2_0.txt").readText(Charsets.UTF_8)
+        val lucide = resourceFile("raw/license_lucide_isc.txt").readText(Charsets.UTF_8)
+        assertTrue("Apache 2.0 全文缺少标题", apache.contains("Apache License") && apache.contains("Version 2.0"))
+        assertTrue("Apache 2.0 全文缺少核心条款", apache.contains("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION") && apache.contains("Grant of Patent License") && apache.contains("Limitation of Liability"))
+        assertTrue("Apache 2.0 全文缺少结束标记", apache.contains("END OF TERMS AND CONDITIONS"))
+        assertTrue("Apache 2.0 全文长度异常", apache.length > 10_000)
+        assertTrue("Lucide ISC 全文缺少许可名称", lucide.contains("ISC License"))
+        assertTrue("Lucide ISC 全文缺少授权条款", lucide.contains("Permission to use, copy, modify, and/or distribute"))
+        assertTrue("Lucide ISC 全文缺少免责声明", lucide.contains("THE SOFTWARE IS PROVIDED \"AS IS\""))
+        assertTrue("Lucide ISC 全文缺少 Feather 来源说明", lucide.contains("Feather"))
+    }
+
+    @Test
+    fun strings_and_component_manifest_cover_actual_dependencies_in_both_locales() {
+        val zh = readStrings("values/strings.xml")
+        val en = readStrings("values-en/strings.xml")
+        val requiredKeys = listOf(
+            "about_license_component_kotlin_coroutines",
+            "about_license_component_jetpack_compose",
+            "about_license_component_androidx_core",
+            "about_license_component_androidx_lifecycle",
+            "about_license_component_navigation_compose",
+            "about_license_component_media3_exoplayer",
+            "about_license_component_room",
+            "about_license_component_workmanager",
+            "about_license_component_profileinstaller",
+            "about_license_component_lucide",
+            "about_license_apache_2_0",
+            "about_license_isc",
+            "about_license_view_action_format",
+            "about_license_load_failed",
+            "about_license_footer",
+        )
+        requiredKeys.forEach { key ->
+            assertTrue("中文字符串缺少 $key", zh.containsKey(key) && zh.getValue(key).isNotBlank())
+            assertTrue("英文字符串缺少 $key", en.containsKey(key) && en.getValue(key).isNotBlank())
+        }
+        assertTrue(
+            "中英许可文案不得再声称完整文本仅在仓库提供或仓库查看",
+            !zh.getValue("about_license_footer").contains("仓库") &&
+                !en.getValue("about_license_footer").contains("repository", ignoreCase = true),
+        )
+        assertTrue("中文页脚应说明点按组件查看全文", zh.getValue("about_license_footer").contains("点按"))
+        assertTrue("英文页脚应说明点按组件查看全文", en.getValue("about_license_footer").contains("Tap"))
+
+        val about = rawSource("ui/about/AboutScreen.kt")
+        requiredKeys.filter { it.startsWith("about_license_component_") || it == "about_license_isc" }
+            .forEach { key ->
+                assertTrue("关于页未引用 $key", about.contains("R.string.$key"))
+            }
+        assertTrue(
+            "关于页必须从 res/raw 读取两份许可证全文",
+            about.contains("R.raw.license_apache_2_0") && about.contains("R.raw.license_lucide_isc"),
+        )
+    }
+
+    @Test
+    fun license_rows_and_github_entries_are_focusable_and_dpad_accessible() {
+        val source = rawSource("ui/about/AboutScreen.kt")
+        val code = KotlinSourceScanner.maskNonCode(source)
+        val rowStart = code.indexOf("private fun LicenseComponentRow(")
+        val rowEnd = code.indexOf("private fun LicenseTextDialog(", rowStart)
+        assertTrue("应找到许可行与许可弹窗实现", rowStart >= 0 && rowEnd > rowStart)
+        val rowBlock = code.substring(rowStart, rowEnd)
+        assertTrue(
+            "许可组件行必须使用带焦点环与 Role.Button 语义的 AppClickableSurface",
+            rowBlock.contains("AppClickableSurface(") &&
+                rowBlock.contains("onClickLabel = viewAction") &&
+                rowBlock.contains("R.string.about_license_view_action_format"),
+        )
+        assertTrue(
+            "每个许可组件行必须挂接归还焦点用的 FocusRequester",
+            code.contains("val licenseFocusRequesters = remember") &&
+                source.contains("Modifier.focusRequester(licenseFocusRequesters[index])"),
+        )
+        assertTrue(
+            "许可详情必须经 AppAlertDialog 展示并可滚动与选中复制全文，关闭归还行焦点",
+            code.contains("private fun LicenseTextDialog(") &&
+                code.contains("AppAlertDialog(") &&
+                code.contains("AppLayout.dialogMaxHeight") &&
+                code.contains("verticalScroll(rememberScrollState())") &&
+                code.contains("SelectionContainer") &&
+                source.contains("returnFocusRequester = licenseFocusRequesters.getOrNull(index)") &&
+                code.contains("AppLog.w(") &&
+                code.contains("R.string.about_license_load_failed"),
+        )
+        assertTrue(
+            "GitHub 仓库打开与复制入口必须使用可聚焦按钮组件",
+            code.contains("AppSecondaryButton(") &&
+                code.contains("AppTextButton(") &&
+                code.contains("R.string.about_copy_github_repo") &&
+                code.contains("R.string.about_open_github_repo") &&
+                code.contains("clipboardManager.setText(AnnotatedString(REPOSITORY_URL))"),
+        )
+        assertFalse(
+            "关于页不得用不可聚焦的 LinkAnnotation、裸 clickable 或 pointerInput 代替按钮入口",
+            code.contains("LinkAnnotation") ||
+                code.contains("Modifier.clickable") ||
+                code.contains(".clickable(") ||
+                code.contains("pointerInput("),
+        )
+        assertFalse("关于页不得引入内联 FontWeight", code.contains("fontWeight"))
+    }
+}

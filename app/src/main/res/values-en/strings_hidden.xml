@@ -2,7 +2,7 @@
 <resources>
     <string name="hidden_title">Hidden media</string>
     <string name="hidden_empty_title">No hidden media</string>
-    <string name="hidden_empty_description">Items hidden from folders (multi-select or the item more menu), search results, history, or favorites appear here and can be restored anytime.</string>
+    <string name="hidden_empty_description">Items hidden from folders (multi-select or the item more menu), search results, history, or favorites appear here. Tap Unhide on an item to restore it, or tap Unhide all in the top bar.</string>
     <string name="hidden_search_label">Search hidden media</string>
     <string name="hidden_search_placeholder">Search titles or paths</string>
     <string name="hidden_search_clear">Clear search</string>
@@ -13,6 +13,12 @@
     <string name="hidden_unhide_content_description">Unhide %1$s</string>
     <string name="hidden_unhide_success">Restored %1$s</string>
     <string name="hidden_unhide_failed">Failed to unhide. Try again.</string>
+    <string name="hidden_undo">Undo</string>
+    <string name="hidden_undo_failed">Failed to undo. Try again.</string>
+    <plurals name="hidden_undo_success">
+        <item quantity="one">Undone. Hid %1$d item again.</item>
+        <item quantity="other">Undone. Hid %1$d items again.</item>
+    </plurals>
     <string name="hidden_unhide_all">Unhide all</string>
     <plurals name="hidden_unhide_all_success">
         <item quantity="one">Restored all %1$d item</item>

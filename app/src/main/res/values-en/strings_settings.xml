@@ -11,6 +11,13 @@
     <string name="settings_overview_group_library">Media library</string>
     <string name="settings_overview_group_other">Other</string>
 
+    <string name="settings_search_label">Search settings</string>
+    <string name="settings_search_placeholder">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_clear_action">Clear search</string>
+    <string name="settings_search_empty_title">No matching settings</string>
+    <string name="settings_search_empty_description">No settings match “%1$s”. Check the keywords or clear the search.</string>
+
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_advanced">Advanced settings</string>
     <string name="settings_section_playback">Playback</string>

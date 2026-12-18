@@ -47,12 +47,19 @@
     <string name="about_license_intro">This app is built with the following open-source components:</string>
     <string name="about_license_component_kotlin_coroutines">Kotlin / Coroutines</string>
     <string name="about_license_component_jetpack_compose">Jetpack Compose / Material3</string>
-    <string name="about_license_component_media3_exoplayer">Media3 ExoPlayer</string>
+    <string name="about_license_component_androidx_core">AndroidX Core / Splashscreen</string>
+    <string name="about_license_component_androidx_lifecycle">Lifecycle / Activity Compose</string>
+    <string name="about_license_component_navigation_compose">Navigation Compose</string>
+    <string name="about_license_component_media3_exoplayer">Media3 ExoPlayer (HLS / DASH / UI / Session)</string>
     <string name="about_license_component_room">Room</string>
     <string name="about_license_component_workmanager">WorkManager</string>
-    <string name="about_license_component_navigation_compose">Navigation Compose</string>
+    <string name="about_license_component_profileinstaller">ProfileInstaller</string>
+    <string name="about_license_component_lucide">Lucide icons</string>
     <string name="about_license_apache_2_0">Apache-2.0</string>
-    <string name="about_license_footer">Full license texts are available in the repository.</string>
+    <string name="about_license_isc">ISC</string>
+    <string name="about_license_view_action_format">View full license for %1$s</string>
+    <string name="about_license_load_failed">Could not load the license text. Try again.</string>
+    <string name="about_license_footer">Tap a component above to read the full license text.</string>
     <string name="about_github_repo_label">GitHub repository</string>
     <string name="about_open_github_repo">Open GitHub repository in browser</string>
 </resources>
