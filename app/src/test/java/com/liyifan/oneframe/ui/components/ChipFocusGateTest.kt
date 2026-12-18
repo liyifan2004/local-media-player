@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 ChipFocusGateTest（appFocusRingForShape 按 Shape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 保留形状焦点环与 48dp 触达、TagFilterChip 保留 ChoiceChip 触达与焦点归还、FilterToggleChip 委托 ChoiceChip 共享容器配色并支持 enabled 禁用态且选中态为 tonal accentContainer 底/onAccentContainer 字/accent 描边并复用 14dp Check 勾选图标线索、未选态 surfaceElevated/controlBorder、筛选页迁移文件复用共享芯片且页面不重定义同名芯片、ui/components 的 11/12sp labelSmall/labelMedium 文本不覆盖字重、收藏与历史筛选行 FlowRow 换行且禁止横向滚动，共 8 个用例）
+[OUTPUT]: 导出 ChipFocusGateTest（appFocusRingForShape 按 Shape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 保留形状焦点环与 48dp 触达、TagFilterChip 保留 ChoiceChip 触达与焦点归还、FilterToggleChip 委托 ChoiceChip 共享容器配色并支持 enabled 禁用态且选中态为 tonal accentContainer 底/onAccentContainer 字/accent 描边并复用 14dp Check 勾选图标线索、未选态 surfaceElevated/controlBorder、筛选页迁移文件复用共享芯片且页面不重定义同名芯片、ui/components 的 11/12sp labelSmall/labelMedium 文本不覆盖字重、收藏与历史筛选行 FlowRow 换行且禁止横向滚动、ChoiceChip 移除 expand 参数且全部调用改由 Modifier.fillMaxWidth()/weight(1f) 控制展开，共 9 个用例）
 [POS]: test/ui/components 的芯片与焦点环源码门禁。锁定页面迁移后的共享芯片焦点环、48dp 热区、焦点归还路径与小字号字重规则，防止回退为无焦点环或无触达保证的私有实现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -251,6 +251,47 @@ class ChipFocusGateTest {
         assertTrue(
             "筛选页迁移必须继续复用共享芯片组件：\n${missingUsage.joinToString("\n")}",
             missingUsage.isEmpty(),
+        )
+    }
+
+    @Test
+    fun choice_chip_removes_expand_flag_and_callers_control_width_by_modifier() {
+        val choiceCode = codeOnly("ui/components/ChoiceChip.kt")
+        assertTrue(
+            "ChoiceChip 两个重载与内部内容函数不得再声明 expand 参数或按 expand 切换 fillMaxWidth",
+            !Regex("""\bexpand\s*:""").containsMatchIn(choiceCode) &&
+                !Regex("""\bexpand\s*=""").containsMatchIn(choiceCode) &&
+                !Regex("""if\s*\(\s*expand\s*\)""").containsMatchIn(choiceCode),
+        )
+        val callViolations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            val raw = file.readText(Charsets.UTF_8)
+            KotlinSourceScanner.callBlocks(raw, "ChoiceChip").mapNotNull { block ->
+                val masked = KotlinSourceScanner.maskNonCode(block.text)
+                if (Regex("""\bexpand\s*=""").containsMatchIn(masked)) {
+                    "$path:${KotlinSourceScanner.lineOf(raw, block.start)}: ChoiceChip 调用仍传入 expand 参数"
+                } else {
+                    null
+                }
+            }
+        }
+        assertTrue(
+            "全部 ChoiceChip 调用必须移除 expand 参数，展开由调用方 Modifier.fillMaxWidth()/weight(1f) 控制：\n" +
+                callViolations.joinToString("\n"),
+            callViolations.isEmpty(),
+        )
+        val themeSection = codeOnly("ui/settings/SettingsThemeSection.kt")
+        assertTrue(
+            "外观三段选择继续由 weight(1f) 控制等宽且不再依赖 expand 参数",
+            !themeSection.contains("expand =") &&
+                Regex("""Modifier\s*\.weight\(1f\)""").containsMatchIn(themeSection),
+        )
+        val speedSheets = codeOnly("ui/player/SpeedSheets.kt")
+        assertTrue(
+            "倍速作用域分段单列用 fillMaxWidth()、并排用 weight(1f) 控制展开且不再传 expand",
+            !speedSheets.contains("expand =") &&
+                speedSheets.contains("Modifier.fillMaxWidth()") &&
+                Regex("""Modifier\s*\.weight\(1f\)""").containsMatchIn(speedSheets),
         )
     }
 }

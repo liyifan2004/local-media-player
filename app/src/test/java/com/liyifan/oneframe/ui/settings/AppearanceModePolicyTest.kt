@@ -78,7 +78,7 @@ class AppearanceModePolicyTest {
             "三段选择使用现有 ChoiceChip tonal 风格等宽三枚与 selectableGroup 语义",
             themeSection.contains("internal fun AppearanceModeSection(") &&
                 themeSection.contains("ChoiceChip(") &&
-                themeSection.contains("expand = true") &&
+                !themeSection.contains("expand =") &&
                 themeSection.contains(".weight(1f)") &&
                 themeSection.contains("selectableGroup()") &&
                 themeSection.contains("R.string.settings_option_content_description_format"),

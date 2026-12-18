@@ -142,14 +142,12 @@ fun SpeedSheetContent(
                         text = currentScopeLabel,
                         selected = speedScope == SpeedApplyScope.CURRENT_MEDIA,
                         onClick = { onSpeedScopeChange(SpeedApplyScope.CURRENT_MEDIA) },
-                        expand = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     ChoiceChip(
                         text = globalScopeLabel,
                         selected = speedScope == SpeedApplyScope.REMEMBER_GLOBALLY,
                         onClick = { onSpeedScopeChange(SpeedApplyScope.REMEMBER_GLOBALLY) },
-                        expand = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -162,14 +160,12 @@ fun SpeedSheetContent(
                         text = currentScopeLabel,
                         selected = speedScope == SpeedApplyScope.CURRENT_MEDIA,
                         onClick = { onSpeedScopeChange(SpeedApplyScope.CURRENT_MEDIA) },
-                        expand = true,
                         modifier = Modifier.weight(1f),
                     )
                     ChoiceChip(
                         text = globalScopeLabel,
                         selected = speedScope == SpeedApplyScope.REMEMBER_GLOBALLY,
                         onClick = { onSpeedScopeChange(SpeedApplyScope.REMEMBER_GLOBALLY) },
-                        expand = true,
                         modifier = Modifier.weight(1f),
                     )
                 }

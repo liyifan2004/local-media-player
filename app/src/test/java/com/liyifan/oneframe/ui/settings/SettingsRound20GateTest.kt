@@ -59,7 +59,8 @@ class SettingsRound20GateTest {
             speedBlock.contains("BoxWithConstraints(") &&
                 speedBlock.contains("shouldStackSpeedScopeChips(") &&
                 speedBlock.contains("LocalDensity.current.fontScale") &&
-                speedBlock.contains("expand = true") &&
+                !speedBlock.contains("expand =") &&
+                speedBlock.contains("Modifier.fillMaxWidth()") &&
                 Regex("""Modifier\s*\.weight\(1f\)""").containsMatchIn(speedBlock) &&
                 speedBlock.contains("Arrangement.spacedBy(AppSpacing.controlGap)") &&
                 !speedBlock.contains("FlowRow("),
@@ -73,7 +74,7 @@ class SettingsRound20GateTest {
             doubleTapBlock.contains("BoxWithConstraints(") &&
                 doubleTapBlock.contains("doubleTapStepColumns(") &&
                 doubleTapBlock.contains("LocalDensity.current.fontScale") &&
-                doubleTapBlock.contains("expand = true") &&
+                !doubleTapBlock.contains("expand =") &&
                 doubleTapBlock.contains("modifier = Modifier.weight(1f)") &&
                 doubleTapBlock.contains("steps.chunked(columns)") &&
                 !doubleTapBlock.contains("FlowRow("),
@@ -87,8 +88,8 @@ class SettingsRound20GateTest {
         )
         val themeSection = rawSource("ui/settings/SettingsThemeSection.kt")
         assertTrue(
-            "外观三段选择继续以 Row + weight(1f) + expand 等宽呈现",
-            themeSection.contains("expand = true") &&
+            "外观三段选择继续以 Row + weight(1f) 等宽呈现且不依赖 expand 参数",
+            !themeSection.contains("expand =") &&
                 themeSection.contains(".weight(1f)") &&
                 themeSection.contains("Row("),
         )

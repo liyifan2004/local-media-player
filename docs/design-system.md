@@ -284,9 +284,9 @@ omitted: []
 - 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义；帮助页每个说明条目以共享 `MutableInteractionSource` + `rememberAppFocusIndicationForShape` 绘制可见焦点环并可聚焦（`focusGroup` + `focusable(interactionSource)` + 标题 `heading`），TV 遥控器可逐项移动焦点并滚动，初始焦点失败时 `moveFocus(Next)` 兜底。应用图标切换在 `Dispatchers.IO` 执行 `AppIconManager.apply`，期间禁用卡片选择并显示加载指示，失败回主线程回滚并 Snackbar 提示；网络媒体「清空最近」确认按钮使用 `appColors.error` 危险色。
 - 概览「关于与数据」摘要为「版本 vX，备份与数据」；恢复默认设置位于高级设置页，搜索关键词「重置 / reset」归入高级设置；恢复按钮直接复用 `AppSecondaryButton(destructive = true)`（全宽、最小 48dp 随大字号撑高、进行中禁用并保留 `stateDescription`）。
 - 关于页 GitHub 仓库区：打开仓库为 `AppPrimaryButton` 强调主操作，复制地址为中性 `AppSecondaryButton` 次操作，两按钮在 `FlowRow` 中以 `weight(1f)` 尽可能等宽排列并保持 48dp 最小高度。
-- **主题选择**：外观页顶部为「跟随系统 / 浅色 / 深色」三段等宽 `ChoiceChip`（`Row` + `weight(1f)` + `expand = true`，`AppearanceModeSection`）作为唯一选中真相源；下方只展示 Zinc Light / Zinc Dark 两张并排主题卡，强调「一浅一深」克制默认；其余 7 套历史调色板仅保留在枚举与资源中兼容旧备份与内部对比度门禁，不再出现在设置界面。卡片保留迷你配色预览，作为 `Role.Button` 快捷入口映射到上方三段模式选择，不携带独立选中态或选中描边；旧存储非 Zinc 主题显示「当前使用旧主题」提示，点任一 Zinc 卡即可切换。
+- **主题选择**：外观页顶部为「跟随系统 / 浅色 / 深色」三段等宽 `ChoiceChip`（`Row` + `weight(1f)` 等宽控件，`AppearanceModeSection`）作为唯一选中真相源；下方只展示 Zinc Light / Zinc Dark 两张并排主题卡，强调「一浅一深」克制默认；其余 7 套历史调色板仅保留在枚举与资源中兼容旧备份与内部对比度门禁，不再出现在设置界面。卡片保留迷你配色预览，作为 `Role.Button` 快捷入口映射到上方三段模式选择，不携带独立选中态或选中描边；旧存储非 Zinc 主题显示「当前使用旧主题」提示，点任一 Zinc 卡即可切换。
 - **概览摘要与搜索**：字幕入口摘要按 `SubtitleStylePolicy` 解析字号/位置/背景并拼装带标签的本地化文本（如「大小标准 · 位置标准 · 半透明背景」）；概览搜索按空白拆词，要求全部词命中同一入口的标题/摘要/关键词，无空格中文复合词由入口已有词条分段覆盖（如「字幕颜色」「清除缓存」）。
-- **分段选项**：倍速生效范围（两段）与双击步长（四段）使用 `ChoiceChip(shape = shapes.small, expand = true)` 经 `Row` + `weight(1f)` 等宽分段；倍速范围在可用宽度 <300dp 或字体倍率 ≥1.3× 时改为单列等宽，双击步长同条件下由四列降为两列，避免大字号或窄宽截断。
+- **分段选项**：倍速生效范围（两段）与双击步长（四段）使用 `ChoiceChip(shape = shapes.small)` 经 `Row` + `weight(1f)`（窄屏单列 `fillMaxWidth()`）等宽分段；倍速范围在可用宽度 <300dp 或字体倍率 ≥1.3× 时改为单列等宽，双击步长同条件下由四列降为两列，避免大字号或窄宽截断。
 - **系统设置跳转**：通知权限设置与应用详情设置等一去不返的单向跳转经 `launchAppInitiatedExternalActivity(suppressPause = false)` 仅抑制自动画中画、不抑制后台暂停（关闭后台播放后仍会暂停）；备份文件选择器等结果型选择器保持默认抑制短窗口暂停。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
 - 开关卡片整行 `heightIn(min = 52dp).toggleable(role = Role.Switch).padding(vertical = 4dp)`，保证 ≥48dp 热区且焦点环包整行；分隔线用 `borderSubtle`。

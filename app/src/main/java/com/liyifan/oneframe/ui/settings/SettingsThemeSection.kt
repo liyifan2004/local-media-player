@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 foundation（background、border、clickable、interaction.MutableInteractionSource、BoxWithConstraints 布局、selectableGroup、CircleShape）、同包 SettingLabel、ui.components.ChoiceChip、Material3（MaterialTheme、Surface、Text）、runtime（Composable、remember）、platform.LocalDensity、semantics（Role、contentDescription、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_*、appearance_mode_* 与 settings_option_content_description_format 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、rememberAppFocusIndicationForShape、toPalette）、同包 themeTitleRes/themeDescriptionRes
 [OUTPUT]: 导出 AppearanceMode 枚举、appearanceModeFor(themeId, followSystemTheme)、appearanceModeTargetThemeId(mode)、appearanceModeForPreviewCard(theme) 纯规则、AppearanceModeSection 三段选择控件、ThemeGrid 可组合函数与外观主题精简纯规则 appearanceThemeGridThemes、isLegacyAppearanceTheme；文件内私有 ThemeCard 与 ThemeMiniPreview
-[POS]: ui/settings 的外观主题控件。AppearanceModeSection 是外观页唯一的主题选中真相源：三枚等宽 ChoiceChip（expand、weight(1f)、selectableGroup、48dp 最小高度与 tonal 风格）呈现跟随系统/浅色/深色，选中态由 followSystemTheme 与主题明暗映射，选浅色/深色固定 Zinc Light/Zinc Dark，选跟随系统打开 followSystemTheme；ThemeGrid 位于下方 SettingsCard 内，以 SettingLabel 层级展示「主题」标题与说明，经 BoxWithConstraints 读取可用宽度并按 ScreenLayoutPolicy.themeGridColumns 依据宽度与字体倍率（≥1.5× 降单列）决定排布，只渲染 Zinc Light 与 Zinc Dark 两张预览卡作为快捷切换入口（点击映射对应浅/深模式，卡片不绘制独立选中态避免与三段选择矛盾），旧存储主题显示旧主题提示。宽裕宽度以单行 Row + height(IntrinsicSize.Max) 使两张 ThemeCard 等高并 fillMaxHeight；单列时纵向堆叠并保留标题 2 行/描述 4 行最小行数使两卡等高，标题与描述按大字体倍率允许 2/4 行省略；ThemeCard 使用 shapes.medium、borderSubtle 描边与 Role.Button 点击语义，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导对齐；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
+[POS]: ui/settings 的外观主题控件。AppearanceModeSection 是外观页唯一的主题选中真相源：三枚等宽 ChoiceChip（weight(1f)、selectableGroup、48dp 最小高度与 tonal 风格）呈现跟随系统/浅色/深色，选中态由 followSystemTheme 与主题明暗映射，选浅色/深色固定 Zinc Light/Zinc Dark，选跟随系统打开 followSystemTheme；ThemeGrid 位于下方 SettingsCard 内，以 SettingLabel 层级展示「主题」标题与说明，经 BoxWithConstraints 读取可用宽度并按 ScreenLayoutPolicy.themeGridColumns 依据宽度与字体倍率（≥1.5× 降单列）决定排布，只渲染 Zinc Light 与 Zinc Dark 两张预览卡作为快捷切换入口（点击映射对应浅/深模式，卡片不绘制独立选中态避免与三段选择矛盾），旧存储主题显示旧主题提示。宽裕宽度以单行 Row + height(IntrinsicSize.Max) 使两张 ThemeCard 等高并 fillMaxHeight；单列时纵向堆叠并保留标题 2 行/描述 4 行最小行数使两卡等高，标题与描述按大字体倍率允许 2/4 行省略；ThemeCard 使用 shapes.medium、borderSubtle 描边与 Role.Button 点击语义，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导对齐；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -131,7 +131,6 @@ internal fun AppearanceModeSection(
                 selected = selectedMode == mode,
                 onClick = { onModeSelect(mode) },
                 shape = MaterialTheme.shapes.small,
-                expand = true,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { contentDescription = optionDescription },
