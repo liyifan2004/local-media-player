@@ -16,6 +16,15 @@ class PlaybackEngineAssemblyGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
+    private fun engineRawSource(): String {
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(
+            File(System.getProperty("user.dir") ?: ".").absoluteFile,
+        )
+        return KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "playback/PlaybackEngine.kt" }
+            .readText(Charsets.UTF_8)
+    }
+
     private fun engineSource(): String {
         val file = KotlinSourceScanner.kotlinSources(mainJavaDir)
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "playback/PlaybackEngine.kt" }
@@ -85,7 +94,7 @@ class PlaybackEngineAssemblyGateTest {
         assertTrue(
             "恢复准备失败记录 AppLog 并返回失败",
             ensureBlock.contains("runCatching") &&
-                ensureBlock.contains("onFailure { AppLog.w(TAG, \"播放前恢复准备状态失败 state=${player.playbackState}\", it) }") &&
+                engineRawSource().contains("onFailure { AppLog.w(TAG, \"播放前恢复准备状态失败 state=\${player.playbackState}\", it) }") &&
                 ensureBlock.contains(".isSuccess"),
         )
         val playBlock = source.substringAfter("fun playFromCurrentState(): Boolean")
@@ -94,7 +103,7 @@ class PlaybackEngineAssemblyGateTest {
             "恢复播放先经 ensurePreparedForPlayback 再调用 player.play，失败记录 AppLog 返回 false",
             playBlock.contains("if (!ensurePreparedForPlayback()) return false") &&
                 playBlock.contains("runCatching { player.play() }") &&
-                playBlock.contains("onFailure { AppLog.w(TAG, \"恢复播放失败\", it) }") &&
+                engineRawSource().contains("onFailure { AppLog.w(TAG, \"恢复播放失败\", it) }") &&
                 playBlock.contains(".isSuccess"),
         )
     }

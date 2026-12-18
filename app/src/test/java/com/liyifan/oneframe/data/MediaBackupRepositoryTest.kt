@@ -16,6 +16,7 @@ import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogWriter
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -141,8 +142,8 @@ class MediaBackupRepositoryTest {
         assertTrue(first.isHidden)
         val second = mediaDao.currentItems().first { it.id == 2L }
         assertEquals(1_000L, second.positionMs)
-        assertEquals(0L, second.isFavorite)
-        assertEquals(false, second.isHidden)
+        assertFalse(second.isFavorite)
+        assertFalse(second.isHidden)
         val newTag = tagDao.currentTags().firstOrNull { it.name == "新标签" }
         assertNotNull(newTag)
         assertTrue(tagDao.currentTags().none { it.name == "忽略" })

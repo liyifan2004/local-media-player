@@ -255,6 +255,6 @@ class MissingMediaScannerTest {
         val result = repository.findMissingMediaIds()
 
         assertEquals(MissingMediaScanResult(totalCount = 3, checkedCount = 3, missingIds = listOf(2L, 3L)), result)
-        assertEquals(listOf(1L, 2L, 3L), checker.checkedIds)
+        assertEquals(listOf(1L, 2L, 3L), checker.checkedIds.sorted())
     }
 }

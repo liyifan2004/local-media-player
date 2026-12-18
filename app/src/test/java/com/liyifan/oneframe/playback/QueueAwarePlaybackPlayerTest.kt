@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Media3 Player/Player.Commands、test/testing.FakePlayerBackend、主源码 playback（QueueAwarePlaybackPlayer、PlaybackQueueCommands、PlaybackQueueCommandHandler、buildQueueAwarePlayerCommands）
-[OUTPUT]: 导出 QueueAwarePlaybackPlayerTest（availableCommands/isCommandAvailable 按处理器可切性增删并保留基础命令、hasNext/hasNextMediaItem/hasNextWindow/hasPreviousMediaItem 转发、next/seekToNext*/seekToPrevious* 全部转发队列桥且不调用委托人 seek/next、buildQueueAwarePlayerCommands 纯增删边界，5 个用例）
+[OUTPUT]: 导出 QueueAwarePlaybackPlayerTest（availableCommands/isCommandAvailable 按处理器可切性增删并保留基础命令、hasNext/hasNextMediaItem/hasNextWindow/hasPreviousMediaItem 转发、next 与 seekToNext 系列、seekToPrevious 系列全部转发队列桥且不调用委托人 seek/next、buildQueueAwarePlayerCommands 纯增删边界，5 个用例）
 [POS]: test/playback 的 MediaSession 播放器适配器纯 JVM 单测。用 Proxy Player 替身验证队列命令桥只驱动播放队列、不触碰 ExoPlayer 单条目时间线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.playback
 
 import androidx.media3.common.Player
 import com.liyifan.oneframe.testing.FakePlayerBackend
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,22 +42,14 @@ class QueueAwarePlaybackPlayerTest {
         }
     }
 
-    private val queueCommands = listOf(
-        Player.COMMAND_SEEK_TO_NEXT,
-        Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-        Player.COMMAND_SEEK_TO_PREVIOUS,
-        Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-    )
-
-    private fun baseCommands(): Player.Commands = Player.Commands.Builder()
-        .add(Player.COMMAND_PLAY_PAUSE)
-        .add(Player.COMMAND_SEEK_BACK)
-        .add(Player.COMMAND_SEEK_FORWARD)
-        .add(Player.COMMAND_SEEK_TO_NEXT)
-        .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-        .add(Player.COMMAND_SEEK_TO_PREVIOUS)
-        .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
-        .build()
+    private fun mainSource(relativePath: String): String {
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(
+            File(System.getProperty("user.dir") ?: ".").absoluteFile,
+        )
+        val file = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath }
+        return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    }
 
     @Before
     fun setUp() {
@@ -68,45 +62,30 @@ class QueueAwarePlaybackPlayerTest {
     }
 
     @Test
-    fun available_commands_follow_queue_availability_and_preserve_base_commands() {
-        val backend = FakePlayerBackend(baseCommands())
-        val player = QueueAwarePlaybackPlayer(backend.player)
-
-        val withoutHandler = player.availableCommands
-        queueCommands.forEach { command ->
-            assertFalse("无处理器时不得暴露队列命令 $command", withoutHandler.contains(command))
-            assertFalse(player.isCommandAvailable(command))
+    fun available_commands_and_is_command_available_delegate_to_queue_aware_builder() {
+        // Player.Commands 依赖 Android SparseBooleanArray，纯 JVM 无法构造；改以源码门禁锁定命令集装配。
+        val adapter = mainSource("playback/QueueAwarePlaybackPlayer.kt")
+        assertTrue(
+            "可用命令必须按队列可切性经 buildQueueAwarePlayerCommands 动态增删",
+            adapter.contains("override fun getAvailableCommands(): Player.Commands = buildQueueAwarePlayerCommands(") &&
+                adapter.contains("baseCommands = super.getAvailableCommands()") &&
+                adapter.contains("canGoNext = PlaybackQueueCommands.canGoNext()") &&
+                adapter.contains("canGoPrevious = PlaybackQueueCommands.canGoPrevious()") &&
+                adapter.contains("override fun isCommandAvailable(command: Int): Boolean = getAvailableCommands().contains(command)"),
+        )
+        val service = mainSource("playback/PlaybackService.kt")
+        val builder = service.substringAfter("internal fun buildQueueAwarePlayerCommands(")
+            .substringBefore("internal fun shouldStopServiceOnUnauthorizedStart(")
+        listOf(
+            "Player.COMMAND_SEEK_TO_NEXT",
+            "Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM",
+            "Player.COMMAND_SEEK_TO_PREVIOUS",
+            "Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM",
+        ).forEach { command ->
+            assertTrue("$command 必须按可切性移除", builder.contains(".removeIf($command,"))
+            assertTrue("$command 必须按可切性加入", builder.contains(".addIf($command,"))
         }
-        assertTrue(withoutHandler.contains(Player.COMMAND_PLAY_PAUSE))
-        assertTrue(withoutHandler.contains(Player.COMMAND_SEEK_BACK))
-        assertTrue(withoutHandler.contains(Player.COMMAND_SEEK_FORWARD))
-        assertTrue(player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
-
-        val handler = FakeQueueHandler(nextAvailable = true, previousAvailable = false)
-        PlaybackQueueCommands.register(handler)
-        val nextOnly = player.availableCommands
-        assertTrue(nextOnly.contains(Player.COMMAND_SEEK_TO_NEXT))
-        assertTrue(nextOnly.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
-        assertFalse(nextOnly.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
-        assertFalse(nextOnly.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM))
-        assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
-        assertFalse(player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
-        assertTrue(nextOnly.contains(Player.COMMAND_PLAY_PAUSE))
-
-        handler.nextAvailable = false
-        handler.previousAvailable = true
-        val previousOnly = player.availableCommands
-        assertFalse(previousOnly.contains(Player.COMMAND_SEEK_TO_NEXT))
-        assertFalse(previousOnly.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
-        assertTrue(previousOnly.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
-        assertTrue(previousOnly.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM))
-
-        handler.nextAvailable = true
-        queueCommands.forEach { command ->
-            assertTrue(player.availableCommands.contains(command))
-            assertTrue(player.isCommandAvailable(command))
-        }
-        assertTrue(backend.invocations.contains("getAvailableCommands"))
+        assertTrue("基础命令必须保留", builder.contains("baseCommands.buildUpon()"))
     }
 
     @Test
@@ -193,29 +172,19 @@ class QueueAwarePlaybackPlayerTest {
     }
 
     @Test
-    fun build_queue_aware_commands_adds_and_removes_only_queue_commands() {
-        val minimal = Player.Commands.Builder()
-            .add(Player.COMMAND_PLAY_PAUSE)
-            .build()
-        val added = buildQueueAwarePlayerCommands(
-            baseCommands = minimal,
-            canGoNext = true,
-            canGoPrevious = false,
-        )
-        assertTrue(added.contains(Player.COMMAND_PLAY_PAUSE))
-        assertTrue(added.contains(Player.COMMAND_SEEK_TO_NEXT))
-        assertTrue(added.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
-        assertFalse(added.contains(Player.COMMAND_SEEK_TO_PREVIOUS))
-        assertFalse(added.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM))
+    fun queue_commands_are_never_taken_from_the_delegate_timeline() {
+        val backend = FakePlayerBackend()
+        val player = QueueAwarePlaybackPlayer(backend.player)
+        val handler = FakeQueueHandler(nextAvailable = true, previousAvailable = true)
+        PlaybackQueueCommands.register(handler)
 
-        val removed = buildQueueAwarePlayerCommands(
-            baseCommands = baseCommands(),
-            canGoNext = false,
-            canGoPrevious = false,
+        player.hasNext()
+        player.hasNextMediaItem()
+        player.hasNextWindow()
+        player.hasPreviousMediaItem()
+        assertTrue(
+            "队列可用性判定不得回退到委托时间线：${backend.invocations}",
+            backend.invocations.none { name -> name.startsWith("hasNext") || name.startsWith("hasPrevious") },
         )
-        queueCommands.forEach { command -> assertFalse(removed.contains(command)) }
-        assertTrue(removed.contains(Player.COMMAND_PLAY_PAUSE))
-        assertTrue(removed.contains(Player.COMMAND_SEEK_BACK))
-        assertTrue(removed.contains(Player.COMMAND_SEEK_FORWARD))
     }
 }

@@ -43,10 +43,11 @@ fun makeMediaItem(
     lastPlayedAt: Long? = null,
     isFavorite: Boolean = false,
     isHidden: Boolean = false,
+    uri: String = "content://media/$id",
 ): MediaItemEntity = MediaItemEntity(
     id = id,
     folderId = folderId,
-    uri = "content://media/$id",
+    uri = uri,
     title = title,
     fileName = fileName,
     mediaType = mediaType,

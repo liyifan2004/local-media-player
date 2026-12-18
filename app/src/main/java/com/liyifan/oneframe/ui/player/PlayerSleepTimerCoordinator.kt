@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.os.SystemClock；依赖 Kotlin 标准库；依赖 domain（SleepTimerOption、SleepTimerPolicy、SleepTimerState）；依赖同包 SleepTimerStorage、NoOpSleepTimerStorage、SleepTimerPersistence；依赖 util.AppLog；依赖 kotlinx.coroutines（CoroutineDispatcher、CoroutineScope、Dispatchers、Job、delay、isActive、launch、withContext）
 [OUTPUT]: 导出 PlayerSleepTimerCoordinator（state/remainingText/finishedRevision 状态流、applyTimerState/clear/restoreFromStorageIfNeeded、isEndOfCurrent/consumeEndOfCurrentStop、到期渐弱并暂停与清理持久化）、SleepTimerRestoreOutcome 与纯函数 resolveSleepTimerRestore
-[POS]: ui/player 的睡眠定时后台协调器。由 PlayerViewModel 构造并随 ViewModel 存活，不依赖播放页组合；持久化恢复经注入的 restoreDispatcher（默认 Dispatchers.IO）异步 load，首帧先使用安全空定时状态，用户写入定时后以代际丢弃过期恢复结果；离开播放页到设置/目录或配置重建后倒计时与到期暂停仍持续生效，播放结束时按 END_OF_CURRENT 消费并阻止后台自动连播。纯恢复解析 resolveSleepTimerRestore 与时钟/播放回调可注入，供 JVM 单测验证。
+[POS]: ui/player 的睡眠定时后台协调器。由 PlayerViewModel 构造并随 ViewModel 存活，不依赖播放页组合；持久化恢复协程直接在注入的 restoreDispatcher（默认 Dispatchers.IO）上运行并异步 load，首帧先使用安全空定时状态，用户写入定时后以代际丢弃过期恢复结果；离开播放页到设置/目录或配置重建后倒计时与到期暂停仍持续生效，播放结束时按 END_OF_CURRENT 消费并阻止后台自动连播。纯恢复解析 resolveSleepTimerRestore 与时钟/播放回调可注入，供 JVM 单测验证。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -149,7 +149,9 @@ class PlayerSleepTimerCoordinator(
     ) {
         if (_state.value.isActive) return
         val epoch = restoreEpoch
-        scope.launch {
+        // 恢复协程直接在 restoreDispatcher 上运行：读取与状态写回都不经过作用域主调度器，
+        // 避免作用域在后台线程恢复时被已失效的主调度器拦截。
+        scope.launch(restoreDispatcher) {
             val outcome = withContext(restoreDispatcher) {
                 val stored = runCatching { storage.load() }
                     .onFailure { AppLog.w(TAG, "读取睡眠定时记录失败", it) }
