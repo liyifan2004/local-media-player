@@ -84,4 +84,17 @@
     <string name="update_redownload">Download again</string>
     <string name="update_banner_download_cancelled">Auto-download of new version %1$s was cancelled</string>
     <string name="update_status_download_cancelled">New version %1$s found; auto-download cancelled. You can download it again.</string>
+    <string name="update_notification_channel_name">Updates</string>
+    <string name="update_notification_channel_description">Shows update download progress and install reminders</string>
+    <string name="update_notification_downloading_title">Downloading update v%1$s</string>
+    <string name="update_notification_downloading_progress">Downloaded %1$d%%</string>
+    <string name="update_notification_downloading_indeterminate">Downloading…</string>
+    <string name="update_notification_waiting_wifi_title">New version v%1$s available</string>
+    <string name="update_notification_waiting_wifi_text">Downloads automatically when Wi-Fi connects</string>
+    <string name="update_notification_ready_title">Version v%1$s downloaded</string>
+    <string name="update_notification_ready_text">Tap to open the app, or tap Install to update</string>
+    <string name="update_notification_ready_permission_text">Tap to open the app; the first update needs install permission</string>
+    <string name="update_notification_cancel_download">Cancel download</string>
+    <string name="update_notification_install">Install</string>
+    <string name="update_notification_open_install_permission">Open install permission</string>
 </resources>

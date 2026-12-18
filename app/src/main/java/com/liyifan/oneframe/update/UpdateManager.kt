@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy/shouldKeepPromptDismissed、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel）、java.util.concurrent.atomic.AtomicReference
+[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy/shouldKeepPromptDismissed/UpdateNotificationController/resolveUpdateNotification、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel/flow.collect）、java.util.concurrent.atomic.AtomicReference
 [OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、hasNetworkConnection、release、companion releaseInstance）
-[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册并将结果合并入状态流；前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；就绪版本被忽略后 UpdateSettingsCard 提供取消忽略入口，手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；startInstall 与 onHostResumed 在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；setOfflineMode 在状态与偏好均与目标一致时早返回避免重复触发节流；retryDownload(requireUnmetered = true) 默认在计费网络等待 Wi-Fi，仅在用户确认后以 requireUnmetered = false 立即下载；retryDownload 与 downloadOnCurrentNetwork 在无网络连接时直接写入 NETWORK_UNAVAILABLE 错误并清除下载态；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
+[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册并将结果合并入状态流；另在 IO 作用域收集状态流并经 UpdateNotificationController 与 resolveUpdateNotification 同步更新下载进度、等待 Wi-Fi 与就绪安装通知（无通知态清理残留）；前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；就绪版本被忽略后 UpdateSettingsCard 提供取消忽略入口，手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；startInstall 等待异步初始化加载就绪状态后交由安装协调器在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent（支持通知安装动作冷启动进程场景），主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；setOfflineMode 在状态与偏好均与目标一致时早返回避免重复触发节流；retryDownload(requireUnmetered = true) 默认在计费网络等待 Wi-Fi，仅在用户确认后以 requireUnmetered = false 立即下载；retryDownload 与 downloadOnCurrentNetwork 在无网络连接时直接写入 NETWORK_UNAVAILABLE 错误并清除下载态；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -47,6 +48,7 @@ class UpdateManager private constructor(context: Context) {
     private val mutex = Mutex()
     private val releaseSource = GitHubReleaseSource()
     private val downloader = UpdateDownloader(appContext)
+    private val notificationController = UpdateNotificationController(appContext)
     private val updatesDirectory: File by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         File(appContext.filesDir, UpdateDownloader.UPDATES_DIRECTORY)
     }
@@ -98,6 +100,12 @@ class UpdateManager private constructor(context: Context) {
 
     init {
         scope.launch { initializeOnIo() }
+        scope.launch {
+            _state.collect { state ->
+                runCatching { notificationController.sync(resolveUpdateNotification(state)) }
+                    .onFailure { AppLog.w(TAG, "同步更新通知失败", it) }
+            }
+        }
     }
 
     private fun initializeOnIo() {
@@ -726,9 +734,12 @@ class UpdateManager private constructor(context: Context) {
         }
     }
 
-    /** 用户主动触发安装：委托 UpdateInstallCoordinator 在 IO 线程校验并拉起或引导安装权限。 */
+    /** 用户主动触发安装：等待异步初始化加载就绪状态后，委托 UpdateInstallCoordinator 在 IO 线程校验并拉起或引导安装权限。 */
     fun startInstall() {
-        installCoordinator.startInstall(_state.value.readyApkPath)
+        scope.launch {
+            initialization.await()
+            installCoordinator.startInstall(_state.value.readyApkPath)
+        }
     }
 
     /** 宿主回到前台时在 IO 线程检查安装权限，仅对用户主动安装请求执行授权续装，不自动拉起安装器。 */

@@ -1,12 +1,14 @@
 /*
-[INPUT]: 依赖 android.os.SystemClock、android.net.Uri、android.view.KeyEvent、android.content.Intent、android.content.Context、Media3 MediaSessionService、MediaSession、SessionResult、DefaultMediaNotificationProvider、Player；依赖 PendingIntent、util.AppLog、ContextCompat、java.util.UUID；依赖 OneFrameApplication、MainActivity、domain.IncognitoPolicy、domain.PlaybackResumePolicy、domain.PlayerLaunchRoutePolicy、同包 PlaybackEngine/PlaybackQueueCommands/QueueAwarePlaybackPlayer/PlaybackSessionLifecycle 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
-[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有包装 QueueAwarePlaybackPlayer 的 MediaSession，onGetSession 与 onConnect 均经 isTrustedPlaybackController 仅接受可信系统控制者/本应用并拒绝未知第三方，onConnect 按 PlaybackQueueCommands 可执行性动态暴露上一首/下一首可用命令，监听 PlaybackQueueCommands 可用性变化对已连接控制者经 setAvailableCommands 刷新命令，上一首/下一首经 QueueAwarePlaybackPlayer 转发队列桥而不触发 ExoPlayer 默认 seekTo(0)，onPlayerCommandRequest 按队列可切性返回成功或 RESULT_ERROR_NOT_SUPPORTED，onMediaButtonEvent 将媒体上一首/下一首键转发给队列桥并消费事件；sessionActivity 经 PlayerLaunchRoutePolicy.sessionActivityDeepLink 生成：正 mediaId 用 oneframe://player/{id}，外部媒体或空 id 用 oneframe://player/external 回到栈顶播放页，并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并在播放状态变化时启停仅在播放中运行的 5 秒节流兜底进度协程；onStartCommand 先经 isAuthorizedPlaybackServiceCommand 校验进程私有命令令牌与动作白名单，再经 isTrustedMediaSessionAction 放行携带本会话 MediaSession URI 的 Media3 媒体通知动作，并经 isMedia3SelfStartCommand 放行前台播放进行中（isPlaybackOngoing）Media3 空 action、无令牌的 startSelfIntent 前台自启，未授权启动直接 stopSelf(startId) 并返回 START_NOT_STICKY，通过任一校验后才调用 super.onStartCommand，仅授权命令再处理画中画 RemoteAction 的播放/暂停与 ACTION_ENSURE_RUNNING 启动时（经 PlaybackEngine.ensurePreparedForPlayback 从结束态先回到开头）与 ±10 秒 seek 动作；companion 提供 isRunning、createCommandIntent(context, action)（注入私有命令令牌，供画中画 PendingIntent 与应用内启动统一使用）、sync(context, title)、ensureRunning(context)（以 ACTION_ENSURE_RUNNING 启动并在服务端 3.5 秒看门狗确认进入播放，否则 stopSelf 防前台服务超时）、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD、ACTION_ENSURE_RUNNING 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)、shouldServicePersistOnTick、isTrustedPlaybackController、buildQueueAwarePlayerCommands、isAuthorizedPlaybackServiceCommand(action, commandToken, expectedToken)、isTrustedMediaSessionAction(action, sessionUriScheme, sessionUriFirstPathSegment, expectedSessionId)、isMedia3SelfStartCommand(action, commandToken, isPlaybackOngoing)
+[INPUT]: 依赖 android.app（NotificationChannel、NotificationManager、PendingIntent）、android.os.SystemClock、android.net.Uri、android.view.KeyEvent、android.content.Intent、android.content.Context、Media3 MediaSessionService、MediaSession、SessionResult、DefaultMediaNotificationProvider、Player；依赖 util.AppLog、ContextCompat、java.util.UUID；依赖 OneFrameApplication、MainActivity、domain.IncognitoPolicy、domain.PlaybackResumePolicy、domain.PlayerLaunchRoutePolicy、同包 PlaybackEngine/PlaybackQueueCommands/QueueAwarePlaybackPlayer/PlaybackSessionLifecycle 与资源 ic_notification_oneframe、player_playback_channel_name/player_playback_channel_description；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
+[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有包装 QueueAwarePlaybackPlayer 的 MediaSession，onGetSession 与 onConnect 均经 isTrustedPlaybackController 仅接受可信系统控制者/本应用并拒绝未知第三方，onConnect 按 PlaybackQueueCommands 可执行性动态暴露上一首/下一首可用命令，监听 PlaybackQueueCommands 可用性变化对已连接控制者经 setAvailableCommands 刷新命令，上一首/下一首经 QueueAwarePlaybackPlayer 转发队列桥而不触发 ExoPlayer 默认 seekTo(0)，onPlayerCommandRequest 按队列可切性返回成功或 RESULT_ERROR_NOT_SUPPORTED，onMediaButtonEvent 将媒体上一首/下一首键转发给队列桥并消费事件；sessionActivity 经 PlayerLaunchRoutePolicy.sessionActivityDeepLink 生成：正 mediaId 用 oneframe://player/{id}，外部媒体或空 id 用 oneframe://player/external 回到栈顶播放页，并随媒体切换更新，onCreate 经 ensurePlaybackNotificationChannel 创建/更新本地化播放通知渠道（复用 Media3 默认渠道 id，名称与描述资源化、低重要性、无声音震动）并经 DefaultMediaNotificationProvider.Builder 配置渠道 id 与渠道名后设置媒体通知提供者，addSession 挂入服务，注册 Player 监听在暂停与用户 seek 时立即落盘并在播放状态变化时启停仅在播放中运行的 5 秒节流兜底进度协程；onStartCommand 先经 isAuthorizedPlaybackServiceCommand 校验进程私有命令令牌与动作白名单，再经 isTrustedMediaSessionAction 放行携带本会话 MediaSession URI 的 Media3 媒体通知动作，并经 isMedia3SelfStartCommand 放行前台播放进行中（isPlaybackOngoing）Media3 空 action、无令牌的 startSelfIntent 前台自启，未授权启动直接 stopSelf(startId) 并返回 START_NOT_STICKY，通过任一校验后才调用 super.onStartCommand，仅授权命令再处理画中画 RemoteAction 的播放/暂停与 ACTION_ENSURE_RUNNING 启动时（经 PlaybackEngine.ensurePreparedForPlayback 从结束态先回到开头）与 ±10 秒 seek 动作；companion 提供 isRunning、createCommandIntent(context, action)（注入私有命令令牌，供画中画 PendingIntent 与应用内启动统一使用）、sync(context, title)、ensureRunning(context)（以 ACTION_ENSURE_RUNNING 启动并在服务端 3.5 秒看门狗确认进入播放，否则 stopSelf 防前台服务超时）、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD、ACTION_ENSURE_RUNNING 与 PIP_SEEK_STEP_MS）导出 internal 函数 ensurePlaybackNotificationChannel(context) 与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)、shouldServicePersistOnTick、isTrustedPlaybackController、buildQueueAwarePlayerCommands、isAuthorizedPlaybackServiceCommand(action, commandToken, expectedToken)、isTrustedMediaSessionAction(action, sessionUriScheme, sessionUriFirstPathSegment, expectedSessionId)、isMedia3SelfStartCommand(action, commandToken, isPlaybackOngoing)
 [POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面，启动后未进入播放由服务端看门狗主动 stopSelf 避免前台服务超时；画中画 RemoteAction 经 PendingIntent 触发服务动作直接控制共享 ExoPlayer。清单将 PlaybackService 声明为 exported=true 且不附加自定义权限，使 Android Auto/语音助手等经 MediaSessionManager 判定可信的系统/MediaBrowser 控制者能够绑定；onGetSession 与 onConnect 均经 isTrustedPlaybackController 只接受可信系统控制者或本应用包名，拒绝任意第三方控制命令。系统媒体通知、锁屏、蓝牙与媒体按键通过 MediaSession 会话令牌由 MediaSessionService 的 MediaSession 回调处理，通知媒体键 Intent 携带随机会话 URI 由 MediaSessionService 内部直接路由，无 URI 的外部伪造媒体键在 onGetSession 被拒；应用内启动 Intent 统一经 createCommandIntent 附带进程私有令牌，onStartCommand 先校验令牌与动作白名单、Media3 会话 URI 可信媒体动作或前台播放进行中的 Media3 空 action 无令牌自启，未授权启动不调用 super、立即 stopSelf(startId) 并返回 START_NOT_STICKY，避免第三方 startForegroundService 触发前台服务超时崩溃或误执行命令；通过校验后才调用 super，仅令牌匹配且动作在白名单内的命令执行应用内动作，Media3 自启与媒体通知动作交给 MediaSessionService 处理后直接返回。MediaSession 仅在 PlaybackQueueCommands 可执行时暴露上一首/下一首命令并经其转发到播放页队列，使锁屏、通知、蓝牙与车机的切集生效；不可切时拒绝命令避免无反应。服务内兜底进度落盘改为 Player 监听驱动：仅播放中启动 5 秒延时循环，暂停、进入 IDLE/ENDED 与销毁时立即取消，无暂停/待机轮询；写入仍受 shouldServicePersistOnTick 限制（无前台播放页观察者、正 mediaId、时长已知且非无痕），播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消兜底协程、落盘一次并经 PlaybackSessionLifecycle 广播会话结束以清理睡眠定时持久化与后台任务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.playback
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -161,7 +163,11 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         running = true
         val playbackEngine = engine
-        val notificationProvider = DefaultMediaNotificationProvider.Builder(this).build()
+        ensurePlaybackNotificationChannel(this)
+        val notificationProvider = DefaultMediaNotificationProvider.Builder(this)
+            .setChannelId(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID)
+            .setChannelName(R.string.player_playback_channel_name)
+            .build()
         notificationProvider.setSmallIcon(R.drawable.ic_notification_oneframe)
         setMediaNotificationProvider(notificationProvider)
         val session = MediaSession.Builder(this, QueueAwarePlaybackPlayer(playbackEngine.player))
@@ -560,6 +566,27 @@ class PlaybackService : MediaSessionService() {
             }
         }
     }
+}
+
+/**
+ * 创建或更新播放媒体通知渠道：复用 Media3 DefaultMediaNotificationProvider 默认渠道 id 以保留
+ * 既有渠道的用户设置，名称与描述取自本地化资源，重要性为低、无声音与震动且不显示角标。
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun ensurePlaybackNotificationChannel(context: Context) {
+    val notificationManager = context.getSystemService(NotificationManager::class.java) ?: return
+    val channel = NotificationChannel(
+        DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID,
+        context.getString(R.string.player_playback_channel_name),
+        NotificationManager.IMPORTANCE_LOW,
+    ).apply {
+        description = context.getString(R.string.player_playback_channel_description)
+        setShowBadge(false)
+        setSound(null, null)
+        enableVibration(false)
+    }
+    runCatching { notificationManager.createNotificationChannel(channel) }
+        .onFailure { AppLog.w("PlaybackService", "创建播放通知渠道失败", it) }
 }
 
 /** 按队列能力构建 MediaSession 可用播放器命令：可切时补充上一首/下一首，不可切时移除对应命令。 */

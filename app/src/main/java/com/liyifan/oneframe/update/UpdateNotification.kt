@@ -1,0 +1,308 @@
+/*
+[INPUT]: 依赖 android.Manifest、android.app（NotificationChannel、NotificationManager、PendingIntent）、android.content（BroadcastReceiver、Context、Intent）、android.content.pm.PackageManager、android.os.Build、androidx.core.app.NotificationCompat、androidx.core.content.ContextCompat、MainActivity、util.AppLog、R.drawable.ic_notification_oneframe 与 R.string.update_notification_* 中英资源、同包 UpdateManager/UpdateScheduler/UpdateUiState
+[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID、纯规则类型 UpdateNotificationKind/UpdateNotificationAction/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync）、UpdateNotificationActionReceiver（取消下载与安装广播动作）
+[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、就绪、失败/取消/离线映射为 ongoing 进度通知或就绪安装通知并在无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过；取消下载与安装动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）与 UpdateManager.startInstall，渠道创建与通知发送异常记录 AppLog 不崩溃。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.update
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.liyifan.oneframe.MainActivity
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.util.AppLog
+import kotlin.math.roundToInt
+
+const val UPDATE_NOTIFICATION_ID: Int = 4100
+const val UPDATE_NOTIFICATION_CHANNEL_ID: String = "updates"
+internal const val UPDATE_NOTIFICATION_PERMISSION_MIN_SDK: Int = 33
+internal const val UPDATE_ACTION_CANCEL_DOWNLOAD: String =
+    "com.liyifan.oneframe.update.action.CANCEL_DOWNLOAD"
+internal const val UPDATE_ACTION_INSTALL: String =
+    "com.liyifan.oneframe.update.action.INSTALL"
+
+enum class UpdateNotificationKind {
+    DOWNLOADING,
+    WAITING_FOR_WIFI,
+    READY,
+}
+
+enum class UpdateNotificationAction {
+    CANCEL_DOWNLOAD,
+    INSTALL,
+}
+
+/** 通知展示映射结果：由 UpdateUiState 纯映射得到，供控制器与纯 JVM 测试共用。 */
+data class UpdateNotificationSpec(
+    val kind: UpdateNotificationKind,
+    val versionName: String,
+    val progressPercent: Int?,
+    val indeterminate: Boolean,
+    val needsInstallPermission: Boolean,
+    val ongoing: Boolean,
+    val action: UpdateNotificationAction,
+)
+
+/** 将 0..1 下载进度映射为 0..100 整数百分比；空值、NaN 与无穷返回 null（未知总长）。 */
+internal fun updateNotificationProgressPercent(progress: Float?): Int? {
+    if (progress == null || !progress.isFinite()) return null
+    return (progress.coerceIn(0f, 1f) * 100f).roundToInt().coerceIn(0, 100)
+}
+
+/**
+ * 更新状态到通知展示的纯映射：
+ * 就绪版本优先展示安装通知（被忽略时就绪版本不打扰）；离线、检查中、下载失败或已取消时不展示通知；
+ * 可下载版本在下载中展示进度通知（总长未知为 indeterminate），等待 Wi-Fi 时展示可取消的等待通知。
+ */
+internal fun resolveUpdateNotification(state: UpdateUiState): UpdateNotificationSpec? {
+    val readyVersion = state.readyVersionName
+    if (readyVersion != null) {
+        if (state.skippedVersion == readyVersion) return null
+        return UpdateNotificationSpec(
+            kind = UpdateNotificationKind.READY,
+            versionName = readyVersion,
+            progressPercent = null,
+            indeterminate = false,
+            needsInstallPermission = state.needsInstallPermission,
+            ongoing = false,
+            action = UpdateNotificationAction.INSTALL,
+        )
+    }
+    if (state.offlineMode) return null
+    val availableVersion = state.availableVersionName ?: return null
+    if (state.downloading) {
+        val percent = updateNotificationProgressPercent(state.downloadProgress)
+        return UpdateNotificationSpec(
+            kind = UpdateNotificationKind.DOWNLOADING,
+            versionName = availableVersion,
+            progressPercent = percent,
+            indeterminate = percent == null,
+            needsInstallPermission = false,
+            ongoing = true,
+            action = UpdateNotificationAction.CANCEL_DOWNLOAD,
+        )
+    }
+    if (state.waitingForWifi) {
+        return UpdateNotificationSpec(
+            kind = UpdateNotificationKind.WAITING_FOR_WIFI,
+            versionName = availableVersion,
+            progressPercent = null,
+            indeterminate = false,
+            needsInstallPermission = false,
+            ongoing = true,
+            action = UpdateNotificationAction.CANCEL_DOWNLOAD,
+        )
+    }
+    return null
+}
+
+/** 通知展示准入纯规则：通知总开关开启、渠道未关闭且 Android 13+ 已授予通知权限。 */
+internal fun shouldPostUpdateNotification(
+    sdkInt: Int,
+    hasPermission: Boolean,
+    notificationsEnabled: Boolean,
+    channelBlocked: Boolean,
+): Boolean {
+    if (!notificationsEnabled) return false
+    if (channelBlocked) return false
+    return sdkInt < UPDATE_NOTIFICATION_PERMISSION_MIN_SDK || hasPermission
+}
+
+internal fun canPostUpdateNotification(context: Context): Boolean {
+    val notificationManager = context.getSystemService(NotificationManager::class.java) ?: return false
+    val hasPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+    val channel = notificationManager.getNotificationChannel(UPDATE_NOTIFICATION_CHANNEL_ID)
+    return shouldPostUpdateNotification(
+        sdkInt = Build.VERSION.SDK_INT,
+        hasPermission = hasPermission,
+        notificationsEnabled = notificationManager.areNotificationsEnabled(),
+        channelBlocked = channel?.importance == NotificationManager.IMPORTANCE_NONE,
+    )
+}
+
+/** 更新通知控制器：按 spec 变化幂等发送/取消通知，首次同步清理进程被杀遗留的旧通知。 */
+internal class UpdateNotificationController(context: Context) {
+    private val appContext = context.applicationContext
+    private var lastSpec: UpdateNotificationSpec? = null
+    private var hasSynced: Boolean = false
+
+    @Synchronized
+    fun sync(spec: UpdateNotificationSpec?) {
+        if (hasSynced && spec == lastSpec) return
+        val notificationManager = appContext.getSystemService(NotificationManager::class.java)
+        if (notificationManager == null) {
+            hasSynced = true
+            lastSpec = spec
+            return
+        }
+        if (spec == null) {
+            hasSynced = true
+            lastSpec = null
+            cancelInternal(notificationManager)
+            return
+        }
+        if (!canPostUpdateNotification(appContext)) {
+            hasSynced = true
+            lastSpec = null
+            cancelInternal(notificationManager)
+            return
+        }
+        hasSynced = true
+        lastSpec = spec
+        runCatching {
+            ensureNotificationChannel(notificationManager)
+            notificationManager.notify(UPDATE_NOTIFICATION_ID, buildNotification(spec))
+        }.onFailure { AppLog.w(TAG, "更新通知发送失败 kind=${spec.kind}", it) }
+    }
+
+    private fun cancelInternal(notificationManager: NotificationManager) {
+        runCatching { notificationManager.cancel(UPDATE_NOTIFICATION_ID) }
+            .onFailure { AppLog.w(TAG, "取消更新通知失败", it) }
+    }
+
+    private fun ensureNotificationChannel(notificationManager: NotificationManager) {
+        if (notificationManager.getNotificationChannel(UPDATE_NOTIFICATION_CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            UPDATE_NOTIFICATION_CHANNEL_ID,
+            appContext.getString(R.string.update_notification_channel_name),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = appContext.getString(R.string.update_notification_channel_description)
+            setShowBadge(false)
+            setSound(null, null)
+            enableVibration(false)
+        }
+        notificationManager.createNotificationChannel(channel)
+    }
+
+    private fun buildNotification(spec: UpdateNotificationSpec): Notification {
+        val title = when (spec.kind) {
+            UpdateNotificationKind.DOWNLOADING ->
+                appContext.getString(R.string.update_notification_downloading_title, spec.versionName)
+            UpdateNotificationKind.WAITING_FOR_WIFI ->
+                appContext.getString(R.string.update_notification_waiting_wifi_title, spec.versionName)
+            UpdateNotificationKind.READY ->
+                appContext.getString(R.string.update_notification_ready_title, spec.versionName)
+        }
+        val text = when (spec.kind) {
+            UpdateNotificationKind.DOWNLOADING -> spec.progressPercent?.let { percent ->
+                appContext.getString(R.string.update_notification_downloading_progress, percent)
+            } ?: appContext.getString(R.string.update_notification_downloading_indeterminate)
+            UpdateNotificationKind.WAITING_FOR_WIFI ->
+                appContext.getString(R.string.update_notification_waiting_wifi_text)
+            UpdateNotificationKind.READY -> if (spec.needsInstallPermission) {
+                appContext.getString(R.string.update_notification_ready_permission_text)
+            } else {
+                appContext.getString(R.string.update_notification_ready_text)
+            }
+        }
+        val builder = NotificationCompat.Builder(appContext, UPDATE_NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_oneframe)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(contentIntent())
+            .setOngoing(spec.ongoing)
+            .setAutoCancel(!spec.ongoing)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(
+                if (spec.kind == UpdateNotificationKind.READY) {
+                    NotificationCompat.CATEGORY_STATUS
+                } else {
+                    NotificationCompat.CATEGORY_PROGRESS
+                },
+            )
+            .setPriority(
+                if (spec.ongoing) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT,
+            )
+        if (spec.kind == UpdateNotificationKind.DOWNLOADING) {
+            if (spec.indeterminate) {
+                builder.setProgress(0, 0, true)
+            } else {
+                builder.setProgress(100, spec.progressPercent ?: 0, false)
+            }
+        } else {
+            builder.setProgress(0, 0, false)
+        }
+        when (spec.action) {
+            UpdateNotificationAction.CANCEL_DOWNLOAD -> builder.addAction(
+                0,
+                appContext.getString(R.string.update_notification_cancel_download),
+                actionIntent(REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD),
+            )
+            UpdateNotificationAction.INSTALL -> builder.addAction(
+                0,
+                appContext.getString(
+                    if (spec.needsInstallPermission) {
+                        R.string.update_notification_open_install_permission
+                    } else {
+                        R.string.update_notification_install
+                    },
+                ),
+                actionIntent(REQUEST_INSTALL, UPDATE_ACTION_INSTALL),
+            )
+        }
+        return builder.build()
+    }
+
+    private fun contentIntent(): PendingIntent = PendingIntent.getActivity(
+        appContext,
+        REQUEST_OPEN,
+        Intent(appContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun actionIntent(requestCode: Int, action: String): PendingIntent =
+        PendingIntent.getBroadcast(
+            appContext,
+            requestCode,
+            Intent(appContext, UpdateNotificationActionReceiver::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    companion object {
+        private const val TAG = "UpdateNotification"
+        private const val REQUEST_OPEN = 20
+        private const val REQUEST_CANCEL = 21
+        private const val REQUEST_INSTALL = 22
+    }
+}
+
+/** 更新通知动作接收器：清单导出关闭，仅接收本应用通知 PendingIntent 的取消下载与安装广播。 */
+class UpdateNotificationActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        val appContext = context.applicationContext
+        when (intent?.action) {
+            UPDATE_ACTION_CANCEL_DOWNLOAD -> {
+                UpdateManager.getInstance(appContext).cancelWaitingDownload()
+                UpdateScheduler.cancelDownload(appContext)
+                cancelUpdateNotification(appContext)
+            }
+            UPDATE_ACTION_INSTALL -> UpdateManager.getInstance(appContext).startInstall()
+        }
+    }
+}
+
+/** 取消当前进程任何实例发出的更新通知（供通知取消动作在冷启动场景直接清理）。 */
+internal fun cancelUpdateNotification(context: Context) {
+    val notificationManager = context.applicationContext
+        .getSystemService(NotificationManager::class.java) ?: return
+    runCatching { notificationManager.cancel(UPDATE_NOTIFICATION_ID) }
+        .onFailure { AppLog.w("UpdateNotification", "取消更新通知失败", it) }
+}

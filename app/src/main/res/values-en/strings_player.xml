@@ -462,4 +462,6 @@
     <string name="player_hud_subtitle_transform_applied">Subtitle settings updated</string>
     <string name="player_hud_subtitle_transform_failed">Unable to apply subtitle encoding or offset</string>
     <string name="player_error_retry_load">Reload</string>
+    <string name="player_playback_channel_name">Playback controls</string>
+    <string name="player_playback_channel_description">Shows the media now playing and playback controls</string>
 </resources>

@@ -462,4 +462,6 @@
     <string name="player_hud_subtitle_transform_applied">字幕设置已更新</string>
     <string name="player_hud_subtitle_transform_failed">无法应用字幕编码或偏移</string>
     <string name="player_error_retry_load">重新加载</string>
+    <string name="player_playback_channel_name">播放控制</string>
+    <string name="player_playback_channel_description">显示正在播放的媒体与播放控制按钮</string>
 </resources>

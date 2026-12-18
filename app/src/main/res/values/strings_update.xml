@@ -84,4 +84,17 @@
     <string name="update_redownload">重新下载</string>
     <string name="update_banner_download_cancelled">已取消自动下载新版本 v%1$s</string>
     <string name="update_status_download_cancelled">发现新版本 v%1$s，已取消自动下载；可重新下载</string>
+    <string name="update_notification_channel_name">更新</string>
+    <string name="update_notification_channel_description">显示更新下载进度与安装提醒</string>
+    <string name="update_notification_downloading_title">正在下载更新 v%1$s</string>
+    <string name="update_notification_downloading_progress">已下载 %1$d%%</string>
+    <string name="update_notification_downloading_indeterminate">正在下载…</string>
+    <string name="update_notification_waiting_wifi_title">发现新版本 v%1$s</string>
+    <string name="update_notification_waiting_wifi_text">连接 Wi-Fi 后自动下载</string>
+    <string name="update_notification_ready_title">新版本 v%1$s 已下载完成</string>
+    <string name="update_notification_ready_text">点击打开应用，或点「安装」立即更新</string>
+    <string name="update_notification_ready_permission_text">点击打开应用；首次更新需允许本应用安装应用</string>
+    <string name="update_notification_cancel_download">取消下载</string>
+    <string name="update_notification_install">安装</string>
+    <string name="update_notification_open_install_permission">去开启安装权限</string>
 </resources>
