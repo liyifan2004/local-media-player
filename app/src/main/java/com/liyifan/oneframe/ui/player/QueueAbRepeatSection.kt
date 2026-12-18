@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose（Composable、getValue、setValue、mutableStateOf、remember）、foundation（Column/FlowRow/Row/Spacer/fillMaxWidth/height/Arrangement、ExperimentalLayoutApi）、Material3（MaterialTheme、Text）、ui.res.stringResource、ui.semantics（heading、semantics）、R.string.player_ab_* 资源、domain（AbRepeatError、AbRepeatPolicy、AbRepeatState）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 internal 可组合 AbRepeatSection 与文件内私有 abRepeatErrorLabel
-[POS]: ui/player 播放设置弹层的 A-B 循环控制区（仅设置开启时显示）：标题带 heading 语义，显示 A/B 点时间、当前位置与设为 A 点/设为 B 点/清除循环按钮，B 点校验失败内联 AppStatusMessage 错误提示；由 PlayerSettingsSheetContent 调用，不持有跨条目状态；全部文案取自字符串资源。
+[POS]: ui/player 播放设置弹层的 A-B 循环控制区（仅设置开启时显示）：标题带 heading 语义，显示 A/B 点时间、当前位置与设为 A 点/设为 B 点/清除循环按钮，按钮 FlowRow 的可点按钮水平/垂直间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范，B 点校验失败内联 AppStatusMessage 错误提示；由 PlayerSettingsSheetContent 调用，不持有跨条目状态；全部文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -105,8 +105,8 @@ internal fun AbRepeatSection(
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         ) {
             SheetTextAction(
                 text = stringResource(R.string.player_ab_set_a),

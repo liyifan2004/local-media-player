@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose（Composable、foundation Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/padding/widthIn）、Material3（MaterialTheme、Text）、ui.res.stringResource、同包 AppMediaActionRow、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
 [OUTPUT]: 导出 internal 可组合 MediaInfoSection（含 onStepFrame 逐帧步进回调，默认 null）与文件内私有 MediaInfoRow、ScreenRecordingAction、CaptureFrameAction、FrameStepAction、SharePositionAction、ShareFileAction、OpenExternallyAction（六个操作均委托 AppMediaActionRow）
-[POS]: ui/player 当前媒体信息区：标题行「媒体信息」带 heading 语义（不再用 paneTitle 标记子区块），FlowRow 操作区包含录制屏幕（视频时显示）、保存当前画面、逐帧步进（长按连续）、分享时间点、文件分享/链接分享与外部打开/浏览器打开（按 URI scheme 经 PlayerMediaSharePolicy 选择文案；分享动作的 onClickLabel 与可见「分享文件 / 分享链接」一致）；六个操作统一经 AppMediaActionRow 渲染，由可见文字提供可访问名称，仅用 stateDescription 补充状态；媒体信息标签使用 widthIn 最小宽度允许大字号自适应换行；显示文件名/类型/时长/大小/相对路径/播放进度与本地化的画面/声音技术信息（声道数量经 plurals 资源）；可嵌入 PlayerSettingsSheetContent 折叠区（showTitle/showActions=false）。
+[POS]: ui/player 当前媒体信息区：标题行「媒体信息」带 heading 语义（不再用 paneTitle 标记子区块），FlowRow 操作区包含录制屏幕（视频时显示）、保存当前画面、逐帧步进（长按连续）、分享时间点、文件分享/链接分享与外部打开/浏览器打开（按 URI scheme 经 PlayerMediaSharePolicy 选择文案；分享动作的 onClickLabel 与可见「分享文件 / 分享链接」一致）；六个操作统一经 AppMediaActionRow 渲染，由可见文字提供可访问名称，仅用 stateDescription 补充状态；操作区 FlowRow 的可点操作水平/垂直间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范；媒体信息标签使用 widthIn 最小宽度允许大字号自适应换行；显示文件名/类型/时长/大小/相对路径/播放进度与本地化的画面/声音技术信息（声道数量经 plurals 资源）；可嵌入 PlayerSettingsSheetContent 折叠区（showTitle/showActions=false）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -78,8 +78,8 @@ internal fun MediaInfoSection(
             Spacer(Modifier.weight(1f))
             if (showActions) {
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             ) {
                 if (onToggleScreenRecording != null) {
                     ScreenRecordingAction(

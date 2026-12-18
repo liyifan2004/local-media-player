@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、layout）、material3 Text/MaterialTheme、ui.platform.LocalDensity、ui.components（MediaThumbnail、rememberTelevisionOverscanHorizontal/Vertical）、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView、resolvePortraitAudioContentBudget 与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、Spacing、appColors）、R.string.player_open_directory
-[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按剩余高度预算收缩封面与限制歌词行数；大字体时按组合字体倍率收缩封面与扩大横屏歌词预留高度）
+[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按剩余高度预算收缩封面与限制歌词行数；大字体时按组合字体倍率收缩封面与扩大横屏歌词预留高度，横屏歌词预留与元数据/最小封面留白全部引用 Spacing 语义 token（s72/s64））
 [POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；目录行点击经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环）。PlayerScreen 在非视频媒体时调用它；竖屏在加权 BoxWithConstraints 内容区按 resolvePortraitAudioContentBudget 约束封面尺寸与歌词行数，中心控制组与底部控制栏固定在加权区之外，中心控制组经 fillMaxWidth Box(contentAlignment = Center) 与 AppPlayerLayout.contentHorizontal + tvOverscanHorizontal 水平内边距水平居中且保留窄屏 24dp 安全边距，保证小屏大字号下控制栏始终可达；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度与字体倍率收缩封面，避免大字体下歌词与控件被挤压；目录行在提供 onOpenDirectory 时是可点击的 48dp 宽高按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -81,10 +81,15 @@ fun AudioPlayerLayout(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                val lyricsReserveDp = if (lyricsLines.isNotEmpty()) 72f * fontScale else 0f
+                val lyricsReserve = if (lyricsLines.isNotEmpty()) {
+                    Spacing.s72 * fontScale
+                } else {
+                    Spacing.none
+                }
                 val safeArtworkSize = minOf(
                     artworkSizeDp,
-                    (maxHeight.value - 64f - lyricsReserveDp).toInt().coerceAtLeast(72),
+                    (maxHeight - Spacing.s64 - lyricsReserve).value.toInt()
+                        .coerceAtLeast(Spacing.s72.value.toInt()),
                 )
                 Row(
                     modifier = Modifier.fillMaxSize(),
