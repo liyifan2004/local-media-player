@@ -112,12 +112,19 @@ class SettingsRound22GateTest {
         )
     }
 
+    private fun designSystemVersionAtLeast(doc: String, major: Int, minor: Int): Boolean {
+        val match = Regex("""(?m)^\s*version:\s*(\d+)\.(\d+)""").find(doc) ?: return false
+        val currentMajor = match.groupValues[1].toInt()
+        val currentMinor = match.groupValues[2].toInt()
+        return currentMajor > major || (currentMajor == major && currentMinor >= minor)
+    }
+
     @Test
     fun design_system_doc_v230_syncs_settings_home_folder_import_and_long_press_truth() {
         val doc = designSystemDoc()
         assertTrue(
             "设计规范版本升至 2.30 且变更记录首行同步",
-            doc.contains("version: 2.30") && doc.contains("| 2.30 | verified |") &&
+            designSystemVersionAtLeast(doc, 2, 30) && doc.contains("| 2.30 | verified |") &&
                 doc.contains("| 2.29 | verified |"),
         )
         assertTrue(

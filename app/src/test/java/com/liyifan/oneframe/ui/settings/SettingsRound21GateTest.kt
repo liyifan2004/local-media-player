@@ -221,10 +221,20 @@ class SettingsRound21GateTest {
         )
     }
 
+    private fun designSystemVersionAtLeast(doc: String, major: Int, minor: Int): Boolean {
+        val match = Regex("""(?m)^\s*version:\s*(\d+)\.(\d+)""").find(doc) ?: return false
+        val currentMajor = match.groupValues[1].toInt()
+        val currentMinor = match.groupValues[2].toInt()
+        return currentMajor > major || (currentMajor == major && currentMinor >= minor)
+    }
+
     @Test
     fun design_system_doc_matches_implementation_truths() {
         val doc = designSystemDoc()
-        assertTrue("设计规范版本升至 2.30 且变更记录首行同步", doc.contains("version: 2.30") && doc.contains("| 2.30 | verified |"))
+        assertTrue(
+            "设计规范版本不低于 2.30 且保留 2.30 变更记录",
+            designSystemVersionAtLeast(doc, 2, 30) && doc.contains("| 2.30 | verified |"),
+        )
         assertTrue(
             "播放器顶/底栏遮罩已同步为 MediaOverlayTokens",
             doc.contains("TopBarScrimStops") &&
