@@ -372,6 +372,7 @@ class PlaybackService : MediaSessionService() {
         val isTrustedMediaAction = isTrustedMediaSessionAction(
             action = action,
             sessionUriScheme = intent?.data?.scheme,
+            sessionUriAuthority = intent?.data?.authority,
             sessionUriFirstPathSegment = intent?.data?.pathSegments?.firstOrNull(),
             expectedSessionId = SESSION_ID,
         )
@@ -796,7 +797,8 @@ internal fun isMedia3SelfStartCommand(
     isPlaybackOngoing: Boolean,
 ): Boolean = action == null && commandToken == null && isPlaybackOngoing
 
-private const val MEDIA3_MEDIA_SESSION_URI_SCHEME = "androidx.media3.session.MediaSessionImpl"
+private const val MEDIA3_MEDIA_SESSION_URI_SCHEME = "androidx"
+private const val MEDIA3_MEDIA_SESSION_URI_AUTHORITY = "media3.session"
 private const val ACTION_SYSTEM_MEDIA_BUTTON = "android.intent.action.MEDIA_BUTTON"
 private const val ACTION_MEDIA3_CUSTOM_NOTIFICATION = "androidx.media3.session.CUSTOM_NOTIFICATION_ACTION"
 
@@ -807,19 +809,22 @@ private val TRUSTED_MEDIA_SESSION_ACTIONS = setOf(
 
 /**
  * Media3 媒体会话动作可信规则：仅接受系统媒体按键通知动作或自定义通知动作，
- * 且必须携带本服务当前 MediaSession 的 URI（scheme 与首段随机会话 id 均匹配）。
+ * 且必须携带本服务当前 MediaSession 的 URI（Media3 1.11 形态 androidx://media3.session/<会话 id>：
+ * scheme、authority 与首段随机会话 id 均匹配）。
  * 供 MediaSessionService 内部路由自身通知按钮；暂停态服务已退前台但会话仍持有通知动作，
  * 因此不以播放进行中为前提，外部伪造媒体动作或固定 session id 仍不放行。
  */
 internal fun isTrustedMediaSessionAction(
     action: String?,
     sessionUriScheme: String?,
+    sessionUriAuthority: String?,
     sessionUriFirstPathSegment: String?,
     expectedSessionId: String,
 ): Boolean {
     if (action == null || action !in TRUSTED_MEDIA_SESSION_ACTIONS) return false
     if (expectedSessionId.isEmpty()) return false
     if (!MEDIA3_MEDIA_SESSION_URI_SCHEME.equals(sessionUriScheme, ignoreCase = true)) return false
+    if (!MEDIA3_MEDIA_SESSION_URI_AUTHORITY.equals(sessionUriAuthority, ignoreCase = true)) return false
     return sessionUriFirstPathSegment == expectedSessionId
 }
 

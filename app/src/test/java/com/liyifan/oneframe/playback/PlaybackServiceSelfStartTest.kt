@@ -35,13 +35,14 @@ class PlaybackServiceSelfStartTest {
     @Test
     fun media3_foreground_self_start_passes_gate_while_playback_is_ongoing() {
         val token = "token-123"
-        val scheme = "androidx.media3.session.MediaSessionImpl"
+        val scheme = "androidx"
+        val authority = "media3.session"
         val sessionId = "3f6c9b0e-7a1d-4e92-9b6f-2c4d8e1a5b70"
         val action: String? = null
         val commandToken: String? = null
 
         val allowed = isAuthorizedPlaybackServiceCommand(action, commandToken, token) ||
-            isTrustedMediaSessionAction(action, scheme, sessionId, sessionId) ||
+            isTrustedMediaSessionAction(action, scheme, authority, sessionId, sessionId) ||
             isMedia3SelfStartCommand(
                 action = action,
                 commandToken = commandToken,
@@ -53,14 +54,15 @@ class PlaybackServiceSelfStartTest {
     @Test
     fun paused_media_button_and_custom_notification_reach_super_without_ongoing_playback() {
         val token = "token-123"
-        val scheme = "androidx.media3.session.MediaSessionImpl"
+        val scheme = "androidx"
+        val authority = "media3.session"
         val sessionId = "3f6c9b0e-7a1d-4e92-9b6f-2c4d8e1a5b70"
         for (resumeAction in listOf(
             "android.intent.action.MEDIA_BUTTON",
             "androidx.media3.session.CUSTOM_NOTIFICATION_ACTION",
         )) {
             val allowed = isAuthorizedPlaybackServiceCommand(resumeAction, null, token) ||
-                isTrustedMediaSessionAction(resumeAction, scheme, sessionId, sessionId) ||
+                isTrustedMediaSessionAction(resumeAction, scheme, authority, sessionId, sessionId) ||
                 isMedia3SelfStartCommand(
                     action = resumeAction,
                     commandToken = null,
@@ -74,6 +76,7 @@ class PlaybackServiceSelfStartTest {
         val wrongSessionAllowed = isTrustedMediaSessionAction(
             "android.intent.action.MEDIA_BUTTON",
             scheme,
+            authority,
             "other-session",
             sessionId,
         )
@@ -83,12 +86,13 @@ class PlaybackServiceSelfStartTest {
     @Test
     fun external_unauthorized_foreground_start_stays_rejected_when_playback_not_ongoing() {
         val token = "token-123"
-        val scheme = "androidx.media3.session.MediaSessionImpl"
+        val scheme = "androidx"
+        val authority = "media3.session"
         val sessionId = "3f6c9b0e-7a1d-4e92-9b6f-2c4d8e1a5b70"
         val emptyAction: String? = null
 
         val emptyActionAllowed = isAuthorizedPlaybackServiceCommand(emptyAction, null, token) ||
-            isTrustedMediaSessionAction(emptyAction, scheme, sessionId, sessionId) ||
+            isTrustedMediaSessionAction(emptyAction, scheme, authority, sessionId, sessionId) ||
             isMedia3SelfStartCommand(
                 action = emptyAction,
                 commandToken = null,
@@ -98,7 +102,7 @@ class PlaybackServiceSelfStartTest {
 
         val unknownAction = "com.example.EXTERNAL_START"
         val unknownActionAllowed = isAuthorizedPlaybackServiceCommand(unknownAction, null, token) ||
-            isTrustedMediaSessionAction(unknownAction, scheme, sessionId, sessionId) ||
+            isTrustedMediaSessionAction(unknownAction, scheme, authority, sessionId, sessionId) ||
             isMedia3SelfStartCommand(
                 action = unknownAction,
                 commandToken = null,

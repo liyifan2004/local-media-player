@@ -87,13 +87,15 @@ class PlaybackServiceCommandAuthTest {
 
     @Test
     fun trusted_media_session_action_requires_whitelist_action_and_matching_random_session_uri() {
-        val scheme = "androidx.media3.session.MediaSessionImpl"
+        val scheme = "androidx"
+        val authority = "media3.session"
         val sessionId = "3f6c9b0e-7a1d-4e92-9b6f-2c4d8e1a5b70"
         assertTrue(
             "Media3 通知媒体键动作携带本会话 URI 时放行",
             isTrustedMediaSessionAction(
                 "android.intent.action.MEDIA_BUTTON",
                 scheme,
+                authority,
                 sessionId,
                 sessionId,
             ),
@@ -103,6 +105,7 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 "androidx.media3.session.CUSTOM_NOTIFICATION_ACTION",
                 scheme,
+                authority,
                 sessionId,
                 sessionId,
             ),
@@ -112,6 +115,7 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 "android.intent.action.MEDIA_BUTTON",
                 scheme.uppercase(),
+                authority,
                 sessionId,
                 sessionId,
             ),
@@ -121,6 +125,7 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 "android.intent.action.MEDIA_BUTTON",
                 scheme,
+                authority,
                 "other-session",
                 sessionId,
             ),
@@ -130,6 +135,27 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 "android.intent.action.MEDIA_BUTTON",
                 "http",
+                authority,
+                sessionId,
+                sessionId,
+            ),
+        )
+        assertFalse(
+            "非 Media3 会话 authority 必须拒绝",
+            isTrustedMediaSessionAction(
+                "android.intent.action.MEDIA_BUTTON",
+                scheme,
+                "media3.session.evil",
+                sessionId,
+                sessionId,
+            ),
+        )
+        assertFalse(
+            "缺少 authority 时必须拒绝",
+            isTrustedMediaSessionAction(
+                "android.intent.action.MEDIA_BUTTON",
+                scheme,
+                null,
                 sessionId,
                 sessionId,
             ),
@@ -139,6 +165,7 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 "android.intent.action.MEDIA_BUTTON",
                 scheme,
+                authority,
                 null,
                 sessionId,
             ),
@@ -148,6 +175,7 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 "android.intent.action.MEDIA_BUTTON",
                 null,
+                authority,
                 sessionId,
                 sessionId,
             ),
@@ -157,6 +185,7 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 "android.intent.action.MEDIA_BUTTON",
                 scheme,
+                authority,
                 sessionId,
                 "",
             ),
@@ -166,19 +195,33 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 PlaybackService.ACTION_PIP_TOGGLE_PLAYBACK,
                 scheme,
+                authority,
                 sessionId,
                 sessionId,
             ),
         )
         assertFalse(
             "action 为空时不得作为可信媒体会话动作放行",
-            isTrustedMediaSessionAction(null, scheme, sessionId, sessionId),
+            isTrustedMediaSessionAction(null, scheme, authority, sessionId, sessionId),
+        )
+    }
+
+    @Test
+    fun media_session_uri_form_is_bound_to_the_declared_media3_version() {
+        val catalog = listOf(
+            File(workingDir, "gradle/libs.versions.toml"),
+            File(workingDir, "../gradle/libs.versions.toml"),
+        ).firstOrNull { it.isFile }?.readText(Charsets.UTF_8).orEmpty()
+        assertTrue(
+            "会话 URI 形态与 Media3 版本绑定：升级 Media3 后必须复核 MediaSessionImpl.createSessionUri 并同步 isTrustedMediaSessionAction",
+            catalog.contains("media3 = \"1.11.1\""),
         )
     }
 
     @Test
     fun paused_playback_allows_notification_media_button_resume() {
-        val scheme = "androidx.media3.session.MediaSessionImpl"
+        val scheme = "androidx"
+        val authority = "media3.session"
         val sessionId = "3f6c9b0e-7a1d-4e92-9b6f-2c4d8e1a5b70"
         val token = "token-123"
         val mediaButtonAllowed = isAuthorizedPlaybackServiceCommand(
@@ -189,6 +232,8 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 action = "android.intent.action.MEDIA_BUTTON",
                 sessionUriScheme = scheme,
+
+                sessionUriAuthority = authority,
                 sessionUriFirstPathSegment = sessionId,
                 expectedSessionId = sessionId,
             ) ||
@@ -202,6 +247,8 @@ class PlaybackServiceCommandAuthTest {
         val customNotificationAllowed = isTrustedMediaSessionAction(
             action = "androidx.media3.session.CUSTOM_NOTIFICATION_ACTION",
             sessionUriScheme = scheme,
+
+            sessionUriAuthority = authority,
             sessionUriFirstPathSegment = sessionId,
             expectedSessionId = sessionId,
         )
@@ -215,6 +262,8 @@ class PlaybackServiceCommandAuthTest {
             isTrustedMediaSessionAction(
                 action = null,
                 sessionUriScheme = scheme,
+
+                sessionUriAuthority = authority,
                 sessionUriFirstPathSegment = sessionId,
                 expectedSessionId = sessionId,
             ) ||
