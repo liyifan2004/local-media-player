@@ -129,6 +129,7 @@
     <string name="home_network_edit_invalid">The link is invalid or already in the list. Check it and try again.</string>
     <string name="home_network_history_limit_hint">Up to 10 recent entries; 20 entries total with favorites</string>
     <string name="home_network_favorite_limit_reached">Favorites limit of 20 reached. Remove a favorite first.</string>
+    <string name="home_network_save_failed">Failed to save network media history. Try again.</string>
     <string name="home_network_not_saved_limit">Recent and favorites limit of 20 reached. This link was not saved.</string>
     <string name="home_cancel_rescan">Cancel scan</string>
     <string name="home_rescan_cancelled">Scan cancelled</string>

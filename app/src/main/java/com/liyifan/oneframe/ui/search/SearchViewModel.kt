@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
 [OUTPUT]: 导出 SearchViewModel（含 clearSessionOnLeave 离开清理会话）、SearchUiState、SearchPhase、visibleSearchPlaybackIds 可见结果队列纯函数、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / FavoriteUpdated(title, isFavorite) / Hidden(title, mediaId) / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem（含结构化 isRootLocation）、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField、sortDirection、libraryEmpty 与 message）
-[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；注入 computationDispatcher（默认 Dispatchers.Default）与 ioDispatcher（默认 Dispatchers.IO），结果筛选/排序与标签索引构建经 withContext 移出主线程并以 resultsRevision 阻止过期回写；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState 在 ioDispatcher 读盘，失败记录 AppLog 并回退安全默认值，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter（未播完传入 lastPlayedAt 排除已看完）、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；clearSessionOnLeave 在返回/离开搜索页时记录有效查询到最近搜索、取消在途查询并重置查询/筛选/标签/排序与内存结果、清空会话存储，且以 sessionCleared 忽略晚到的旧会话恢复，使再次进入搜索页从空闲空查询开始并自动聚焦输入框；乐观切换结果收藏并对同媒体防重复提交，写库成功写入 SearchMessage.FavoriteUpdated、失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；隐藏结果按媒体 id 保存可撤销快照并供 undoHide(mediaId) 只恢复对应条目，删除历史按查询保存快照并供 undoRemoveHistory(query) 只恢复对应历史；仅在 uiState 有订阅者时订阅感知地观察 observeAllItems() 将播放返回后的进度与观看状态同步回 rawResults（离开搜索页即停止全表观察，非 Results 阶段 early-return 不重建结果）；失败提示隐藏失败。
+[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；注入 computationDispatcher（默认 Dispatchers.Default）与 ioDispatcher（默认 Dispatchers.IO），结果筛选/排序与标签索引构建经 withContext 移出主线程并以 resultsRevision 阻止过期回写；SharedPreferencesSearchHistoryStore 与 SharedPreferencesSearchSessionStore 的 SharedPreferences 句柄经 by lazy 按需获取，构造期不读盘，loadPersistedState 在 ioDispatcher 首次访问完成懒加载（失败记录 AppLog 并回退安全默认值）；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter（未播完传入 lastPlayedAt 排除已看完）、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；clearSessionOnLeave 在返回/离开搜索页时记录有效查询到最近搜索、取消在途查询并重置查询/筛选/标签/排序与内存结果、清空会话存储，且以 sessionCleared 忽略晚到的旧会话恢复，使再次进入搜索页从空闲空查询开始并自动聚焦输入框；乐观切换结果收藏并对同媒体防重复提交，写库成功写入 SearchMessage.FavoriteUpdated、失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；隐藏结果按媒体 id 保存可撤销快照并供 undoHide(mediaId) 只恢复对应条目，删除历史按查询保存快照并供 undoRemoveHistory(query) 只恢复对应历史；仅在 uiState 有订阅者时订阅感知地观察 observeAllItems() 将播放返回后的进度与观看状态同步回 rawResults（离开搜索页即停止全表观察，非 Results 阶段 early-return 不重建结果）；失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -122,10 +122,15 @@ interface SearchSessionStore {
     }
 }
 
-/** 基于 SharedPreferences 的搜索会话存储；查询为空时清除所有会话键。 */
+/** 基于 SharedPreferences 的搜索会话存储；查询为空时清除所有会话键；prefs 句柄按需懒获取，load 在 ioDispatcher 调用。 */
 class SharedPreferencesSearchSessionStore(context: Context) : SearchSessionStore {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(SharedPreferencesSearchHistoryStore.PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val preferences by lazy {
+        appContext.getSharedPreferences(
+            SharedPreferencesSearchHistoryStore.PREFERENCES_NAME,
+            Context.MODE_PRIVATE,
+        )
+    }
 
     override fun load(): SearchSession? {
         val query = preferences.getString(KEY_QUERY, null)
@@ -188,10 +193,12 @@ class SharedPreferencesSearchSessionStore(context: Context) : SearchSessionStore
     }
 }
 
-/** 基于 SharedPreferences 的最近搜索存储，以转义文本写入单个键。 */
+/** 基于 SharedPreferences 的最近搜索存储，以转义文本写入单个键；prefs 句柄按需懒获取，load 在 ioDispatcher 调用。 */
 class SharedPreferencesSearchHistoryStore(context: Context) : SearchHistoryStore {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val preferences by lazy {
+        appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    }
 
     override fun load(): List<String> =
         MediaSearchPolicy.decodeHistory(preferences.getString(KEY_HISTORY, null))

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、SnackbarHostState、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaListRow、MediaRowStackPolicy、initialFocusGroup、AppPrimaryButton、AppSecondaryButton、AppSnackbarHost、shouldStartInitialScreenFocus）、ui.theme、domain（ScreenLayoutPolicy）
-[OUTPUT]: 导出 HiddenMediaRoute 与 internal HiddenMediaScreen（内部 HiddenMediaRow 经共享 MediaListRow 渲染，尾部为取消隐藏按钮）
-[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，紧凑标志由页面容器经 MediaRowStackPolicy 计算传入，行经共享 MediaListRow 渲染无描边缩略图、标题、相对路径副标题与尾部取消隐藏按钮（紧凑时按钮移至正文下方），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留且标题带 heading 语义、关闭归还顶栏入口焦点，消息以 collectLatest 替换当前 Snackbar；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回设置操作（由设置页入口进入，回调实际返回设置页，文案与导航一致）；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、同一 key 只请求一次，以 onFocusChanged 实际焦点状态判定成功，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
+[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、SnackbarHostState、Text、Icon）、foundation LazyColumn/布局/键盘动作与选项、ui.focus（FocusRequester、focusRequester、focusRestorer、onFocusChanged）、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform（LocalContext、LocalDensity、LocalFocusManager、LocalSoftwareKeyboardController、LocalLayoutDirection）、ui.res.stringResource/pluralStringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTopBar、AppTextButton、AppFocusIconButton、AppOutlinedTextField、DelayedLoadingIndicator、EmptyState、MediaListRow、MediaRowStackPolicy、initialFocusGroup、AppPrimaryButton、AppSecondaryButton、AppSnackbarHost、shouldStartInitialScreenFocus、requestFocusBestEffort、moveFocusOrClear、releaseFocusOnBack）、ui.theme、domain（ScreenLayoutPolicy）
+[OUTPUT]: 导出 HiddenMediaRoute、internal HiddenMediaScreen（内部 HiddenMediaRow 经共享 MediaListRow 渲染，尾部为取消隐藏按钮）与 internal 纯函数 filterHiddenMediaItems（按标题/相对路径过滤隐藏媒体）
+[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，非空列表顶部固定 HiddenMediaSearchField（复用 AppOutlinedTextField 样式、清除按钮 48dp、IME 搜索动作、TV/键盘 Back 释放焦点、清除/TV 键盘提交回焦经 requestFocusBestEffort + moveFocusOrClear 兜底），按标题或相对路径大小写不敏感过滤并显示结果空态（EmptyState 播报与清除搜索动作，可滚动适配 200% 字号/窄屏，清除后 TV/键盘回焦搜索框），搜索词经 rememberSaveable 保留且 LazyListState 提升保持筛选前后内容态；错误态提供重试，取消隐藏按钮在操作中禁用，紧凑标志由页面容器经 MediaRowStackPolicy 计算传入，行经共享 MediaListRow 渲染无描边缩略图、标题、相对路径副标题与尾部取消隐藏按钮（紧凑时按钮移至正文下方），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留且标题带 heading 语义、关闭归还顶栏入口焦点，消息以 collectLatest 替换当前 Snackbar；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回设置操作（由设置页入口进入，回调实际返回设置页，文案与导航一致）；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮或搜索无结果时的清除按钮，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、以 onFocusChanged 实际焦点状态判定并仅成功才记录 lastRequestedKey 使失败后同 key 可补焦，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,20 +16,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -53,12 +60,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
@@ -72,6 +81,8 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
@@ -82,15 +93,33 @@ import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaListRow
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.moveFocusOrClear
+import com.liyifan.oneframe.ui.components.releaseFocusOnBack
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import java.util.Locale
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+
+/** 按标题或相对路径过滤隐藏媒体；空白查询返回原列表，匹配忽略大小写与首尾空白。 */
+internal fun filterHiddenMediaItems(
+    items: List<MediaItemEntity>,
+    query: String,
+): List<MediaItemEntity> {
+    val normalized = query.trim().lowercase(Locale.ROOT)
+    if (normalized.isEmpty()) return items
+    return items.filter { item ->
+        item.title.lowercase(Locale.ROOT).contains(normalized) ||
+            item.relativePath.lowercase(Locale.ROOT).contains(normalized)
+    }
+}
 
 @Composable
 fun HiddenMediaRoute(onBack: () -> Unit) {
@@ -231,6 +260,31 @@ internal fun HiddenMediaScreen(
     val resumeFocusScope = rememberCoroutineScope()
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val filteredItems = remember(items, searchQuery) {
+        filterHiddenMediaItems(items, searchQuery)
+    }
+    val searchFocusRequester = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val searchFocusScope = rememberCoroutineScope()
+    val requestSearchFocus: () -> Unit = {
+        searchFocusScope.launch {
+            if (!searchFocusRequester.requestFocusBestEffort()) {
+                focusManager.moveFocusOrClear()
+            }
+        }
+    }
+    val clearSearchFromEmptyState: () -> Unit = {
+        searchQuery = ""
+        if (televisionOrKeyboardInput) {
+            requestSearchFocus()
+        } else {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
     LifecycleResumeEffect(initialFocusKey) {
         if (currentTelevisionOrKeyboardInput && !currentIsLoading && !currentRootHasFocus) {
             resumeFocusScope.launch {
@@ -352,6 +406,8 @@ internal fun HiddenMediaScreen(
                 ) {
                     val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
                     val layoutDirection = LocalLayoutDirection.current
+                    val safeStart = padding.calculateStartPadding(layoutDirection)
+                    val safeEnd = padding.calculateEndPadding(layoutDirection)
                     val contentWidthDp = if (maxContentWidth != null) {
                         minOf(maxWidth.value, maxContentWidth.toFloat())
                     } else {
@@ -359,15 +415,15 @@ internal fun HiddenMediaScreen(
                     }
                     val availableRowWidthDp = (
                         contentWidthDp -
-                            padding.calculateStartPadding(layoutDirection).value -
-                            padding.calculateEndPadding(layoutDirection).value -
+                            safeStart.value -
+                            safeEnd.value -
                             AppSpacing.screenHorizontal.value * 2f
                         ).coerceAtLeast(0f)
                     val stackActions = MediaRowStackPolicy.shouldStackActions(
                         availableWidthDp = availableRowWidthDp,
                         fontScale = LocalDensity.current.fontScale,
                     )
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxHeight()
                             .then(
@@ -376,40 +432,89 @@ internal fun HiddenMediaScreen(
                                 } else {
                                     Modifier.fillMaxSize()
                                 },
-                            ),
+                            )
+                            .padding(top = padding.calculateTopPadding()),
                     ) {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .focusRestorer()
-                                .then(
-                                    if (initialFocusKey == "list") {
-                                        Modifier.initialFocusGroup(initialFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                            contentPadding = PaddingValues(
-                                start = padding.calculateStartPadding(layoutDirection) +
-                                    AppSpacing.screenHorizontal,
-                                end = padding.calculateEndPadding(layoutDirection) +
-                                    AppSpacing.screenHorizontal,
-                                top = AppSpacing.screenTop + padding.calculateTopPadding(),
-                                bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
+                        HiddenMediaSearchField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            focusRequester = searchFocusRequester,
+                            modifier = Modifier.padding(
+                                start = safeStart + AppSpacing.screenHorizontal,
+                                end = safeEnd + AppSpacing.screenHorizontal,
+                                top = AppSpacing.screenTop,
+                                bottom = Spacing.s8,
                             ),
-                            verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                        ) {
-                            items(
-                                items = items,
-                                key = { it.id },
-                                contentType = { "hidden-row" },
-                            ) { item ->
-                                HiddenMediaRow(
-                                    item = item,
-                                    enabled = !operationBusy,
-                                    onUnhide = { onUnhide(item) },
-                                    stackActions = stackActions,
+                        )
+                        if (filteredItems.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(
+                                        start = safeStart + AppSpacing.screenHorizontal,
+                                        end = safeEnd + AppSpacing.screenHorizontal,
+                                        bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
+                                    )
+                                    .then(
+                                        if (initialFocusKey == "list") {
+                                            Modifier.initialFocusGroup(initialFocusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                EmptyState(
+                                    icon = AppIcons.SearchOff,
+                                    title = stringResource(R.string.hidden_search_empty_title),
+                                    description = stringResource(
+                                        R.string.hidden_search_empty_description_format,
+                                        searchQuery.trim(),
+                                    ),
+                                    action = {
+                                        AppPrimaryButton(
+                                            text = stringResource(R.string.hidden_clear_search),
+                                            onClick = clearSearchFromEmptyState,
+                                        )
+                                    },
                                 )
+                            }
+                        } else {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .focusRestorer()
+                                    .then(
+                                        if (initialFocusKey == "list") {
+                                            Modifier.initialFocusGroup(initialFocusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                contentPadding = PaddingValues(
+                                    start = safeStart + AppSpacing.screenHorizontal,
+                                    end = safeEnd + AppSpacing.screenHorizontal,
+                                    top = Spacing.s8,
+                                    bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                            ) {
+                                items(
+                                    items = filteredItems,
+                                    key = { it.id },
+                                    contentType = { "hidden-row" },
+                                ) { item ->
+                                    HiddenMediaRow(
+                                        item = item,
+                                        enabled = !operationBusy,
+                                        onUnhide = { onUnhide(item) },
+                                        stackActions = stackActions,
+                                    )
+                                }
                             }
                         }
                     }
@@ -437,7 +542,6 @@ private fun rememberFirstEntryFocusRequester(
         if (!shouldStartInitialScreenFocus(isReady, currentEnabled, lastRequestedKey, targetKey)) {
             return@LaunchedEffect
         }
-        lastRequestedKey = targetKey
         withFrameNanos { }
         runCatching { requester.requestFocus() }
         withFrameNanos { }
@@ -451,8 +555,76 @@ private fun rememberFirstEntryFocusRequester(
         if (!focused) {
             focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
         }
+        if (focused) lastRequestedKey = targetKey
     }
     return requester
+}
+
+@Composable
+private fun HiddenMediaSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    focusRequester: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val focusScope = rememberCoroutineScope()
+    val requestInputFocus: () -> Unit = {
+        focusScope.launch {
+            if (!focusRequester.requestFocusBestEffort()) {
+                focusManager.moveFocusOrClear()
+            }
+        }
+    }
+    AppOutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .releaseFocusOnBack(
+                enabled = televisionOrKeyboardInput,
+                focusManager = focusManager,
+                keyboardController = keyboardController,
+            )
+            .focusRequester(focusRequester),
+        label = stringResource(R.string.hidden_search_label),
+        placeholder = stringResource(R.string.hidden_search_placeholder),
+        leadingIcon = AppIcons.Search,
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                AppFocusIconButton(
+                    onClick = {
+                        onQueryChange("")
+                        requestInputFocus()
+                        if (!televisionOrKeyboardInput) keyboardController?.show()
+                    },
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Close,
+                        contentDescription = stringResource(R.string.hidden_search_clear),
+                        tint = appColors.textSecondary,
+                        modifier = Modifier.size(AppIconSize.s20),
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = MaterialTheme.shapes.small,
+        textStyle = MaterialTheme.typography.bodyMedium,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(
+            onSearch = {
+                keyboardController?.hide()
+                if (!televisionOrKeyboardInput) {
+                    focusManager.clearFocus()
+                } else {
+                    requestInputFocus()
+                }
+            },
+        ),
+    )
 }
 
 @Composable

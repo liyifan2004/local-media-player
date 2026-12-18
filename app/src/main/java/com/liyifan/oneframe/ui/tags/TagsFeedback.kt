@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖 data.TagWriteResult；依赖 domain（TagMergeError、TagNameError、TagPolicy）
-[OUTPUT]: 导出 TagsError、TagsMessage（含 Merged/MergeUndone/MergeUndoFailed）、TagsError 映射扩展（TagNameError.toTagsError、TagWriteResult.toTagsError、TagMergeError.toTagsError）与可组合文案映射 tagsErrorMessage、tagsMessageText
-[POS]: ui/tags 的标签错误与一次性消息模型层（含合并撤销成功/失败消息）。TagsViewModel 用枚举保存校验、写库与合并错误；重命名/创建错误仅经回调展示内联错误，TagsScreen 与编辑/合并弹窗在 Composable 中按当前语言渲染内联错误与 Snackbar 文案。
+[OUTPUT]: 导出 TagsError、TagsMessage（含 Deleted(tagName, deleteId)/DeleteUndone/DeleteUndoFailed 与 Merged/MergeUndone/MergeUndoFailed）、TagsError 映射扩展（TagNameError.toTagsError、TagWriteResult.toTagsError、TagMergeError.toTagsError）与可组合文案映射 tagsErrorMessage、tagsMessageText
+[POS]: ui/tags 的标签错误与一次性消息模型层（含删除撤销与合并撤销成功/失败消息）。TagsViewModel 用枚举保存校验、写库与合并错误；重命名/创建错误仅经回调展示内联错误，TagsScreen 与编辑/合并弹窗在 Composable 中按当前语言渲染内联错误与 Snackbar 文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,13 +31,17 @@ enum class TagsError {
     MERGE_TARGET_MISSING,
 }
 
-/** 标签页单次 Snackbar 消息；Merged 携带目标标签名，改名与创建错误只走弹窗/输入框内联回调。 */
+/** 标签页单次 Snackbar 消息；Deleted/Merged 携带撤销标识，改名与创建错误只走弹窗/输入框内联回调。 */
 sealed interface TagsMessage {
-    data object Deleted : TagsMessage
+    data class Deleted(val tagName: String, val deleteId: Long) : TagsMessage
 
     data object NotFound : TagsMessage
 
     data object DeleteFailed : TagsMessage
+
+    data class DeleteUndone(val tagName: String) : TagsMessage
+
+    data object DeleteUndoFailed : TagsMessage
 
     data class Merged(val targetName: String, val mergeId: Long) : TagsMessage
 
@@ -88,9 +92,14 @@ internal fun tagsErrorMessage(error: TagsError): String = when (error) {
 
 @Composable
 internal fun tagsMessageText(message: TagsMessage): String = when (message) {
-    TagsMessage.Deleted -> stringResource(R.string.tags_message_deleted)
+    is TagsMessage.Deleted -> stringResource(R.string.tags_message_deleted)
     TagsMessage.NotFound -> stringResource(R.string.tags_error_not_found)
     TagsMessage.DeleteFailed -> stringResource(R.string.tags_error_delete_failed)
+    is TagsMessage.DeleteUndone -> stringResource(
+        R.string.tags_message_delete_undone_format,
+        message.tagName,
+    )
+    TagsMessage.DeleteUndoFailed -> stringResource(R.string.tags_message_delete_undo_failed)
     is TagsMessage.Merged -> stringResource(R.string.tags_message_merged_format, message.targetName)
     is TagsMessage.MergeUndone -> stringResource(
         R.string.tags_message_merge_undone_format,

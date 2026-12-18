@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、普通信息消息）
+[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、普通信息消息）
 [POS]: ui/folder ViewModel 的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -560,6 +560,67 @@ class FolderViewModelTest {
         }
         assertEquals(
             listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.plurals.folder_unhide_success_format, listOf(2), quantity = 2)),
+            fixture.messages,
+        )
+    }
+
+    @Test
+    fun single_item_hide_and_remove_work_without_selection_and_reuse_undo_snapshots() = withFixture { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitUi { it.folder != null && !it.isLoading }
+
+        fixture.messages.clear()
+        viewModel.hideMedia(2L)
+        viewModel.awaitUi { it.items.ids() == listOf(1L, 3L) }
+        assertFalse(viewModel.uiState.value.selectionMode)
+        assertTrue(fixture.mediaDao.currentItems().first { it.id == 2L }.isHidden)
+        assertEquals(
+            listOf<FolderMessage>(
+                FolderMessage.LocalizedUndoable(
+                    R.plurals.folder_hide_success_format,
+                    listOf(1),
+                    quantity = 1,
+                    undoAction = FolderUndoAction.HIDE,
+                ),
+            ),
+            fixture.messages,
+        )
+
+        viewModel.undoLastHide()
+        viewModel.awaitUi { it.items.ids() == listOf(1L, 2L, 3L) }
+        assertFalse(fixture.mediaDao.currentItems().first { it.id == 2L }.isHidden)
+
+        fixture.messages.clear()
+        viewModel.removeMedia(1L)
+        viewModel.awaitUi { it.items.ids() == listOf(2L, 3L) }
+        assertFalse(viewModel.uiState.value.selectionMode)
+        val undo = viewModel.pendingUndo.value
+        assertNotNull(undo)
+        assertEquals(listOf(1L), undo?.items?.map { item -> item.id })
+        assertEquals(mapOf(1L to setOf(5L)), undo?.tagIdsByMedia)
+        assertEquals(
+            listOf<FolderMessage>(
+                FolderMessage.LocalizedUndoable(
+                    R.plurals.folder_removal_success_format,
+                    listOf(1),
+                    quantity = 1,
+                ),
+            ),
+            fixture.messages,
+        )
+
+        fixture.messages.clear()
+        viewModel.undoLastRemoval()
+        viewModel.awaitUi { it.items.ids() == listOf(1L, 2L, 3L) }
+        assertNull(viewModel.pendingUndo.value)
+        assertEquals(
+            listOf<FolderMessage>(
+                FolderMessage.LocalizedInfo(
+                    R.plurals.folder_restore_success_format,
+                    listOf(1),
+                    quantity = 1,
+                ),
+            ),
             fixture.messages,
         )
     }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回优先关闭搜索的 importBackAction 纯规则 1 个用例，以及权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项源码门禁 5 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定 PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，以及扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项。
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回优先关闭搜索的 importBackAction 纯规则 1 个用例、权限快照编解码与 rememberSaveable 恢复 2 个用例，以及权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项、受限横幅 FlowRow 布局、当前文件夹卡动效与形状焦点环、底部栏计数等宽数字源码门禁 8 个用例）
+[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定权限快照编码可经 rememberSaveable 跨旋转/进程重建还原、PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项，以及受限横幅按钮下移换行、当前文件夹卡 Emphasized 动画与焦点环对齐形状、计数等宽数字。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -93,8 +94,122 @@ class ImportScreenSemanticsTest {
         )
     }
 
+    @Test
+    fun permission_snapshot_encodes_and_decodes_without_losing_states() {
+        val granted = PermissionSnapshot(
+            granted = true,
+            limited = false,
+            permissionStates = listOf(true, false, true),
+        )
+        assertEquals("10|101", encodePermissionSnapshot(granted))
+        assertEquals(granted, decodePermissionSnapshot(encodePermissionSnapshot(granted)))
+
+        val limited = PermissionSnapshot(
+            granted = true,
+            limited = true,
+            permissionStates = listOf(true),
+        )
+        assertEquals("11|1", encodePermissionSnapshot(limited))
+        assertEquals(limited, decodePermissionSnapshot(encodePermissionSnapshot(limited)))
+
+        val denied = PermissionSnapshot(
+            granted = false,
+            limited = false,
+            permissionStates = emptyList(),
+        )
+        assertEquals("00", encodePermissionSnapshot(denied))
+        assertEquals(denied, decodePermissionSnapshot(encodePermissionSnapshot(denied)))
+
+        assertNull(decodePermissionSnapshot(null))
+        assertNull(decodePermissionSnapshot(""))
+        assertNull(decodePermissionSnapshot("2"))
+        assertNull(decodePermissionSnapshot("20"))
+        assertNull(decodePermissionSnapshot("10|1x"))
+        assertNull(decodePermissionSnapshot("10|1,2"))
+    }
+
+    @Test
+    fun permission_snapshot_is_saved_with_rememberSaveable_for_recreation() {
+        val code = importScreenCode()
+        assertTrue(
+            "权限申请前快照必须编码为 String? 并经 rememberSaveable 保存",
+            code.contains("var lastPermissionRequestSnapshotRaw by rememberSaveable") &&
+                code.contains("encodePermissionSnapshot(readPermissionSnapshot(context))") &&
+                code.contains("decodePermissionSnapshot(lastPermissionRequestSnapshotRaw)"),
+        )
+        assertFalse(
+            "不得继续用非 saveable 的 remember 保存权限快照",
+            code.contains("var lastPermissionRequestSnapshot by remember "),
+        )
+    }
+
     private val mainJavaDir: File by lazy {
         KotlinSourceScanner.resolveMainJavaDir(File(System.getProperty("user.dir") ?: ".").absoluteFile)
+    }
+
+    private fun componentsCode(): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportComponents.kt"
+        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+
+    private fun componentsSource(): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportComponents.kt"
+        }.readText(Charsets.UTF_8)
+
+    @Test
+    fun limited_access_banner_moves_actions_below_message_in_flow_row() {
+        val code = componentsCode()
+        val start = code.indexOf("internal fun LimitedAccessBanner(")
+        val end = code.indexOf("private val GroupedCornerRadius", start)
+        assertTrue("应找到 LimitedAccessBanner", start >= 0 && end > start)
+        val body = code.substring(start, end)
+        assertTrue(
+            "受限横幅必须把动作按钮移到文案下方并以 FlowRow 换行",
+            body.contains("Column(") &&
+                body.contains("FlowRow(") &&
+                body.contains("Arrangement.spacedBy(Spacing.s8, Alignment.End)") &&
+                body.contains("R.string.import_limited_access_message") &&
+                body.contains("R.string.import_select_more_videos") &&
+                body.contains("R.string.import_go_to_settings"),
+        )
+        assertFalse(
+            "受限横幅不得再把按钮与文案并排压挤",
+            body.contains("Column(horizontalAlignment = Alignment.End)"),
+        )
+    }
+
+    @Test
+    fun current_folder_card_uses_emphasized_easing_and_shape_focus_ring() {
+        val code = componentsCode()
+        val start = code.indexOf("internal fun CurrentFolderCard(")
+        val end = code.indexOf("internal fun FolderNodeRow(", start)
+        assertTrue("应找到 CurrentFolderCard", start >= 0 && end > start)
+        val body = code.substring(start, end)
+        assertTrue(
+            "当前文件夹卡背景动画必须使用 MotionEasing.Emphasized",
+            body.contains("tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)"),
+        )
+        assertTrue(
+            "当前文件夹卡焦点环必须经 rememberAppFocusIndicationForShape 对齐 shapes.medium",
+            body.contains("val cardShape = MaterialTheme.shapes.medium") &&
+                body.contains("rememberAppFocusIndicationForShape(") &&
+                body.contains("CompositionLocalProvider(LocalIndication provides focusIndication)"),
+        )
+    }
+
+    @Test
+    fun selected_folder_count_uses_tabular_numbers() {
+        val code = componentsCode()
+        val raw = componentsSource()
+        assertTrue(
+            "底部栏已选文件夹计数必须使用等宽数字",
+            code.contains("MaterialTheme.typography.titleSmall.tabular()") &&
+                Regex(
+                    """R\.plurals\.import_selected_folders_format[\s\S]{0,220}titleSmall\.tabular\(\)""",
+                ).containsMatchIn(code),
+        )
+        assertTrue(raw.contains("import_selected_folders_format"))
     }
 
     private fun importScreenCode(): String =

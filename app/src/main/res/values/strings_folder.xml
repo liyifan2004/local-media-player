@@ -125,6 +125,9 @@
         <item quantity="other">从媒体库移除所选 %1$d 项，保留设备原始文件</item>
     </plurals>
     <string name="folder_remove_confirm">移除</string>
+    <string name="folder_remove_single_dialog_title">移除「%1$s」？</string>
+    <string name="folder_remove_single_dialog_message">仅从应用媒体库移除「%1$s」，不会删除设备上的原始文件。</string>
+    <string name="folder_remove_single_dialog_confirm_state_description">从媒体库移除「%1$s」，保留设备原始文件</string>
     <string name="folder_cancel">取消</string>
     <string name="folder_filter_empty_tag_description">当前标签「%1$s」筛选下没有匹配项，清除筛选可查看全部媒体。</string>
     <string name="folder_filter_empty_description">当前播放状态、媒体类型或收藏筛选下没有匹配项，清除筛选可查看全部媒体。</string>

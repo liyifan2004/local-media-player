@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存收起键盘与失焦错误 liveRegion、首页顶栏 accent 导入入口不重复、清空最近确认危险色源码门禁，9 个用例）
-[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦错误 liveRegion 播报、首页顶栏常驻导入入口，以及危险清空操作统一使用 error 色。
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、首页首焦记录时机源码门禁，12 个用例）
+[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、写盘结果检查与失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -150,12 +150,80 @@ class NetworkMediaDialogUxGateTest {
                 dialog.contains("onClick = submitEdit"),
         )
         assertTrue(
-            "编辑保存须在合法校验后写库关闭弹窗并收起键盘，失败聚焦回链接输入框",
+            "编辑保存须在合法校验后检查写盘结果并关闭弹窗收起键盘，写盘失败回滚并回焦链接输入框",
             dialog.contains("NetworkMediaHistoryPolicy.updateEntry(") &&
-                dialog.contains("persistHistory(updated)") &&
+                dialog.contains("persistNetworkMediaHistory(entries, updated)") &&
+                dialog.contains("if (result.saved)") &&
+                dialog.contains("entries = result.entries") &&
                 dialog.contains("editingEntryUrl = null") &&
                 dialog.contains("editKeyboardController?.hide()") &&
+                dialog.contains("editError = saveFailedNotice") &&
                 dialog.contains("requestFocusOrFallback(editUrlFocusRequester)"),
+        )
+    }
+
+    @Test
+    fun history_write_failures_roll_back_state_and_surface_visible_notice() {
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        val store = codeOf("ui/home/NetworkMediaHistoryStore.kt")
+        assertTrue(
+            "持久化必须检查写盘结果，失败回滚并触发 Snackbar 提示",
+            dialog.contains("val persistHistory: (List<NetworkMediaEntry>) -> Boolean") &&
+                dialog.contains("persistNetworkMediaHistory(entries, updated)") &&
+                dialog.contains("entries = result.entries") &&
+                dialog.contains("if (!result.saved)") &&
+                dialog.contains("showSaveFailedNotice()") &&
+                dialog.contains("R.string.home_network_save_failed"),
+        )
+        assertTrue(
+            "主表单播放写盘失败必须以 Toast 提示而非静默",
+            dialog.contains("if (!persistResult.saved)") &&
+                dialog.contains("Toast.makeText(context, saveFailedNotice, Toast.LENGTH_LONG).show()"),
+        )
+        assertFalse(
+            "不得再以 runCatching 吞掉写盘异常",
+            dialog.contains("runCatching { historyStore.save(updated) }"),
+        )
+        assertTrue(
+            "Store save 必须返回布尔写入结果并以 commit 检测失败且记录 AppLog",
+            store.contains("fun save(entries: List<NetworkMediaEntry>): Boolean") &&
+                store.contains(".commit()") &&
+                store.contains("AppLog.failure("),
+        )
+    }
+
+    @Test
+    fun home_rename_dialog_error_uses_merged_polite_live_region() {
+        val dialogs = codeOf("ui/home/HomeDialogs.kt")
+        val renameStart = dialogs.indexOf("internal fun RenameFolderDialog(")
+        val renameEnd = dialogs.indexOf("internal fun FolderOrganizeConfirmDialog(", renameStart)
+        assertTrue("应找到 RenameFolderDialog", renameStart >= 0 && renameEnd > renameStart)
+        val rename = dialogs.substring(renameStart, renameEnd)
+        assertTrue(
+            "首页重命名输入错误态必须附加 mergeDescendants polite liveRegion 且唯一",
+            Regex(
+                """if \(errorMessage != null\) \{\s*Modifier\.semantics\(mergeDescendants = true\) \{\s*liveRegion = LiveRegionMode\.Polite\s*\}""",
+            ).containsMatchIn(rename) &&
+                Regex("""liveRegion = LiveRegionMode\.""").findAll(rename).count() == 1,
+        )
+    }
+
+    @Test
+    fun home_focus_records_last_requested_key_only_after_success_and_uses_delete_outline_icon() {
+        val home = codeOf("ui/home/HomeScreen.kt")
+        val components = codeOf("ui/home/HomeComponents.kt")
+        assertTrue(
+            "首页首焦必须仅在聚焦成功时写入 lastRequestedKey",
+            home.contains("if (focused) lastRequestedKey = targetKey") &&
+                !home.contains("lastRequestedKey = targetKey\n        withFrameNanos"),
+        )
+        assertFalse(
+            "文件夹移除菜单不得再使用实心 Delete 图标",
+            components.contains("imageVector = AppIcons.Delete,"),
+        )
+        assertTrue(
+            "文件夹移除菜单统一使用 DeleteOutline",
+            components.contains("imageVector = AppIcons.DeleteOutline"),
         )
     }
 

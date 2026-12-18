@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt
-[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数等宽数字、输入错误统一错误槽、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点的源码门禁，5 个用例）
-[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、计数等宽、输入模式翻转不重跑首焦/补焦，以及旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点。
+[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、删除确认显示关联媒体数与删除撤销 Snackbar、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点的源码门禁，6 个用例）
+[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、计数等宽、输入错误 polite liveRegion 播报、删除确认关联媒体数文案与撤销动作接线、输入模式翻转不重跑首焦/补焦，以及旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -57,6 +57,29 @@ class TagsScreenStructureTest {
             "新建与重命名输入校验错误必须统一经 AppOutlinedTextField errorMessage 错误槽展示",
             code.contains("errorMessage = createErrorText") &&
                 code.contains("errorMessage = errorText"),
+        )
+        assertTrue(
+            "新建与重命名输入错误态必须附加 mergeDescendants polite liveRegion 播报",
+            Regex("""if \((createErrorText|errorText) != null\) \{""").findAll(code).count() >= 2 &&
+                Regex(
+                    """Modifier\.semantics\(mergeDescendants = true\) \{\s*liveRegion = LiveRegionMode\.Polite\s*\}""",
+                ).findAll(code).count() >= 2,
+        )
+    }
+
+    @Test
+    fun delete_dialog_shows_associated_media_count_and_route_wires_undo() {
+        assertTrue(
+            "删除确认弹窗必须使用复数资源展示受影响媒体数",
+            code.contains("pluralStringResource(\n                    R.plurals.tags_delete_dialog_message_format,") &&
+                code.contains("tag.mediaCount") &&
+                rawSource.contains("tags_delete_dialog_message_format"),
+        )
+        assertTrue(
+            "TagsRoute 必须为删除成功消息展示撤销动作并按 deleteId 调用 undoDelete",
+            code.contains("current is TagsMessage.Deleted") &&
+                code.contains("viewModel.undoDelete(current.deleteId)") &&
+                code.contains("actionLabel = undoLabel"),
         )
     }
 

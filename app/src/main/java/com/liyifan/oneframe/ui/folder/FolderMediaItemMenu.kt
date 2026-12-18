@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、border、布局）、Material3（Icon、Text）、runtime.Composable、ui.focus（FocusRequester/focusRequester）、ui.res.stringResource 与 R.string.folder_* 资源、ui.semantics.selected、图标 AppIcons（Check/MoreVert/Star/StarBorder）、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton）、ui.theme（appColors、AppIconSize、AppComponentTokens）、data.MediaItemEntity
-[OUTPUT]: 导出 internal FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton 与 FavoriteToggleButton
-[POS]: ui/folder 的媒体条目操作原子层。FolderMediaGridTile 与 FolderMediaItems 的 MediaListRow 共用 FolderMediaActionsMenu 呈现重命名标题/编辑标签/收藏切换/进入多选菜单（统一 AppDropdownMenuItem 与关闭后归还触发节点），并复用选中标记、更多操作按钮与收藏星标按钮；不持有业务状态。
+[INPUT]: 依赖 Compose foundation（background、border、heightIn、布局）、Material3（Icon、MaterialTheme、Text）、runtime.Composable、ui.focus（FocusRequester/focusRequester）、ui.res.stringResource 与 R.string.folder_* 资源、ui.semantics.selected、图标 AppIcons（Check/DeleteOutline/MoreVert/Star/StarBorder/VisibilityOff）、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton）、ui.theme（appColors、AppIconSize、AppComponentTokens）、data.MediaItemEntity
+[OUTPUT]: 导出 internal FolderMediaActionsMenu（含可选 onHide/onRequestRemove 直出隐藏与移除菜单项）、SelectionMarker（未选底色取 surfaceHigh）、MediaMoreActionsButton 与 FavoriteToggleButton
+[POS]: ui/folder 的媒体条目操作原子层。FolderMediaGridTile 与 FolderMediaItems 的 MediaListRow 共用 FolderMediaActionsMenu 呈现重命名标题/编辑标签/收藏切换/隐藏/移除/进入多选菜单（统一 AppDropdownMenuItem、48dp 触达与关闭后归还触发节点，移除动作把归还 requester 透传给确认弹窗），并复用选中标记、更多操作按钮与收藏星标按钮；不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,9 +10,11 @@ package com.liyifan.oneframe.ui.folder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,6 +45,8 @@ internal fun FolderMediaActionsMenu(
     onEditTags: (() -> Unit)?,
     onToggleFavorite: () -> Unit,
     onEnterSelection: () -> Unit,
+    onHide: (() -> Unit)? = null,
+    onRequestRemove: ((FocusRequester) -> Unit)? = null,
 ) {
     AppDropdownMenu(
         expanded = expanded,
@@ -80,6 +84,54 @@ internal fun FolderMediaActionsMenu(
                 onToggleFavorite()
             },
         )
+        if (onHide != null) {
+            AppDropdownMenuItem(
+                text = {
+                    Text(
+                        text = stringResource(R.string.folder_hide_content_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.textPrimary,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = AppIcons.VisibilityOff,
+                        contentDescription = null,
+                        tint = appColors.textSecondary,
+                        modifier = Modifier.size(AppIconSize.s20),
+                    )
+                },
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                onClick = {
+                    onDismissRequest()
+                    onHide()
+                },
+            )
+        }
+        if (onRequestRemove != null) {
+            AppDropdownMenuItem(
+                text = {
+                    Text(
+                        text = stringResource(R.string.folder_remove_content_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.error,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = AppIcons.DeleteOutline,
+                        contentDescription = null,
+                        tint = appColors.error,
+                        modifier = Modifier.size(AppIconSize.s20),
+                    )
+                },
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                onClick = {
+                    onDismissRequest()
+                    onRequestRemove(returnFocusRequester)
+                },
+            )
+        }
         AppDropdownMenuItem(
             text = { Text(stringResource(R.string.folder_action_enter_selection)) },
             onClick = {
@@ -100,7 +152,7 @@ internal fun SelectionMarker(
             .size(AppComponentTokens.CheckboxSize)
             .clip(CircleShape)
             .background(
-                if (isSelected) appColors.accent else appColors.surface.copy(alpha = 0.9f),
+                if (isSelected) appColors.accent else appColors.surfaceHigh,
             )
             .border(
                 width = AppComponentTokens.CheckboxBorderWidth,

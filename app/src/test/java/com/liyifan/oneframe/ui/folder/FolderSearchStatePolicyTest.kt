@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.folder.shouldCollapseFolderSearch
-[OUTPUT]: 导出 FolderSearchStatePolicyTest（仅目录路径实际变化时收起搜索的纯规则、rememberSaveable 搜索状态与输入模式翻转不重跑首焦/补焦源码门禁，3 个用例）
+[OUTPUT]: 导出 FolderSearchStatePolicyTest（仅目录路径实际变化时收起搜索的纯规则、rememberSaveable 搜索状态、输入模式翻转不重跑首焦/补焦与仅聚焦成功才记录 lastRequestedKey 源码门禁，4 个用例）
 [POS]: test/ui/folder 的目录搜索状态保持测试。锁定旋转或从播放页返回同一路径时不收起搜索栏且保留输入展开状态，首焦与 LifecycleResume 不因输入模式翻转重跑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -87,6 +87,11 @@ class FolderSearchStatePolicyTest {
         assertFalse(
             "LifecycleResumeEffect 不得以输入模式为 key",
             code.contains("LifecycleResumeEffect(televisionOrKeyboardInput"),
+        )
+        assertTrue(
+            "仅在聚焦成功后才写入 lastRequestedKey，失败后同 key 仍可补焦",
+            code.contains("if (focused) lastRequestedKey = targetKey") &&
+                !code.contains("lastRequestedKey = targetKey\n        withFrameNanos"),
         )
     }
 }

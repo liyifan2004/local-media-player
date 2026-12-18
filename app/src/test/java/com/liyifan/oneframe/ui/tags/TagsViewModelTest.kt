@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 TagsViewModel/TagsError/TagsMessage、data.MediaRepository/TagEntity/MediaTagCrossRef 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 TagsViewModelTest（标签观察与搜索过滤、加载失败转 Error 与 retryLoad 重订阅、创建校验/成功/重名/异常、busy 防重复提交、重命名与删除消息、合并成功与校验失败、连续合并按 mergeId 定向撤销）
-[POS]: ui/tags ViewModel 的 JVM 单元测试，使用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android 或网络。
+[OUTPUT]: 导出 TagsViewModelTest（标签观察与搜索过滤、加载失败转 Error 与 retryLoad 重订阅、创建校验/成功/重名/异常、busy 防重复提交、重命名与删除消息、删除按 deleteId 定向撤销并恢复关联、合并成功与校验失败、连续合并按 mergeId 定向撤销）
+[POS]: ui/tags ViewModel 的 JVM 单元测试，使用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android 或网络；覆盖标签删除撤销快照与失败路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,6 +18,7 @@ import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -127,13 +128,17 @@ class TagsViewModelTest {
     }
 
     @Test
-    fun delete_tag_emits_deleted_or_delete_failed_message() = runTest(mainDispatcherRule.testDispatcher) {
+    fun delete_tag_emits_deleted_with_name_or_delete_failed_message() = runTest(mainDispatcherRule.testDispatcher) {
         val tagDao = FakeTagDao(initialTags = listOf(TagEntity(id = 1L, name = "Alpha", createdAt = 1L)))
         val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
 
         viewModel.deleteTag(1L)
         advanceUntilIdle()
-        assertEquals(TagsMessage.Deleted, viewModel.message.value)
+        assertEquals(TagsMessage.Deleted(tagName = "Alpha", deleteId = 1L), viewModel.message.value)
         assertFalse(viewModel.busy.value)
         viewModel.consumeMessage()
 
@@ -142,6 +147,87 @@ class TagsViewModelTest {
         advanceUntilIdle()
         assertEquals(TagsMessage.DeleteFailed, viewModel.message.value)
         assertFalse(viewModel.busy.value)
+    }
+
+    @Test
+    fun delete_tag_undo_restores_tag_name_and_media_associations_by_delete_id() = runTest(mainDispatcherRule.testDispatcher) {
+        val tagDao = FakeTagDao(
+            initialTags = listOf(
+                TagEntity(id = 1L, name = "Alpha", createdAt = 1L),
+                TagEntity(id = 2L, name = "Beta", createdAt = 2L),
+            ),
+            initialRefs = listOf(
+                MediaTagCrossRef(mediaId = 10L, tagId = 1L),
+                MediaTagCrossRef(mediaId = 20L, tagId = 1L),
+                MediaTagCrossRef(mediaId = 10L, tagId = 2L),
+            ),
+        )
+        val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        viewModel.deleteTag(1L)
+        advanceUntilIdle()
+        assertEquals(TagsMessage.Deleted(tagName = "Alpha", deleteId = 1L), viewModel.message.value)
+        assertFalse(tagDao.currentTags().any { it.name == "Alpha" })
+        viewModel.consumeMessage()
+
+        viewModel.deleteTag(2L)
+        advanceUntilIdle()
+        assertEquals(TagsMessage.Deleted(tagName = "Beta", deleteId = 2L), viewModel.message.value)
+        viewModel.consumeMessage()
+
+        viewModel.undoDelete(deleteId = 1L)
+        advanceUntilIdle()
+        assertEquals(TagsMessage.DeleteUndone("Alpha"), viewModel.message.value)
+        val restoredAlpha = tagDao.currentTags().first { it.name == "Alpha" }
+        assertFalse(tagDao.currentTags().any { it.name == "Beta" })
+        val pairs = tagDao.observeMediaTagPairs().first()
+        assertEquals(setOf(10L, 20L), pairs.filter { it.tagId == restoredAlpha.id }.map { it.mediaId }.toSet())
+        assertFalse(pairs.any { it.tagId == restoredAlpha.id && it.mediaId !in setOf(10L, 20L) })
+        viewModel.consumeMessage()
+
+        // 同一 deleteId 已消费，重复撤销静默忽略。
+        viewModel.undoDelete(deleteId = 1L)
+        advanceUntilIdle()
+        assertNull(viewModel.message.value)
+
+        viewModel.undoDelete(deleteId = 2L)
+        advanceUntilIdle()
+        assertEquals(TagsMessage.DeleteUndone("Beta"), viewModel.message.value)
+        assertTrue(tagDao.currentTags().any { it.name == "Beta" })
+    }
+
+    @Test
+    fun delete_tag_undo_failure_emits_message_and_keeps_snapshot_for_retry() = runTest(mainDispatcherRule.testDispatcher) {
+        val tagDao = FakeTagDao(
+            initialTags = listOf(TagEntity(id = 1L, name = "Alpha", createdAt = 1L)),
+            initialRefs = listOf(MediaTagCrossRef(mediaId = 10L, tagId = 1L)),
+        )
+        val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        viewModel.deleteTag(1L)
+        advanceUntilIdle()
+        viewModel.consumeMessage()
+        tagDao.insertFailure = IllegalStateException("disk full")
+        viewModel.undoDelete(deleteId = 1L)
+        advanceUntilIdle()
+        assertEquals(TagsMessage.DeleteUndoFailed, viewModel.message.value)
+        viewModel.consumeMessage()
+
+        tagDao.insertFailure = null
+        viewModel.undoDelete(deleteId = 1L)
+        advanceUntilIdle()
+        assertEquals(TagsMessage.DeleteUndone("Alpha"), viewModel.message.value)
+        val restored = tagDao.currentTags().first { it.name == "Alpha" }
+        val pairs = tagDao.observeMediaTagPairs().first()
+        assertEquals(listOf(10L), pairs.filter { it.tagId == restored.id }.map { it.mediaId })
     }
 
     @Test

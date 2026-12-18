@@ -2,7 +2,13 @@
 <resources>
     <string name="hidden_title">Hidden media</string>
     <string name="hidden_empty_title">No hidden media</string>
-    <string name="hidden_empty_description">Items hidden from folder multi-select, search results, history, or favorites appear here and can be restored anytime.</string>
+    <string name="hidden_empty_description">Items hidden from folders (multi-select or the item more menu), search results, history, or favorites appear here and can be restored anytime.</string>
+    <string name="hidden_search_label">Search hidden media</string>
+    <string name="hidden_search_placeholder">Search titles or paths</string>
+    <string name="hidden_search_clear">Clear search</string>
+    <string name="hidden_search_empty_title">No matching hidden media</string>
+    <string name="hidden_search_empty_description_format">No hidden media has a title or path containing “%1$s”. Check the keywords or clear the search.</string>
+    <string name="hidden_clear_search">Clear search</string>
     <string name="hidden_unhide">Unhide</string>
     <string name="hidden_unhide_content_description">Unhide %1$s</string>
     <string name="hidden_unhide_success">Restored %1$s</string>

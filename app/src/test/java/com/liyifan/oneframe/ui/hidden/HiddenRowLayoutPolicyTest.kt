@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 ui.hidden.HiddenMediaScreen 源码
-[OUTPUT]: 导出 HiddenRowLayoutPolicyTest（隐藏媒体页迁移共享 MediaListRow/MediaRowStackPolicy、保留恢复按钮、输入模式翻转不重跑首焦/补焦源码门禁的 3 个用例）
-[POS]: test/ui/hidden 的隐藏媒体行演化与焦点源码测试。锁定页面复用共享无描边媒体行与紧凑规则、尾部取消隐藏按钮保留，且首焦与 LifecycleResume 仅按状态 key 注册。
+[OUTPUT]: 导出 HiddenRowLayoutPolicyTest（隐藏媒体页迁移共享 MediaListRow/MediaRowStackPolicy、保留恢复按钮、输入模式翻转不重跑首焦/补焦与仅聚焦成功才记录 lastRequestedKey 源码门禁的 3 个用例）
+[POS]: test/ui/hidden 的隐藏媒体行演化与焦点源码测试。锁定页面复用共享无描边媒体行与紧凑规则、尾部取消隐藏按钮保留，且首焦与 LifecycleResume 仅按状态 key 注册、首焦失败不占用 key。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,6 +71,11 @@ class HiddenRowLayoutPolicyTest {
         assertFalse(
             "LifecycleResumeEffect 不得以输入模式为 key",
             code.contains("LifecycleResumeEffect(televisionOrKeyboardInput"),
+        )
+        assertTrue(
+            "首焦必须仅在聚焦成功时写入 lastRequestedKey，失败后同 key 仍可补焦",
+            code.contains("if (focused) lastRequestedKey = targetKey") &&
+                !code.contains("lastRequestedKey = targetKey\n        withFrameNanos"),
         )
         assertTrue(source.isNotEmpty())
     }

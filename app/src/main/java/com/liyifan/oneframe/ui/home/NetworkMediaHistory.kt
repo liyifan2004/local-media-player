@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库、java.net.URI、java.util.Locale；依赖 domain（MediaType、NaturalOrder、NetworkMediaPolicy）
-[OUTPUT]: 导出 NetworkMediaEntry、NetworkMediaPlayback、NetworkMediaRemovalSnapshot 与 NetworkMediaHistoryPolicy（normalizeUrl/urlKey/updateRecent/toggleFavorite/removeEntry/updateEntry/clearRecentKeepFavorites/sortEntries/savedMetadataFor/playbackFor/removalSnapshot/restoreRemoval 与上限常量）、NetworkMediaHistoryCodec（encode/decode 与上限常量）
-[POS]: ui/home 的网络媒体历史纯规则与编解码层。标题回退函数接受可选本地化 fallbackTitle；updateEntry 支持编辑链接与标题并保留收藏/最近使用时间，非法或重复链接拒绝；playbackFor 生成播放交接元数据并仅在标题/类型缺失时回退推导；删除撤销只把被删条目按原索引插回当前列表（已存在忽略），不覆盖后续修改。收藏条目始终置顶并独立于最近 10 条上限，最近记录按使用时间倒序；单行转义文本写入 SharedPreferences，坏数据回退空列表，不依赖 Android。
+[OUTPUT]: 导出 NetworkMediaEntry、NetworkMediaPlayback、NetworkMediaRemovalSnapshot、NetworkMediaHistoryPersistResult 与 persistNetworkMediaHistory、NetworkMediaHistoryPolicy（normalizeUrl/urlKey/updateRecent/toggleFavorite/removeEntry/updateEntry/clearRecentKeepFavorites/sortEntries/savedMetadataFor/playbackFor/removalSnapshot/restoreRemoval 与上限常量）、NetworkMediaHistoryCodec（encode/decode 与上限常量）
+[POS]: ui/home 的网络媒体历史纯规则与编解码层。标题回退函数接受可选本地化 fallbackTitle；updateEntry 支持编辑链接与标题并保留收藏/最近使用时间，非法或重复链接拒绝；playbackFor 生成播放交接元数据并仅在标题/类型缺失时回退推导；删除撤销只把被删条目按原索引插回当前列表（已存在忽略），不覆盖后续修改；persistNetworkMediaHistory 按写盘结果返回新列表或回滚原列表。收藏条目始终置顶并独立于最近 10 条上限，最近记录按使用时间倒序；单行转义文本写入 SharedPreferences，坏数据回退空列表，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,6 +34,23 @@ data class NetworkMediaPlayback(
     val title: String,
     val mediaType: MediaType,
 )
+
+/** 网络媒体历史写盘结果：成功采用更新后列表，失败回滚到写盘前的列表。 */
+data class NetworkMediaHistoryPersistResult(
+    val entries: List<NetworkMediaEntry>,
+    val saved: Boolean,
+)
+
+/** 尝试持久化更新后的网络媒体列表：写盘成功返回新列表，失败返回原列表供界面回滚。 */
+internal fun persistNetworkMediaHistory(
+    current: List<NetworkMediaEntry>,
+    updated: List<NetworkMediaEntry>,
+    write: (List<NetworkMediaEntry>) -> Boolean,
+): NetworkMediaHistoryPersistResult = if (write(updated)) {
+    NetworkMediaHistoryPersistResult(entries = updated, saved = true)
+} else {
+    NetworkMediaHistoryPersistResult(entries = current, saved = false)
+}
 
 object NetworkMediaHistoryPolicy {
     const val MAX_RECENT: Int = 10

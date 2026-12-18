@@ -2,5 +2,6 @@ module: test/ui/hidden/
 level: L2
 parent: ../CLAUDE.md
 members:
-  HiddenRowLayoutPolicyTest.kt: 隐藏媒体页迁移共享 MediaListRow/MediaRowStackPolicy、保留取消隐藏按钮可访问描述及输入模式翻转不重跑首焦/补焦源码门禁（3 个用例）
+  HiddenRowLayoutPolicyTest.kt: 隐藏媒体页迁移共享 MediaListRow/MediaRowStackPolicy、保留取消隐藏按钮可访问描述、输入模式翻转不重跑首焦/补焦及仅聚焦成功才记录 lastRequestedKey 源码门禁（3 个用例）
+  HiddenMediaSearchTest.kt: 隐藏媒体搜索过滤纯规则（空白查询、标题/路径大小写不敏感与裁剪、无匹配不改原列表）与搜索框/空结果空态/清除/IME/焦点/内容态保持/200% 字号适配源码门禁（5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

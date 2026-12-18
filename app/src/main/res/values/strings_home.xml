@@ -129,6 +129,7 @@
     <string name="home_network_edit_invalid">链接无效或已在列表中，请检查后重试</string>
     <string name="home_network_history_limit_hint">最近最多保留 10 条，与收藏合计最多 20 条</string>
     <string name="home_network_favorite_limit_reached">收藏已达 20 条上限，请先取消一条收藏</string>
+    <string name="home_network_save_failed">保存网络媒体记录失败，请重试</string>
     <string name="home_network_not_saved_limit">最近与收藏已达 20 条上限，本次播放地址未保存</string>
     <string name="home_cancel_rescan">取消扫描</string>
     <string name="home_rescan_cancelled">已取消扫描</string>

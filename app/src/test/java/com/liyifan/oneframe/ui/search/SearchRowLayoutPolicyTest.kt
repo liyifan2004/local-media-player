@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui.search 源码
-[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、收藏星标与成功/失败 Snackbar 及错误态统一样式源码检查 3 个用例）
+[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与返回首页接线、收藏星标与成功/失败 Snackbar 及错误态统一样式源码检查 5 个用例）
 [POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与 Snackbar 反馈以及错误态错误样式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -49,6 +49,49 @@ class SearchRowLayoutPolicyTest {
         assertTrue(code.contains("WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)"))
         assertTrue(code.contains("windowInsetsPadding("))
         assertTrue(code.contains("labelSmall.tabular()"))
+    }
+
+    @Test
+    fun search_filter_chips_use_eight_dp_vertical_gap() {
+        val code = codeOf("ui/search/SearchFilterControls.kt")
+        assertTrue(
+            "搜索筛选 FlowRow 横向与纵向间距必须均为 8dp",
+            Regex("""horizontalArrangement = Arrangement\.spacedBy\(AppSpacing\.controlGap\)""")
+                .findAll(code).count() >= 2 &&
+                Regex("""verticalArrangement = Arrangement\.spacedBy\(Spacing\.s8\)""")
+                    .findAll(code).count() >= 2,
+        )
+        assertFalse(
+            "搜索筛选 FlowRow 不得保留 4dp 纵向间距",
+            code.contains("verticalArrangement = Arrangement.spacedBy(Spacing.s4)"),
+        )
+    }
+
+    @Test
+    fun search_empty_library_action_copy_matches_back_home_navigation() {
+        val screenRaw = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/search/SearchScreen.kt" }
+            .readText(Charsets.UTF_8)
+        val actionBlock = KotlinSourceScanner.callBlocks(screenRaw, "AppPrimaryButton")
+            .firstOrNull { block -> block.text.contains("R.string.search_empty_library_action") }
+        assertTrue(
+            "空库按钮仍经 onBack 返回首页且使用资源化文案",
+            actionBlock != null && actionBlock.text.contains("onClick = onBack"),
+        )
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_search.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_search.xml").readText(Charsets.UTF_8)
+        assertTrue(
+            "中文空库按钮文案必须与返回首页行为一致",
+            zh.contains("""<string name="search_empty_library_action">返回首页</string>"""),
+        )
+        assertTrue(
+            "英文空库按钮文案必须与返回首页行为一致",
+            en.contains("""<string name="search_empty_library_action">Back to home</string>"""),
+        )
     }
 
     @Test

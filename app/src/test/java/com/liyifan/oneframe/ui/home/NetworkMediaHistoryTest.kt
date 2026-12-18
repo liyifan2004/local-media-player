@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.home.NetworkMediaEntry、NetworkMediaHistoryPolicy、NetworkMediaHistoryCodec；依赖 domain.MediaType
-[OUTPUT]: 导出 NetworkMediaHistoryTest（网络媒体记录纯规则、播放交接元数据、按原索引撤销删除与编解码测试）
+[OUTPUT]: 导出 NetworkMediaHistoryTest（网络媒体记录纯规则、播放交接元数据、按原索引撤销删除、写盘失败回滚与编解码测试）
 [POS]: ui/home 的单元测试。锁定 URL 规范化与去重键、最近记录置顶/上限/收藏保留、收藏切换、updateEntry 编辑保留收藏与拒绝重复、排序规则、再次播放复用已保存标题/类型、playbackFor 交接元数据回退、删除撤销只按原索引插回当前列表不覆盖后续修改，以及单行转义编解码的往返、特殊字符、坏数据回退与上限截断。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.home
 
 import com.liyifan.oneframe.domain.MediaType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -455,5 +456,26 @@ class NetworkMediaHistoryTest {
         )
         assertEquals("Network", fallback.title)
         assertEquals(MediaType.VIDEO, fallback.mediaType)
+    }
+
+    @Test
+    fun persistNetworkMediaHistory_keeps_updated_on_success_and_rolls_back_on_failure() {
+        val current = listOf(entry("https://example.com/one.mp4", title = "一", lastUsedAt = 10L))
+        val updated = listOf(
+            entry("https://example.com/two.mp4", title = "二", lastUsedAt = 20L),
+            current.first(),
+        )
+        var written: List<NetworkMediaEntry>? = null
+        val success = persistNetworkMediaHistory(current, updated) { candidate ->
+            written = candidate
+            true
+        }
+        assertEquals(updated, success.entries)
+        assertTrue(success.saved)
+        assertEquals(updated, written)
+
+        val failure = persistNetworkMediaHistory(current, updated) { false }
+        assertEquals("写盘失败必须回滚到写盘前列表", current, failure.entries)
+        assertFalse(failure.saved)
     }
 }

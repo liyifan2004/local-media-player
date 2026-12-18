@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（combinedClickable、border、clip、布局）、Material3（Text）、runtime（mutableStateOf/remember）、semantics（Role/selected）、ui.res.stringResource 与 R.string.folder_* 资源、ui.components（DurationBadge、HighlightedText、MediaTagChips、MediaThumbnail、PlaybackProgressBar、WatchStatusBadge）、ui.theme（AppSpacing/Spacing/appColors/MediaOverlayTokens/AppComponentTokens）、data.MediaItemEntity、domain.TagSummary；依赖同包 FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton、FavoriteToggleButton、MediaMetaText
 [OUTPUT]: 导出 internal MediaGridTile（目录媒体网格卡）
-[POS]: ui/folder 的媒体网格卡视觉层。整卡 combinedClickable 声明 Role.Button，非多选态提供可见 48dp 更多操作按钮与长按快捷菜单，菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调透出实际挂载的 requester 供弹窗关闭归还；选中态叠加边框与选中标记；缩略图无描边、时长角标、续播进度条、类型元信息、标签芯片仅展示与搜索高亮两行标题；不持有业务状态。
+[POS]: ui/folder 的媒体网格卡视觉层。整卡 combinedClickable 声明 Role.Button，非多选态提供可见 48dp 更多操作按钮与长按快捷菜单，菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后归还实际触发节点，重命名回调与移除确认回调透出实际挂载的 requester 供弹窗关闭归还，隐藏动作经 onHide 直接触发；选中态叠加边框与选中标记；缩略图无描边、时长角标、续播进度条、类型元信息、标签芯片仅展示与搜索高亮两行标题；不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -64,6 +64,8 @@ internal fun MediaGridTile(
     tags: List<TagSummary> = emptyList(),
     onEditTags: (() -> Unit)? = null,
     onRequestRename: ((FocusRequester) -> Unit)? = null,
+    onHide: (() -> Unit)? = null,
+    onRequestRemove: ((FocusRequester) -> Unit)? = null,
 ) {
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -227,6 +229,8 @@ internal fun MediaGridTile(
             onEditTags = onEditTags,
             onToggleFavorite = onToggleFavorite,
             onEnterSelection = onLongClick,
+            onHide = onHide,
+            onRequestRemove = onRequestRemove,
         )
     }
 }

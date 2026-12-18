@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
+[INPUT]: 依赖 Compose Material3、图标、foundation（含 FlowRow、LocalIndication）、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme（含 MotionEasing、rememberAppFocusIndicationForShape、tabular）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
 [OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口，可接收导入按钮修饰符用于焦点接线）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription、importedFolderStatus（O(路径段数) 预归一化已导入判定）与 selectedFolderRelativeLabel（相对根路径如 Movies / 2024）供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览并可打开清单，导入按钮可接收焦点修饰符；GroupedRowContainer 以 drawWithContent 绘制整组单一外框与单一缩进分隔线，FolderNodeRow 复选框与进入区插入 8dp 间距，DirectMediaRow 位于统一外框内；文件夹/媒体行使用内联图标（无着色方块瓦片），复选框仅以 toggleable 选中态与可访问名称表达（不重复 stateDescription）；LimitedAccessBanner 同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 与 FolderNodeRow 标题/元信息允许两行不强制单行省略、支持 enabled，复选框统一走 appCheckboxColors，选中描边取 SelectionBorderWidth；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals（含已选文件夹名预览复数后缀），文件夹行 ChevronRight 在 RTL 下镜像。
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览（文件夹计数使用等宽数字）并可打开清单，导入按钮可接收焦点修饰符；GroupedRowContainer 以 drawWithContent 绘制整组单一外框与单一缩进分隔线，FolderNodeRow 复选框与进入区插入 8dp 间距，DirectMediaRow 位于统一外框内；文件夹/媒体行使用内联图标（无着色方块瓦片），复选框仅以 toggleable 选中态与可访问名称表达（不重复 stateDescription）；LimitedAccessBanner 文案独占一行、双动作按钮经 FlowRow 移至文案下方自动换行以适配窄屏与 200% 字号，同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 与 FolderNodeRow 标题/元信息允许两行不强制单行省略、支持 enabled，复选框统一走 appCheckboxColors，选中描边取 SelectionBorderWidth；CurrentFolderCard 选中背景动画使用 MotionDuration.Fast + MotionEasing.Emphasized，焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 圆角对齐形状；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals（含已选文件夹名预览复数后缀），文件夹行 ChevronRight 在 RTL 下镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,10 +10,14 @@ package com.liyifan.oneframe.ui.importflow
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +74,9 @@ import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.appCheckboxColors
@@ -109,7 +116,7 @@ internal fun ImportBottomBar(
                             folderCount,
                             folderCount,
                         ),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmall.tabular(),
                         color = appColors.textPrimary,
                     )
                     Spacer(Modifier.height(Spacing.s4))
@@ -192,6 +199,7 @@ internal fun ImportBottomBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LimitedAccessBanner(
     onOpenSettings: () -> Unit,
@@ -204,24 +212,29 @@ internal fun LimitedAccessBanner(
         border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.padding(start = Spacing.s12, end = Spacing.s4, top = Spacing.s4, bottom = Spacing.s4),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s4),
         ) {
-            Icon(
-                imageVector = AppIcons.WarningAmber,
-                contentDescription = null,
-                tint = appColors.warning,
-                modifier = Modifier.size(AppIconSize.s20),
-            )
-            Spacer(Modifier.width(AppSpacing.inlineGap))
-            Text(
-                text = stringResource(R.string.import_limited_access_message),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textSecondary,
-                modifier = Modifier.weight(1f),
-            )
-            Column(horizontalAlignment = Alignment.End) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = AppIcons.WarningAmber,
+                    contentDescription = null,
+                    tint = appColors.warning,
+                    modifier = Modifier.size(AppIconSize.s20),
+                )
+                Spacer(Modifier.width(AppSpacing.inlineGap))
+                Text(
+                    text = stringResource(R.string.import_limited_access_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            ) {
                 onRequestMoreAccess?.let { requestMoreAccess ->
                     AppTextButton(
                         onClick = requestMoreAccess,
@@ -493,72 +506,79 @@ internal fun CurrentFolderCard(
         directlySelected -> stringResource(R.string.import_current_folder_selected)
         else -> stringResource(R.string.import_current_folder_unselected)
     }
+    val cardShape = MaterialTheme.shapes.medium
+    val focusIndication = rememberAppFocusIndicationForShape(
+        shape = cardShape,
+        drawPressOverlay = true,
+    )
     val backgroundColor by animateColorAsState(
         targetValue = if (checked) appColors.accentContainer else appColors.surface,
-        animationSpec = tween(MotionDuration.Fast),
+        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
         label = "current-folder-bg",
     )
 
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = backgroundColor,
-        border = BorderStroke(
-            if (checked) AppComponentTokens.SelectionBorderWidth else AppComponentTokens.CardBorderWidth,
-            if (checked) appColors.accent else appColors.borderSubtle,
-        ),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(
-                    value = checked,
-                    enabled = selectionEnabled,
-                    role = Role.Checkbox,
-                    onValueChange = { onToggleSelection() },
-                )
-                .padding(start = Spacing.s4, end = Spacing.s16, top = Spacing.s8, bottom = Spacing.s8),
-            verticalAlignment = Alignment.CenterVertically,
+    CompositionLocalProvider(LocalIndication provides focusIndication) {
+        Surface(
+            shape = cardShape,
+            color = backgroundColor,
+            border = BorderStroke(
+                if (checked) AppComponentTokens.SelectionBorderWidth else AppComponentTokens.CardBorderWidth,
+                if (checked) appColors.accent else appColors.borderSubtle,
+            ),
+            modifier = modifier.fillMaxWidth(),
         ) {
-            Checkbox(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = selectionEnabled,
-                colors = appCheckboxColors(),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.import_current_folder_format, node.name),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (checked) appColors.onAccentContainer else appColors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = checked,
+                        enabled = selectionEnabled,
+                        role = Role.Checkbox,
+                        onValueChange = { onToggleSelection() },
+                    )
+                    .padding(start = Spacing.s4, end = Spacing.s16, top = Spacing.s8, bottom = Spacing.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = null,
+                    enabled = selectionEnabled,
+                    colors = appCheckboxColors(),
                 )
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
-                    text = folderStatusText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (checked) appColors.onAccentContainer else appColors.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (importedStatus != ImportedFolderStatus.NONE) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.import_current_folder_format, node.name),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (checked) appColors.onAccentContainer else appColors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Spacer(Modifier.height(Spacing.s4))
-                    ImportedFolderMarkerLabel(status = importedStatus, checked = checked)
+                    Text(
+                        text = folderStatusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (checked) appColors.onAccentContainer else appColors.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (importedStatus != ImportedFolderStatus.NONE) {
+                        Spacer(Modifier.height(Spacing.s4))
+                        ImportedFolderMarkerLabel(status = importedStatus, checked = checked)
+                    }
                 }
-            }
-            Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "${node.recursiveMediaCount}",
-                    style = MaterialTheme.typography.titleMedium.tabular(),
-                    color = if (checked) appColors.onAccentContainer else appColors.textPrimary,
-                )
-                Text(
-                    text = stringResource(R.string.import_media_unit),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (checked) appColors.onAccentContainer else appColors.textTertiary,
-                )
+                Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "${node.recursiveMediaCount}",
+                        style = MaterialTheme.typography.titleMedium.tabular(),
+                        color = if (checked) appColors.onAccentContainer else appColors.textPrimary,
+                    )
+                    Text(
+                        text = stringResource(R.string.import_media_unit),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (checked) appColors.onAccentContainer else appColors.textTertiary,
+                    )
+                }
             }
         }
     }

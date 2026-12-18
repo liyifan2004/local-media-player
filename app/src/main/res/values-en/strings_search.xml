@@ -78,7 +78,7 @@
     <string name="search_result_filename_label">File name</string>
     <string name="search_empty_library_title">Media library is empty</string>
     <string name="search_empty_library_description">Import a system folder first, then search its videos and audio here.</string>
-    <string name="search_empty_library_action">Back to library to import</string>
+    <string name="search_empty_library_action">Back to home</string>
     <string name="search_favorite_add_format">Add %1$s to favorites</string>
     <string name="search_favorite_remove_format">Remove %1$s from favorites</string>
     <string name="search_hide_media_format">Hide %1$s</string>

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、标记已播完确认弹窗与可访问性源码门禁）
-[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定窄屏筛选芯片行以 FlowRow 换行、PlaybackFilter/MediaTypeFilter 分组语义可区分，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、标记已播完确认弹窗与可访问性源码门禁）
+[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定窄屏筛选芯片行以 FlowRow 换行且相邻可点控件间距 8dp、PlaybackFilter/MediaTypeFilter 分组语义可区分，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -50,6 +50,33 @@ class FolderControlsStructureTest {
         val functionBody = code.substring(start, end)
         assertTrue("目录筛选芯片行必须使用 FlowRow 换行", functionBody.contains("FlowRow("))
         assertFalse("目录筛选芯片行不得继续使用横向滚动", functionBody.contains("horizontalScroll"))
+    }
+
+    @Test
+    fun filter_chips_use_eight_dp_spacing_between_adjacent_controls() {
+        val code = codeOf("ui/folder/FolderControls.kt")
+        val start = code.indexOf("internal fun FilterChipsRow(")
+        val end = code.indexOf("internal fun ActiveFiltersSummaryRow(", start)
+        assertTrue("应找到 FilterChipsRow", start >= 0 && end > start)
+        val functionBody = code.substring(start, end)
+        assertTrue(
+            "筛选芯片 FlowRow 横向与纵向间距必须均为 8dp",
+            Regex("""verticalArrangement = Arrangement\.spacedBy\(Spacing\.s8\)""")
+                .findAll(functionBody).count() >= 3 &&
+                Regex("""horizontalArrangement = Arrangement\.spacedBy\(Spacing\.s8\)""")
+                    .findAll(functionBody).count() >= 3,
+        )
+        assertFalse(
+            "筛选芯片 FlowRow 不得保留 4dp 纵向间距",
+            functionBody.contains("verticalArrangement = Arrangement.spacedBy(Spacing.s4)"),
+        )
+        val searchControls = codeOf("ui/search/SearchFilterControls.kt")
+        assertTrue(
+            "搜索筛选 FlowRow 纵向间距必须为 8dp 且不保留 4dp",
+            Regex("""verticalArrangement = Arrangement\.spacedBy\(Spacing\.s8\)""")
+                .findAll(searchControls).count() >= 2 &&
+                !searchControls.contains("verticalArrangement = Arrangement.spacedBy(Spacing.s4)"),
+        )
     }
 
     @Test

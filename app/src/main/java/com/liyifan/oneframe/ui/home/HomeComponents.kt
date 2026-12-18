@@ -666,7 +666,7 @@ internal fun FolderTile(
                     },
                     leadingIcon = {
                         Icon(
-                            imageVector = AppIcons.Delete,
+                            imageVector = AppIcons.DeleteOutline,
                             contentDescription = null,
                             tint = appColors.error,
                             modifier = Modifier.size(AppIconSize.s20),

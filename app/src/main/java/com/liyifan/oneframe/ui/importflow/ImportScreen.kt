@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（含 SnackbarDuration/SnackbarResult）、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose、android.content.pm.PackageManager；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy
-[OUTPUT]: 导出 ImportRoute 与纯规则 importBackAction/ImportBackAction、PermissionRequestOutcome 与 permissionRequestOutcome（权限申请前后快照判定重扫/无变化/拒绝/永久拒绝）；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），系统返回经 importBackAction 优先关闭搜索（清空搜索词并收起搜索框），搜索未展开时才返回上一级目录；权限页与全屏空态/错误态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），权限申请前记录各必需权限授权快照，选择器返回经 permissionRequestOutcome 比较授权变化：有新增或变化才强制 loadCandidates(force=true) 重扫，受限访问下无变化显示可选择更多视频或去设置的 Snackbar 提示（直达系统设置），拒绝与永久拒绝更新对应状态与持久化标记（永久拒绝标记经 ImportViewModel 在 IO 异步加载，组合期安全默认 false 不读 SharedPreferences）；前台恢复检测到权限变化时强制重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔；两页首焦统一经共享 rememberInitialScreenFocusRequester（仅以 isReady/key 为键、同一 key 只请求一次），业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时经 requestFocusBestEffort + moveFocusOrClear 回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发并经 requestFocusBestEffort + moveFocusOrClear 兜底、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
+[OUTPUT]: 导出 ImportRoute 与纯规则 importBackAction/ImportBackAction、PermissionRequestOutcome 与 permissionRequestOutcome（权限申请前后快照判定重扫/无变化/拒绝/永久拒绝）、PermissionSnapshot 与 encodePermissionSnapshot/decodePermissionSnapshot（权限快照可保存字符串编解码）；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），系统返回经 importBackAction 优先关闭搜索（清空搜索词并收起搜索框），搜索未展开时才返回上一级目录；权限页与全屏空态/错误态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），权限申请前把各必需权限授权快照编码为字符串经 rememberSaveable 保存（权限弹窗期间旋转或进程重建后仍能还原上一快照），选择器返回解码恢复并经 permissionRequestOutcome 比较授权变化：有新增或变化才强制 loadCandidates(force=true) 重扫，受限访问下无变化显示可选择更多视频或去设置的 Snackbar 提示（直达系统设置），拒绝与永久拒绝更新对应状态与持久化标记（永久拒绝标记经 ImportViewModel 在 IO 异步加载，组合期安全默认 false 不读 SharedPreferences）；前台恢复检测到权限变化时强制重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔；两页首焦统一经共享 rememberInitialScreenFocusRequester（仅以 isReady/key 为键、同一 key 只请求一次），业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时经 requestFocusBestEffort + moveFocusOrClear 回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发并经 requestFocusBestEffort + moveFocusOrClear 兜底、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -133,7 +133,7 @@ fun ImportRoute(
     val permanentlyDenied by viewModel.permanentlyDenied.collectAsStateWithLifecycle()
     var deniedOnce by rememberSaveable { mutableStateOf(false) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
-    var lastPermissionRequestSnapshot by remember { mutableStateOf<PermissionSnapshot?>(null) }
+    var lastPermissionRequestSnapshotRaw by rememberSaveable { mutableStateOf<String?>(null) }
     val permissionNoChangeMessage = stringResource(R.string.import_permission_no_change_message)
     val permissionSettingsAction = stringResource(R.string.import_go_to_settings)
 
@@ -141,8 +141,8 @@ fun ImportRoute(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         val current = readPermissionSnapshot(context)
-        val previous = lastPermissionRequestSnapshot
-        lastPermissionRequestSnapshot = null
+        val previous = decodePermissionSnapshot(lastPermissionRequestSnapshotRaw)
+        lastPermissionRequestSnapshotRaw = null
         hasPermission = current.granted
         limitedAccess = current.limited
         val permanent = !current.granted && context.findActivity()?.let { activity ->
@@ -264,7 +264,7 @@ fun ImportRoute(
     }
 
     val requestMediaPermissions = {
-        lastPermissionRequestSnapshot = readPermissionSnapshot(context)
+        lastPermissionRequestSnapshotRaw = encodePermissionSnapshot(readPermissionSnapshot(context))
         permissionLauncher.launch(MediaPermissions.requiredPermissions())
     }
     if (!hasPermission) {
@@ -1064,11 +1064,41 @@ internal fun importBackAction(
 }
 
 /** 权限申请前后的授权快照：总授权、受限访问与各必需权限授权状态。 */
-private data class PermissionSnapshot(
+internal data class PermissionSnapshot(
     val granted: Boolean,
     val limited: Boolean,
     val permissionStates: List<Boolean>,
 )
+
+/** 把权限快照编码为可经 rememberSaveable 保存的短字符串：前两位为 granted/limited，后续按位记录各权限状态。 */
+internal fun encodePermissionSnapshot(snapshot: PermissionSnapshot): String = buildString {
+    append(if (snapshot.granted) '1' else '0')
+    append(if (snapshot.limited) '1' else '0')
+    if (snapshot.permissionStates.isNotEmpty()) {
+        append('|')
+        append(snapshot.permissionStates.joinToString(",") { state -> if (state) "1" else "0" })
+    }
+}
+
+/** 解码权限快照字符串；空值或格式非法返回 null，供权限回调安全回退。 */
+internal fun decodePermissionSnapshot(raw: String?): PermissionSnapshot? {
+    val value = raw ?: return null
+    val parts = value.split('|', limit = 2)
+    val flags = parts[0]
+    if (flags.length != 2 || flags.any { it != '0' && it != '1' }) return null
+    val states = if (parts.size == 2 && parts[1].isNotEmpty()) {
+        val tokens = parts[1].split(',')
+        if (tokens.any { it != "0" && it != "1" }) return null
+        tokens.map { token -> token == "1" }
+    } else {
+        emptyList()
+    }
+    return PermissionSnapshot(
+        granted = flags[0] == '1',
+        limited = flags[1] == '1',
+        permissionStates = states,
+    )
+}
 
 private fun readPermissionSnapshot(context: Context): PermissionSnapshot {
     val states = MediaPermissions.requiredPermissions().map { permission ->

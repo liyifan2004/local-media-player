@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onNodeWithText/assertIsDisplayed）、Material3 SnackbarHostState、CompositionLocalProvider；依赖 data（ThumbnailStore、MediaItemEntity）、domain.MediaType、ui.components.LocalThumbnailStore、ui.theme.OneFrameTheme 与 ui.hidden.HiddenMediaScreen
-[OUTPUT]: 导出 HiddenMediaFontScaleTest（1.5× 与 2.0× 字号下隐藏管理页标题、条目与取消隐藏按钮仍可见）
-[POS]: androidTest 的隐藏管理页大字号回归测试。使用本地缩略图存储与示例条目挂载真实 HiddenMediaScreen，验证动态字号下关键操作可见。
+[OUTPUT]: 导出 HiddenMediaFontScaleTest（1.5× 与 2.0× 字号下隐藏管理页标题、搜索框、条目与取消隐藏按钮仍可见）
+[POS]: androidTest 的隐藏管理页大字号回归测试。使用本地缩略图存储与示例条目挂载真实 HiddenMediaScreen，验证动态字号下搜索框与关键操作可见。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -64,14 +64,17 @@ class HiddenMediaFontScaleTest {
             }
         }
         val title = context.getString(R.string.hidden_title)
+        val searchLabel = context.getString(R.string.hidden_search_label)
         val unhide = context.getString(R.string.hidden_unhide)
         composeRule.onNodeWithText(title).assertIsDisplayed()
+        composeRule.onNodeWithText(searchLabel).assertIsDisplayed()
         composeRule.onNodeWithText("隐藏条目").assertIsDisplayed()
         composeRule.onNodeWithText(unhide).assertIsDisplayed()
 
         composeRule.runOnUiThread { scale.value = 2.0f }
         composeRule.waitForIdle()
         composeRule.onNodeWithText(title).assertIsDisplayed()
+        composeRule.onNodeWithText(searchLabel).assertIsDisplayed()
         composeRule.onNodeWithText(unhide).assertIsDisplayed()
     }
 }

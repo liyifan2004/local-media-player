@@ -69,8 +69,11 @@ class FolderTagDialogStructureTest {
         assertFalse("预设芯片不得再手写 disabled 语义", preset.contains("disabled()"))
         val code = KotlinSourceScanner.maskNonCode(source)
         assertTrue(
-            "标签行媒体计数必须使用等宽数字",
-            code.contains("bodySmall.tabular()"),
+            "标签行媒体计数与已选媒体副标题必须使用等宽数字",
+            code.contains("bodySmall.tabular()") &&
+                Regex(
+                    """R\.plurals\.folder_tag_dialog_subtitle[\s\S]{0,220}bodySmall\.tabular\(\)""",
+                ).containsMatchIn(code),
         )
     }
 }

@@ -10,7 +10,7 @@
     <string name="tags_name_counter_format">%1$d/%2$d</string>
     <string name="tags_create">新建</string>
     <string name="tags_empty_title">还没有标签</string>
-    <string name="tags_empty_description">创建标签后，可在文件夹多选里为媒体归类。</string>
+    <string name="tags_empty_description">创建标签后，可在文件夹多选、单条媒体的更多菜单或播放页设置里为媒体归类。</string>
     <plurals name="tags_search_result_count_format">
         <item quantity="one">找到 %1$d 个标签</item>
         <item quantity="other">找到 %1$d 个标签</item>
@@ -40,7 +40,10 @@
     <string name="tags_merging">合并中…</string>
     <string name="tags_merge">合并</string>
     <string name="tags_delete_dialog_title">删除标签？</string>
-    <string name="tags_delete_dialog_message_format">会从所有媒体上移除「%1$s」标签，不会删除媒体。</string>
+    <plurals name="tags_delete_dialog_message_format">
+        <item quantity="one">会从 %2$d 个媒体上移除「%1$s」标签，不会删除媒体。</item>
+        <item quantity="other">会从 %2$d 个媒体上移除「%1$s」标签，不会删除媒体。</item>
+    </plurals>
     <string name="tags_delete">删除</string>
     <string name="tags_error_name_empty">标签名称不能为空</string>
     <string name="tags_error_name_too_long">标签名称不能超过 %1$d 个字</string>
@@ -55,6 +58,8 @@
     <string name="tags_error_merge_source_missing">来源标签已不存在</string>
     <string name="tags_error_merge_target_missing">目标标签已不存在</string>
     <string name="tags_message_deleted">已删除标签</string>
+    <string name="tags_message_delete_undone_format">已撤销删除，已恢复标签「%1$s」</string>
+    <string name="tags_message_delete_undo_failed">撤销删除失败，请重试</string>
     <string name="tags_message_merged_format">已合并到「%1$s」</string>
     <string name="tags_message_merge_undone_format">已撤销合并，已恢复标签「%1$s」</string>
     <string name="tags_message_merge_undo_failed">撤销合并失败，请重试</string>

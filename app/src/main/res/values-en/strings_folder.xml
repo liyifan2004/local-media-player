@@ -125,6 +125,9 @@
         <item quantity="other">Remove %1$d selected items from the library and keep original files on this device</item>
     </plurals>
     <string name="folder_remove_confirm">Remove</string>
+    <string name="folder_remove_single_dialog_title">Remove “%1$s”?</string>
+    <string name="folder_remove_single_dialog_message">Removes “%1$s” from the app library only. Original files on this device will not be deleted.</string>
+    <string name="folder_remove_single_dialog_confirm_state_description">Remove “%1$s” from the library and keep original files on this device</string>
     <string name="folder_cancel">Cancel</string>
     <string name="folder_filter_empty_tag_description">No items match the tag “%1$s”. Clear filters to see all media.</string>
     <string name="folder_filter_empty_description">No items match the current playback status, media type, or favorites filters. Clear filters to see all media.</string>

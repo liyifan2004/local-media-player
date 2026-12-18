@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（CancellationException、Job、flow 操作符 collect/combine/stateIn）；依赖 data.MediaRepository、TagWriteResult、TagMergeResult；依赖 domain（MediaTagPair、TagSummary、TagPolicy、TagNameError、TagMergeError）；依赖同包 TagsError、TagsMessage 与扩展映射 toTagsError；依赖 util.AppLog
-[OUTPUT]: 导出 TagsLoadStatus（LOADING/READY/ERROR）、TagsUiState（全部标签、searchQuery、loadStatus 与派生 visibleTags/isSearchActive）与 TagsViewModel（观察标签摘要、按名称搜索过滤标签、加载失败转 ERROR 并支持 retryLoad 重订阅、创建/重命名/删除/合并标签、每次合并生成 mergeId 并以快照表定向 undoMerge(mergeId)、busy 防重复提交状态与 TagsMessage 消息流）与 factory
-[POS]: ui/tags 的状态持有者。只通过 MediaRepository.tags 读写标签，不直接接触 DAO；将标签摘要流与搜索词合并为 TagsUiState，上层观察流经 catch 转为 ERROR 并可重订阅；过滤经 TagPolicy.filterSummaries 保持自然序；创建、重命名、删除与合并统一经 launchExclusive 单飞闸门执行，协程结束或取消时在 finally 释放 busy；创建与重命名先经 TagPolicy 同步校验并以 TagsError 回调，重名与缺失映射为错误枚举；合并标签先经 TagPolicy.validateMerge 校验同 id 与存在性，并由 observeMediaTagPairs 快照记录来源/目标关联，每次成功合并生成自增 mergeId 写入快照表并随 TagsMessage.Merged 发出，失败通过回调返回 TagsError；undoMerge(mergeId) 定向撤销指定合并（缺省撤销最近一次），重建来源标签、恢复来源关联并只从原本不含目标标签的媒体移除目标关联，成功/失败写 MergeUndone/MergeUndoFailed 消息；写库异常转为 TagsError，删除结果写入单次 TagsMessage 消息流供页面按当前语言渲染 Snackbar。
+[OUTPUT]: 导出 TagsLoadStatus（LOADING/READY/ERROR）、TagsUiState（全部标签、searchQuery、loadStatus 与派生 visibleTags/isSearchActive）与 TagsViewModel（观察标签摘要、按名称搜索过滤标签、加载失败转 ERROR 并支持 retryLoad 重订阅、创建/重命名/删除/合并标签、删除前快照名称与关联媒体 id 并以自增 deleteId 定向 undoDelete(deleteId)、每次合并生成 mergeId 并以快照表定向 undoMerge(mergeId)、busy 防重复提交状态与 TagsMessage 消息流）与 factory
+[POS]: ui/tags 的状态持有者。只通过 MediaRepository.tags 读写标签，不直接接触 DAO；将标签摘要流与搜索词合并为 TagsUiState，上层观察流经 catch 转为 ERROR 并可重订阅；过滤经 TagPolicy.filterSummaries 保持自然序；创建、重命名、删除与合并统一经 launchExclusive 单飞闸门执行，协程结束或取消时在 finally 释放 busy；创建与重命名先经 TagPolicy 同步校验并以 TagsError 回调，重名与缺失映射为错误枚举；删除成功后保存标签名与关联媒体 id 快照并随 TagsMessage.Deleted(tagName, deleteId) 发出，undoDelete(deleteId) 重建同名标签并恢复原媒体关联（缺省撤销最近一次），成功/失败写 DeleteUndone/DeleteUndoFailed 消息；合并标签先经 TagPolicy.validateMerge 校验同 id 与存在性，并由 observeMediaTagPairs 快照记录来源/目标关联，每次成功合并生成自增 mergeId 写入快照表并随 TagsMessage.Merged 发出，失败通过回调返回 TagsError；undoMerge(mergeId) 定向撤销指定合并（缺省撤销最近一次），重建来源标签、恢复来源关联并只从原本不含目标标签的媒体移除目标关联，成功/失败写 MergeUndone/MergeUndoFailed 消息；写库异常转为 TagsError，删除结果写入单次 TagsMessage 消息流供页面按当前语言渲染 Snackbar。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -69,13 +69,21 @@ class TagsViewModel(
         val targetMediaIds: Set<Long>,
     )
 
+    private data class DeleteUndoSnapshot(
+        val deleteId: Long,
+        val tagName: String,
+        val mediaIds: Set<Long>,
+    )
+
     private val _busy = MutableStateFlow(false)
     private val _tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
     private val _loadStatus = MutableStateFlow(TagsLoadStatus.LOADING)
     private var mediaTagPairs: List<MediaTagPair> = emptyList()
     private var observeJob: Job? = null
     private var nextMergeId: Long = 0L
+    private var nextDeleteId: Long = 0L
     private val mergeUndoSnapshots = LinkedHashMap<Long, MergeUndoSnapshot>()
+    private val deleteUndoSnapshots = LinkedHashMap<Long, DeleteUndoSnapshot>()
     private val _message = MutableStateFlow<TagsMessage?>(null)
     private val _searchQuery = MutableStateFlow("")
 
@@ -200,13 +208,70 @@ class TagsViewModel(
 
     fun deleteTag(tagId: Long) {
         launchExclusive {
+            val tagName = _tagSummaries.value.firstOrNull { tag -> tag.id == tagId }?.name.orEmpty()
+            val linkedMediaIds = mediaTagPairs
+                .filter { pair -> pair.tagId == tagId }
+                .map { pair -> pair.mediaId }
+                .toSet()
             try {
                 val deleted = repository.tags.deleteTag(tagId)
-                _message.value = if (deleted) TagsMessage.Deleted else TagsMessage.NotFound
+                if (deleted) {
+                    val deleteId = ++nextDeleteId
+                    deleteUndoSnapshots[deleteId] = DeleteUndoSnapshot(
+                        deleteId = deleteId,
+                        tagName = tagName,
+                        mediaIds = linkedMediaIds,
+                    )
+                    while (deleteUndoSnapshots.size > MAX_DELETE_UNDO_SNAPSHOTS) {
+                        deleteUndoSnapshots.remove(deleteUndoSnapshots.keys.first())
+                    }
+                    _message.value = TagsMessage.Deleted(tagName, deleteId)
+                } else {
+                    _message.value = TagsMessage.NotFound
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
                 _message.value = TagsMessage.DeleteFailed
+            }
+        }
+    }
+
+    /**
+     * 撤销指定 deleteId 的标签删除（缺省撤销最近一次）：重建同名标签并恢复删除前关联的全部媒体，
+     * 定向消费对应快照，避免连续删除时错撤销其他删除。
+     */
+    fun undoDelete(deleteId: Long? = null) {
+        val targetId = deleteId ?: deleteUndoSnapshots.keys.lastOrNull() ?: return
+        val snapshot = deleteUndoSnapshots[targetId] ?: return
+        launchExclusive {
+            val restored = try {
+                when (val created = repository.tags.createTag(snapshot.tagName)) {
+                    is TagWriteResult.Success -> {
+                        val restoredTagId = created.tag.id
+                        if (snapshot.mediaIds.isNotEmpty()) {
+                            repository.tags.addTagToMedia(restoredTagId, snapshot.mediaIds)
+                        }
+                        if (deleteUndoSnapshots[snapshot.deleteId] == snapshot) {
+                            deleteUndoSnapshots.remove(snapshot.deleteId)
+                        }
+                        _message.value = TagsMessage.DeleteUndone(snapshot.tagName)
+                        true
+                    }
+                    TagWriteResult.DuplicateName,
+                    TagWriteResult.NotFound,
+                    TagWriteResult.EmptyName,
+                    TagWriteResult.TooLong,
+                    TagWriteResult.InvalidCharacter -> false
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("Tags", "undoDelete", error, "deleteId=$targetId")
+                false
+            }
+            if (!restored) {
+                _message.value = TagsMessage.DeleteUndoFailed
             }
         }
     }
@@ -316,6 +381,7 @@ class TagsViewModel(
 
     companion object {
         private const val MAX_MERGE_UNDO_SNAPSHOTS = 8
+        private const val MAX_DELETE_UNDO_SNAPSHOTS = 8
 
         fun factory(repository: MediaRepository): ViewModelProvider.Factory = viewModelFactory {
             initializer { TagsViewModel(repository) }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 data.MediaTitleRenameResult、domain.MediaTitleError 与 ui.folder.titleRenameErrorMessage
-[OUTPUT]: 导出 FolderTitleRenameFeedbackTest（媒体显示标题更新结果文案映射测试）
-[POS]: ui/folder 的单元测试。锁定 Success 无错误、Invalid 映射标题校验文案、NotFound 与 Failure 映射可读中文提示。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 data.MediaTitleRenameResult、domain.MediaTitleError、ui.folder.titleRenameErrorMessage 与 ui/folder/RenameMediaDialog.kt 源码
+[OUTPUT]: 导出 FolderTitleRenameFeedbackTest（媒体显示标题更新结果文案映射测试与 RenameMediaDialog 错误态 polite liveRegion 源码门禁）
+[POS]: ui/folder 的单元测试。锁定 Success 无错误、Invalid 映射标题校验文案、NotFound 与 Failure 映射可读中文提示，以及重命名弹窗错误态 liveRegion 附加方式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,8 +9,11 @@ package com.liyifan.oneframe.ui.folder
 
 import com.liyifan.oneframe.data.MediaTitleRenameResult
 import com.liyifan.oneframe.domain.MediaTitleError
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FolderTitleRenameFeedbackTest {
@@ -39,5 +42,22 @@ class FolderTitleRenameFeedbackTest {
     fun not_found_and_failure_map_readable_messages() {
         assertEquals("该媒体已不在媒体库中", titleRenameErrorMessage(MediaTitleRenameResult.NotFound))
         assertEquals("标题更新失败，请重试", titleRenameErrorMessage(MediaTitleRenameResult.Failure))
+    }
+
+    @Test
+    fun rename_dialog_error_message_uses_merged_polite_live_region() {
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(
+            File(System.getProperty("user.dir") ?: ".").absoluteFile,
+        )
+        val code = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/RenameMediaDialog.kt"
+        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        assertTrue(
+            "RenameMediaDialog 错误态必须附加 mergeDescendants polite liveRegion 且不重复播报",
+            Regex(
+                """if \(errorMessage != null\) \{\s*Modifier\.semantics\(mergeDescendants = true\) \{\s*liveRegion = LiveRegionMode\.Polite\s*\}""",
+            ).containsMatchIn(code) &&
+                Regex("""liveRegion = LiveRegionMode\.""").findAll(code).count() == 1,
+        )
     }
 }
