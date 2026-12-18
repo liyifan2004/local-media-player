@@ -95,7 +95,7 @@ class SearchFocusGateTest {
             code.contains("LaunchedEffect(televisionOrKeyboardInput) {"),
         )
         val effectStart = code.indexOf("var autoFocusHandled by rememberSaveable")
-        val effectEnd = code.indexOf("val messageText = when", effectStart)
+        val effectEnd = code.indexOf("val currentMessage = uiState.message", effectStart)
         assertTrue("应找到自动聚焦 effect 块", effectStart >= 0 && effectEnd > effectStart)
         val effect = code.substring(effectStart, effectEnd)
         assertTrue(
