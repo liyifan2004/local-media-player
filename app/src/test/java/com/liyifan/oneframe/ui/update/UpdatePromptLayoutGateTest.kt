@@ -1,0 +1,89 @@
+/*
+[INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/update/UpdatePrompt.kt 源码与 ui/theme/Spacing.kt
+[OUTPUT]: 导出 UpdatePromptLayoutGateTest（更新弹窗忽略/稍后按钮 FlowRow 换行门禁、等待 Wi-Fi 两个全宽按钮间距 ≥8dp 门禁、横幅操作 FlowRow 纵向间距 8dp 门禁，2 个用例）
+[POS]: test/ui/update 的更新弹窗与横幅大字号布局门禁。锁定 200% 字体或窄屏下按钮可读可点，全宽按钮之间保持 8dp 控件间距。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.update
+
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UpdatePromptLayoutGateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun code(): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/update/UpdatePrompt.kt" }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+
+    private fun block(code: String, startMarker: String, endMarker: String): String {
+        val start = code.indexOf(startMarker)
+        val end = code.indexOf(endMarker, start + startMarker.length)
+        assertTrue("找不到区块 $startMarker → $endMarker", start >= 0 && end > start)
+        return code.substring(start, end)
+    }
+
+    @Test
+    fun dismiss_actions_wrap_in_flow_row_and_full_width_buttons_keep_control_gap() {
+        assertEquals(8.dp, Spacing.s8)
+        assertEquals(8.dp, AppSpacing.controlGap)
+        val code = code()
+        val host = block(code, "fun UpdatePromptHost(", "fun UpdateStatusBannerHost(")
+        assertTrue(
+            "UpdatePromptHost 必须声明 ExperimentalLayoutApi 以使用 FlowRow",
+            code.contains("@OptIn(ExperimentalLayoutApi::class)\n@Composable\nfun UpdatePromptHost("),
+        )
+        val dismiss = block(host, "dismissButton = {", "if (skipConfirmVersion == readyVersion)")
+        assertTrue(
+            "忽略版本与稍后两个按钮必须放入可换行的 FlowRow，200% 字体或窄屏不裁切",
+            dismiss.contains("FlowRow(") &&
+                dismiss.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
+                dismiss.contains("verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
+                dismiss.contains("R.string.update_skip_version") &&
+                dismiss.contains("R.string.update_later"),
+        )
+        assertFalse(
+            "忽略版本与稍后不得再用不可换行的 Row 并排",
+            Regex("""\bRow\(""").containsMatchIn(dismiss),
+        )
+        val waiting = block(
+            code,
+            "else if (state.waitingForWifi) {",
+            "else if (canCancelAutoDownload(state)) {",
+        )
+        assertEquals(
+            "等待 Wi-Fi 区块两个全宽按钮前后都必须使用 8dp 控件间距",
+            2,
+            Regex("""Spacer\(Modifier\.height\(AppSpacing\.controlGap\)\)""").findAll(waiting).count(),
+        )
+        assertFalse(
+            "等待 Wi-Fi 区块不得保留 4dp tightGap 挤在按钮之间",
+            waiting.contains("tightGap"),
+        )
+    }
+
+    @Test
+    fun banner_action_flow_row_uses_eight_dp_vertical_gap() {
+        val code = code()
+        val bannerFlowRow = block(code, "if (hasAction || hasCancel) {", "if (kind == UpdateGlobalBannerKind.DOWNLOADING)")
+        assertTrue(
+            "横幅操作 FlowRow 纵向间距必须为 8dp，避免大字号换行后按钮贴在一起",
+            bannerFlowRow.contains("FlowRow(") &&
+                bannerFlowRow.contains("verticalArrangement = Arrangement.spacedBy(Spacing.s8)"),
+        )
+        assertFalse(
+            "横幅操作 FlowRow 不得使用 4dp 纵向间距",
+            bannerFlowRow.contains("verticalArrangement = Arrangement.spacedBy(Spacing.s4)"),
+        )
+    }
+}

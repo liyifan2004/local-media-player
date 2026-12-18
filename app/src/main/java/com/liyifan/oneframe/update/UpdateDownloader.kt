@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io.File、java.net（HttpURLConnection/URL/SocketTimeoutException/SocketException/ConnectException）、util.AppLog、kotlinx.coroutines（Dispatchers、delay、withContext）、同包 UpdateVerification 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）
-[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（4 次自动重试、30s 连接 / 60s 读取超时、HTTP Range 断点续传、按字节节流进度、GitHub HTTPS 白名单与重定向校验、APK 包名/版本/签名校验与旧包清理；超时映射 DOWNLOAD_TIMEOUT；重试、失败与重定向解析异常记录 AppLog）与内部纯函数 shouldReportProgress、parseContentRangeTotal
-[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它并订阅下载进度；网络超时、连接失败与 5xx 自动退避重试并从已下载字节续传，校验失败抛出结构化错误类型供 UI 映射本地化资源。
+[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io（File/FileOutputStream/InputStream）、java.net（HttpURLConnection/URL/SocketTimeoutException/SocketException/ConnectException）、java.util.concurrent.atomic.AtomicReference、util.AppLog、kotlinx.coroutines（Dispatchers、delay、withContext、coroutineScope、currentCoroutineContext、ensureActive、awaitCancellation、launch、CancellationException）、同包 UpdateVerification 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）
+[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（4 次自动重试、30s 连接 / 60s 读取超时、HTTP Range 断点续传且 206 校验 Content-Range 起点匹配请求偏移、不匹配或 416 丢弃临时文件重新全量下载、读循环每块检查取消并经取消监听关闭连接与输入流、取消时清理临时与目标文件、按字节节流进度、GitHub HTTPS 白名单与重定向校验、APK 包名/版本/签名校验与旧包清理；超时映射 DOWNLOAD_TIMEOUT；重试、失败与重定向解析异常记录 AppLog）与内部纯函数 shouldReportProgress、parseContentRangeTotal、parseContentRangeStart
+[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它并订阅下载进度；网络超时、连接失败与 5xx 自动退避重试并从已下载字节续传，206 起点不匹配时重新全量下载，取消时立即中断阻塞读取并清理半成品；校验失败抛出结构化错误类型供 UI 映射本地化资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,13 +16,21 @@ import com.liyifan.oneframe.util.AppLog
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class UpdateDownloader(private val context: Context) {
@@ -35,41 +43,50 @@ class UpdateDownloader(private val context: Context) {
         val directory = updatesDirectory().apply { mkdirs() }
         val tempFile = File(directory, "download-${release.versionName}.tmp")
         val targetFile = File(directory, "update-${release.versionName}.apk")
-        var lastError: Exception? = null
-        for (attempt in 1..MAX_ATTEMPTS) {
-            try {
-                downloadToFile(release.apkUrl, tempFile, onProgress)
-                validateDownloadedApk(tempFile, release.versionName)
-                if (targetFile.exists()) targetFile.delete()
-                if (!tempFile.renameTo(targetFile)) {
-                    tempFile.copyTo(targetFile, overwrite = true)
-                    tempFile.delete()
+        try {
+            var lastError: Exception? = null
+            for (attempt in 1..MAX_ATTEMPTS) {
+                try {
+                    currentCoroutineContext().ensureActive()
+                    downloadToFile(release.apkUrl, tempFile, onProgress)
+                    validateDownloadedApk(tempFile, release.versionName)
+                    if (targetFile.exists()) targetFile.delete()
+                    if (!tempFile.renameTo(targetFile)) {
+                        tempFile.copyTo(targetFile, overwrite = true)
+                        tempFile.delete()
+                    }
+                    cleanupOldFiles(directory, targetFile)
+                    return@withContext targetFile
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    // 取消可能让阻塞读取以 IOException 形式返回，先确认协程状态再进入重试。
+                    currentCoroutineContext().ensureActive()
+                    lastError = error
+                    if (!isRetryable(error) || attempt == MAX_ATTEMPTS) {
+                        AppLog.e(TAG, "下载更新失败 version=${release.versionName} attempt=$attempt", error)
+                        tempFile.delete()
+                        throw normalizeFinalError(error)
+                    }
+                    AppLog.w(
+                        TAG,
+                        "下载更新暂失败将重试 version=${release.versionName} attempt=$attempt",
+                        error,
+                    )
+                    delay(RETRY_BASE_DELAY_MS * attempt)
                 }
-                cleanupOldFiles(directory, targetFile)
-                return@withContext targetFile
-            } catch (error: Exception) {
-                lastError = error
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                if (!isRetryable(error) || attempt == MAX_ATTEMPTS) {
-                    AppLog.e(TAG, "下载更新失败 version=${release.versionName} attempt=$attempt", error)
-                    tempFile.delete()
-                    throw normalizeFinalError(error)
-                }
-                AppLog.w(
-                    TAG,
-                    "下载更新暂失败将重试 version=${release.versionName} attempt=$attempt",
-                    error,
-                )
-                delay(RETRY_BASE_DELAY_MS * attempt)
             }
+            tempFile.delete()
+            throw normalizeFinalError(lastError ?: IOException("下载失败"))
+        } catch (cancelled: CancellationException) {
+            runCatching { tempFile.delete() }
+            runCatching { targetFile.delete() }
+            throw cancelled
         }
-        tempFile.delete()
-        throw normalizeFinalError(lastError ?: IOException("下载失败"))
     }
 
     private fun updatesDirectory(): File = File(appContext.filesDir, UPDATES_DIRECTORY)
 
-    private fun downloadToFile(
+    private suspend fun downloadToFile(
         url: String,
         destination: File,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
@@ -77,6 +94,7 @@ class UpdateDownloader(private val context: Context) {
         var currentUrl = url
         var redirects = 0
         while (true) {
+            currentCoroutineContext().ensureActive()
             if (!UpdateVerification.isAllowedDownloadUrl(currentUrl)) {
                 throw UpdateDownloadException(
                     kind = UpdateErrorKind.DOWNLOAD_URL_INSECURE,
@@ -98,6 +116,7 @@ class UpdateDownloader(private val context: Context) {
             }
             try {
                 connection.connect()
+                currentCoroutineContext().ensureActive()
                 val finalUrl = connection.url?.toString().orEmpty()
                 if (!UpdateVerification.isAllowedDownloadUrl(finalUrl)) {
                     throw UpdateDownloadException(
@@ -146,6 +165,16 @@ class UpdateDownloader(private val context: Context) {
                         detail = code.toString(),
                     )
                 }
+                if (code == 206 && existingBytes > 0L &&
+                    !isPartialContentRangeValid(connection.getHeaderField("Content-Range"), existingBytes)
+                ) {
+                    AppLog.w(
+                        TAG,
+                        "续传响应 Content-Range 起点不匹配，改为重新全量下载 expected=$existingBytes",
+                    )
+                    destination.delete()
+                    continue
+                }
                 val isPartial = code == 206 && existingBytes > 0L
                 val contentLength = connection.contentLengthLong
                 val totalBytes = when {
@@ -159,34 +188,14 @@ class UpdateDownloader(private val context: Context) {
                     }
                     else -> contentLength
                 }
-                var downloadedBytes = if (isPartial) existingBytes else 0L
-                var lastReportedBytes = downloadedBytes
-                var lastReportedAtMs = System.nanoTime() / NANOS_PER_MILLI
-                if (isPartial) {
-                    onProgress(downloadedBytes, totalBytes)
-                }
-                val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
-                connection.inputStream.use { input ->
-                    FileOutputStream(destination, isPartial).use { output ->
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            downloadedBytes += read
-                            val nowMs = System.nanoTime() / NANOS_PER_MILLI
-                            if (shouldReportProgress(
-                                    downloadedBytes = downloadedBytes,
-                                    lastReportedBytes = lastReportedBytes,
-                                    elapsedSinceLastReportMs = nowMs - lastReportedAtMs,
-                                )
-                            ) {
-                                onProgress(downloadedBytes, totalBytes)
-                                lastReportedBytes = downloadedBytes
-                                lastReportedAtMs = nowMs
-                            }
-                        }
-                    }
-                }
+                val downloadedBytes = readBody(
+                    connection = connection,
+                    destination = destination,
+                    isPartial = isPartial,
+                    totalBytes = totalBytes,
+                    initialDownloadedBytes = if (isPartial) existingBytes else 0L,
+                    onProgress = onProgress,
+                )
                 onProgress(downloadedBytes, totalBytes)
                 if (totalBytes > 0L && downloadedBytes < totalBytes) {
                     throw IOException("下载不完整：$downloadedBytes/$totalBytes")
@@ -195,6 +204,67 @@ class UpdateDownloader(private val context: Context) {
             } finally {
                 connection.disconnect()
             }
+        }
+    }
+
+    /**
+     * 读取响应体并写入目标文件；读循环每块检查协程取消状态，
+     * 同时在取消时由监听协程关闭输入流并断开连接，立即唤醒阻塞读取。
+     */
+    private suspend fun readBody(
+        connection: HttpURLConnection,
+        destination: File,
+        isPartial: Boolean,
+        totalBytes: Long,
+        initialDownloadedBytes: Long,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+    ): Long = coroutineScope {
+        val activeInput = AtomicReference<InputStream?>(null)
+        val cancellationCloser = launch {
+            try {
+                awaitCancellation()
+            } finally {
+                runCatching { activeInput.getAndSet(null)?.close() }
+                runCatching { connection.disconnect() }
+            }
+        }
+        try {
+            currentCoroutineContext().ensureActive()
+            val input = connection.inputStream
+            activeInput.set(input)
+            input.use { stream ->
+                FileOutputStream(destination, isPartial).use { output ->
+                    var downloadedBytes = initialDownloadedBytes
+                    var lastReportedBytes = downloadedBytes
+                    var lastReportedAtMs = System.nanoTime() / NANOS_PER_MILLI
+                    if (isPartial) {
+                        onProgress(downloadedBytes, totalBytes)
+                    }
+                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = stream.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        downloadedBytes += read
+                        val nowMs = System.nanoTime() / NANOS_PER_MILLI
+                        if (shouldReportProgress(
+                                downloadedBytes = downloadedBytes,
+                                lastReportedBytes = lastReportedBytes,
+                                elapsedSinceLastReportMs = nowMs - lastReportedAtMs,
+                            )
+                        ) {
+                            onProgress(downloadedBytes, totalBytes)
+                            lastReportedBytes = downloadedBytes
+                            lastReportedAtMs = nowMs
+                        }
+                    }
+                    downloadedBytes
+                }
+            }
+        } finally {
+            activeInput.set(null)
+            cancellationCloser.cancel()
         }
     }
 
@@ -371,5 +441,21 @@ class UpdateDownloader(private val context: Context) {
             if (slash < 0 || slash == header.lastIndex) return null
             return header.substring(slash + 1).trim().toLongOrNull()?.takeIf { it > 0L }
         }
+
+        /** 解析 Content-Range 起始偏移（如 bytes 100-999/1000 → 100）；缺失或非法返回 null。 */
+        internal fun parseContentRangeStart(header: String?): Long? {
+            val value = header?.trim().orEmpty()
+            if (!value.startsWith("bytes ", ignoreCase = true)) return null
+            val range = value.substringAfter(' ', "").substringBefore('/')
+            val dash = range.indexOf('-')
+            if (dash <= 0 || dash == range.lastIndex) return null
+            val start = range.substring(0, dash).trim().toLongOrNull() ?: return null
+            val end = range.substring(dash + 1).trim().toLongOrNull() ?: return null
+            return start.takeIf { it >= 0L && end >= it }
+        }
+
+        /** 206 续传响应必须携带与请求偏移一致的 Content-Range 起点，否则需重新全量下载。 */
+        internal fun isPartialContentRangeValid(header: String?, requestedOffset: Long): Boolean =
+            parseContentRangeStart(header) == requestedOffset
     }
 }

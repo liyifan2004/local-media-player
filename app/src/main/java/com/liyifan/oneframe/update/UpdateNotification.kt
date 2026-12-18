@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app（NotificationChannel、NotificationManager、PendingIntent）、android.content（BroadcastReceiver、Context、Intent）、android.content.pm.PackageManager、android.os.Build、androidx.core.app.NotificationCompat、androidx.core.content.ContextCompat、MainActivity、util.AppLog、R.drawable.ic_notification_oneframe 与 R.string.update_notification_* 中英资源、同包 UpdateManager/UpdateScheduler/UpdateUiState
+[INPUT]: 依赖 android.Manifest、android.app（NotificationChannel、NotificationManager、PendingIntent）、android.content（BroadcastReceiver、Context、Intent）、android.content.pm.PackageManager、android.os.Build、androidx.core.app.NotificationCompat、androidx.core.content.ContextCompat、MainActivity、util.AppLog、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、launch）、R.drawable.ic_notification_oneframe 与 R.string.update_notification_* 中英资源、同包 UpdateManager/UpdateScheduler/UpdateUiState
 [OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID/ACTION_INSTALL_READY_UPDATE、纯规则类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldShowDownloadFailureNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync、dismiss）、UpdateNotificationActionReceiver（取消下载、重试下载与关闭广播动作）
-[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过（权限检查异常按不可发送处理）；安装动作经不可变 PendingIntent.getActivity 直开 MainActivity 并携带 ACTION_INSTALL_READY_UPDATE 由宿主调用 UpdateManager.startInstall，避开 Android 12+ 通知蹦床限制；取消下载、重试下载与关闭动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）、UpdateManager.retryDownload 与 dismissDownloadFailureNotification，渠道创建与通知发送异常记录 AppLog 不崩溃。
+[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过（权限检查异常按不可发送处理）；安装动作经不可变 PendingIntent.getActivity 直开 MainActivity 并携带 ACTION_INSTALL_READY_UPDATE 由宿主调用 UpdateManager.startInstall，避开 Android 12+ 通知蹦床限制；取消下载、重试下载与关闭动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，接收器立即 goAsync 并在 IO 协程执行动作与 finally finish，避免冷进程在 onReceive 主线程首次解析偏好；分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）、UpdateManager.retryDownload 与 dismissDownloadFailureNotification，渠道创建与通知发送异常记录 AppLog 不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,10 @@ import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.util.AppLog
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 const val UPDATE_NOTIFICATION_ID: Int = 4100
 const val UPDATE_NOTIFICATION_CHANNEL_ID: String = "updates"
@@ -371,18 +375,36 @@ internal class UpdateNotificationController(context: Context) {
     }
 }
 
+private val updateNotificationActionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+private val UPDATE_NOTIFICATION_ACTIONS = setOf(
+    UPDATE_ACTION_CANCEL_DOWNLOAD,
+    UPDATE_ACTION_RETRY_DOWNLOAD,
+    UPDATE_ACTION_DISMISS,
+)
+
 /** 更新通知动作接收器：清单导出关闭，仅接收本应用通知 PendingIntent 的取消下载、重试下载与关闭广播。 */
 class UpdateNotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action !in UPDATE_NOTIFICATION_ACTIONS) return
         val appContext = context.applicationContext
-        when (intent?.action) {
-            UPDATE_ACTION_CANCEL_DOWNLOAD -> {
-                UpdateManager.getInstance(appContext).cancelWaitingDownload()
-                UpdateScheduler.cancelDownload(appContext)
-                cancelUpdateNotification(appContext)
+        val pendingResult = goAsync()
+        updateNotificationActionScope.launch {
+            try {
+                when (action) {
+                    UPDATE_ACTION_CANCEL_DOWNLOAD -> {
+                        UpdateManager.getInstance(appContext).cancelWaitingDownload()
+                        UpdateScheduler.cancelDownload(appContext)
+                        cancelUpdateNotification(appContext)
+                    }
+                    UPDATE_ACTION_RETRY_DOWNLOAD -> UpdateManager.getInstance(appContext).retryDownload()
+                    UPDATE_ACTION_DISMISS -> UpdateManager.getInstance(appContext).dismissDownloadFailureNotification()
+                }
+            } catch (error: Exception) {
+                AppLog.w("UpdateNotification", "处理更新通知动作失败 action=$action", error)
+            } finally {
+                pendingResult.finish()
             }
-            UPDATE_ACTION_RETRY_DOWNLOAD -> UpdateManager.getInstance(appContext).retryDownload()
-            UPDATE_ACTION_DISMISS -> UpdateManager.getInstance(appContext).dismissDownloadFailureNotification()
         }
     }
 }

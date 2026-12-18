@@ -122,7 +122,7 @@ class UpdateIncompatibleErrorPolicyTest {
         )
         assertTrue(
             "手动安装不兼容错误不得写原始异常详情",
-            manager.contains("detail = null,\n                                detailKind = null"),
+            Regex("""detail = null,\s*detailKind = null""").containsMatchIn(manager),
         )
         assertTrue(
             "UpdateManager 必须提供离开界面时的瞬时错误清理入口",

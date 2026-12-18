@@ -100,8 +100,8 @@ class UpdateDownloadCancellationTest {
         val resetCalls = Regex("""resetDownloadStateAfterCancellation\(\)\s*throw error""")
             .findAll(manager).count()
         assertTrue(
-            "下载与检查两处 CancellationException 分支都必须在重抛前重置状态，实际 $resetCalls 处",
-            resetCalls >= 2,
+            "Worker 下载协程取消必须在重抛前重置状态，实际 $resetCalls 处",
+            resetCalls >= 1,
         )
         assertTrue(
             "backgroundDownload 必须记录任务是否要求不计费网络",
