@@ -17,6 +17,21 @@
     <string name="settings_search_clear_action">Clear search</string>
     <string name="settings_search_empty_title">No matching settings</string>
     <string name="settings_search_empty_description">No settings match “%1$s”. Check the keywords or clear the search.</string>
+    <plurals name="settings_search_result_count_format">
+        <item quantity="one">%1$d setting found</item>
+        <item quantity="other">%1$d settings found</item>
+    </plurals>
+
+    <string name="settings_search_keywords_appearance">theme light dark font size icon app icon appearance system mode</string>
+    <string name="settings_search_keywords_playback">speed playback speed auto play next persistent title playback orientation player orientation</string>
+    <string name="settings_search_keywords_gestures">gestures touch double tap seek skip long press speed haptics vibration feedback</string>
+    <string name="settings_search_keywords_subtitles">subtitles size position background color outline shade</string>
+    <string name="settings_search_keywords_screen">keep screen background playback picture in picture pip notification permission screen lock</string>
+    <string name="settings_search_keywords_library">tags hidden stats missing media cleanup cache thumbnail folder library</string>
+    <string name="settings_search_keywords_advanced">audio track subtitle language language preferred resume rewind long press speed incognito offline ab repeat reset defaults</string>
+    <string name="settings_search_keywords_updates">update software update version auto update check update</string>
+    <string name="settings_search_keywords_about">about backup import export data privacy license version restore</string>
+    <string name="settings_search_keywords_help">help guide features usage tutorial</string>
 
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_advanced">Advanced settings</string>
@@ -101,7 +116,7 @@
     <string name="settings_auto_play_next_subtitle">Automatically play the next item in the queue; when off, playback stops on the end screen after the current item</string>
 
     <string name="settings_gestures_title">Playback gestures</string>
-    <string name="settings_gestures_subtitle">Disabled gestures no longer trigger on the player; double-tapping the center to play or pause always stays available</string>
+    <string name="settings_gestures_subtitle">Disabled gestures no longer trigger on the player; double-tapping the center to play or pause always stays available to avoid accidental touches</string>
     <string name="settings_gesture_horizontal_title">Horizontal swipe to seek</string>
     <string name="settings_gesture_horizontal_subtitle">Swipe left or right on the video to seek</string>
     <string name="settings_gesture_double_tap_title">Double-tap to seek</string>

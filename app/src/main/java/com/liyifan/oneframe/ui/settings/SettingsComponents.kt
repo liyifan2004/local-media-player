@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、focusable、interaction.MutableInteractionSource、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/toggleable/selectableGroup）与 ui.draw.drawWithContent、ui.geometry（CornerRadius、Offset、Size）、ui.graphics（Color、Outline、Shape、drawscope.DrawScope、drawscope.Stroke）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、Sell）、ImageVector 与 Dp、LocalDensity、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、LocalFocusManager、runtime（LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppIconStyle、AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、AppSpinner、AppSpinnerDefaults、ChoiceChip、appFocusRingForShape、rememberTelevisionOrKeyboardInput）与 ui.theme（AppColors、AppSpacing、AppIconSize、AppComponentTokens、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出 SettingsEntryRow（入口行唯一实现）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow（直接铺陈在 SettingsCard 表面的分区块，无嵌套底色与外框）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件与 internal 纯规则 settingsSummaryMaxLines（字体倍率 ≥1.3× 摘要允许两行，常规单行）
-[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经透明 AppClickableSurface（shapes.medium 焦点环、无外框）提供可点击行并统一图标（AppIconSize.s24）/bodyLarge 标题/bodySmall textTertiary 摘要（常规单行省略、字体倍率 ≥1.3× 经 settingsSummaryMaxLines 允许两行避免 200% 截断）/可选计数（tabular 等宽数字）/RTL Chevron（AppIconSize.s20 镜像）渲染；SettingsCard 经 AppCardContainer 无描边表面容器渲染，默认内边距 horizontal Spacing.s16 与 vertical Spacing.s12，供分组列表与二级页统一卡片层级；selectableCardBorder 为应用图标样式卡提供选中描边动画且动画 State 仅在下沉绘制阶段 lambda 读取（不触发卡片每帧重组），图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；LongPressInfoRow 复用 SettingLabel 层级（titleMedium heading 标题 + bodySmall textTertiary 说明，标题与下方 ChoiceChip 芯片同左缘对齐）直接铺陈在卡片表面，避免卡片套卡片双重底色；应用图标样式卡行以 height(IntrinsicSize.Max) 与卡片 fillMaxHeight 保证同行等高，名称允许两行并省略号收尾，切换应用期间禁用点击但卡片保留可聚焦入口（禁用描边改 borderSubtle 1dp、标签文字改 textTertiary，不手写透明度）、迁移原焦点并在完成后回焦当前选中卡，区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述），下方合并语义 liveRegion polite 状态行播报 applying/成功文案；选项读屏描述（含语言偏好）经 settings_option_content_description_format 中英模板拼装，不硬编码冒号；SettingLabel 区段标题使用 titleMedium 并带 heading 语义，SwitchRow 标题使用 bodyLarge、说明使用 bodySmall textTertiary 且常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经一次性 Snackbar 播报（无内联结果文本）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
+[OUTPUT]: 导出 SettingsEntryRow（概览行与二级页入口行共用唯一实现，支持 modifier 与 horizontalPadding）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow（直接铺陈在 SettingsCard 表面的分区块，无嵌套底色与外框）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件与 internal 纯规则 settingsSummaryMaxLines（字体倍率 ≥1.3× 摘要允许两行，常规单行）及 appIconStyleGridColumns（字体倍率 ≥1.3× 降为单列）
+[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经透明 AppClickableSurface（shapes.medium 焦点环、无外框）提供概览行与二级页入口行唯一实现，统一 AppSettingsLayout.menuRowMinHeight 56dp 最小高度、水平内边距（默认 entryRowPaddingHorizontal，可传 menuRowPaddingHorizontal）、图标 AppIconSize.s24 与 AppSpacing.inlineGap 间距、bodyLarge 标题、bodySmall textTertiary 摘要（常规单行省略、字体倍率 ≥1.3× 经 settingsSummaryMaxLines 允许两行避免 200% 截断）、可选计数（tabular 等宽数字）与 RTL 镜像 Chevron（AppIconSize.s20）渲染；SettingsCard 经 AppCardContainer 无描边表面容器渲染，默认内边距 horizontal Spacing.s16 与 vertical Spacing.s12，供分组列表与二级页统一卡片层级；BackupSection 自带横向 Spacing.s16 内边距以适配无内边距关于卡；selectableCardBorder 为应用图标样式卡提供选中描边动画且动画 State 仅在下沉绘制阶段 lambda 读取（不触发卡片每帧重组），图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；LongPressInfoRow 复用 SettingLabel 层级（titleMedium heading 标题 + bodySmall textTertiary 说明，标题与下方 ChoiceChip 芯片同左缘对齐）直接铺陈在卡片表面，避免卡片套卡片双重底色；应用图标样式卡按 appIconStyleGridColumns 决定排布：常规字号三列同行以 height(IntrinsicSize.Max) 与卡片 fillMaxHeight 保证等高，字体倍率 ≥1.3× 降为单列横向卡（56dp 预览 + 标签 minLines 2/maxLines 3 不截断）并保持卡片等高，切换应用期间禁用点击但卡片保留可聚焦入口（禁用描边改 borderSubtle 1dp、标签文字改 textTertiary，不手写透明度）、迁移原焦点并在完成后回焦当前选中卡，区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述），下方合并语义 liveRegion polite 状态行播报 applying/成功文案；选项读屏描述（含语言偏好）经 settings_option_content_description_format 中英模板拼装，不硬编码冒号；SettingLabel 区段标题使用 titleMedium 并带 heading 语义，SwitchRow 标题使用 bodyLarge、说明使用 bodySmall textTertiary 且常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经一次性 Snackbar 播报（无内联结果文本）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -140,7 +140,11 @@ import com.liyifan.oneframe.ui.theme.controlBorder
 internal fun settingsSummaryMaxLines(fontScale: Float): Int =
     if (fontScale >= FontScaleOption.XLARGE.scale) 2 else 1
 
-/** 设置页通用入口行：可选前置图标、标题/说明、右侧计数与 RTL 镜像箭头。 */
+/** 应用图标样式网格列数：字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）降为单列，避免大字号标签截断。 */
+internal fun appIconStyleGridColumns(fontScale: Float): Int =
+    if (fontScale >= FontScaleOption.XLARGE.scale) 1 else AppIconStyle.entries.size
+
+/** 设置页概览行与二级页入口行共用唯一实现：可选前置图标、标题/说明、右侧计数、RTL 镜像箭头与 56dp 最小高度。 */
 @Composable
 internal fun SettingsEntryRow(
     icon: ImageVector?,
@@ -149,22 +153,24 @@ internal fun SettingsEntryRow(
     trailingCount: String?,
     onClick: () -> Unit,
     verticalPadding: Dp = Spacing.s12,
+    horizontalPadding: Dp = AppSettingsLayout.entryRowPaddingHorizontal,
+    modifier: Modifier = Modifier,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val summaryMaxLines = settingsSummaryMaxLines(LocalDensity.current.fontScale)
     AppClickableSurface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
-        color = androidx.compose.ui.graphics.Color.Transparent,
+        color = Color.Transparent,
         contentColor = appColors.textPrimary,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = AppSettingsLayout.entryRowMinHeight),
+            .heightIn(min = AppSettingsLayout.menuRowMinHeight),
     ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = verticalPadding),
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -268,7 +274,14 @@ internal fun BackupSection(
     onImport: () -> Unit,
     importModifier: Modifier = Modifier,
 ) {
-    Column(modifier = Modifier.padding(top = Spacing.s12, bottom = Spacing.s8)) {
+    Column(
+        modifier = Modifier.padding(
+            start = Spacing.s16,
+            end = Spacing.s16,
+            top = Spacing.s12,
+            bottom = Spacing.s8,
+        ),
+    ) {
         SettingLabel(title = title, subtitle = subtitle)
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         if (stackButtons) {
@@ -544,31 +557,53 @@ internal fun AppIconStyleSection(
         }
     }
     Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Max)
-            .selectableGroup()
-            .semantics { contentDescription = sectionTitle },
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-    ) {
-        AppIconStyle.entries.forEach { style ->
-            AppIconStyleCard(
-                style = style,
-                selected = style == selectedStyle,
-                onClick = { onSelect(style) },
-                enabled = !applying,
-                focusRequester = cardFocusRequesters.getValue(style),
-                onFocusChanged = { hasFocus ->
-                    if (hasFocus) {
-                        focusedStyle = style
-                        lastFocusedStyle = style
-                    } else if (focusedStyle == style) {
-                        focusedStyle = null
-                    }
-                },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
+    val singleColumn = appIconStyleGridColumns(LocalDensity.current.fontScale) == 1
+    val onCardFocusChanged: (AppIconStyle, Boolean) -> Unit = { style, hasFocus ->
+        if (hasFocus) {
+            focusedStyle = style
+            lastFocusedStyle = style
+        } else if (focusedStyle == style) {
+            focusedStyle = null
+        }
+    }
+    val groupModifier = Modifier
+        .fillMaxWidth()
+        .selectableGroup()
+        .semantics { contentDescription = sectionTitle }
+    if (singleColumn) {
+        Column(
+            modifier = groupModifier,
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
+            AppIconStyle.entries.forEach { style ->
+                AppIconStyleCard(
+                    style = style,
+                    selected = style == selectedStyle,
+                    onClick = { onSelect(style) },
+                    enabled = !applying,
+                    focusRequester = cardFocusRequesters.getValue(style),
+                    onFocusChanged = { hasFocus -> onCardFocusChanged(style, hasFocus) },
+                    singleColumn = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = groupModifier.height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
+            AppIconStyle.entries.forEach { style ->
+                AppIconStyleCard(
+                    style = style,
+                    selected = style == selectedStyle,
+                    onClick = { onSelect(style) },
+                    enabled = !applying,
+                    focusRequester = cardFocusRequesters.getValue(style),
+                    onFocusChanged = { hasFocus -> onCardFocusChanged(style, hasFocus) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
         }
     }
 }
@@ -582,17 +617,8 @@ private fun AppIconStyleCard(
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    singleColumn: Boolean = false,
 ) {
-    val previewBackground = when (style) {
-        AppIconStyle.DEFAULT -> ZincLightPalette.background
-        AppIconStyle.INVERTED -> ZincDarkPalette.background
-        AppIconStyle.BLACK_FRAME -> AmoledBlackPalette.background
-    }
-    val foregroundRes = when (style) {
-        AppIconStyle.DEFAULT -> R.drawable.ic_launcher_foreground
-        AppIconStyle.INVERTED -> R.drawable.ic_launcher_foreground_inverted
-        AppIconStyle.BLACK_FRAME -> R.drawable.ic_launcher_foreground_black_frame
-    }
     val labelRes = when (style) {
         AppIconStyle.DEFAULT -> R.string.settings_app_icon_default
         AppIconStyle.INVERTED -> R.string.settings_app_icon_inverted
@@ -636,42 +662,87 @@ private fun AppIconStyleCard(
             )
             .then(animatedBorderModifier),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(Spacing.s8),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
+        if (singleColumn) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(CircleShape)
-                    .background(previewBackground)
-                    .border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, CircleShape),
-                contentAlignment = Alignment.Center,
+                    .padding(Spacing.s8),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Image(
-                    painter = painterResource(foregroundRes),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .scale(1.5f),
+                AppIconStylePreview(
+                    style = style,
+                    modifier = Modifier.size(Spacing.s56),
+                )
+                Spacer(Modifier.width(AppSpacing.inlineGap))
+                Text(
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = labelColor,
+                    minLines = 2,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = stringResource(labelRes),
-                style = MaterialTheme.typography.labelMedium,
-                color = labelColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(Spacing.s8),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                AppIconStylePreview(
+                    style = style,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f),
+                )
+                Spacer(Modifier.height(AppSpacing.tightGap))
+                Text(
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = labelColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
+    }
+}
+
+@Composable
+private fun AppIconStylePreview(
+    style: AppIconStyle,
+    modifier: Modifier = Modifier,
+) {
+    val previewBackground = when (style) {
+        AppIconStyle.DEFAULT -> ZincLightPalette.background
+        AppIconStyle.INVERTED -> ZincDarkPalette.background
+        AppIconStyle.BLACK_FRAME -> AmoledBlackPalette.background
+    }
+    val foregroundRes = when (style) {
+        AppIconStyle.DEFAULT -> R.drawable.ic_launcher_foreground
+        AppIconStyle.INVERTED -> R.drawable.ic_launcher_foreground_inverted
+        AppIconStyle.BLACK_FRAME -> R.drawable.ic_launcher_foreground_black_frame
+    }
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(previewBackground)
+            .border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(foregroundRes),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .scale(1.5f),
+        )
     }
 }
 

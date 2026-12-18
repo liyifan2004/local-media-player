@@ -17,6 +17,21 @@
     <string name="settings_search_clear_action">清除搜索</string>
     <string name="settings_search_empty_title">没有匹配的设置</string>
     <string name="settings_search_empty_description">没有与「%1$s」匹配的设置项，请检查关键词或清除搜索。</string>
+    <plurals name="settings_search_result_count_format">
+        <item quantity="one">找到 %1$d 个设置</item>
+        <item quantity="other">找到 %1$d 个设置</item>
+    </plurals>
+
+    <string name="settings_search_keywords_appearance">主题 浅色 深色 暗色 明暗 字体 字体大小 图标 应用图标 外观 跟随系统</string>
+    <string name="settings_search_keywords_playback">倍速 播放速度 倍速生效范围 自动下一集 常驻标题 播放 屏幕方向 方向 自动连播</string>
+    <string name="settings_search_keywords_gestures">手势 触控 双击 快进 快退 长按 倍速 触觉 振动 反馈</string>
+    <string name="settings_search_keywords_subtitles">字幕 大小 位置 背景 颜色 描边 黑底 黄色 青色 绿色</string>
+    <string name="settings_search_keywords_screen">亮屏 息屏 后台 后台播放 画中画 通知 权限 屏幕 锁屏</string>
+    <string name="settings_search_keywords_library">标签 隐藏 统计 失效 清理 缓存 缩略图 文件夹 媒体库</string>
+    <string name="settings_search_keywords_advanced">音轨 字幕语言 语言 首选 续播 回退 长按 倍速 无痕 离线 AB 循环 恢复默认 偏好</string>
+    <string name="settings_search_keywords_updates">更新 软件更新 版本 自动更新 检查更新</string>
+    <string name="settings_search_keywords_about">关于 备份 导入 导出 数据 隐私 许可 版本 恢复</string>
+    <string name="settings_search_keywords_help">帮助 说明 功能 指引 教程 使用</string>
 
     <string name="settings_section_appearance">外观</string>
     <string name="settings_section_advanced">高级设置</string>
@@ -101,7 +116,7 @@
     <string name="settings_auto_play_next_subtitle">开启后自动播放队列下一项；关闭后播完当前条目将停在结束页</string>
 
     <string name="settings_gestures_title">播放手势</string>
-    <string name="settings_gestures_subtitle">关闭后对应手势不再触发；双击画面中间播放/暂停始终可用，避免误触并满足无障碍偏好</string>
+    <string name="settings_gestures_subtitle">关闭后对应手势不再触发；双击画面中间播放/暂停始终可用，避免误触</string>
     <string name="settings_gesture_horizontal_title">横向滑动调进度</string>
     <string name="settings_gesture_horizontal_subtitle">在播放画面左右滑动跳转播放进度</string>
     <string name="settings_gesture_double_tap_title">双击快进 / 快退</string>

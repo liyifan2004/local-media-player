@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、DisposableEffect、LaunchedEffect、remember、collectAsStateWithLifecycle、viewModel/viewModelFactory、SnackbarHostState、LocalContext、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（heightIn）、ui.res.stringResource/pluralStringResource 与 semantics（heading、liveRegion、paneTitle、stateDescription）；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup、LibraryBackup 与 BackupDecodeError；依赖同包 SettingsBackupViewModel、SettingsBackupControls 与 PendingBackupImport；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme（Spacing、appColors）、ui.findActivity、util.AppLog、ByteArrayOutputStream 与 kotlinx.coroutines.CancellationException；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、encodePendingBackupImport/decodePendingBackupImport、SettingsBackupControls（含媒体库备份可用性开关、settingsBusy/libraryBusy 进行中状态、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
-[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。读取阶段超限抛出 BackupFileTooLargeException 并映射为 FILE_TOO_LARGE 专门上限文案（含待确认导入重读），其余读取异常映射为无法读取所选文件；SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器与结果 Snackbar 展示（事件由 SettingsBackupViewModel 队列交付，展示完成后消费，离开页面非配置变更时清空，内联结果文本移除）；媒体库导出先经 ViewModel 在 IO 预生成载荷并检查 UTF-8 编码大小不超过 LibraryBackup.MAX_BYTES，超限时在创建系统文件前直接提示重试或少量精简后再导出且不留下 0 字节空文件，选择目标文件后写入前再次校验并在超限时尽力删除空文件；待确认导入由 SettingsBackupViewModel 保存来源 URI 与摘要计数，确认时在 IO 重新读取并解码，避免 TransactionTooLarge，设置与媒体库导入统一使用通配 MIME 过滤后再由解码层校验，导出与导入选文件及读写期间以 settingsBusy/libraryBusy 禁用按钮防重复触发；读写失败映射为可读原因而不拼接原始异常 message；解码失败经纯规则 backupDecodeErrorResourceId 映射中英资源（仅保留空文件、超限与非法设置备份提示，其余细节统一归并为无效或已损坏提示），内部 errorKind/fieldName/position/message 记录 AppLog 后不再展示给用户；导入确认弹窗标题带 heading 语义；导入确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库，支持 returnFocusRequester 关闭归还；取消或返回键仅清空待确认数据不写库；导入中禁用确认/取消按钮文字按 enabled 取 textTertiary。
+[INPUT]: 依赖 Android Context/Intent/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、ui.player（AppInitiatedOpenDocumentContract、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）、Compose rememberLauncherForActivityResult、DisposableEffect、LaunchedEffect、remember、collectAsStateWithLifecycle、viewModel/viewModelFactory、SnackbarHostState、LocalContext、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（heightIn）、ui.res.stringResource/pluralStringResource 与 semantics（heading、liveRegion、paneTitle、stateDescription）；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup、LibraryBackup 与 BackupDecodeError；依赖同包 SettingsBackupViewModel、SettingsBackupControls 与 PendingBackupImport；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme（Spacing、appColors）、ui.findActivity、util.AppLog、ByteArrayOutputStream 与 kotlinx.coroutines.CancellationException；焦点控件复用 ui.components 的 AppTextButton
+[OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、encodePendingBackupImport/decodePendingBackupImport、SettingsBackupControls（含媒体库备份可用性开关、settingsBusy/libraryBusy 进行中状态、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数、SettingsBackupCreateDocumentContract（经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 的 CreateDocument 契约），以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
+[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。读取阶段超限抛出 BackupFileTooLargeException 并映射为 FILE_TOO_LARGE 专门上限文案（含待确认导入重读），其余读取异常映射为无法读取所选文件；SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器与结果 Snackbar 展示，CreateDocument 经 SettingsBackupCreateDocumentContract（markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION）、OpenDocument 经 AppInitiatedOpenDocumentContract 且全部导出/导入/媒体库导出启动均经 launchAppInitiatedExternalActivity 守卫（标记应用内主动启动抑制自动画中画，失败清标记并回调对应启动失败）（事件由 SettingsBackupViewModel 队列交付，展示完成后消费，离开页面非配置变更时清空，内联结果文本移除）；媒体库导出先经 ViewModel 在 IO 预生成载荷并检查 UTF-8 编码大小不超过 LibraryBackup.MAX_BYTES，超限时在创建系统文件前直接提示重试或少量精简后再导出且不留下 0 字节空文件，选择目标文件后写入前再次校验并在超限时尽力删除空文件；待确认导入由 SettingsBackupViewModel 保存来源 URI 与摘要计数，确认时在 IO 重新读取并解码，避免 TransactionTooLarge，设置与媒体库导入统一使用通配 MIME 过滤后再由解码层校验，导出与导入选文件及读写期间以 settingsBusy/libraryBusy 禁用按钮防重复触发；读写失败映射为可读原因而不拼接原始异常 message；解码失败经纯规则 backupDecodeErrorResourceId 映射中英资源（仅保留空文件、超限与非法设置备份提示，其余细节统一归并为无效或已损坏提示），内部 errorKind/fieldName/position/message 记录 AppLog 后不再展示给用户；导入确认弹窗标题带 heading 语义；导入确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库，支持 returnFocusRequester 关闭归还；取消或返回键仅清空待确认数据不写库；导入中禁用确认/取消按钮文字按 enabled 取 textTertiary。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,11 +47,21 @@ import com.liyifan.oneframe.domain.AppSettingsBackup
 import com.liyifan.oneframe.domain.BackupDecodeError
 import com.liyifan.oneframe.domain.LibraryBackup
 import com.liyifan.oneframe.ui.findActivity
+import com.liyifan.oneframe.ui.player.AppInitiatedOpenDocumentContract
+import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
+import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.util.AppLog
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
+
+/** 导出备份文件的 CreateDocument 契约：创建 Intent 时经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION。 */
+internal object SettingsBackupCreateDocumentContract :
+    ActivityResultContracts.CreateDocument("application/json") {
+    override fun createIntent(context: Context, input: String): Intent =
+        markAppInitiatedExternalIntent(super.createIntent(context, input))
+}
 
 internal const val BACKUP_FILE_NAME = "oneframe-settings.json"
 internal const val LIBRARY_BACKUP_FILE_NAME = "oneframe-library-backup.json"
@@ -216,25 +227,25 @@ internal fun rememberSettingsBackupControls(
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
+        SettingsBackupCreateDocumentContract,
     ) { uri ->
         backupViewModel.onSettingsExportUri(uri)
     }
 
     val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
+        AppInitiatedOpenDocumentContract,
     ) { uri ->
         backupViewModel.onSettingsImportUri(uri)
     }
 
     val libraryExportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
+        SettingsBackupCreateDocumentContract,
     ) { uri ->
         backupViewModel.onLibraryExportUri(uri)
     }
 
     val libraryImportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
+        AppInitiatedOpenDocumentContract,
     ) { uri ->
         backupViewModel.onLibraryImportUri(uri)
     }
@@ -265,9 +276,9 @@ internal fun rememberSettingsBackupControls(
     LaunchedEffect(libraryExportPickerRequestId) {
         val requestId = libraryExportPickerRequestId ?: return@LaunchedEffect
         backupViewModel.consumeLibraryExportPickerRequest(requestId)
-        val launched = runCatching {
+        val launched = launchAppInitiatedExternalActivity {
             libraryExportLauncher.launch(LIBRARY_BACKUP_FILE_NAME)
-        }.isSuccess
+        }
         if (!launched) {
             backupViewModel.onLibraryExportLaunchFailed(requestId)
         }
@@ -279,21 +290,33 @@ internal fun rememberSettingsBackupControls(
         libraryBusy = state.libraryBusy,
         onExportSettings = {
             if (backupViewModel.beginSettingsExport()) {
-                runCatching { exportLauncher.launch(BACKUP_FILE_NAME) }
-                    .onFailure { backupViewModel.onSettingsPickerLaunchFailed() }
+                val launched = launchAppInitiatedExternalActivity {
+                    exportLauncher.launch(BACKUP_FILE_NAME)
+                }
+                if (!launched) {
+                    backupViewModel.onSettingsPickerLaunchFailed()
+                }
             }
         },
         onImportSettings = {
             if (backupViewModel.beginSettingsImport()) {
-                runCatching { importLauncher.launch(arrayOf("*/*")) }
-                    .onFailure { backupViewModel.onSettingsPickerLaunchFailed() }
+                val launched = launchAppInitiatedExternalActivity {
+                    importLauncher.launch(arrayOf("*/*"))
+                }
+                if (!launched) {
+                    backupViewModel.onSettingsPickerLaunchFailed()
+                }
             }
         },
         onExportLibrary = onExportLibrary,
         onImportLibrary = {
             if (backupViewModel.beginLibraryImport()) {
-                runCatching { libraryImportLauncher.launch(arrayOf("*/*")) }
-                    .onFailure { backupViewModel.onLibraryImportPickerLaunchFailed() }
+                val launched = launchAppInitiatedExternalActivity {
+                    libraryImportLauncher.launch(arrayOf("*/*"))
+                }
+                if (!launched) {
+                    backupViewModel.onLibraryImportPickerLaunchFailed()
+                }
             }
         },
         pendingImport = state.pendingImport,

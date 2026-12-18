@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
-[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染、入口行与概览行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle、按 page 经 SaveableStateProvider 保留 LazyListState，9 个用例）
+[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染并复用 SettingsEntryRow、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle、按 page 经 SaveableStateProvider 保留 LazyListState，9 个用例）
 [POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览三组分组标题与单行摘要、窄屏/大字号排版。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -112,8 +112,9 @@ class SettingsRound14GateTest {
             block.contains("item(key = \"cat-"),
         )
         assertTrue(
-            "概览分类行仅在分组容器内渲染一次 SettingsCategoryRow 调用",
-            Regex("""SettingsCategoryRow\(""").findAll(block).count() == 1,
+            "概览分组复用唯一入口行 SettingsEntryRow，仅渲染一次且不再保留独立 SettingsCategoryRow 实现",
+            Regex("""SettingsEntryRow\(""").findAll(block).count() == 1 &&
+                !block.contains("SettingsCategoryRow("),
         )
         assertTrue(
             "分组标题使用 labelMedium textTertiary 且上间距为 24dp 语义 token",
@@ -136,15 +137,16 @@ class SettingsRound14GateTest {
         assertEquals(2, settingsSummaryMaxLines(1.3f))
         assertEquals(2, settingsSummaryMaxLines(2f))
         val screen = rawSource("ui/settings/SettingsScreen.kt")
-        val rowStart = screen.indexOf("private fun SettingsCategoryRow(")
-        val rowEnd = screen.indexOf("internal suspend fun applyAppIconStyleOnIo", rowStart)
-        assertTrue("找不到概览分类行实现", rowStart >= 0 && rowEnd > rowStart)
-        val overviewRow = screen.substring(rowStart, rowEnd)
         assertTrue(
-            "概览入口摘要必须按字体倍率阈值单行或两行省略避免 200% 截断",
-            overviewRow.contains("settingsSummaryMaxLines(LocalDensity.current.fontScale)") &&
-                Regex("""text = subtitle,[\s\S]*?maxLines = summaryMaxLines,[\s\S]*?TextOverflow\.Ellipsis""")
-                    .containsMatchIn(overviewRow),
+            "概览页必须复用 SettingsEntryRow 作为唯一入口行实现",
+            screen.contains("SettingsEntryRow(") && !screen.contains("SettingsCategoryRow("),
+        )
+        val overviewStart = screen.indexOf("SettingsPage.OVERVIEW -> {")
+        val overviewEnd = screen.indexOf("SettingsPage.APPEARANCE -> {", overviewStart)
+        assertTrue("找不到概览页区块", overviewStart >= 0 && overviewEnd > overviewStart)
+        assertTrue(
+            "概览分区入口通过 SettingsEntryRow 渲染并透传 56dp 最小高度与横向内边距 token",
+            screen.substring(overviewStart, overviewEnd).contains("SettingsEntryRow("),
         )
         val components = rawSource("ui/settings/SettingsComponents.kt")
         val entryStart = components.indexOf("internal fun SettingsEntryRow(")

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（settingsOverviewGroups、SettingsOverviewSearchEntry、filterSettingsOverviewGroups、SettingsOverviewGroup、SettingsPage）；读取 SettingsScreen.kt 与中英 strings_settings.xml
-[OUTPUT]: 导出 SettingsOverviewSearchTest（空白查询保留三组与全部入口、按标题/摘要过滤且隐藏空分组、无匹配返回空列表的纯规则用例，以及搜索框/清除/IME/空态/中英资源源码门禁用例，共 2 个用例）
-[POS]: test/ui/settings 的设置概览搜索纯 JVM 测试。锁定过滤规则只裁剪入口与空分组而不改动未匹配分组顺序，并检查设置页搜索框接线与资源键齐备。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（settingsOverviewGroups、SettingsOverviewSearchEntry、filterSettingsOverviewGroups、SettingsOverviewGroup、SettingsPage）；读取 SettingsOverview.kt 与中英 strings_settings.xml
+[OUTPUT]: 导出 SettingsOverviewSearchTest（空白查询保留三组与全部入口、按标题/摘要/关键词过滤且隐藏空分组、无匹配返回空列表、常见中英文关键词命中对应设置页且中英关键词键一致、搜索框/清除/IME/结果数 liveRegion/空态/中英资源源码门禁，共 4 个用例）
+[POS]: test/ui/settings 的设置概览搜索纯 JVM 测试。锁定过滤规则只裁剪入口与空分组而不改动未匹配分组顺序，关键词索引覆盖字体/主题/浅色/图标/音轨/倍速等常见查询，并检查设置页搜索框、结果数播报接线与资源键齐备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,20 +19,20 @@ class SettingsOverviewSearchTest {
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
     private val entries = listOf(
-        SettingsOverviewSearchEntry(SettingsPage.APPEARANCE, "外观", "Zinc Light，标准"),
-        SettingsOverviewSearchEntry(SettingsPage.PLAYBACK, "播放", "跟随系统，开"),
-        SettingsOverviewSearchEntry(SettingsPage.GESTURES, "手势与触控", "3/3 项手势，触觉 开"),
-        SettingsOverviewSearchEntry(SettingsPage.SUBTITLES, "字幕", "标准，底部"),
-        SettingsOverviewSearchEntry(SettingsPage.SCREEN, "屏幕与后台", "后台 开，画中画 开"),
-        SettingsOverviewSearchEntry(SettingsPage.LIBRARY, "媒体库", "2 个标签，已隐藏 1 项"),
-        SettingsOverviewSearchEntry(SettingsPage.ADVANCED, "高级设置", "无痕 关，仅离线 关"),
-        SettingsOverviewSearchEntry(SettingsPage.UPDATES, "软件更新", "自动检查与手动更新"),
-        SettingsOverviewSearchEntry(SettingsPage.ABOUT, "关于与数据", "版本 v0.9.34，备份与重置"),
-        SettingsOverviewSearchEntry(SettingsPage.HELP, "帮助与功能说明", "入口速查"),
+        SettingsOverviewSearchEntry(SettingsPage.APPEARANCE, "外观", "Zinc Light，标准", "主题 字体 图标"),
+        SettingsOverviewSearchEntry(SettingsPage.PLAYBACK, "播放", "跟随系统，开", "倍速"),
+        SettingsOverviewSearchEntry(SettingsPage.GESTURES, "手势与触控", "3/3 项手势，触觉 开", "手势"),
+        SettingsOverviewSearchEntry(SettingsPage.SUBTITLES, "字幕", "标准，底部", "字幕"),
+        SettingsOverviewSearchEntry(SettingsPage.SCREEN, "屏幕与后台", "后台 开，画中画 开", "通知"),
+        SettingsOverviewSearchEntry(SettingsPage.LIBRARY, "媒体库", "2 个标签，已隐藏 1 项", "缓存"),
+        SettingsOverviewSearchEntry(SettingsPage.ADVANCED, "高级设置", "无痕 关，仅离线 关", "音轨"),
+        SettingsOverviewSearchEntry(SettingsPage.UPDATES, "软件更新", "自动检查与手动更新", "更新"),
+        SettingsOverviewSearchEntry(SettingsPage.ABOUT, "关于与数据", "版本 v0.9.34，备份与重置", "备份"),
+        SettingsOverviewSearchEntry(SettingsPage.HELP, "帮助与功能说明", "入口速查", "帮助"),
     )
 
     @Test
-    fun filter_rule_keeps_groups_hides_empty_groups_and_matches_title_or_summary() {
+    fun filter_rule_keeps_groups_hides_empty_groups_and_matches_title_summary_or_keywords() {
         val groups = settingsOverviewGroups(includeUpdates = true)
         assertEquals(groups, filterSettingsOverviewGroups(groups, entries, ""))
         assertEquals(groups, filterSettingsOverviewGroups(groups, entries, "   "))
@@ -49,6 +50,14 @@ class SettingsOverviewSearchTest {
             titleMatch.map { it.group },
         )
         assertEquals(listOf(SettingsPage.APPEARANCE), titleMatch.single().pages)
+
+        val keywordOnlyMatch = filterSettingsOverviewGroups(
+            groups,
+            listOf(SettingsOverviewSearchEntry(SettingsPage.ADVANCED, "X", "Y", "音轨 首选")),
+            "音轨",
+        )
+        assertEquals(listOf(SettingsOverviewGroup.LIBRARY), keywordOnlyMatch.map { it.group })
+        assertEquals(listOf(SettingsPage.ADVANCED), keywordOnlyMatch.single().pages)
 
         val multipleGroups = filterSettingsOverviewGroups(groups, entries, "开")
         assertEquals(
@@ -68,7 +77,83 @@ class SettingsOverviewSearchTest {
     }
 
     @Test
-    fun settings_screen_wires_search_field_clear_ime_empty_state_and_localized_resources() {
+    fun common_queries_hit_expected_pages_through_localized_keyword_index() {
+        val zh = stringResources(resource("values/strings_settings.xml"))
+        val en = stringResources(resource("values-en/strings_settings.xml"))
+        val pages = SettingsPage.entries.filter { it != SettingsPage.OVERVIEW }
+        val zhKeywords = pages.associateWith { page ->
+            zh.getValue("settings_search_keywords_${page.name.lowercase(Locale.ROOT)}")
+        }
+        val enKeywords = pages.associateWith { page ->
+            en.getValue("settings_search_keywords_${page.name.lowercase(Locale.ROOT)}")
+        }
+        val groups = settingsOverviewGroups(includeUpdates = true)
+        val zhEntries = pages.map { page ->
+            SettingsOverviewSearchEntry(page, "", "", zhKeywords.getValue(page))
+        }
+        val enEntries = pages.map { page ->
+            SettingsOverviewSearchEntry(page, "", "", enKeywords.getValue(page))
+        }
+        val zhExpected = mapOf(
+            "字体" to SettingsPage.APPEARANCE,
+            "主题" to SettingsPage.APPEARANCE,
+            "浅色" to SettingsPage.APPEARANCE,
+            "图标" to SettingsPage.APPEARANCE,
+            "音轨" to SettingsPage.ADVANCED,
+            "倍速" to SettingsPage.PLAYBACK,
+        )
+        val enExpected = mapOf(
+            "font" to SettingsPage.APPEARANCE,
+            "theme" to SettingsPage.APPEARANCE,
+            "light" to SettingsPage.APPEARANCE,
+            "icon" to SettingsPage.APPEARANCE,
+            "audio track" to SettingsPage.ADVANCED,
+            "speed" to SettingsPage.PLAYBACK,
+        )
+        zhExpected.forEach { (query, expectedPage) ->
+            val matched = filterSettingsOverviewGroups(groups, zhEntries, query).flatMap { it.pages }
+            assertTrue("中文关键词「$query」应命中 ${expectedPage.name}，实际 $matched", expectedPage in matched)
+        }
+        enExpected.forEach { (query, expectedPage) ->
+            val matched = filterSettingsOverviewGroups(groups, enEntries, query).flatMap { it.pages }
+            assertTrue("英文关键词「$query」应命中 ${expectedPage.name}，实际 $matched", expectedPage in matched)
+        }
+        assertEquals(
+            "中英文关键词资源键必须一一对应且覆盖全部设置入口",
+            pages.map { "settings_search_keywords_${it.name.lowercase(Locale.ROOT)}" }.toSet(),
+            zh.keys.filter { it.startsWith("settings_search_keywords_") }.toSet(),
+        )
+        assertEquals(
+            "英文关键词资源键必须与中文一致",
+            zh.keys.filter { it.startsWith("settings_search_keywords_") }.toSet(),
+            en.keys.filter { it.startsWith("settings_search_keywords_") }.toSet(),
+        )
+    }
+
+    @Test
+    fun overview_search_keyword_mapping_covers_every_settings_page_in_source() {
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsOverview.kt" }
+            .readText(Charsets.UTF_8)
+        SettingsPage.entries.filter { it != SettingsPage.OVERVIEW }.forEach { page ->
+            val key = "settings_search_keywords_${page.name.lowercase(Locale.ROOT)}"
+            assertTrue(
+                "SettingsOverview.kt 必须为 ${page.name} 映射 $key",
+                source.contains("SettingsPage.${page.name} -> R.string.$key"),
+            )
+        }
+        val screen = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsScreen.kt" }
+            .readText(Charsets.UTF_8)
+        assertTrue(
+            "概览构造搜索入口时必须注入 overviewSearchKeywordsRes 关键词",
+            screen.contains("overviewSearchKeywordsRes(SettingsPage.APPEARANCE)") &&
+                screen.contains("keywords = category.keywords"),
+        )
+    }
+
+    @Test
+    fun settings_screen_wires_search_field_result_count_clear_ime_empty_state_and_localized_resources() {
         val source = KotlinSourceScanner.kotlinSources(mainJavaDir)
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsScreen.kt" }
             .readText(Charsets.UTF_8)
@@ -91,6 +176,13 @@ class SettingsOverviewSearchTest {
                 code.contains("moveFocusOrClear()"),
         )
         assertTrue(
+            "查询非空时显示复数结果数并声明 polite liveRegion，空查询不新增结果数",
+            code.contains("if (overviewSearchQuery.isNotEmpty())") &&
+                code.contains("R.plurals.settings_search_result_count_format") &&
+                source.contains("overview-search-count") &&
+                code.contains("liveRegion = LiveRegionMode.Polite"),
+        )
+        assertTrue(
             "无结果必须展示中性空态与清除搜索动作并隐藏空分组",
             code.contains("R.string.settings_search_empty_title") &&
                 code.contains("R.string.settings_search_empty_description") &&
@@ -107,14 +199,22 @@ class SettingsOverviewSearchTest {
             "settings_search_clear_action",
             "settings_search_empty_title",
             "settings_search_empty_description",
+            "settings_search_result_count_format",
         ).forEach { name ->
-            assertTrue("中文字符串缺少 $name", zh.contains("<string name=\"$name\">"))
-            assertTrue("英文字符串缺少 $name", en.contains("<string name=\"$name\">"))
+            assertTrue("中文字符串缺少 $name", zh.contains("name=\"$name\""))
+            assertTrue("英文字符串缺少 $name", en.contains("name=\"$name\""))
         }
         assertTrue(zh.contains("<string name=\"settings_search_empty_title\">没有匹配的设置</string>"))
         assertTrue(zh.contains("<string name=\"settings_search_label\">搜索设置</string>"))
         assertTrue(zh.contains("<string name=\"settings_search_placeholder\">搜索设置</string>"))
+        assertTrue(zh.contains("找到 %1\$d 个设置"))
+        assertTrue(en.contains("%1\$d setting found") && en.contains("%1\$d settings found"))
     }
+
+    private fun stringResources(xml: String): Map<String, String> =
+        Regex("""<string name="([^"]+)">([^<]*)</string>""")
+            .findAll(xml)
+            .associate { it.groupValues[1] to it.groupValues[2] }
 
     private fun resource(relativePath: String): String {
         val candidates = listOf(

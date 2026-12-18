@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、test/testing.KotlinSourceScanner；依赖主源码 ui.settings.themeToPersistOnFollowSystemChange、domain.AppThemeId 与页面源码
-[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行 ChevronRight 统一 AppIconSize.s24 token、统计文件夹名允许两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度、三处设置对话框标题 heading 与主题网格大字体单列源码门禁）
+[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行复用 SettingsEntryRow 且入口行 ChevronRight 统一 AppIconSize.s20 RTL 镜像、统计文件夹名允许两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度、三处设置对话框标题 heading 与主题网格大字体单列源码门禁）
 [POS]: test/ui/settings 的交互与外观回归门禁。锁定关闭跟随系统不跳回旧主题、图标尺寸使用既有 token、大字号文件夹名不截断、禁用外观统一 token、设置对话框标题具备 heading 语义且主题网格大字体降单列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -66,17 +66,19 @@ class SettingsFollowSystemThemeTest {
     @Test
     fun settings_design_tokens_heading_and_disabled_appearance_are_unified() {
         val screen = source("ui/settings/SettingsScreen.kt")
+        val components = source("ui/settings/SettingsComponents.kt")
         assertTrue(
-            "概览行 ChevronRight 必须统一使用 AppIconSize token 24dp",
-            Regex("""imageVector = AppIcons\.ChevronRight,[\s\S]*?size\(AppIconSize\.s24\)""")
-                .containsMatchIn(screen),
+            "概览行复用 SettingsEntryRow 且入口行 ChevronRight 统一使用 AppIconSize.s20 并 RTL 镜像",
+            screen.contains("SettingsEntryRow(") &&
+                !screen.contains("SettingsCategoryRow(") &&
+                Regex("""imageVector = AppIcons\.ChevronRight,[\s\S]*?size\(AppIconSize\.s20\)[\s\S]*?scale\(scaleX = if \(isRtl\) -1f else 1f, scaleY = 1f\)""")
+                    .containsMatchIn(components),
         )
         val stats = source("ui/settings/SettingsLibraryStatsSection.kt")
         assertTrue(
             "统计文件夹名允许两行避免 200% 字体截断",
             stats.contains("text = folderName") && stats.contains("maxLines = 2"),
         )
-        val components = source("ui/settings/SettingsComponents.kt")
         assertTrue(
             "图标样式卡禁用时统一使用 textTertiary 标签色与 borderSubtle 描边，不再叠加手写透明度",
             components.contains("if (enabled) appColors.textPrimary else appColors.textTertiary") &&
