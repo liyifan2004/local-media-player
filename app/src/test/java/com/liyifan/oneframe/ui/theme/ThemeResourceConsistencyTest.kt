@@ -365,10 +365,10 @@ class ThemeResourceConsistencyTest {
     @Test
     fun system_surface_icons_share_lucide_stroke_specification() {
         val expectedStrokeColors = mapOf(
-            "drawable/ic_notification_oneframe.xml" to "#FFFFFFFF",
-            "drawable/ic_tile_playback.xml" to "#FFFFFFFF",
-            "drawable/ic_tile_play.xml" to "#FFFFFFFF",
-            "drawable/ic_tile_pause.xml" to "#FFFFFFFF",
+            "drawable/ic_notification_oneframe.xml" to "@android:color/white",
+            "drawable/ic_tile_playback.xml" to "@android:color/white",
+            "drawable/ic_tile_play.xml" to "@android:color/white",
+            "drawable/ic_tile_pause.xml" to "@android:color/white",
             "drawable/ic_widget_play.xml" to "@color/widget_progress",
             "drawable/ic_widget_pause.xml" to "@color/widget_progress",
         )

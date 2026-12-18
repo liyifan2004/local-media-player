@@ -231,7 +231,7 @@ class AccessibilityGateTest {
         assertTrue(
             "隐藏标签槽必须清空语义，避免与空值 contentDescription 重复播报",
             code.contains("Modifier.clearAndSetSemantics { }") &&
-                code.contains("Color.Transparent") &&
+                code.contains("appColors.hiddenLabelSlotColor") &&
                 code.contains("errorModifier.semantics { contentDescription = accessibleLabel }"),
         )
     }
