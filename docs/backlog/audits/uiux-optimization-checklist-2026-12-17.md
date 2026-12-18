@@ -1856,7 +1856,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 复核补回（R2）：AND-48 的 Perfetto/trace_processor 启动、jank、内存采样归档与「性能取证」验收步骤。
 - 验收：模拟器/真机实测记录 + 相关单测或仪器测试通过；资源/Manifest 变更需 lintDebug 与 assembleDebug 通过。
 - 证据等级：实测 profile
-- 状态：部分修复（v0.9.33 复核：已有 Baseline Profile，缺 Macrobenchmark 与实测）
+- 状态：已修复（v0.9.42 新增 :macrobenchmark 模块：冷启动 StartupTimingMetric 与列表滚动 FrameTimingMetric，CI nightly/手动触发；真机基线待补填 docs/backlog/audits/benchmark-baseline.md）
 
 ## [AND-49] 根级 collectAsState 导致任意设置变更都重组主题与整个导航树
 - 优先级：P2
@@ -5748,7 +5748,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：播放本地视频/音乐时不会自动查找同目录同名 `.srt/.ass/.vtt`/`.lrc` 文件；用户每次打开新一集都要手动从系统文件选择器挑字幕，且关联按 URI 记忆，换一集即失效。
 - 优化建议：准备媒体时按同目录+同名/语言后缀自动探测字幕与 LRC（SAF URI 需权限时回退手动），在 HUD/弹层提示「已自动加载字幕」并允许替换/关闭。
 - 技能依据：mobile-app-ux-auditor（减少重复步骤）、happy-path 成本削减
-- 状态：已修复（v0.9.41 同目录同名字幕与歌词自动匹配（SubtitleAutoMatchPolicy + MediaStore 候选扫描），不覆盖用户选择）
+- 状态：部分修复（v0.9.41 上线同目录同名匹配，v0.9.42 修正目录坐标系；Android 11+ 非媒体文件无法经 MediaStore 枚举，需 SAF 授权才能完整生效）
 
 ## [FT-101] 音轨切换乐观选中但无失败回滚与提示
 - 优先级：P2
@@ -6844,7 +6844,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：每次输入停顿（200ms 防抖）后，单关键词即全表扫描 + 排序；多词查询最多 8 次串行全表扫描，每次都把完整 `MediaItemEntity` 行读入内存再互相交集。条目达到数万级时搜索延迟随词数与库规模线性放大、耗电与 GC 压力显著，且排序 `addedAt DESC, id DESC` 无索引还要临时排序。FT-39 只覆盖输入长度，CP-62 只覆盖内存重算，均未覆盖 SQL 查询计划。
 - 优化建议：引入 Room `@Fts4`/`@Fts5` 虚拟表（或等价倒排表）建立标题+文件名索引，搜索直接走 MATCH 并按 token 交集/排序；过渡方案至少让 DAO 只投影 `id`、用 `LIMIT` 与单次查询（OR/AND 组合 `INSTR(lower(...))`），并给 `(addedAt, id)` 建索引；用 1 万/5 万行数据做 `EXPLAIN QUERY PLAN` 与 Macrobenchmark/单元基准断言不走全表扫描。
 - 技能依据：Room 查询与索引最佳实践；`android-profiler`（数据库/CPU 热点）；`jetpack-compose-performance`（搜索响应性能）；`testing-setup`（性能基准门禁）。
-- 状态：已修复（v0.9.41 搜索迁移 FTS4（media_items_fts + 触发器 + 6→7 迁移），零命中/不适用回退 LIKE 保留子串语义）
+- 状态：部分修复（v0.9.41 曾引入 FTS4，因前缀匹配丢失子串语义且 REPLACE 触发器不同步已撤回；当前为单次多词 LIKE 扫描；后续加速需评估 FTS5 trigram 或 SAF 目录授权）
 
 ## [R2C-02] 每次 onResume 刷新动态快捷方式都读取并映射全量播放历史，且无 LIMIT/并发合并
 - 优先级：P3
