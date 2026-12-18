@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.ContentResolver/ContentUris/MediaStore/Build、util.AppLog、domain.SubtitleAutoMatchPolicy（mediaStem、normalizeDirectory、isSubtitleDirectoryScanSupported）与 domain.MediaSearchPolicy.escapeLikePattern、kotlinx.coroutines.Dispatchers/withContext/CancellationException
-[OUTPUT]: 导出 SubtitleCandidateScanner.scan（suspend，在 IO 线程校验平台能力后经 MediaStore.Files 查询同目录候选，返回 List<SubtitleAutoMatchCandidate>）与 internal 查询构造 buildSubtitleCandidateQuery/SubtitleCandidateQuery
-[POS]: data 层的外挂字幕/歌词同目录候选扫描器。输入媒体文件名与存储根相对目录（与 SubtitleAutoMatchPolicy.directoryKey 同一坐标系，调用方传入目录而非含文件名的相对路径）；仅在 API ≤ 29 的 MediaStore.Files 可枚举非媒体文件平台扫描，Android 11+ 直接返回空且不发查询、不记失败日志；根目录（空目录）或媒体主干为空返回空；API 29 以 RELATIVE_PATH = "目录/" 与 DISPLAY_NAME LIKE 转义媒体主干加 `.` 前缀过滤，旧版本以 DATA 目录前缀回退（目录与主干均转义 LIKE 通配符），只投影 _ID、DISPLAY_NAME 与目录列并组装 MediaStore.Files 内容 URI；查询异常与 SecurityException 记录 AppLog 后返回空；只读不写 MediaStore，最终同名与扩展名判定交由 domain.SubtitleAutoMatchPolicy。
+[INPUT]: 依赖 android.content.ContentResolver/ContentUris/MediaStore/Build、android.content.Context、android.net.Uri、android.provider.DocumentsContract、androidx.documentfile.provider.DocumentFile、util.AppLog、domain.SubtitleAutoMatchPolicy（mediaStem、normalizeDirectory、isSubtitleDirectoryScanSupported、isAuthorizedTreeScanSupported、treeRootDirectory、relativeDirectoryWithinTree、selectFromFileNames）与 domain.MediaSearchPolicy.escapeLikePattern、kotlinx.coroutines.Dispatchers/withContext/CancellationException
+[OUTPUT]: 导出 SubtitleCandidateScanner.scan（suspend，MediaStore 版本在 IO 线程校验平台能力后经 MediaStore.Files 查询同目录候选；Context+AuthorizedSubtitleTreeAccess 重载合并 MediaStore 与已授权 SAF 目录树候选）、SubtitleCandidateScanner.scanAuthorizedTrees（在 IO 线程用 DocumentFile 沿授权树定位媒体同目录子目录并用纯规则选出候选）与 internal 查询构造 buildSubtitleCandidateQuery/SubtitleCandidateQuery
+[POS]: data 层的外挂字幕/歌词同目录候选扫描器。输入媒体文件名与存储根相对目录（与 SubtitleAutoMatchPolicy.directoryKey 同一坐标系，调用方传入目录而非含文件名的相对路径）；MediaStore 路径仅在 API ≤ 29 的 MediaStore.Files 可枚举非媒体文件平台扫描，API 29 以 RELATIVE_PATH = "目录/" 与 DISPLAY_NAME LIKE 转义媒体主干加 `.` 前缀过滤，旧版本以 DATA 目录前缀回退（目录与主干均转义 LIKE 通配符）并组装 MediaStore.Files 内容 URI；Android 11+（API ≥ 30）改由 scanAuthorizedTrees 遍历已持久化的目录树 URI，经 treeRootDirectory/relativeDirectoryWithinTree 判断媒体目录是否在树内并沿子目录层级定位，用 DocumentFile.listFiles 取文件后交 selectFromFileNames 选出候选，未授权或目录不在树内返回空且不弹授权提示；查询与解析异常、SecurityException 记录 AppLog 后返回空，取消异常重抛；只读不写 MediaStore 与用户文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,8 +9,12 @@ package com.liyifan.oneframe.data
 
 import android.content.ContentResolver
 import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import androidx.documentfile.provider.DocumentFile
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.SubtitleAutoMatchCandidate
 import com.liyifan.oneframe.domain.SubtitleAutoMatchPolicy
@@ -96,6 +100,128 @@ object SubtitleCandidateScanner {
             AppLog.w(TAG, "扫描同目录字幕候选失败 stemLength=${mediaStem.length}", error)
             emptyList()
         }
+    }
+
+    /** 合并 MediaStore（API ≤ 29）与已授权 SAF 目录树（API ≥ 30）的同目录候选，按 URI 去重。 */
+    suspend fun scan(
+        context: Context,
+        mediaFileName: String,
+        mediaRelativePath: String,
+        authorizedTrees: AuthorizedSubtitleTreeAccess,
+    ): List<SubtitleAutoMatchCandidate> = withContext(Dispatchers.IO) {
+        val mediaStoreCandidates = scan(
+            contentResolver = context.contentResolver,
+            mediaFileName = mediaFileName,
+            mediaRelativePath = mediaRelativePath,
+        )
+        val authorizedTreeCandidates = scanAuthorizedTrees(
+            context = context,
+            authorizedTrees = authorizedTrees,
+            mediaFileName = mediaFileName,
+            mediaRelativePath = mediaRelativePath,
+        )
+        (mediaStoreCandidates + authorizedTreeCandidates).distinctBy { candidate -> candidate.uri }
+    }
+
+    /** 遍历已授权目录树，定位到媒体同目录后列出文件名并交纯规则选出候选；未授权树不覆盖时返回空。 */
+    suspend fun scanAuthorizedTrees(
+        context: Context,
+        authorizedTrees: AuthorizedSubtitleTreeAccess,
+        mediaFileName: String,
+        mediaRelativePath: String,
+    ): List<SubtitleAutoMatchCandidate> = withContext(Dispatchers.IO) {
+        if (mediaFileName.isBlank()) return@withContext emptyList()
+        if (!SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(Build.VERSION.SDK_INT)) {
+            return@withContext emptyList()
+        }
+        try {
+            val treeUris = authorizedTrees.listTrees()
+            if (treeUris.isEmpty()) return@withContext emptyList()
+            scanAuthorizedTreeCandidates(context, treeUris, mediaFileName, mediaRelativePath)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            AppLog.w(TAG, "扫描授权目录树字幕候选失败", error)
+            emptyList()
+        }
+    }
+
+    private fun scanAuthorizedTreeCandidates(
+        context: Context,
+        treeUris: List<String>,
+        mediaFileName: String,
+        mediaRelativePath: String,
+    ): List<SubtitleAutoMatchCandidate> {
+        val candidates = ArrayList<SubtitleAutoMatchCandidate>()
+        for (treeUriText in treeUris) {
+            val treeUri = runCatching { Uri.parse(treeUriText) }.getOrNull() ?: continue
+            val treeDocumentId = try {
+                DocumentsContract.getTreeDocumentId(treeUri)
+            } catch (error: Exception) {
+                AppLog.w(TAG, "解析授权目录树失败 uriLength=${treeUriText.length}", error)
+                continue
+            }
+            val treeDirectory = SubtitleAutoMatchPolicy.treeRootDirectory(treeDocumentId)
+            val relativeDirectory = SubtitleAutoMatchPolicy.relativeDirectoryWithinTree(
+                mediaDirectory = mediaRelativePath,
+                treeDirectory = treeDirectory,
+            ) ?: continue
+            val root = runCatching { DocumentFile.fromTreeUri(context, treeUri) }.getOrNull() ?: continue
+            if (!root.isDirectory || !root.canRead()) continue
+            val directory = resolveTreeChildDirectory(root, relativeDirectory) ?: continue
+            val fileEntries = listTreeFiles(directory) ?: continue
+            if (fileEntries.isEmpty()) continue
+            val selection = SubtitleAutoMatchPolicy.selectFromFileNames(
+                mediaFileName = mediaFileName,
+                mediaRelativePath = mediaRelativePath,
+                fileNames = fileEntries.map { entry -> entry.first },
+            )
+            val urisByName = fileEntries.groupBy({ entry -> entry.first }, { entry -> entry.second })
+            for (matched in listOfNotNull(selection.subtitle, selection.lyrics)) {
+                val matchedUri = urisByName[matched.fileName]?.firstOrNull() ?: continue
+                candidates += SubtitleAutoMatchCandidate(
+                    uri = matchedUri,
+                    fileName = matched.fileName,
+                    relativePath = mediaRelativePath,
+                )
+            }
+        }
+        return candidates.distinctBy { candidate -> candidate.uri }
+    }
+
+    private fun resolveTreeChildDirectory(root: DocumentFile, relativeDirectory: String): DocumentFile? {
+        val normalized = SubtitleAutoMatchPolicy.normalizeDirectory(relativeDirectory)
+        if (normalized.isEmpty()) return root
+        var current = root
+        for (segment in normalized.split('/')) {
+            val children = try {
+                current.listFiles()
+            } catch (error: Exception) {
+                AppLog.w(TAG, "列出授权目录子目录失败", error)
+                return null
+            }
+            val next = children.firstOrNull { child ->
+                child.isDirectory && child.name?.equals(segment, ignoreCase = true) == true
+            } ?: return null
+            if (!next.canRead()) return null
+            current = next
+        }
+        return current
+    }
+
+    private fun listTreeFiles(directory: DocumentFile): List<Pair<String, String>>? = try {
+        directory.listFiles()
+            .asSequence()
+            .filter { file -> file.isFile }
+            .mapNotNull { file ->
+                val name = file.name?.trim()?.takeIf { value -> value.isNotEmpty() } ?: return@mapNotNull null
+                name to file.uri.toString()
+            }
+            .sortedBy { entry -> entry.second }
+            .toList()
+    } catch (error: Exception) {
+        AppLog.w(TAG, "列出授权目录文件失败", error)
+        null
     }
 
     @Suppress("DEPRECATION")

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、主源码 data.AppPreferences/PreferenceFile/PreferenceEditor、data.LyricsAssociationStore/SubtitleAssociationStore、domain.SubtitleAssociation 与 util.AppLog
-[OUTPUT]: 导出 AppPreferencesTest（惰性获取只触发一次、apply 异步与 commit 同步语义、类型读写与默认回退、remove/removeAll/clear、IO 读写 helper、异常记录 AppLog 与安全降级、歌词/字幕关联存储经注入假偏好后端可替换）
+[INPUT]: 依赖 JUnit 4、主源码 data.AppPreferences/PreferenceFile/PreferenceEditor、data.LyricsAssociationStore/SubtitleAssociationStore/AuthorizedSubtitleTreeStore、domain.SubtitleAssociation 与 util.AppLog
+[OUTPUT]: 导出 AppPreferencesTest（惰性获取只触发一次、apply 异步与 commit 同步语义、类型读写与默认回退、remove/removeAll/clear、IO 读写 helper、异常记录 AppLog 与安全降级、歌词/字幕关联存储与授权目录树存储经注入假偏好后端可替换）
 [POS]: test/data 的 SharedPreferences 统一封装纯 JVM 单测。通过内存假后端验证延迟获取、提交语义、异常日志与领域 store 的可替换测试能力。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -299,5 +299,26 @@ class AppPreferencesTest {
         assertTrue(subtitles.isAutoMatchDismissed("content://media/2"))
         subtitles.removeAll(listOf("content://media/2"))
         assertTrue(subtitleFile.values.isEmpty())
+    }
+
+    @Test
+    fun authorized_subtitle_tree_store_lists_adds_dedupes_and_rejects_invalid_uris() {
+        val file = FakePreferenceFile()
+        val store = AuthorizedSubtitleTreeStore(preferences(file))
+        assertTrue(store.listTrees().isEmpty())
+        assertTrue(store.addTree("content://com.android.externalstorage.documents/tree/primary%3AMovies"))
+        assertTrue(store.addTree(" content://com.android.externalstorage.documents/tree/primary%3AMusic "))
+        assertTrue(store.addTree("content://com.android.externalstorage.documents/tree/primary%3AMovies"))
+        assertEquals(
+            listOf(
+                "content://com.android.externalstorage.documents/tree/primary%3AMovies",
+                "content://com.android.externalstorage.documents/tree/primary%3AMusic",
+            ),
+            store.listTrees(),
+        )
+        assertFalse(store.addTree("   "))
+        assertFalse(store.addTree("tree/primary%3AMovies\ninjected"))
+        assertFalse(store.addTree("tree/primary\u0000Movies"))
+        assertEquals(2, store.listTrees().size)
     }
 }

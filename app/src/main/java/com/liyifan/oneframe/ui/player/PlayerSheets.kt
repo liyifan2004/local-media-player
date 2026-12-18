@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState/SnackbarHostState、foundation（focusGroup、layout.Box/Alignment/fillMaxWidth/imePadding/padding）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、staticCompositionLocalOf、withFrameNanos）、ui.focus（FocusDirection、LocalFocusManager）、ui.theme（appColors 与 controlBorder、AppSpacing）、ui.components（appSheetWindowInsets、AppSnackbarHost）、ui.res.stringResource、domain（EqualizerPreset、InteractionTiming、RepeatMode、SleepTimerOption、SpeedApplyScope、SpeedScopePolicy、TrackChoice）、data.MediaItemEntity、util.AppLog、R.string.player_speed_scope_*、同包各弹层内容组件与 kotlinx.coroutines.delay
 [OUTPUT]: 导出 internal PlayerBottomSheetHost、LocalPlayerSheetSnackbarHostState 与七个按弹层拆分的独立宿主（PlayerSpeedSheetHost、PlayerVolumeSheetHost、PlayerTimerSheetHost、PlayerTracksSheetHost、PlayerBrightnessSheetHost、PlayerQueueSheetHost、PlayerSettingsSheetHost）
-[POS]: ui/player 弹层层级的宿主集合。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、controlBorder 拖拽条（与首页网络媒体及标签弹层一致）与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，并在同一弹层窗口底部叠加 AppSnackbarHost（经 LocalPlayerSheetSnackbarHostState 读取共享 SnackbarHostState，使 TV/键盘可直接聚焦撤销/分享操作且不抢主弹层焦点），显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败按 InteractionTiming.SheetInitialFocusRetryDelayMs 重试一次并记录日志）；七个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移与切换失败回调，provider 仅在渲染期间读取。
+[POS]: ui/player 弹层层级的宿主集合。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、controlBorder 拖拽条（与首页网络媒体及标签弹层一致）与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，并在同一弹层窗口底部叠加 AppSnackbarHost（经 LocalPlayerSheetSnackbarHostState 读取共享 SnackbarHostState，使 TV/键盘可直接聚焦撤销/分享操作且不抢主弹层焦点），显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败按 InteractionTiming.SheetInitialFocusRetryDelayMs 重试一次并记录日志）；七个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移、切换失败回调与目录授权自动匹配回调，provider 仅在渲染期间读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -232,6 +232,8 @@ internal fun PlayerTracksSheetHost(
     onSubtitleEncodingChange: (SubtitleEncodingOption) -> Unit = {},
     onSubtitleOffsetChange: (Long) -> Unit = {},
     onTrackSelectionFailed: ((Boolean) -> Unit)? = null,
+    onAuthorizeSubtitleDirectory: (() -> Unit)? = null,
+    onAuthorizeLyricsDirectory: (() -> Unit)? = null,
 ) {
     PlayerBottomSheetHost(visible, sheetState, onTracksDismiss) {
         TrackSelectionSheetContent(
@@ -251,6 +253,8 @@ internal fun PlayerTracksSheetHost(
             onSubtitleEncodingChange = onSubtitleEncodingChange,
             onSubtitleOffsetChange = onSubtitleOffsetChange,
             onTrackSelectionFailed = onTrackSelectionFailed,
+            onAuthorizeSubtitleDirectory = onAuthorizeSubtitleDirectory,
+            onAuthorizeLyricsDirectory = onAuthorizeLyricsDirectory,
         )
     }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与主源码 domain（SubtitleAutoMatchCandidate、SubtitleAutoMatchPolicy、SubtitleAutoMatchSkipReason、SubtitleAutoMatchSelection）
-[OUTPUT]: 导出 SubtitleAutoMatchPolicyTest（同名匹配大小写不敏感、语言/标记后缀与扩展名白名单、字幕/歌词分池、语言后缀与 srt 优先级、顺序无关确定性、跳过原因、mediaStem、存储根相对目录键/合成与平台扫描能力矩阵测试）
-[POS]: domain 层同目录同名字幕/歌词自动匹配纯规则单元测试。锁定媒体主干去扩展名、语言后缀识别、标记后缀容忍、字幕 srt 优先与语言后缀优先、存储根相对目录键比较（根目录空键仅匹配根目录、空白候选目录拒绝）、路径规范化与 sourcePath+parentPath 合成、目录扫描平台能力（仅 API ≤ 29）、非法候选跳过原因及确定性排序。
+[OUTPUT]: 导出 SubtitleAutoMatchPolicyTest（同名匹配大小写不敏感、语言/标记后缀与扩展名白名单、字幕/歌词分池、语言后缀与 srt 优先级、顺序无关确定性、跳过原因、mediaStem、存储根相对目录键/合成、SAF 目录树根提取与树内相对层级、文件名列表筛选与平台扫描能力矩阵测试）
+[POS]: domain 层同目录同名字幕/歌词自动匹配纯规则单元测试。锁定媒体主干去扩展名、语言后缀识别、标记后缀容忍、字幕 srt 优先与语言后缀优先、存储根相对目录键比较（根目录空键仅匹配根目录、空白候选目录拒绝）、路径规范化与 sourcePath+parentPath 合成、SAF 授权树文档 ID 卷前缀剥离与媒体目录在树内/树外判定、selectFromFileNames 复用 select、目录扫描平台能力（MediaStore 仅 API ≤ 29、SAF 授权树仅 API ≥ 30）、非法候选跳过原因及确定性排序。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -329,5 +329,83 @@ class SubtitleAutoMatchPolicyTest {
         assertEquals("movie", SubtitleAutoMatchPolicy.mediaStem("movie"))
         assertEquals("", SubtitleAutoMatchPolicy.mediaStem(".hidden"))
         assertEquals("", SubtitleAutoMatchPolicy.mediaStem(""))
+    }
+
+    @Test
+    fun tree_root_directory_extracts_storage_relative_path_from_document_id() {
+        assertEquals("Movies/Season 1", SubtitleAutoMatchPolicy.treeRootDirectory("primary:Movies/Season 1"))
+        assertEquals("", SubtitleAutoMatchPolicy.treeRootDirectory("primary:"))
+        assertEquals("Music/Album", SubtitleAutoMatchPolicy.treeRootDirectory("1234-5678:Music/Album/"))
+        assertEquals("Movies", SubtitleAutoMatchPolicy.treeRootDirectory("/Movies/"))
+        assertEquals("", SubtitleAutoMatchPolicy.treeRootDirectory("primary:/"))
+        assertEquals("", SubtitleAutoMatchPolicy.treeRootDirectory(""))
+    }
+
+    @Test
+    fun relative_directory_within_tree_matches_covered_paths_and_rejects_outside() {
+        assertEquals("", SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("Movies", "Movies"))
+        assertEquals("", SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("Movies/Season 1", "movies/season 1"))
+        assertEquals("Season 1", SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("Movies/Season 1", "Movies"))
+        assertEquals("Season 1/Sub", SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("Movies/Season 1/Sub", "Movies"))
+        assertEquals("Movies/Season 1", SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("Movies/Season 1", ""))
+        assertEquals("", SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("", ""))
+        assertNull(SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("Movies/Season 1", "Music"))
+        assertNull(SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("Movies", "Movies/Season 1"))
+        assertNull(SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("Movies2", "Movie"))
+        assertNull(SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("Movies", "Movies2"))
+        assertNull(SubtitleAutoMatchPolicy.relativeDirectoryWithinTree("", "Movies"))
+    }
+
+    @Test
+    fun select_from_file_names_reuses_policy_ranking_and_reports_skips() {
+        val selection = SubtitleAutoMatchPolicy.selectFromFileNames(
+            mediaFileName = "ep1.mkv",
+            mediaRelativePath = "Show/Season 1",
+            fileNames = listOf(
+                "ep1.ttml",
+                "ep1.zh.srt",
+                "ep1.en.srt",
+                "ep1.lrc",
+                "ep1.en.lrc",
+                "ep1.txt",
+                "ep2.srt",
+                ".hidden",
+            ),
+        )
+        assertEquals("ep1.en.srt", selection.subtitle?.fileName)
+        assertEquals("ep1.en.lrc", selection.lyrics?.fileName)
+        assertEquals(
+            listOf("ep1.txt", "ep2.srt", ".hidden"),
+            selection.skipped.map { skipped -> skipped.candidate.fileName },
+        )
+        assertEquals(
+            listOf(
+                SubtitleAutoMatchSkipReason.UNSUPPORTED_EXTENSION,
+                SubtitleAutoMatchSkipReason.NOT_SAME_NAME,
+                SubtitleAutoMatchSkipReason.UNSUPPORTED_EXTENSION,
+            ),
+            selection.skipped.map { skipped -> skipped.reason },
+        )
+
+        val reversed = SubtitleAutoMatchPolicy.selectFromFileNames(
+            mediaFileName = "ep1.mkv",
+            mediaRelativePath = "Show/Season 1",
+            fileNames = listOf(".hidden", "ep2.srt", "ep1.txt", "ep1.en.lrc", "ep1.lrc", "ep1.en.srt", "ep1.zh.srt", "ep1.ttml"),
+        )
+        assertEquals(selection.subtitle, reversed.subtitle)
+        assertEquals(selection.lyrics, reversed.lyrics)
+
+        val emptyNames = SubtitleAutoMatchPolicy.selectFromFileNames("ep1.mkv", "Show", emptyList())
+        assertNull(emptyNames.subtitle)
+        assertNull(emptyNames.lyrics)
+        assertTrue(emptyNames.skipped.isEmpty())
+    }
+
+    @Test
+    fun authorized_tree_scan_supported_only_from_api_30() {
+        assertFalse(SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(26))
+        assertFalse(SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(29))
+        assertTrue(SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(30))
+        assertTrue(SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(35))
     }
 }

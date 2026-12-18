@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose runtime（Composable、CompositionLocalProvider、Stable）、Material3.SnackbarHostState 与 ui.res.stringResource；依赖 data.MediaItemEntity、domain（AppSettings、SleepTimerPolicy、SleepTimerState、SpeedApplyScope）与 R.string.player_timer_end_of_current_short 资源；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerTrackUiState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerScreenActions、LocalPlayerSheetSnackbarHostState 与七个独立弹层宿主
+[INPUT]: 依赖 Compose runtime（Composable、CompositionLocalProvider、Stable）、android.os.Build、Material3.SnackbarHostState 与 ui.res.stringResource；依赖 data.MediaItemEntity、domain（AppSettings、MediaType、SleepTimerPolicy、SleepTimerState、SpeedApplyScope、SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported）与 R.string.player_timer_end_of_current_short 资源；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerTrackUiState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerScreenActions、LocalPlayerSheetSnackbarHostState 与七个独立弹层宿主
 [OUTPUT]: 导出 PlayerSheetsBinding 可组合函数与 PlayerSheetsCallbacks 回调对象（合并队列、录制/截图/分享、导航与偏好回调参数）
-[POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它并传入共享 SnackbarHostState 与 PlayerSheetsCallbacks；经 LocalPlayerSheetSnackbarHostState 向全部弹层宿主提供 SnackbarHostState 使弹层内 Snackbar 在弹层窗口渲染；只装配七个独立宿主，各弹层数据以 provider lambda 仅在宿主渲染期间读取，隐藏时零状态订阅；映射倍速、音量/均衡器、定时停止、音轨字幕/外挂字幕编码与偏移/外挂歌词、切换失败回调、亮度、播放队列与设置弹层（画面比例绑定当前 resizeIndex 与 onSelectResize）。
+[POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它并传入共享 SnackbarHostState 与 PlayerSheetsCallbacks；经 LocalPlayerSheetSnackbarHostState 向全部弹层宿主提供 SnackbarHostState 使弹层内 Snackbar 在弹层窗口渲染；只装配七个独立宿主，各弹层数据以 provider lambda 仅在宿主渲染期间读取，隐藏时零状态订阅；映射倍速、音量/均衡器、定时停止、音轨字幕/外挂字幕编码与偏移/外挂歌词、切换失败回调、Android 11+ 目录授权自动匹配回调（SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(Build.VERSION.SDK_INT) 门控）、亮度、播放队列与设置弹层（画面比例绑定当前 resizeIndex 与 onSelectResize）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@
 
 package com.liyifan.oneframe.ui.player
 
+import android.os.Build
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,6 +23,7 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SpeedApplyScope
+import com.liyifan.oneframe.domain.SubtitleAutoMatchPolicy
 
 @Stable
 internal class PlayerSheetsCallbacks(
@@ -116,6 +118,20 @@ internal fun PlayerSheetsBinding(
             onSubtitleEncodingChange = subtitleState::setEncoding,
             onSubtitleOffsetChange = subtitleState::setOffsetMs,
             onTrackSelectionFailed = actions.onTrackSelectionFailed,
+            onAuthorizeSubtitleDirectory = if (
+                SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(Build.VERSION.SDK_INT)
+            ) {
+                { subtitleState.authorizeDirectoryForAutoMatch() }
+            } else {
+                null
+            },
+            onAuthorizeLyricsDirectory = if (
+                SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(Build.VERSION.SDK_INT)
+            ) {
+                { lyricsState.authorizeDirectoryForAutoMatch() }
+            } else {
+                null
+            },
         )
         PlayerBrightnessSheetHost(
             visible = ui.brightnessSheetVisible,

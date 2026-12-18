@@ -18,7 +18,7 @@ members:
   SubtitleCandidateQueryTest.kt: 同目录字幕候选扫描查询参数纯 JVM 单测（真实存储根相对目录样例下 API 29 RELATIVE_PATH = `目录/` 查询与 LIKE 通配符转义、API 26–28 DATA 前缀回退、Android 11+ 与根目录/空目录/空主干不构造查询、共享平台能力判定矩阵，5 个用例）
   FrameCacheTest.kt: 帧缓存共享内核纯 JVM 单测（SHA-1 文件名与 seek 预览目录/桶文件命名、flat/recursive 收集与用量统计、clearFlat/clearRecursive 清理、trimToLimits 最旧优先字节/文件数淘汰、trimSelected 策略淘汰、最大宽度等比高度计算、bindOrRelease 绑定成功不释放与绑定失败先释放再原样抛出且释放异常不掩盖原始错误）
   FrameCacheConvergenceGateTest.kt: ENG-10 共享帧缓存源码门禁（ThumbnailStore 与 PlayerSeekPreview 不直接构造 MediaMetadataRetriever/LruCache/createScaledBitmap，共享内核保留 OOM 捕获、缩放抽帧、释放、createRetriever 绑定失败先安全释放再抛出、SHA-1/JPEG 落盘与目录/上限/质量常量）
-  AppPreferencesTest.kt: SharedPreferences 统一封装纯 JVM 单测（惰性获取一次、apply 异步与 commit 同步语义、类型读写与默认回退、remove/removeAll/clear、IO 读写 helper 与异常记录 AppLog 及安全降级、歌词/字幕关联存储经注入假偏好后端可替换）
+  AppPreferencesTest.kt: SharedPreferences 统一封装纯 JVM 单测（惰性获取一次、apply 异步与 commit 同步语义、类型读写与默认回退、remove/removeAll/clear、IO 读写 helper 与异常记录 AppLog 及安全降级、歌词/字幕关联存储与授权目录树存储经注入假偏好后端可替换、授权目录树去重与非法 URI 拒绝）
   AppSettingsRepositoryTest.kt: 设置仓库纯 JVM 单测（内存 PreferenceFile 后端与 languageSync 记录器驱动真实 AppSettingsRepository：空后端默认值、非法/未知存储值读取回退、全部 setter 持久化与 StateFlow 更新且仅语言变化同步、applyBackup 清洗与语言同步、resetToDefaults 清空偏好/恢复默认/失败保留状态、读写异常记录 AppLog 并安全降级，7 个用例）
   MediaRepositoryImportRestoreTest.kt: 导入恢复账本单测（importFolders 按 pathKey 恢复进度/最近播放/收藏/隐藏并复用或新建标签且忽略非法标签名、复用既有文件夹与已存在 URI 跳过不覆盖、空计划不建目录不读账本、450 条恢复键按 400 分块读取、单条恢复异常记录日志并继续其余条目，5 个用例）
   MediaRepositoryFolderSnapshotTest.kt: 文件夹移除撤销快照单测（deleteFolder 快照目录/条目/标签/字幕歌词关联并清理与持久化恢复账本、关联快照 limitedTo 过滤、缺失目录仍清理残留条目返回 null、restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联且可重复恢复、路径冲突原子失败不写回关联并记录日志、同 id 目录存在时复用原 id，5 个用例）
