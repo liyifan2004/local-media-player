@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 AppThemeId、ui.theme 配色表、AndroidManifest.xml 与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml、mipmap-anydpi-v26/v33 图标资源
-[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、应用级图标与九套 Splash 启动图标必须为黑框白芯资源断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言（含 widget_progress_track 对齐 inactiveTrack）、API 26–30 挂件中性进度 drawable 对九套主题表面与填充≥3:1、九套挂件背景 drawable 与调色板 surface 一致且 API 31+ 挂件进度底轨/填充对实际背景与彼此 ≥3:1 及布局不使用系统明暗自适应 tint 断言）
+[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、应用级图标与九套 Splash 启动图标必须为黑框白芯资源断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言（含 widget_progress_track 对齐 inactiveTrack）、API 26–30 挂件中性进度 drawable 对九套主题表面与填充≥3:1、九套挂件背景 drawable 与调色板 surface 一致且 API 31+ 挂件进度底轨/填充对实际背景与彼此 ≥3:1 及布局不使用系统明暗自适应 tint 断言、系统表面通知/磁贴/小组件图标共用 24dp/2dp 圆角描边规范与各自着色语义断言）
 [POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定每个 AppThemeId 在 API 27/31 限定目录都有对应样式，纯黑 OLED 冷启动背景与导航栏不会回落到浅色父主题，默认应用图标与全部主题启动画面使用黑框白芯图标资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,7 @@ import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.widget.widgetThemeStyle
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -358,6 +359,76 @@ class ThemeResourceConsistencyTest {
             "widget_continue_watching.xml 不应保留随系统明暗变化的 progressTint 属性",
             !layout.contains("android:progressTint") &&
                 !layout.contains("android:progressBackgroundTint"),
+        )
+    }
+
+    @Test
+    fun system_surface_icons_share_lucide_stroke_specification() {
+        val expectedStrokeColors = mapOf(
+            "drawable/ic_notification_oneframe.xml" to "#FFFFFFFF",
+            "drawable/ic_tile_playback.xml" to "#FFFFFFFF",
+            "drawable/ic_tile_play.xml" to "#FFFFFFFF",
+            "drawable/ic_tile_pause.xml" to "#FFFFFFFF",
+            "drawable/ic_widget_play.xml" to "@color/widget_progress",
+            "drawable/ic_widget_pause.xml" to "@color/widget_progress",
+        )
+        expectedStrokeColors.forEach { (path, expectedStrokeColor) ->
+            val xml = readResFile(path)
+            assertTrue(
+                "$path 必须使用 24dp 网格",
+                xml.contains("android:width=\"24dp\"") &&
+                    xml.contains("android:height=\"24dp\"") &&
+                    xml.contains("android:viewportWidth=\"24\"") &&
+                    xml.contains("android:viewportHeight=\"24\""),
+            )
+            assertTrue(
+                "$path 必须使用 2dp 圆角描边（与 AppIcons 一致）",
+                xml.contains("android:strokeWidth=\"2\"") &&
+                    xml.contains("android:strokeLineCap=\"round\"") &&
+                    xml.contains("android:strokeLineJoin=\"round\""),
+            )
+            assertTrue(
+                "$path 描边色必须为 $expectedStrokeColor",
+                xml.contains("android:strokeColor=\"$expectedStrokeColor\""),
+            )
+            assertFalse(
+                "$path 不得使用实心填充",
+                xml.contains("android:fillColor=\"#FFFFFFFF\"") ||
+                    xml.contains("android:fillColor=\"@color/widget_progress\"") ||
+                    xml.contains("android:fillType="),
+            )
+            assertFalse("$path 不得使用渐变或阴影", xml.contains("<gradient") || xml.contains("<layer"))
+        }
+        val pathData = Regex("android:pathData=\"([^\"]+)\"")
+        fun singlePath(path: String): String {
+            val matches = pathData.findAll(readResFile(path)).map { it.groupValues[1] }.toList()
+            assertEquals("$path 应只包含一个路径", 1, matches.size)
+            return matches.first()
+        }
+        assertEquals(
+            "磁贴与小组件播放图标必须共享同一路径",
+            singlePath("drawable/ic_tile_play.xml"),
+            singlePath("drawable/ic_widget_play.xml"),
+        )
+        assertEquals(
+            "磁贴与小组件暂停图标必须共享同一路径",
+            singlePath("drawable/ic_tile_pause.xml"),
+            singlePath("drawable/ic_widget_pause.xml"),
+        )
+        val notificationPaths = pathData.findAll(readResFile("drawable/ic_notification_oneframe.xml"))
+            .map { it.groupValues[1] }
+            .toList()
+        val tilePlaybackPaths = pathData.findAll(readResFile("drawable/ic_tile_playback.xml"))
+            .map { it.groupValues[1] }
+            .toList()
+        assertTrue(
+            "通知小图标与磁贴应用标识必须共享同一组应用图形路径",
+            notificationPaths == tilePlaybackPaths && notificationPaths.size == 2,
+        )
+        val notification = readResFile("drawable/ic_notification_oneframe.xml")
+        assertFalse(
+            "通知小图标必须为单色 alpha 友好矢量，不得引用颜色资源",
+            notification.contains("@color/"),
         )
     }
 }

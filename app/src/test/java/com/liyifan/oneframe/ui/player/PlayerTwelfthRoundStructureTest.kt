@@ -249,13 +249,15 @@ class PlayerTwelfthRoundStructureTest {
         val controls = source("ui/player/PlayerControls.kt")
         assertFalse("禁用图标不得再使用 0.36 透明度", controls.contains("0.36f"))
         assertTrue(
-            "禁用图标透明度统一取 OverlayTextMuted.alpha",
-            controls.contains("MediaOverlayTokens.OverlayTextMuted.alpha"),
+            "禁用图标透明度统一经 MediaOverlayTokens.disabledOverlayTint 读取 OverlayTextMuted",
+            controls.contains("MediaOverlayTokens.disabledOverlayTint("),
         )
         assertTrue(
-            "PlayerControls 使用次级图标、强调文字与 HUD 胶囊 token",
+            "PlayerControls 使用次级图标、强调文字、渐变遮罩与 HUD 胶囊 token",
             controls.contains("MediaOverlayTokens.OverlayIconSecondary") &&
-                controls.contains("MediaOverlayTokens.OverlayTextEmphasized") &&
+                controls.contains("MediaOverlayTokens.emphasizedOverlayText(") &&
+                controls.contains("MediaOverlayTokens.scrimColors(") &&
+                controls.contains("MediaOverlayTokens.abLoopHighlight(") &&
                 controls.contains("MediaOverlayTokens.OverlayTextMuted") &&
                 controls.contains("MediaOverlayTokens.OverlayPillScrim"),
         )

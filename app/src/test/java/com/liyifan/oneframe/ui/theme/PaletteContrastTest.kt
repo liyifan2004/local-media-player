@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）；读取测试资源 theme/contrast-pairs.txt（与 scripts/design-token-audit.py 共用的语义配对唯一事实源）
-[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/ScrubBufferedTrack/ScrubFill 最坏白帧+底栏遮罩 ≥3:1、HudTrack/HudFill 最坏 HUD 合成底 ≥3:1、锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、inactiveTrack/inactiveTrackSeparator 双色轨道表面与 accent ≥3:1、thumbnailPlaceholderIcon 对 surfaceElevated ≥3:1 且不透明、errorContainerColor 与 ColorScheme.errorContainer 同源且对全部表面层 ≥3:1、音频页 audioProgressTrack/Buffered/Fill 九套主题 ≥3:1、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充/底轨对表面对比 ≥3:1、焦点环颜色与 TV 描边/焦点底色参数、芯片 tonal 选中/未选/禁用文字与描边对比、浅深色标记断言）
-[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环/进度轨道/音频进度/占位图标/错误容器/挂件进度对实际容器与最坏合成底跌破 3:1 即失败。
+[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/ScrubBufferedTrack/ScrubFill 最坏白帧+底栏遮罩 ≥3:1、HudTrack/HudFill 最坏 HUD 合成底 ≥3:1、锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、inactiveTrack/inactiveTrackSeparator 双色轨道表面与 accent ≥3:1、thumbnailPlaceholderIcon 对 surfaceElevated ≥3:1 且不透明、themePreviewPrimaryLine/themePreviewSecondaryLine 固定透明度派生 token 与 MediaOverlayTokens 固定透明度派生函数取值断言、errorContainerColor 与 ColorScheme.errorContainer 同源且对全部表面层 ≥3:1、音频页 audioProgressTrack/Buffered/Fill 九套主题 ≥3:1、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充/底轨对表面对比 ≥3:1、焦点环颜色与 TV 描边/焦点底色参数、芯片 tonal 选中/未选/禁用文字与描边对比、浅深色标记断言）
+[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环/进度轨道/音频进度/占位图标/错误容器/挂件进度对实际容器与最坏合成底跌破 3:1 即失败；派生色 token 的透明度与 RGB 必须与界面既有视觉完全一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -960,5 +960,61 @@ class PaletteContrastTest {
         val worstBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.BadgeScrim.alpha)
         val ratio = contrast(MediaOverlayTokens.OverlayTextPrimary, worstBackdrop)
         assertTrue("时长角标白字 / 64% 黑遮罩白底对比 $ratio < 4.5", ratio >= 4.5)
+    }
+
+    @Test
+    fun derived_color_tokens_keep_exact_alpha_and_rgb_values() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val primaryLine = palette.themePreviewPrimaryLine
+            val secondaryLine = palette.themePreviewSecondaryLine
+            assertTrue(
+                "${themeId.name} themePreviewPrimaryLine 必须保持 90% 透明度",
+                primaryLine.alpha == 0.9f,
+            )
+            assertTrue(
+                "${themeId.name} themePreviewSecondaryLine 必须保持 80% 透明度",
+                secondaryLine.alpha == 0.8f,
+            )
+            assertTrue(
+                "${themeId.name} themePreviewPrimaryLine RGB 必须与 textPrimary 一致",
+                primaryLine.copy(alpha = 1f) == palette.textPrimary,
+            )
+            assertTrue(
+                "${themeId.name} themePreviewSecondaryLine RGB 必须与 textSecondary 一致",
+                secondaryLine.copy(alpha = 1f) == palette.textSecondary,
+            )
+        }
+        val tint = Color(0xFF123456)
+        assertTrue(
+            "disabledOverlayTint 必须保留 RGB 并取 OverlayTextMuted 64% 透明度",
+            MediaOverlayTokens.disabledOverlayTint(tint) ==
+                tint.copy(alpha = MediaOverlayTokens.OverlayTextMuted.alpha),
+        )
+        assertTrue(
+            "emphasizedOverlayText 必须保留 RGB 并取 OverlayTextEmphasized 86% 透明度",
+            MediaOverlayTokens.emphasizedOverlayText(tint) ==
+                tint.copy(alpha = MediaOverlayTokens.OverlayTextEmphasized.alpha),
+        )
+        assertTrue(
+            "scrubThumbHalo 必须保留 RGB 并取 ScrubThumbHaloAlpha 24% 透明度",
+            MediaOverlayTokens.ScrubThumbHaloAlpha in 0.20f..0.30f &&
+                MediaOverlayTokens.scrubThumbHalo(tint) ==
+                tint.copy(alpha = MediaOverlayTokens.ScrubThumbHaloAlpha),
+        )
+        assertTrue(
+            "abLoopHighlight 必须保留 RGB 并取 AbLoopHighlight 35% 透明度",
+            MediaOverlayTokens.abLoopHighlight(tint) ==
+                tint.copy(alpha = MediaOverlayTokens.AbLoopHighlight.alpha),
+        )
+        val heroScrim = MediaOverlayTokens.scrimColors(MediaOverlayTokens.HeroScrimStops)
+        assertTrue(
+            "scrimColors 必须保持 Hero 遮罩色标数量与首段 70% 黑值",
+            heroScrim.size == MediaOverlayTokens.HeroScrimStops.size &&
+                heroScrim.first().first == MediaOverlayTokens.HeroScrimStops.first().first &&
+                heroScrim.first().second == Color.Black.copy(
+                    alpha = MediaOverlayTokens.HeroScrimStops.first().second,
+                ),
+        )
     }
 }

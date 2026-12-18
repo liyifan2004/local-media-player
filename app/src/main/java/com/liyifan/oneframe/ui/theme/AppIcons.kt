@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.graphics（Color、SolidColor、StrokeCap、StrokeJoin）、androidx.compose.ui.graphics.vector（ImageVector、PathParser）与 androidx.compose.ui.unit.dp
 [OUTPUT]: 导出 AppIcons（68 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标）
-[POS]: ui/theme 的图标唯一来源。以 lucide-static v0.468.0 SVG 路径为基准转换，个别图标为手写等价路径或沿用 Material 风格命名（24dp 视口、2dp 圆角描边；Star 为实心变体），界面通过 AppIcons.X 引用并接受主题 tint 着色。
+[POS]: ui/theme 的界面图标唯一来源。路径以 lucide-static v0.468.0 的 24×24 SVG 路径为基准（几何规约：24dp 视口、2dp 描边、Round 线帽与圆角连接；Star 为实心变体），少量图标为按同一规约手写的等价路径；属性名按界面语义以 UpperCamelCase 命名，部分沿用既有 Material 风格语义名（如 ArrowBack、PlayArrow、MoreVert），已发布名称固定不变，新增图标不得单独换风格。res/drawable 下的系统表面图标（ic_notification_oneframe、ic_tile_*、ic_widget_*）共用同一 24dp/2dp 圆角描边几何并由各自表面着色；界面通过 AppIcons.X 引用并接受主题 tint 着色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

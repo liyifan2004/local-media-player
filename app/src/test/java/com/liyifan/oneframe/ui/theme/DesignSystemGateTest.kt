@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量（统一引用设计 token）、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览必须覆盖底部弹层样张/播放器控制层焦点态/高对比度并保持 @Preview 声明格式的源码扫描门禁）
-[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸或继续散落 tween 数字与 CubicBezierEasing 曲线，并锁定预览画廊覆盖弹层、播放器焦点与高对比模式。
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量、禁止在 Color.kt 与 AppFocusIndication 动画白名单之外调用 copy(alpha = …) 派生色、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览必须覆盖底部弹层样张/播放器控制层焦点态/高对比度与 Phone/Foldable/Tablet/Desktop 多形态预览并保持 @Preview 声明格式的源码扫描门禁）
+[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸、局部 copy(alpha) 派生色或继续散落 tween 数字与 CubicBezierEasing 曲线，并锁定预览画廊覆盖弹层、播放器焦点、高对比模式与多形态因子。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -58,6 +58,26 @@ class DesignSystemGateTest {
         }
         assertTrue(
             "动画规格出现数字时长、自定义缓动或裸弹簧，请引用 MotionDuration / MotionEasing / MotionSpring：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun derived_colors_must_be_declared_in_color_kt() {
+        val copyAlpha = Regex("""\.copy\(\s*alpha\s*=""")
+        val allowed = setOf(
+            "ui/theme/Color.kt",
+            "ui/theme/AppFocusIndication.kt",
+        )
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path in allowed) return@flatMap emptyList()
+            codeOnly(file).lineSequence().mapIndexedNotNull { index, line ->
+                if (copyAlpha.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
+            }.toList()
+        }
+        assertTrue(
+            "出现就地 copy(alpha = …) 派生色，请迁入 ui/theme/Color.kt 语义 token（白名单仅 Color.kt 本身与 AppFocusIndication 按压/焦点动画）：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }
@@ -169,12 +189,22 @@ class DesignSystemGateTest {
 
     @Test
     fun design_system_previews_cover_sheet_player_focus_and_high_contrast() {
-        val previewsFile = kotlinSources().first { relativePath(it) == "ui/theme/DesignSystemPreviews.kt" }
-        val source = KotlinSourceScanner.stripComments(previewsFile.readText(Charsets.UTF_8))
-        val previewArgs = Regex("""@Preview\((.*?)\)""", RegexOption.DOT_MATCHES_ALL)
-            .findAll(source)
-            .map { it.groupValues[1] }
-            .toList()
+        val previewPaths = listOf(
+            "ui/theme/DesignSystemPreviews.kt",
+            "ui/theme/FormFactorPreviews.kt",
+        )
+        val previewSources = previewPaths.associateWith { path ->
+            val previewsFile = kotlinSources().first { relativePath(it) == path }
+            KotlinSourceScanner.stripComments(previewsFile.readText(Charsets.UTF_8))
+        }
+        val source = previewSources.getValue("ui/theme/DesignSystemPreviews.kt")
+        val formFactorSource = previewSources.getValue("ui/theme/FormFactorPreviews.kt")
+        val previewArgs = previewPaths.flatMap { path ->
+            Regex("""@Preview\((.*?)\)""", RegexOption.DOT_MATCHES_ALL)
+                .findAll(previewSources.getValue(path))
+                .map { it.groupValues[1] }
+                .toList()
+        }
         assertTrue("设计系统预览数量应不少于 18 个", previewArgs.size >= 18)
         previewArgs.forEach { args ->
             assertTrue(
@@ -204,6 +234,24 @@ class DesignSystemGateTest {
             source.contains("DesignSystemPreviewHighContrastText") &&
                 source.contains("withHighContrast(enabled = true)") &&
                 source.contains("LocalAppColors provides highContrastColors"),
+        )
+        assertTrue(
+            "多形态预览至少应包含 16 个 form-factor 组 @Preview",
+            previewArgs.count { it.contains("group = \"form-factor\"") } >= 16,
+        )
+        listOf("Phone", "Foldable", "Tablet", "Desktop").forEach { factor ->
+            assertTrue(
+                "多形态预览必须覆盖 $factor 形态",
+                previewArgs.any { it.contains("group = \"form-factor\"") && it.contains(factor) },
+            )
+        }
+        assertTrue(
+            "多形态预览必须覆盖首页文件夹卡、目录列表行、设置概览与播放控制层",
+            formFactorSource.contains("FolderTile(") &&
+                formFactorSource.contains("MediaListRow(") &&
+                formFactorSource.contains("SettingsEntryRow(") &&
+                formFactorSource.contains("PlayerCenterControls(") &&
+                formFactorSource.contains("PlayerBottomControls("),
         )
     }
 

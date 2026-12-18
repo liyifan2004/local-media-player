@@ -107,7 +107,7 @@ class InputFieldVisualGateTest {
         )
         assertTrue(
             "标签槽必须始终占位且未展示时透明并清空语义，避免空值/有值切换时输入框高度跳动",
-            code.contains("color = if (showFloatingLabel) labelColor else labelColor.copy(alpha = 0f)") &&
+            code.contains("color = if (showFloatingLabel) labelColor else Color.Transparent") &&
                 code.contains("Modifier.clearAndSetSemantics { }") &&
                 code.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
         )

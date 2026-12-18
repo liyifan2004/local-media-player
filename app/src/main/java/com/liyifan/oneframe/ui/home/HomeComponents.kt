@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem）、ui.formatDuration、ui.theme（appColors、overlayAccent、thumbnailPlaceholderIcon、Spacing、AppSpacing、AppLayout、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data（MediaItemEntity、progressFraction）、domain（MediaType、MediaScanProgress、FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier，宽屏经 BoxWithConstraints 按可用宽与 16:9 取大显式定高并限宽）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，根文件夹隐藏重命名入口，显示名支持本地化根名与未命名回退，标题按 titleMedium 两行行高预留最小高度与页脚按 footerMinHeight 预留行高使同行卡片等高，页脚计数经 folderTileFooterMaxLines 在字体倍率 ≥1.3× 允许两行、常规字号单行省略，无描边纯 surface 底色 large 16dp 圆角，整卡焦点修饰 cardModifier 与外层 modifier 分离，菜单操作经 onMenuActionTrigger 透出触发 requester）、FolderCoverMosaic（全音频显示单一居中大音符图标与 surfaceElevated 底色，全视频显示单一封面或单一占位图标，混合类型保留 2x2 拼图，内部 MediaThumbnail 关闭描边避免卡片双线）、FolderCoverLayout 枚举与 folderCoverLayoutFor 纯规则、FolderGroupHeader（标题行尾紧凑「合并」文字按钮，无障碍描述保留目标文件夹与仅调整分组说明）、EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口，宽度上限 AppLayout.dialogMaxWidth）、WIDE_HERO_ASPECT_RATIO、shouldUseWideHeroLayout、wideHeroMinHeight、heroProgressStacksVertically 与 folderTileFooterMaxLines 纯规则
-[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 续播进度复用 MediaItemEntity.progressFraction()，标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行仅保留「继续观看/接下来观看」标签（百分比只在底部进度块展示一次）与行尾目录按钮固定 48dp，内容区左右 16dp、上下 12dp，内容列经 fillMaxHeight 纵向撑满并以 SpaceBetween 分布，进度行常规字号单行省略、字体倍率 ≥1.3× 改为上下两行等宽数字，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行、水平内边距统一 20dp 且图标与文案间距 8dp，下一个按钮取 OverlayPillScrim 底色，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape，宽度 ≥840dp 时经 wideLayout 在 BoxWithConstraints 中以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高（不再用 heightIn 与 aspectRatio 组合），大字号下按钮不被裁切；FolderTile 封面 16:9（单文件夹宽屏 2.8:1）、标题 titleMedium、路径 bodySmall textTertiary、页脚 bodySmall tabular textSecondary（最大行数由 folderTileFooterMaxLines 按字体倍率决定、最小高度 footerMinHeight 使同行卡片等高），卡片无描边、Surface 底色与 shapes.large，扫描中菜单项变为「取消扫描」并回调 onCancelRescan，卡片页脚按可选 scanProgress 以复数资源显示已扫描数量（缺省回退通用扫描文案），其他文件夹扫描中显示占用原因；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作并限制说明区最大宽度，多按钮时动作容器与主次按钮全宽等宽、单按钮保持紧凑居中；FolderTile 更多按钮以 28dp 遮罩圆承载 16dp 图标，与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 无外框无底色，以留白与 titleSmall 标题层级分组，标题带 heading 语义，合并按钮固定在标题行尾右侧并以短文案显示完整合并目标描述，文字继承 AppTextButton 样式不显式覆盖字号字重；叠加文字/轨道色复用 MediaOverlayTokens。
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 续播进度复用 MediaItemEntity.progressFraction()，标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行仅保留「继续观看/接下来观看」标签（百分比只在底部进度块展示一次）与行尾目录按钮固定 48dp，内容区左右 16dp、上下 12dp，内容列经 fillMaxHeight 纵向撑满并以 SpaceBetween 分布，进度行常规字号单行省略、字体倍率 ≥1.3× 改为上下两行等宽数字，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行、水平内边距统一 20dp 且图标与文案间距 8dp，下一个按钮取 OverlayPillScrim 底色，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape，宽度 ≥840dp 时经 wideLayout 在 BoxWithConstraints 中以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高（不再用 heightIn 与 aspectRatio 组合），大字号下按钮不被裁切；FolderTile 封面 16:9（单文件夹宽屏 2.8:1）、标题 titleMedium、路径 bodySmall textTertiary、页脚 bodySmall tabular textSecondary（最大行数由 folderTileFooterMaxLines 按字体倍率决定、最小高度 footerMinHeight 使同行卡片等高），卡片无描边、Surface 底色与 shapes.large，扫描中菜单项变为「取消扫描」并回调 onCancelRescan，卡片页脚按可选 scanProgress 以复数资源显示已扫描数量（缺省回退通用扫描文案），其他文件夹扫描中显示占用原因；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作并限制说明区最大宽度，多按钮时动作容器与主次按钮全宽等宽、单按钮保持紧凑居中；FolderTile 更多按钮以 28dp 遮罩圆承载 16dp 图标，与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 无外框无底色，以留白与 titleSmall 标题层级分组，标题带 heading 语义，合并按钮固定在标题行尾右侧并以短文案显示完整合并目标描述，文字继承 AppTextButton 样式不显式覆盖字号字重；叠加文字/轨道色复用 MediaOverlayTokens，Hero 四段遮罩经 MediaOverlayTokens.scrimColors(HeroScrimStops) 构造。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -49,7 +49,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
@@ -192,8 +191,7 @@ internal fun ContinueHeroCard(
                     .matchParentSize()
                     .background(
                         Brush.verticalGradient(
-                            colorStops = MediaOverlayTokens.HeroScrimStops
-                                .map { (position, alpha) -> position to Color.Black.copy(alpha = alpha) }
+                            colorStops = MediaOverlayTokens.scrimColors(MediaOverlayTokens.HeroScrimStops)
                                 .toTypedArray(),
                         ),
                     ),

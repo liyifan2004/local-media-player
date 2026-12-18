@@ -80,7 +80,7 @@ class ComponentRound19GateTest {
         )
         assertTrue(
             "透明标签槽仍参与布局且清空语义，空值/有值切换高度稳定",
-            field.contains("labelColor.copy(alpha = 0f)") &&
+            field.contains("Color.Transparent") &&
                 field.contains("Modifier.clearAndSetSemantics { }") &&
                 Regex("""\.then\(\s*if \(showFloatingLabel\)""").containsMatchIn(field),
         )

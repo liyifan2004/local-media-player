@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.32
+  version: 2.33
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -61,7 +61,7 @@ omitted: []
 3. 一级文字与背景对比度 ≥ 7:1，二级/三级文字、强调色、警告与错误色 ≥ 4.5:1；由 `PaletteContrastTest` 自动断言。
 4. 全部间距使用 4dp 网格；触控目标最小 48dp（`ChoiceChip` 最小宽高均为 48dp），相邻可点控件间距 ≥ 8dp。
 5. 所有时间、时长、进度、倍速、音量百分比与计数启用等宽数字 `TextStyle.tabular()`。
-6. 颜色只能通过 `appColors` 语义 Token 与 `MediaOverlayTokens` 读取；媒体画面上的中性黑遮罩与白色文字是唯一例外。
+6. 颜色只能通过 `appColors` 语义 Token 与 `MediaOverlayTokens` 读取；媒体画面上的中性黑遮罩与白色文字是唯一例外。固定透明度派生色统一声明在 `Color.kt`（`AppColors` 派生 token 与 `MediaOverlayTokens` 派生函数），界面不得就地调用 `copy(alpha = …)`；唯一白名单为 `AppFocusIndication` 按压/焦点覆盖层动画，由 `DesignSystemGateTest` 断言。
 7. 底部弹层统一 `ModalBottomSheet`；确认与破坏性操作才使用 `AlertDialog`；瞬时反馈使用 HUD 或 Snackbar。
 8. 手势、动画与分布反馈遵循 `docs/interaction-design.md`；系统 Back、边到边安全区与系统字体缩放必须可用。
 
@@ -132,6 +132,12 @@ omitted: []
 | `textPrimary` | 标题、正文强调 |
 | `textSecondary` | 次要文案、未选选项、元信息 |
 | `textTertiary` | 辅助说明、计数、路径、占位 |
+| `themePreviewPrimaryLine` / `themePreviewSecondaryLine` | 主题迷你样张主/次线条：分别固定 90% / 80% 透明度的 `textPrimary` / `textSecondary` 派生 token，由 `Color.kt` 提供，界面不得再对调色板直接 `copy(alpha = …)` |
+| `MediaOverlayTokens.scrimColors(stops)` | 固定黑色渐变遮罩色标转换入口（Hero / 顶栏 / 底栏 / 常驻标题遮罩共用），输出位置→`Color.Black` 半透明色标 |
+| `MediaOverlayTokens.disabledOverlayTint(tint)` | 遮罩禁用图标着色：保留着色 RGB，透明度固定为 `OverlayTextMuted` 64% |
+| `MediaOverlayTokens.emphasizedOverlayText(foreground)` | 遮罩强调文字与步长着色：保留前景 RGB，透明度固定为 `OverlayTextEmphasized` 86% |
+| `MediaOverlayTokens.scrubThumbHalo(accent)` | 进度条拖动手柄光晕：保留遮罩强调 RGB，透明度固定为 `ScrubThumbHaloAlpha` 24% |
+| `MediaOverlayTokens.abLoopHighlight(markerColor)` | A-B 循环区间高亮：保留标记 RGB，透明度固定为 `AbLoopHighlight` 35% |
 | `MediaOverlayTokens.HeroScrimStops` | 首页 Hero 四段中性黑遮罩色标（位置→alpha：0→0.70、0.30→0.76、0.60→0.86、1→0.94），自顶向下单调加深 |
 | `MediaOverlayTokens.OverlayPrimaryBackground` / `OverlayPrimaryContent` | 媒体暗遮罩上的主按钮配色（固定纯白底 + `PlayIconInk` 深墨内容） |
 | `MediaOverlayTokens.OverlayPlayButtonBackground` / `PlayIconInk` | 视频透明覆盖层 72dp 主播放键（82% 白底 + 深墨图标） |
@@ -357,13 +363,15 @@ omitted: []
 
 - 字体：系统无衬线字体，无额外字体文件。
 - 启动图标：临时手绘文件夹+播放图标提供三款可切换样式（设置 → 外观 → 应用图标）：浅色原版、深色反色、黑框白芯（外围涂黑、中央播放三角纯黑）；每款含自适应前景/背景/单色层与 API 26/33 资源，通过 activity-alias 免重启切换；启动画面使用 `Theme.OneFrame.Splash.*`；图标母版与提案归档在 `docs/design-assets/`。
-- 主题色板：`ui/theme/Color.kt`；对比度门禁：`app/src/test/java/com/liyifan/oneframe/ui/theme/PaletteContrastTest.kt`。
+- 系统表面图标：通知小图标 `ic_notification_oneframe`、快速设置磁贴 `ic_tile_playback` / `ic_tile_play` / `ic_tile_pause`、桌面小组件 `ic_widget_play` / `ic_widget_pause` 统一采用与 `AppIcons` 相同的 Lucide 描边几何（24dp 视口、2dp 线宽、Round 线帽与圆角连接、透明填充、无渐变）。着色按表面语义区分：通知小图标为纯白 `#FFFFFFFF` 单色 alpha 矢量；磁贴为纯白描边由系统着色；小组件描边取 `@color/widget_progress`，浅色 Zinc 为 `#18181B`、深色为 `#FAFAFA`，在各自挂件表面可辨。例外：三款可切换启动图标（浅色原版 / 深色反色 / 黑框白芯）与自适应/启动画面资源属于品牌标记，保持独立绘制体系，不纳入 Lucide 描边规范；`AppIcons.Star` 为 Lucide 实心变体。`AppIcons.kt` 路径以 lucide-static v0.468.0 的 24×24 SVG 为基准，少量图标为按同一规约手写的等价路径，属性名按界面语义以 UpperCamelCase 命名并保留既有 Material 风格语义名；新增或替换图标不得另起第三套描边风格。`ThemeResourceConsistencyTest` 断言上述六个系统表面图标的网格、线宽、圆角、描边色与共享路径。
+- 主题色板：`ui/theme/Color.kt`；对比度门禁：`app/src/test/java/com/liyifan/oneframe/ui/theme/PaletteContrastTest.kt`；派生色一律在 `Color.kt` 定义，`DesignSystemGateTest` 禁止在 `Color.kt` 与 `AppFocusIndication` 之外调用 `copy(alpha = …)`。
 
 ## 9. 验收、设计禁忌与速查卡
 
 ### 9.1 验收清单
 
-- [ ] `./gradlew testDebugUnitTest` 通过：`PaletteContrastTest`（9 套主题文字/语义色含 `surfaceElevated`/`surfaceHigh` 与 `onError/error` ≥4.5:1、一级文字 ≥7:1、图形与控件边框与焦点环 ≥3:1、开关边界 ≥3:1、媒体遮罩按白/灰/黑合成后白字与 overlay 色 ≥4.5:1、Hero 遮罩单调且顶部 ≥0.65/正文 ≥0.75、高对比模式全配对 ≥4.5:1、无蓝紫相位）、`ThemeResourceConsistencyTest`（九套主题在 values/v27/v31 与启动色/强调色资源一致，纯黑 OLED 无浅色回落）、`DesignSystemGateTest`（仅主题内硬编码颜色、Motion token、AppIconSize 尺寸 token）、`AccessibilityGateTest`（Icon contentDescription 与图标按钮可访问名称、Rounded 图标白名单）。
+- [ ] `./gradlew testDebugUnitTest` 通过：`PaletteContrastTest`（9 套主题文字/语义色含 `surfaceElevated`/`surfaceHigh` 与 `onError/error` ≥4.5:1、一级文字 ≥7:1、图形与控件边框与焦点环 ≥3:1、开关边界 ≥3:1、媒体遮罩按白/灰/黑合成后白字与 overlay 色 ≥4.5:1、Hero 遮罩单调且顶部 ≥0.65/正文 ≥0.75、高对比模式全配对 ≥4.5:1、无蓝紫相位、派生色 token 固定透明度与 RGB 一致性）、`ThemeResourceConsistencyTest`（九套主题在 values/v27/v31 与启动色/强调色资源一致，纯黑 OLED 无浅色回落，系统表面图标 24dp/2dp 圆角描边规范与着色语义）、`DesignSystemGateTest`（仅主题内硬编码颜色、仅 `Color.kt`/`AppFocusIndication` 允许 `copy(alpha = …)`、Motion token、AppIconSize 尺寸 token、多形态预览覆盖）、`AccessibilityGateTest`（Icon contentDescription 与图标按钮可访问名称、Rounded 图标白名单）。
+- [ ] 多形态因子预览：`ui/theme/FormFactorPreviews.kt` 提供 Phone / Foldable / Tablet / Desktop 四档 `@Preview`（各覆盖首页文件夹卡、目录列表行、设置概览、播放控制层），与 `DesignSystemPreviews.kt` 共 34 个预览；仅用于 Android Studio 与 `android preview render` 无设备出图，不引入截图测试依赖。
 - [ ] `./gradlew assembleDebug`、`./gradlew lintDebug` 通过；`compileDebugAndroidTestKotlin` 与 `connectedDebugAndroidTest` 通过。
 - [ ] 浅色与深色主题分别检查：状态栏/导航栏图标明暗、卡片描边、弹层、输入与选中态对比度。
 - [ ] 触控目标 ≥48dp（芯片 ≥48dp），相邻热区 ≥8dp；屏幕阅读器标签与选中语义完整。
@@ -409,6 +417,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.33 | verified | 残余清单批次：固定透明度派生色收敛为 `Color.kt` token（主题迷你样张主/次线条、`scrimColors`、`disabledOverlayTint`、`emphasizedOverlayText`、`scrubThumbHalo`、`abLoopHighlight`），`DesignSystemGateTest` 禁止界面新增 `copy(alpha = …)`（仅 `AppFocusIndication` 动画白名单），`PaletteContrastTest` 锁定派生 token 取值，`AppOutlinedTextField` 隐藏标签槽改用 `Color.Transparent`；通知/磁贴/小组件六个系统表面图标统一为 Lucide 24dp/2dp 圆角描边并同步 `AppIcons` 命名与路径来源头注释，`ThemeResourceConsistencyTest` 增加表面图标门禁；新增 `FormFactorPreviews.kt` Phone/Foldable/Tablet/Desktop 四档 16 个多形态预览覆盖首页文件夹卡、目录列表行、设置概览与播放控制层 |
 | 2.32 | verified | 第二十四轮验收：字幕预览改中灰暖调纯色底 `SubtitlePreviewBackground`（删渐变与 `SubtitlePreviewBackdropDim`）并登记 §2.1；设置概览高级设置摘要去语言前缀、用紧凑分隔符且三字段摘要恒允许两行；高级设置语言分组标题升 `titleMedium`/`textPrimary` 并去重「应用语言」；冷进程通知取消等待 `commit` 写盘后再 finish；挂件/磁贴后台播放通知权限待引导标记持久化并在消费或响应后清除 |
 | 2.31 | verified | 第二十三轮验收：字幕预览样张改亮画面并新增 SubtitlePreviewBackdropDim 使描边可辨、内联文字按钮统一继承 labelLarge、统计数值去重复、概览摘要带出应用语言并区分界面语言与轨道语言、比例选择器当前项 accent 与已选中语义、RTL 快退快进 HUD 镜像、宽屏 Hero 显式定高 |
 | 2.30 | verified | 第二十二轮验收：同步首页顶栏搜索/导入/溢出网络媒体与底部导航设置入口、目录第二行排序/视图工具栏、导入权限页主次按钮与当前文件夹卡 `surfaceElevated`、高级设置应用语言入口与长按倍速无嵌套描边；媒体库统计文件夹专用复数、应用图标选中卡勾选徽标、备份确认列出应用语言、字幕无背景/描边真透明与琥珀色替换青色 |

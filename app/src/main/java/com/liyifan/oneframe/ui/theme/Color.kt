@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：SubtitlePreviewBackground 字幕预览中灰暖调纯色底 #5E5953、PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha、HudTrack 44% 白、HudFill 纯白、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary/OverlayTextMuted 64% 白、OverlayTextEmphasized 86% 白、OverlayIconSecondary 88% 白、OverlayPillScrim 78% 黑、ControlOverlayDim 30% 黑、AbLoopHighlight 35% 白、IncognitoBadgeScrim 68% 黑、LockOverlayScrim 82% 黑、StateViewScrim 70% 黑、StateViewScrimDense 84% 黑、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（不透明 textTertiary 占位图标，对 surfaceElevated ≥3:1）、errorContainerColor（不透明错误容器派生色，对 background/surface/surfaceElevated/surfaceHigh ≥3:1 且与 toColorScheme.errorContainer 同源）、playerAudioSeekBarColors 音频进度派生配色、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary 容器由调色板混合派生，errorContainer 取 errorContainerColor，onErrorContainer 复用 onError 反色，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
-[POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1；inactiveTrack、thumbnailPlaceholderIcon 与 errorContainerColor 对 surface/background/surfaceElevated ≥3:1，errorContainerColor 对 surfaceHigh ≥3:1，音频页与媒体遮罩进度 token 全部按最坏合成底校准至 ≥3:1。
+[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：SubtitlePreviewBackground 字幕预览中灰暖调纯色底 #5E5953、PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha、HudTrack 44% 白、HudFill 纯白、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary/OverlayTextMuted 64% 白、OverlayTextEmphasized 86% 白、OverlayIconSecondary 88% 白、OverlayPillScrim 78% 黑、ControlOverlayDim 30% 黑、AbLoopHighlight 35% 白、IncognitoBadgeScrim 68% 黑、LockOverlayScrim 82% 黑、StateViewScrim 70% 黑、StateViewScrimDense 84% 黑、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground，以及固定透明度派生函数 scrimColors/disabledOverlayTint/emphasizedOverlayText/scrubThumbHalo/abLoopHighlight）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（不透明 textTertiary 占位图标，对 surfaceElevated ≥3:1）、themePreviewPrimaryLine/themePreviewSecondaryLine（迷你样张 90%/80% 固定透明度派生线条）、errorContainerColor（不透明错误容器派生色，对 background/surface/surfaceElevated/surfaceHigh ≥3:1 且与 toColorScheme.errorContainer 同源）、playerAudioSeekBarColors 音频进度派生配色、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary 容器由调色板混合派生，errorContainer 取 errorContainerColor，onErrorContainer 复用 onError 反色，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
+[POS]: ui/theme 的唯一配色真相源与派生色唯一构造点。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1；inactiveTrack、thumbnailPlaceholderIcon 与 errorContainerColor 对 surface/background/surfaceElevated ≥3:1，errorContainerColor 对 surfaceHigh ≥3:1，音频页与媒体遮罩进度 token 全部按最坏合成底校准至 ≥3:1；固定透明度派生色（themePreview*Line、scrimColors、disabledOverlayTint、emphasizedOverlayText、scrubThumbHalo、abLoopHighlight）全部在此定义，界面不得再调用 copy(alpha = …)。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -386,6 +386,26 @@ object MediaOverlayTokens {
         0.80f to 0.78f,
         1f to 0.68f,
     )
+
+    /** 将遮罩色标（位置→alpha）转换为纯黑半透明色标；Hero/顶栏/底栏/常驻标题遮罩统一入口。 */
+    fun scrimColors(stops: List<Pair<Float, Float>>): List<Pair<Float, Color>> =
+        stops.map { (position, alpha) -> position to Color.Black.copy(alpha = alpha) }
+
+    /** 遮罩禁用图标着色：保留着色 RGB，透明度固定为 OverlayTextMuted 的 64%。 */
+    fun disabledOverlayTint(tint: Color): Color =
+        tint.copy(alpha = OverlayTextMuted.alpha)
+
+    /** 遮罩强调文字/步长着色：保留前景 RGB，透明度固定为 OverlayTextEmphasized 的 86%。 */
+    fun emphasizedOverlayText(foreground: Color): Color =
+        foreground.copy(alpha = OverlayTextEmphasized.alpha)
+
+    /** 拖动时滑块外圈光晕着色：保留遮罩强调 RGB，透明度固定为 ScrubThumbHaloAlpha 的 24%。 */
+    fun scrubThumbHalo(accent: Color): Color =
+        accent.copy(alpha = ScrubThumbHaloAlpha)
+
+    /** A-B 循环区间高亮着色：保留标记 RGB，透明度固定为 AbLoopHighlight 的 35%。 */
+    fun abLoopHighlight(markerColor: Color): Color =
+        markerColor.copy(alpha = AbLoopHighlight.alpha)
 }
 
 private const val OverlayTextMinimumContrast = 4.55
@@ -518,6 +538,17 @@ val AppColors.playerAudioSeekBarColors: AppColors
 /** 缩略图加载占位图标前景：不透明 textTertiary，对 surfaceElevated ≥3:1（九套主题）。 */
 val AppColors.thumbnailPlaceholderIcon: Color
     get() = textTertiary
+
+private const val ThemePreviewPrimaryLineAlpha = 0.9f
+private const val ThemePreviewSecondaryLineAlpha = 0.8f
+
+/** 主题迷你样张主线条：textPrimary 固定 90% 透明度，绘制在调色板背景上。 */
+val AppColors.themePreviewPrimaryLine: Color
+    get() = textPrimary.copy(alpha = ThemePreviewPrimaryLineAlpha)
+
+/** 主题迷你样张次线条：textSecondary 固定 80% 透明度，绘制在调色板背景上。 */
+val AppColors.themePreviewSecondaryLine: Color
+    get() = textSecondary.copy(alpha = ThemePreviewSecondaryLineAlpha)
 
 /** 错误容器底色：不透明派生色，对 background/surface/surfaceElevated/surfaceHigh ≥3:1，与 toColorScheme.errorContainer 同源。 */
 val AppColors.errorContainerColor: Color
