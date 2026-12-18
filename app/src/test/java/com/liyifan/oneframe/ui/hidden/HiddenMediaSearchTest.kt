@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing（KotlinSourceScanner、makeMediaItem）与主源码 ui.hidden.filterHiddenMediaItems、ui/hidden/HiddenMediaScreen.kt 源码
-[OUTPUT]: 导出 HiddenMediaSearchTest（按标题/路径过滤与空白/大小写规则 3 个用例、搜索框/空结果空态/IME/焦点/内容态保持/200% 字号适配源码门禁 2 个用例）
-[POS]: test/ui/hidden 的隐藏媒体搜索单测与门禁。锁定搜索过滤规则与 UI 接线，防止回归到无搜索列表或丢失清除、焦点、状态保持与大字号可滚动保障。
+[OUTPUT]: 导出 HiddenMediaSearchTest（按标题/路径过滤与空白/大小写规则 3 个用例、搜索框/空结果空态/结果数播报/IME/焦点/内容态保持/200% 字号适配源码门禁 2 个用例）
+[POS]: test/ui/hidden 的隐藏媒体搜索单测与门禁。锁定搜索过滤规则与 UI 接线，防止回归到无搜索列表或丢失清除、结果数 polite liveRegion 播报、焦点、状态保持与大字号可滚动保障。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -72,6 +72,14 @@ class HiddenMediaSearchTest {
 
     private fun codeScreen(): String = KotlinSourceScanner.maskNonCode(rawScreen())
 
+    private fun resourceFile(relativePath: String): File {
+        val candidates = listOf(
+            File(workingDir, "src/main/res/$relativePath"),
+            File(workingDir, "app/src/main/res/$relativePath"),
+        )
+        return candidates.first { it.isFile }
+    }
+
     @Test
     fun hidden_screen_wires_search_field_filter_empty_state_and_content_state() {
         val code = codeScreen()
@@ -97,6 +105,23 @@ class HiddenMediaSearchTest {
                 code.contains("R.string.hidden_search_empty_description_format") &&
                 code.contains("R.string.hidden_clear_search") &&
                 code.contains("clearSearchFromEmptyState"),
+        )
+        assertTrue(
+            "查询非空时必须显示复数结果数文本并以 polite liveRegion 播报",
+            code.contains("if (searchQuery.isNotBlank())") &&
+                code.contains("pluralStringResource(") &&
+                code.contains("R.plurals.hidden_search_result_count_format") &&
+                code.contains("filteredItems.size") &&
+                code.contains("LiveRegionMode.Polite") &&
+                code.contains("liveRegion = LiveRegionMode.Polite") &&
+                code.contains("labelSmall.tabular()"),
+        )
+        val zhHidden = resourceFile("values/strings_hidden.xml").readText(Charsets.UTF_8)
+        val enHidden = resourceFile("values-en/strings_hidden.xml").readText(Charsets.UTF_8)
+        assertTrue(
+            "中英资源必须同步提供 hidden_search_result_count_format 复数",
+            zhHidden.contains("<plurals name=\"hidden_search_result_count_format\">") &&
+                enHidden.contains("<plurals name=\"hidden_search_result_count_format\">"),
         )
         assertTrue(
             "LazyListState 必须提升并在筛选前后复用，搜索与空态同样保持 content 态",

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、javax.xml.parsers.DocumentBuilderFactory 与 test/testing.KotlinSourceScanner；读取 ui/about/AboutScreen.kt、res/raw 许可证全文、values/strings.xml 与 values-en/strings.xml
-[OUTPUT]: 导出 AboutLicenseAndFocusGateTest（Apache 2.0 与 Lucide ISC 全文资源存在且内容完整、开源组件清单与中英字符串覆盖实际依赖且页脚不再宣称仓库查看、许可行与 GitHub 链接统一使用可聚焦组件与可见焦点环并带可读许可证弹窗源码门禁，共 3 个用例）
-[POS]: test/ui/about 的关于页开源许可与链接焦点回归门禁。锁定许可证全文随包分发、组件清单完整、每个链接/许可能达 D-pad 焦点且许可详情弹窗可读可滚。
+[OUTPUT]: 导出 AboutLicenseAndFocusGateTest（Apache 2.0 与 Lucide ISC 全文资源存在且内容完整、开源组件清单与中英字符串覆盖实际依赖且页脚不再宣称仓库查看、许可行与 GitHub 链接统一使用可聚焦组件与可见焦点环并带可读许可证弹窗、许可行 ChevronRight 按 RTL 镜像及 GitHub 浏览器启动经应用内主动启动守卫源码门禁，共 3 个用例）
+[POS]: test/ui/about 的关于页开源许可与链接焦点回归门禁。锁定许可证全文随包分发、组件清单完整、每个链接/许可能达 D-pad 焦点且许可详情弹窗可读可滚，许可行尾箭头 RTL 镜像，GitHub 浏览器打开叠加 FLAG_ACTIVITY_NO_USER_ACTION 并抑制自动画中画。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -123,6 +123,27 @@ class AboutLicenseAndFocusGateTest {
             "每个许可组件行必须挂接归还焦点用的 FocusRequester",
             code.contains("val licenseFocusRequesters = remember") &&
                 source.contains("Modifier.focusRequester(licenseFocusRequesters[index])"),
+        )
+        assertTrue(
+            "许可行尾 ChevronRight 必须按 RTL 镜像（读取 LocalLayoutDirection，RTL 时 scaleX = -1f）",
+            rowBlock.contains("LocalLayoutDirection.current == LayoutDirection.Rtl") &&
+                rowBlock.contains("AppIcons.ChevronRight") &&
+                rowBlock.contains(".scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f)"),
+        )
+        val openUriStart = code.indexOf("override fun openUri(")
+        assertTrue("应找到 GitHub 打开链接实现", openUriStart >= 0)
+        val openUriEnd = (openUriStart + 700).coerceAtMost(code.length)
+        val openUriBlock = code.substring(openUriStart, openUriEnd)
+        assertTrue(
+            "GitHub 浏览器打开必须经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity 守卫",
+            openUriBlock.contains("launchAppInitiatedExternalActivity") &&
+                openUriBlock.contains("markAppInitiatedExternalIntent(") &&
+                openUriBlock.contains("Intent(Intent.ACTION_VIEW, Uri.parse(uri))") &&
+                openUriBlock.contains("context.startActivity(intent)"),
+        )
+        assertFalse(
+            "GitHub 浏览器打开不得回退为裸 runCatching { context.startActivity }",
+            Regex("""runCatching\s*\{\s*val intent = Intent""").containsMatchIn(openUriBlock),
         )
         assertTrue(
             "许可详情必须经 AppAlertDialog 展示并可滚动与选中复制全文，关闭归还行焦点",

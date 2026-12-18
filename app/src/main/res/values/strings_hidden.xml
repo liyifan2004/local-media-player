@@ -2,10 +2,14 @@
 <resources>
     <string name="hidden_title">隐藏的媒体</string>
     <string name="hidden_empty_title">没有隐藏的媒体</string>
-    <string name="hidden_empty_description">在文件夹页（多选或单条更多菜单）、搜索结果、播放历史或收藏页中隐藏的媒体会出现在这里；点条目右侧「取消隐藏」可逐条恢复，或点右上角「全部恢复」。</string>
+    <string name="hidden_empty_description">在文件夹、搜索、播放历史或收藏中隐藏的媒体会列在这里。点条目「取消隐藏」逐条恢复，或点顶部「全部恢复」。</string>
     <string name="hidden_search_label">搜索隐藏的媒体</string>
     <string name="hidden_search_placeholder">搜索标题或路径</string>
     <string name="hidden_search_clear">清除搜索词</string>
+    <plurals name="hidden_search_result_count_format">
+        <item quantity="one">找到 %1$d 项隐藏媒体</item>
+        <item quantity="other">找到 %1$d 项隐藏媒体</item>
+    </plurals>
     <string name="hidden_search_empty_title">没有匹配的隐藏媒体</string>
     <string name="hidden_search_empty_description_format">没有标题或路径包含「%1$s」的隐藏媒体。请检查关键词或清除搜索。</string>
     <string name="hidden_clear_search">清除搜索</string>

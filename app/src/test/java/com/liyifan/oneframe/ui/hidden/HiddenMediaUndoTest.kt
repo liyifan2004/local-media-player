@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.hidden（HiddenMediaUndoStore、HiddenMediaUndoSnapshot、resolveHiddenUndoResult、HiddenUndoResult、HiddenMediaMessage）；读取 HiddenMediaScreen.kt、HiddenMediaViewModel.kt 与中英 strings_hidden.xml
-[OUTPUT]: 导出 HiddenMediaUndoTest（撤销快照槽记录去重/覆盖/清空与空快照忽略、撤销结果判定矩阵、撤销消息默认不可撤销标记的纯规则用例，以及取消隐藏撤销 Snackbar、undoUnhide 重新隐藏与空态来源/恢复入口文案源码门禁，共 3 个用例）
-[POS]: test/ui/hidden 的隐藏媒体撤销与空态文案纯 JVM 测试。锁定恢复快照只保留最近一次、撤销完整成功才清空，并检查消息机制、Snackbar 动作与中英资源接线。
+[OUTPUT]: 导出 HiddenMediaUndoTest（撤销快照槽记录去重/覆盖/清空与空快照忽略、撤销结果判定矩阵、撤销消息默认不可撤销标记的纯规则用例，以及取消隐藏撤销 Snackbar、undoUnhide 重新隐藏与空态动作导向短句来源/恢复入口文案源码门禁，共 3 个用例）
+[POS]: test/ui/hidden 的隐藏媒体撤销与空态文案纯 JVM 测试。锁定恢复快照只保留最近一次、撤销完整成功才清空，并检查消息机制、Snackbar 动作与中英资源接线（空态短句保留来源与两条恢复入口）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
