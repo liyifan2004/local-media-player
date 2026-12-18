@@ -16,7 +16,7 @@ class InteractionTimingTest {
         assertEquals(350L, InteractionTiming.PressRepeatDelayMs)
         assertEquals(150L, InteractionTiming.PressRepeatIntervalMs)
         assertEquals(1_100L, InteractionTiming.HudVisibleMs)
-        assertEquals(3_500L, InteractionTiming.ControlsAutoHideMs)
+        assertEquals(5_000L, InteractionTiming.ControlsAutoHideMs)
         assertEquals(3_000L, InteractionTiming.LockAutoHideMs)
     }
 

@@ -2,7 +2,7 @@ module: domain/
 level: L2
 parent: ../CLAUDE.md
 members:
-  InteractionTiming.kt: 交互停留与重复时序纯常量真相源（步长键长按 350ms 延迟/150ms 间隔、HUD 停留 1100ms、控制层自动隐藏 3500ms、锁层隐藏 3000ms）
+  InteractionTiming.kt: 交互停留与重复时序纯常量真相源（步长键长按 350ms 延迟/150ms 间隔、HUD 停留 1100ms、控制层自动隐藏 5000ms、锁层隐藏 3000ms）
   AbRepeatPolicy.kt: A-B 循环点校验、循环触发与显示格式化纯规则
   AppIconStyle.kt: 桌面图标样式枚举与解析
   AppSettings.kt: 应用设置模型、主题枚举、默认值与存储键编解码

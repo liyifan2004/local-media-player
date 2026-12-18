@@ -79,8 +79,8 @@ class HomeNavigationCompactTest {
         assertTrue("应找到 NavigationBar 块", navStart >= 0 && navEnd > navStart)
         val navCode = home.substring(navStart, navEnd)
         assertTrue(
-            "底部导航栏必须固定紧凑高度 Spacing.s72",
-            navCode.contains("Modifier.height(Spacing.s72)"),
+            "底部导航栏必须固定紧凑高度 Spacing.s64",
+            navCode.contains("Modifier.height(Spacing.s64)"),
         )
         assertTrue(
             "底部导航栏必须清零 tonalElevation 与内部 windowInsets",

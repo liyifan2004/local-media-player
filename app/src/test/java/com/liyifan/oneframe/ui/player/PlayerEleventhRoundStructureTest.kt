@@ -242,7 +242,9 @@ class PlayerEleventhRoundStructureTest {
         )
         assertFalse(
             "自动隐藏与 HUD 不得保留手写毫秒数字",
-            effects.contains("delay(3_500L)") || effects.contains("delay(1_100L)"),
+            effects.contains("delay(3_500L)") ||
+                effects.contains("delay(5_000L)") ||
+                effects.contains("delay(1_100L)"),
         )
         assertTrue(
             "锁定浮层自动隐藏取 InteractionTiming.LockAutoHideMs",
