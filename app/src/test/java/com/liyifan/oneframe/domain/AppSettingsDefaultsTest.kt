@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption、EqualizerPreset、FontScalePolicy、VolumeGainPolicy、SettingsCodec、AudioEqualizerPolicy
 [OUTPUT]: 导出 AppSettingsDefaultsTest（AppSettings() 全部字段默认值断言、默认对象备份编码可解码 round-trip、默认值常量一致性与 resetToDefaults 目标状态校验）
-[POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：主题 ZINC_LIGHT、字体 1.0、播放手势三个开关开启、触觉反馈开启、播完自动下一集开启、屏幕方向 AUTO、字幕位置 STANDARD、均衡器关闭等。
+[POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：主题 ZINC_LIGHT、字体 1.0、播放手势三个开关开启、触觉反馈开启、播完自动下一集开启、屏幕方向 AUTO、应用图标 BLACK_FRAME、字幕位置 STANDARD、均衡器关闭等。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,7 +37,7 @@ class AppSettingsDefaultsTest {
         assertFalse(defaults.autoPipEnabled)
         assertTrue(defaults.autoPlayNext)
         assertFalse(defaults.abRepeatEnabled)
-        assertEquals(AppIconStyle.DEFAULT, defaults.appIconStyle)
+        assertEquals(AppIconStyle.BLACK_FRAME, defaults.appIconStyle)
         assertEquals(SubtitleSize.STANDARD, defaults.subtitleSize)
         assertEquals(SubtitlePosition.STANDARD, defaults.subtitlePosition)
         assertEquals(SubtitleBackground.SEMI, defaults.subtitleBackground)
@@ -64,7 +64,7 @@ class AppSettingsDefaultsTest {
         assertTrue(encoded.contains("\"equalizerEnabled\":false"))
         assertTrue(encoded.contains("\"autoPlayNext\":true"))
         assertTrue(encoded.contains("\"abRepeatEnabled\":false"))
-        assertTrue(encoded.contains("\"appIconStyle\":\"default\""))
+        assertTrue(encoded.contains("\"appIconStyle\":\"black_frame\""))
         assertTrue(encoded.contains("\"hapticsEnabled\":true"))
         assertTrue(encoded.contains("\"subtitleTextColor\":\"white\""))
         assertTrue(encoded.contains("\"subtitlePosition\":\"standard\""))
@@ -87,7 +87,7 @@ class AppSettingsDefaultsTest {
         assertTrue(SettingsCodec.parseGestureLongPressSpeedEnabled(null))
         assertTrue(SettingsCodec.parseAutoPlayNext(null))
         assertFalse(SettingsCodec.parseAbRepeatEnabled(null))
-        assertEquals(AppIconStyle.DEFAULT, SettingsCodec.parseAppIconStyle(null))
+        assertEquals(AppIconStyle.BLACK_FRAME, SettingsCodec.parseAppIconStyle(null))
         assertTrue(SettingsCodec.parseHapticsEnabled(null))
         assertEquals(VolumeGainPolicy.DEFAULT_LEVEL, SettingsCodec.parseAppVolumeLevel(null), 0f)
     }

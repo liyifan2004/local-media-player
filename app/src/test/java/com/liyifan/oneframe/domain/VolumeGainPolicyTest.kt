@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.VolumeGainPolicy
-[OUTPUT]: 导出 VolumeGainPolicyTest（应用内音量 0–200% 映射、拖拽调节、关键档位磁吸、PCM16/PCM Float 软限幅与非有限值保护测试）
+[OUTPUT]: 导出 VolumeGainPolicyTest（应用内音量 0–300% 映射、拖拽调节、关键档位磁吸、PCM16/PCM Float 软限幅与非有限值保护测试）
 [POS]: domain 层音量增益规则的单元测试。锁定低音量衰减、超 100% 软件增益、关键档位磁吸、软限幅防失真与非有限值保护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,22 +22,32 @@ class VolumeGainPolicyTest {
         assertEquals(1f, VolumeGainPolicy.softwareGain(1f), 0.0001f)
         assertEquals(1.5f, VolumeGainPolicy.softwareGain(1.5f), 0.0001f)
         assertEquals(2f, VolumeGainPolicy.softwareGain(2f), 0.0001f)
+        assertEquals(3f, VolumeGainPolicy.softwareGain(3f), 0.0001f)
+        assertEquals(3f, VolumeGainPolicy.softwareGain(4f), 0.0001f)
+        assertEquals(1f, VolumeGainPolicy.playerVolume(3f), 0.0001f)
+        assertEquals(3f, VolumeGainPolicy.MAX_LEVEL, 0.0001f)
+        assertEquals(3f, VolumeGainPolicy.DRAG_RANGE, 0.0001f)
     }
 
     @Test
     fun drag_up_increases_level_down_decreases_and_clamps() {
-        assertEquals(1.5f, VolumeGainPolicy.adjustByDrag(1f, -0.25f), 0.0001f)
-        assertEquals(0.5f, VolumeGainPolicy.adjustByDrag(1f, 0.25f), 0.0001f)
-        assertEquals(2f, VolumeGainPolicy.adjustByDrag(1.8f, -1f), 0.0001f)
+        assertEquals(1.75f, VolumeGainPolicy.adjustByDrag(1f, -0.25f), 0.0001f)
+        assertEquals(0.25f, VolumeGainPolicy.adjustByDrag(1f, 0.25f), 0.0001f)
+        assertEquals(3f, VolumeGainPolicy.adjustByDrag(2.8f, -1f), 0.0001f)
         assertEquals(0f, VolumeGainPolicy.adjustByDrag(0.2f, 1f), 0.0001f)
+        assertEquals(3f, VolumeGainPolicy.adjustByDrag(1f, -2f / 3f), 0.0001f)
+        assertEquals(0f, VolumeGainPolicy.adjustByDrag(1f, 1f / 3f), 0.0001f)
     }
 
     @Test
     fun percent_label_rounds_to_integer() {
         assertEquals("100%", VolumeGainPolicy.percentLabel(1f))
         assertEquals("150%", VolumeGainPolicy.percentLabel(1.5f))
+        assertEquals("250%", VolumeGainPolicy.percentLabel(2.5f))
         assertEquals("0%", VolumeGainPolicy.percentLabel(0f))
-        assertEquals("200%", VolumeGainPolicy.percentLabel(3f))
+        assertEquals("300%", VolumeGainPolicy.percentLabel(3f))
+        assertEquals("300%", VolumeGainPolicy.percentLabel(4f))
+        assertEquals("300%", VolumeGainPolicy.percentLabel(VolumeGainPolicy.MAX_LEVEL))
     }
 
     @Test
@@ -63,7 +73,9 @@ class VolumeGainPolicyTest {
         assertEquals(0f, VolumeGainPolicy.snapToKeyLevel(0.015f), 0.0001f)
         assertEquals(1f, VolumeGainPolicy.snapToKeyLevel(0.985f), 0.0001f)
         assertEquals(2f, VolumeGainPolicy.snapToKeyLevel(1.99f), 0.0001f)
+        assertEquals(3f, VolumeGainPolicy.snapToKeyLevel(2.985f), 0.0001f)
         assertEquals(1.4f, VolumeGainPolicy.snapToKeyLevel(1.4f), 0.0001f)
+        assertEquals(2.4f, VolumeGainPolicy.snapToKeyLevel(2.4f), 0.0001f)
         assertEquals(1f, VolumeGainPolicy.snapToKeyLevel(Float.NaN), 0.0001f)
     }
 
@@ -78,6 +90,9 @@ class VolumeGainPolicyTest {
         assertTrue(positive in 0.5f..1f)
         assertTrue(positive < 1f)
         assertEquals(0f, VolumeGainPolicy.applyGainPcmFloat(0f, 2f), 0.0001f)
+        assertEquals(0.75f, VolumeGainPolicy.applyGainPcmFloat(0.25f, 3f), 0.0001f)
+        val boosted = VolumeGainPolicy.applyGainPcmFloat(0.75f, 3f)
+        assertTrue(boosted > positive && boosted < 1f)
     }
 
     @Test

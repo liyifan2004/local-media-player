@@ -134,7 +134,7 @@ data class AppSettings(
     val autoPlayNext: Boolean = true,
     val persistentPlayerChrome: Boolean = false,
     val abRepeatEnabled: Boolean = false,
-    val appIconStyle: AppIconStyle = AppIconStyle.DEFAULT,
+    val appIconStyle: AppIconStyle = AppIconStylePolicy.DEFAULT_STYLE,
     val subtitleSize: SubtitleSize = SubtitleStylePolicy.DEFAULT_SIZE,
     val subtitlePosition: SubtitlePosition = SubtitleStylePolicy.DEFAULT_POSITION,
     val subtitleBackground: SubtitleBackground = SubtitleStylePolicy.DEFAULT_BACKGROUND,

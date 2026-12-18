@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math（abs、roundToInt、tanh）
-[OUTPUT]: 导出 VolumeGainPolicy（0–200% 应用内音量、拖拽调节、关键档位磁吸、播放器音量与软件增益拆分、PCM16 与 PCM Float 增益与软限幅）
+[OUTPUT]: 导出 VolumeGainPolicy（0–300% 应用内音量、拖拽调节、关键档位磁吸、播放器音量与软件增益拆分、PCM16 与 PCM Float 增益与软限幅）
 [POS]: domain 层的应用内音量规则。低于 100% 用播放器音量衰减以突破系统最小音量限制；高于 100% 用软件增益突破系统最大音量限制，超过膝点的采样经 tanh 软限幅平滑压缩到 [-1, 1] 避免硬削波失真。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,19 +13,19 @@ import kotlin.math.tanh
 
 object VolumeGainPolicy {
     const val MIN_LEVEL: Float = 0f
-    const val MAX_LEVEL: Float = 2f
+    const val MAX_LEVEL: Float = 3f
     const val DEFAULT_LEVEL: Float = 1f
-    const val DRAG_RANGE: Float = 2f
+    const val DRAG_RANGE: Float = 3f
     const val KEY_LEVEL_SNAP_THRESHOLD: Float = 0.02f
 
-    private val KEY_LEVELS: List<Float> = listOf(MIN_LEVEL, DEFAULT_LEVEL, MAX_LEVEL)
+    private val KEY_LEVELS: List<Float> = listOf(MIN_LEVEL, DEFAULT_LEVEL, 2f, MAX_LEVEL)
 
     fun clampLevel(level: Float): Float {
         if (level.isNaN()) return DEFAULT_LEVEL
         return level.coerceIn(MIN_LEVEL, MAX_LEVEL)
     }
 
-    /** 音量滑杆靠近 0% / 100% / 200% 时吸附到整数关键档位。 */
+    /** 音量滑杆靠近 0% / 100% / 200% / 300% 时吸附到整数关键档位。 */
     fun snapToKeyLevel(level: Float, threshold: Float = KEY_LEVEL_SNAP_THRESHOLD): Float {
         if (level.isNaN()) return DEFAULT_LEVEL
         val clamped = clampLevel(level)

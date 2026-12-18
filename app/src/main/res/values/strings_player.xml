@@ -101,7 +101,7 @@
     <string name="player_speed_reset">恢复 1x</string>
     <string name="player_speed_slider_description">播放速度调节</string>
     <string name="player_volume_software_gain">软件增益</string>
-    <string name="player_volume_description" formatted="false">0–200%，超过 100% 时启用软件增益突破系统最大音量</string>
+    <string name="player_volume_description" formatted="false">0–300%，超过 100% 时启用软件增益突破系统最大音量</string>
     <string name="player_volume_gain_format">增益 ×%1$s</string>
     <string name="player_volume_standard_range">标准范围</string>
     <string name="player_volume_slider_description">播放音量调节</string>

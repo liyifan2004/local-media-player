@@ -70,7 +70,7 @@ domain（纯 Kotlin，无 Android 依赖）
 ### 播放内核、音量增益与后台播放
 
 1. `PlaybackEngine` 在应用启动时创建唯一 `ExoPlayer`，通过自定义 `DefaultRenderersFactory.buildAudioSink` 注入 `GainAudioProcessor`（Media3 `BaseAudioProcessor`）。
-2. 应用内音量 0–200% 由 `VolumeGainPolicy` 拆分：`playerVolume = min(level,1)`；`softwareGain = max(level,1)`（最高 2）。`GainAudioProcessor` 只处理 PCM16，逐采样应用 `VolumeGainPolicy.applyGainPcm16` 削波保护，其他编码自动旁路。由此低于系统最小音量或高于系统最大音量都可在应用内解决，系统音量键仍独立控制总输出。
+2. 应用内音量 0–300% 由 `VolumeGainPolicy` 拆分：`playerVolume = min(level,1)`；`softwareGain = max(level,1)`（最高 3）。`GainAudioProcessor` 只处理 PCM16，逐采样应用 `VolumeGainPolicy.applyGainPcm16` 削波保护，其他编码自动旁路。由此低于系统最小音量或高于系统最大音量都可在应用内解决，系统音量键仍独立控制总输出。
 3. `PlayerScreen` 通过 `LocalPlaybackEngine` 复用播放器实例；进入播放页 `PlaybackService.sync(title)` 启动前台服务（媒体样式通知：标题、播放/暂停、停止），仅在 `playWhenReady` 时持有 `PARTIAL_WAKE_LOCK`，暂停即释放；离开播放页停止服务并 `stopAndClear`。
 4. 生命周期 `ON_STOP` 始终保存进度；`settings.backgroundPlayback` 为真时不暂停（配合前台服务与唤醒锁实现息屏继续播放），为假时暂停。
 
@@ -79,7 +79,7 @@ domain（纯 Kotlin，无 Android 依赖）
 1. **队列与进度**：`PlayerViewModel` 加载同目录同类型兄弟队列（自然排序），切换前记录进度；`PlaybackResumePolicy` 负责续播起点与片尾 3 秒归零。
 2. **倍速**：`PlaybackSpeedPolicy` 提供 0.25x–4x 夹取、0.05x 步进、10 个预设、长按 2x 生效/恢复与格式化；`SpeedScopePolicy` 决定新媒体的初始倍速与是否持久化。`PlayerScreen` 以 `remember(item.id)` 初始化倍速；弹层内可滑杆预览（`onPreview`）并在松手/选档时提交（`onCommit`，按作用域写回 `rememberedSpeed`）。长按由 `PlayerGestureLayer` 计时触发 `onLongPressStart/End`，临时 `setPlaybackSpeed(2f)` 且不写入记忆。
 3. **双击与按钮**：`PlayerControlMath.resolveDoubleTapAction` 判定左/中/右区域；步长来自设置，中心快进/快退按钮共用该步长，并在按钮内显示「N 秒」标签与动态描述。
-4. **音量手势与弹层**：右侧纵向拖动由 `VolumeGainPolicy.adjustByDrag` 把整屏高度映射为 0–200% 变化；HUD 进度条按 0–200% 归一；底部音量按钮打开滑杆与 0/50/100/150/200% 预设，弹层关闭时持久化当前音量。
+4. **音量手势与弹层**：右侧纵向拖动由 `VolumeGainPolicy.adjustByDrag` 把整屏高度映射为 0–300% 变化；HUD 进度条按 0–300% 归一；底部音量按钮打开滑杆与 0/50/100/150/200/250/300% 预设，弹层关闭时持久化当前音量。
 5. **定时停止**：`SleepTimerPolicy` 以 `elapsedRealtime` 计算截止时间与剩余格式化；`LaunchedEffect(sleepDeadlineMs)` 每 500ms 刷新状态行「定时停止 · 剩余时间」，到期暂停并清空定时；`END_OF_CURRENT` 在 `Player.STATE_ENDED` 时清空定时并把 `endedBySleepTimer` 置真，播完弹层隐藏「播放下一个」。
 6. **手势识别**：`PlayerGestureLayer` 使用 `awaitEachGesture` + `coroutineScope` 中的长按计时协程：按下启动计时，移动超过 `touchSlop` 取消长按并锁定横/纵方向；抬起时根据状态分派拖动结束、长按结束或单击/双击。
 7. **横竖屏**：`ScreenLayoutPolicy` 判定横屏、自适应网格列数与音频封面尺寸；音频页竖屏居中封面/标题、控件靠近底栏，横屏左侧封面信息、右侧控制组并按可用高度收缩封面；`MainActivity` 不声明 `configChanges`，旋转与窗口尺寸变化走系统标准 Activity 重建：导航路由由 `rememberNavController` 恢复、Navigation 范围 ViewModel 存活、`rememberSaveable` 状态恢复，未消费的快捷方式/外部媒体/深链载荷经 `onSaveInstanceState` 恢复；播放器组合态与 `stopAndClear` 清理尚未移出 Activity 组合生命周期（PL-07/AND-09）。进度条拖动与纵向手势期间暂停控制层自动隐藏，拖动进度条时显示时间气泡。
@@ -98,7 +98,7 @@ domain（纯 Kotlin，无 Android 依赖）
 | 决策 | 原因 | 代价 / 后续 |
 |---|---|---|
 | 应用级共享 `PlaybackEngine` + 自建前台服务 | 无需引入 MediaSession 依赖即可实现息屏继续播放与通知控制 | 通知栏无进度拖拽/系统媒体中心；后续升级 MediaSession |
-| 0–200% 应用内音量 + PCM16 软件增益 | 同时解决原声过大（低于系统最小）与过小（超系统最大）；与系统音量叠加 | 非 PCM16 输出自动旁路；后续支持 Float PCM 增益与均衡器 |
+| 0–300% 应用内音量 + PCM16 软件增益 | 同时解决原声过大（低于系统最小）与过小（超系统最大）；与系统音量叠加 | 非 PCM16 输出自动旁路；后续支持 Float PCM 增益与均衡器 |
 | SharedPreferences 存设置 | 字段少、读取同步、实现简单 | 复杂设置迁移时再切 DataStore；当前通过 SettingsCodec 统一解析回退 |
 | 九套浅深主题（含纯黑 OLED）+ CompositionLocal Token + 对比度单测门禁 | 覆盖浅色/深色与非蓝强调色，shadcn/ui 式发丝描边与圆角体系，不改组件 API 即可全局换肤 | 跟随系统明暗与用户自定义主题后续再评估 |
 | 手势与自动化的纯规则抽离到 domain | 双击区域、倍速、增益、定时、布局、设置编解码可 TDD 单测 | Compose 手势层本身仍需仪器测试覆盖 |

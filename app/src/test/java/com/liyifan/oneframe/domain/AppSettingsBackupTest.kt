@@ -112,7 +112,7 @@ class AppSettingsBackupTest {
         assertFalse(partial.gestureDoubleTapSeekEnabled)
         assertTrue(partial.gestureLongPressSpeedEnabled)
         assertFalse(missingInV2.abRepeatEnabled)
-        assertEquals(AppIconStyle.DEFAULT, missingInV2.appIconStyle)
+        assertEquals(AppIconStyle.BLACK_FRAME, missingInV2.appIconStyle)
 
         listOf(
             "\"gestureHorizontalSeekEnabled\":\"no\"",
@@ -627,7 +627,7 @@ class AppSettingsBackupTest {
         assertEquals(4f, clampedHigh.rememberedSpeed, 0.0001f)
         assertEquals(10_000L, clampedHigh.doubleTapSeekStepMs)
         assertEquals(2f, clampedHigh.longPressSpeed, 0.0001f)
-        assertEquals(2f, clampedHigh.appVolumeLevel, 0.0001f)
+        assertEquals(3f, clampedHigh.appVolumeLevel, 0.0001f)
 
         val low = decodeSuccess(
             """{"version":1,"rememberedSpeed":-3,"doubleTapSeekStepMs":0.5,"longPressSpeed":1.0,"appVolumeLevel":-1}""",

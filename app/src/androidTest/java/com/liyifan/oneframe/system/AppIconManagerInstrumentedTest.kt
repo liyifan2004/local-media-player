@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 AndroidJUnit4、ApplicationProvider、ComponentName、PackageManager；依赖 domain.AppIconStyle 与主源码 system.AppIconManager
-[OUTPUT]: 导出 AppIconManagerInstrumentedTest（切换三种图标样式时三个 activity-alias 启用状态互斥并恢复默认）
+[OUTPUT]: 导出 AppIconManagerInstrumentedTest（切换三种图标样式时三个 activity-alias 启用状态互斥并恢复黑框白芯默认）
 [POS]: androidTest 的桌面图标切换仪器测试。验证 Manifest 中三个图标别名存在且 AppIconManager 能正确启停。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,13 +48,13 @@ class AppIconManagerInstrumentedTest {
             assertDisabled("com.liyifan.oneframe.MainActivityInverted")
             assertDisabled("com.liyifan.oneframe.MainActivityDefault")
         } finally {
-            AppIconManager.apply(context, AppIconStyle.DEFAULT)
+            AppIconManager.apply(context, AppIconStyle.BLACK_FRAME)
         }
         assertEquals(
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            stateOf("com.liyifan.oneframe.MainActivityDefault"),
+            stateOf("com.liyifan.oneframe.MainActivityBlackFrame"),
         )
+        assertDisabled("com.liyifan.oneframe.MainActivityDefault")
         assertDisabled("com.liyifan.oneframe.MainActivityInverted")
-        assertDisabled("com.liyifan.oneframe.MainActivityBlackFrame")
     }
 }

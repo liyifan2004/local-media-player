@@ -71,7 +71,7 @@ members:
   SubtitleStylePolicy.kt: 字幕字号、背景、文字颜色组合与对比度规则
   TagPolicy.kt: 媒体标签校验、匹配、切换与合并规则
   TileStatePolicy.kt: 快速设置磁贴状态、仅播放中激活、PLAY/PAUSE/APP 图标语义与文案规则
-  VolumeGainPolicy.kt: 0–200% 应用音量映射、PCM16/Float 增益与软限幅规则
+  VolumeGainPolicy.kt: 0–300% 应用音量映射、PCM16/Float 增益与软限幅规则
   WidgetPlaybackPolicy.kt: 桌面小组件播放按钮状态与动作规则
   WidgetPolicy.kt: 桌面小组件展示纯规则；displayTitle 折叠空白并按码点截断标题（默认总长 18 含省略号，空白回退未命名媒体）、progressPercent 夹取 0–100、isResumable 判断正进度且距片尾超过 3 秒、formatClock 与 progressLabel 生成「已播放 42% · 剩余 12:34」（未知时长回退时长未知）、formatUpdatedLabel 生成刚刚/分钟/小时/天前播放相对文案、emptyTitle/emptySubtitle 空态文案（「还没有播放记录」/「点此打开一格」），不依赖 Android
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

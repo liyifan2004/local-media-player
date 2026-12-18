@@ -317,7 +317,7 @@
     <string name="settings_app_icon_subtitle">选择桌面图标样式；切换后桌面可能需要片刻刷新</string>
     <string name="settings_app_icon_default">浅色原版</string>
     <string name="settings_app_icon_inverted">深色反色</string>
-    <string name="settings_app_icon_black_frame">黑框白芯</string>
+    <string name="settings_app_icon_black_frame">黑框白芯（默认）</string>
     <string name="settings_app_icon_apply_failed">无法切换应用图标，已恢复原样式，请稍后重试</string>
 
     <string name="settings_category_summary_format">%1$s，%2$s</string>

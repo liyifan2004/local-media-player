@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.ComponentName/Context、android.content.pm.PackageManager、domain.AppIconStyle、util.AppLog
 [OUTPUT]: 导出 AppIconApplyResult（Success / Failure(error)）与 AppIconManager.apply(context, style)（切换三个 activity-alias 的启用状态并校验结果）
-[POS]: system 包的桌面图标切换器。通过启用目标图标别名并停用其余别名实现免重启换图标；切换后读取组件状态确认仅目标别名启用，异常或校验不匹配记录 AppLog 并返回 Failure 供调用方提示与回滚，持久化值由 AppSettingsRepository 管理。
+[POS]: system 包的桌面图标切换器。未写入组件状态时以清单默认启用的黑框白芯别名 BLACK_FRAME_ALIAS 为准；通过启用目标图标别名并停用其余别名实现免重启换图标；切换后读取组件状态确认仅目标别名启用，异常或校验不匹配记录 AppLog 并返回 Failure 供调用方提示与回滚，持久化值由 AppSettingsRepository 管理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,7 +36,7 @@ object AppIconManager {
     fun apply(context: Context, style: AppIconStyle): AppIconApplyResult {
         return try {
             val packageManager = context.packageManager
-            val selectedAlias = aliasByStyle[style] ?: DEFAULT_ALIAS
+            val selectedAlias = aliasByStyle[style] ?: BLACK_FRAME_ALIAS
             val selectedComponent = ComponentName(context.packageName, selectedAlias)
             if (!isEnabled(packageManager, selectedComponent, selectedAlias)) {
                 packageManager.setComponentEnabledSetting(
@@ -81,7 +81,7 @@ object AppIconManager {
     ): Boolean = when (packageManager.getComponentEnabledSetting(component)) {
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
         PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
-        else -> alias == DEFAULT_ALIAS
+        else -> alias == BLACK_FRAME_ALIAS
     }
 
     private const val TAG = "AppIconManager"
