@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（resolveChipVisualState、ChipVisualState）；读取 ui/components/ChoiceChip.kt 源码
-[OUTPUT]: 导出 ChipVisualStateTest（resolveChipVisualState 禁用优先于选中/未选的纯规则，ChoiceChip tonal 选中态/未选态/禁用态配色与 1dp 描边源码门禁，2 个用例）
+[OUTPUT]: 导出 ChipVisualStateTest（resolveChipVisualState 禁用优先于选中/未选的纯规则、shouldShowChipSelectedMark 禁用优先于选中的纯规则，ChoiceChip tonal 选中态/未选态/禁用态配色与 1dp 描边及选中 14dp Check 勾选图标非颜色线索源码门禁，3 个用例）
 [POS]: test/ui/components 的芯片视觉状态门禁。锁定 ChoiceChip 与 FilterToggleChip 共享容器的 tonal 选中语义，防止回退为实色 accent 大块选中底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,6 +33,14 @@ class ChipVisualStateTest {
     }
 
     @Test
+    fun chip_selected_mark_shows_only_for_enabled_selected_chips() {
+        assertEquals(true, shouldShowChipSelectedMark(selected = true, enabled = true))
+        assertEquals(false, shouldShowChipSelectedMark(selected = false, enabled = true))
+        assertEquals(false, shouldShowChipSelectedMark(selected = true, enabled = false))
+        assertEquals(false, shouldShowChipSelectedMark(selected = false, enabled = false))
+    }
+
+    @Test
     fun choice_chip_uses_tonal_selection_and_always_draws_hairline_border() {
         val code = codeOnly("ui/components/ChoiceChip.kt")
         assertTrue(
@@ -61,6 +69,14 @@ class ChipVisualStateTest {
             "共享容器对选中与未选态统一绘制 1dp 描边",
             code.contains(".border(AppComponentTokens.CardBorderWidth, colors.border, shape)") &&
                 !code.contains("if (selected && enabled)"),
+        )
+        assertTrue(
+            "选中芯片必须渲染左侧 14dp AppIcons.Check 勾选图标作为非颜色线索且不参与语义",
+            code.contains("shouldShowChipSelectedMark(selected = selected, enabled = enabled)") &&
+                code.contains("AppIcons.Check") &&
+                code.contains("contentDescription = null") &&
+                code.contains("AppIconSize.s14") &&
+                code.contains("if (showSelectedMark)"),
         )
     }
 }

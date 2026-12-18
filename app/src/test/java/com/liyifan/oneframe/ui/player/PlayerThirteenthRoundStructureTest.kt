@@ -136,6 +136,13 @@ class PlayerThirteenthRoundStructureTest {
             settings.contains("R.string.player_settings_open_directory") &&
                 settings.contains("onClick = onOpenDirectory"),
         )
+        assertTrue(
+            "媒体信息展开状态必须经 rememberSaveable 旋转保留",
+            settings.contains("var infoExpanded by rememberSaveable { mutableStateOf(false) }") &&
+                rawSource("ui/player/PlayerSettingsSheet.kt").contains(
+                    "import androidx.compose.runtime.saveable.rememberSaveable",
+                ),
+        )
         val audio = source("ui/player/PlayerAudioLayout.kt")
         assertTrue(
             "音频页必须保留明确的打开所在文件夹入口",

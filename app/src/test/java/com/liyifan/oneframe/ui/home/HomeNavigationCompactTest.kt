@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/home/HomeScreen.kt、ui/home/HomeNavigationRail.kt 与 strings_home 中英资源
-[OUTPUT]: 导出 HomeNavigationCompactTest（短导航标签资源长度与双语文案、底部导航栏紧凑高度/单行标签/图标尺寸与焦点环源码门禁、NavigationRail 与底部导航标签统一源码门禁，3 个用例）
+[OUTPUT]: 导出 HomeNavigationCompactTest（短导航标签资源长度与双语文案、navigationLabelMaxLines/SoftWrap 字体倍率 ≥1.3× 两行阈值纯规则、底部导航栏 heightIn(min = Spacing.s64) 最小高度与大字号标签换行及图标尺寸/焦点环源码门禁、NavigationRail 与底部导航标签统一源码门禁，4 个用例）
 [POS]: test/ui/home 的底部导航与侧边导航现代化门禁。锁定底部导航使用短标签避免换行臃肿、导航栏总高紧凑且底部安全区由外层承接，并锁定 NavigationRail 复用同一组短标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.home
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,8 +80,9 @@ class HomeNavigationCompactTest {
         assertTrue("应找到 NavigationBar 块", navStart >= 0 && navEnd > navStart)
         val navCode = home.substring(navStart, navEnd)
         assertTrue(
-            "底部导航栏必须固定紧凑高度 Spacing.s64",
-            navCode.contains("Modifier.height(Spacing.s64)"),
+            "底部导航栏必须以 heightIn(min = Spacing.s64) 保持 64dp 最小高度并允许大字号撑高",
+            navCode.contains("Modifier.heightIn(min = Spacing.s64)") &&
+                !navCode.contains("Modifier.height(Spacing.s64)"),
         )
         assertTrue(
             "底部导航栏必须清零 tonalElevation 与内部 windowInsets",
@@ -105,10 +107,11 @@ class HomeNavigationCompactTest {
             navCode.contains("R.string.history_title") || navCode.contains("R.string.home_favorites"),
         )
         assertTrue(
-            "底部导航标签必须单行不换行并使用 labelSmall",
+            "底部导航标签必须使用 labelSmall 并经倍率阈值规则控制单行/大字号两行",
             navCode.contains("NavigationBarLabel(") &&
-                home.contains("softWrap = false") &&
-                home.contains("maxLines = 1"),
+                home.contains("navigationLabelMaxLines(fontScale)") &&
+                home.contains("navigationLabelSoftWrap(fontScale)") &&
+                home.contains("LocalDensity.current.fontScale"),
         )
         assertTrue(
             "底部导航图标必须使用 AppIconSize.s22",
@@ -135,10 +138,24 @@ class HomeNavigationCompactTest {
         }
         assertTrue("NavigationRail 标签必须使用 labelSmall", rail.contains("labelSmall"))
         assertTrue(
-            "NavigationRail 标签必须单行不换行",
-            rail.contains("softWrap = false") && rail.contains("maxLines = 1"),
+            "NavigationRail 标签必须经倍率阈值规则控制单行/大字号两行",
+            rail.contains("navigationLabelMaxLines(fontScale)") &&
+                rail.contains("navigationLabelSoftWrap(fontScale)") &&
+                rail.contains("LocalDensity.current.fontScale"),
         )
         assertTrue("NavigationRail 图标必须使用 AppIconSize.s22", rail.contains("AppIconSize.s22"))
         assertTrue("NavigationRail 必须保留 appFocusRing 与共享 interactionSource", rail.contains("appFocusRing(") && rail.contains("interactionSource ="))
+    }
+
+    @Test
+    fun navigation_label_wraps_only_at_large_font_scale() {
+        assertEquals(1, navigationLabelMaxLines(1f))
+        assertEquals(1, navigationLabelMaxLines(1.29f))
+        assertEquals(2, navigationLabelMaxLines(1.3f))
+        assertEquals(2, navigationLabelMaxLines(2f))
+        assertFalse(navigationLabelSoftWrap(1f))
+        assertFalse(navigationLabelSoftWrap(1.29f))
+        assertTrue(navigationLabelSoftWrap(1.3f))
+        assertTrue(navigationLabelSoftWrap(2f))
     }
 }

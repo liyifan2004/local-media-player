@@ -8,12 +8,12 @@ members:
   SettingsSwitchRowStructureTest.kt: SwitchRow 整行热区位于垂直 padding 之前与 52dp 最小高度门禁（1 个用例）
   SettingsBackupReadFailureTest.kt: 备份读取超限异常归类 TOO_LARGE 与普通读取失败 READ_FAILED 映射测试，以及读取阶段抛 BackupFileTooLargeException 且经 backupReadFailureMessage 映射的源码门禁（2 个用例）
   SettingsHelpFocusGateTest.kt: 帮助页条目 focusGroup + 共享 InteractionSource 可见焦点环可聚焦、focusable 前合并子文本语义且 heading 只声明一次、首条接入 subPageFocusRequester 与初始焦点失败 moveFocus 兜底门禁（1 个用例）
-  SettingsFocusGateTest.kt: 设置二级页以 onFocusChanged 实际焦点状态判定与更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点与 LifecycleResume 补焦且不传 statusFocusableWhenDisabled = false、页面禁止 requestFocus().isSuccess 与设置页应用图标 IO 切换/加载/失败提示、关于页 Canvas 几何品牌标记与隐私分组层级源码门禁（5 个用例）
+  SettingsFocusGateTest.kt: 设置二级页以 onFocusChanged 实际焦点状态判定与更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点与 LifecycleResume 补焦且不传 statusFocusableWhenDisabled = false、页面禁止 requestFocus().isSuccess 与设置页应用图标 IO 切换/加载/失败提示、关于页 Canvas 几何品牌标记与隐私分组层级（PrivacyGroup 标题 heading 语义）源码门禁、设置页根焦点非快照 RootFocusHolder 不触发整页重组（5 个用例）
   SettingsFollowSystemThemeTest.kt: 关闭跟随系统保存当前生效主题纯规则、概览行 ChevronRight 使用 AppIconSize.s24、统计文件夹名两行、LongPressInfoRow 标题与芯片左缘对齐无前置图标缩进、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度与设置对话框标题 heading 源码门禁（2 个用例）
   SettingsRound12GateTest.kt: 概览返回重聚焦纯规则矩阵、历史/收藏/设置首焦与 Resume 补焦不随输入模式翻转重跑、选项读屏描述中英模板化（含外观明暗模式）与无硬编码全角冒号、应用图标切换 liveRegion polite 与禁用可聚焦焦点迁移源码门禁（4 个用例）
   SettingsMissingMediaRescanTest.kt: 失效媒体清理授权返回自动重检纯规则矩阵与 LifecycleResume 清错误/重检接线源码门禁（2 个用例）
   SettingsBackupExportPreflightTest.kt: 媒体库备份导出预检先于系统文件选择器、结果回调超限删空文件、2MB 常量同源与重试或少量精简文案且不引导删除数据源码门禁（2 个用例）
-  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览按 settingsOverviewGroups 三组单卡渲染（overview-group-{group}、labelMedium textTertiary 组标题、24dp 上间距与行内 borderSubtle 分割线）、入口行与概览行摘要单行省略、高级设置语言与播放卡去嵌套并以 borderSubtle 分割线分层、通知状态行 FlowRow 换行与恢复按钮禁用描边 borderSubtle 源码门禁（8 个用例）
+  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览按 settingsOverviewGroups 三组单卡渲染（overview-group-{group}、labelMedium textTertiary 组标题、24dp 上间距与行内 borderSubtle 分割线）、入口行与概览行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、高级设置语言与播放卡去嵌套并以 borderSubtle 分割线分层、通知状态行 FlowRow 换行与恢复按钮禁用描边 borderSubtle 源码门禁（8 个用例）
   SettingsThemeGridPolicyTest.kt: 外观主题精简纯规则与源码门禁（Zinc Light/Zinc Dark 双预览卡列表、旧七套主题仅显示旧主题提示且 Zinc 卡映射浅深模式、ThemeGrid 不遍历 AppThemeId.entries 且采用 SettingLabel 标题 + Role.Button 可点预览卡无独立选中描边或勾选标记，3 个用例）
   AppIconStyleApplyCoordinatorTest.kt: 应用图标切换协调器纯 JVM 测试（成功持久化已应用样式并幂等跳过、按持久化已应用样式核对补做、失败记录回滚与回调、并发提交合并到最新样式、设置页经进程级协调器提交源码门禁，5 个用例）
   SettingsRound15GateTest.kt: 图标卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、主题预览卡改为无选中态 Role.Button 快捷入口、本包 tween 动画显式指定 MotionEasing 源码门禁（2 个用例）

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player、ui/navigation、MainActivity.kt 与 PipModeState；依赖同包 PipModeState 抑制标记可观察状态
-[OUTPUT]: 导出 PlayerTenthRoundStructureTest（竖屏音频中心控制组居中与安全边距、焦点成功判定基于 FocusState.hasFocus 且禁止 requestFocus().isSuccess/isFailure、外部动作与权限请求统一应用内主动启动守卫并叠加 NO_USER_ACTION 与 PiP 参数随抑制标记刷新、HUD/音量倍速状态下沉子组合、CurrentAppRoute 路由状态同步，以及第九轮关键修复未回归）
+[OUTPUT]: 导出 PlayerTenthRoundStructureTest（竖屏音频中心控制组居中与安全边距、横屏中心控制组水平安全边距与过扫描内边距、焦点成功判定基于 FocusState.hasFocus 且禁止 requestFocus().isSuccess/isFailure、外部动作与权限请求统一应用内主动启动守卫并叠加 NO_USER_ACTION 与 PiP 参数随抑制标记刷新、HUD/音量倍速状态下沉子组合、CurrentAppRoute 路由状态同步，以及第九轮关键修复未回归）
 [POS]: test/ui/player 的第十轮复验结构门禁。锁定焦点判定、外部启动抑制、重组域下沉与全局更新横幅路由状态的结构接线，并防止第九轮已修问题回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -29,7 +29,18 @@ class PlayerTenthRoundStructureTest {
 
     @Test
     fun portraitAudioCenterControlsAreCenteredWithSafeHorizontalMargin() {
-        val portrait = source("ui/player/PlayerAudioLayout.kt")
+        val audio = source("ui/player/PlayerAudioLayout.kt")
+        val landscape = audio.substringAfter("if (isLandscape) {")
+            .substringBefore("PortraitAudioLayout(")
+        assertTrue(
+            "横屏音频中心控制组容器必须保留 contentHorizontal + TV 过扫描水平内边距",
+            landscape.contains("Box(") &&
+                landscape.contains("contentAlignment = Alignment.Center") &&
+                landscape.contains(
+                    ".padding(horizontal = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal)",
+                ),
+        )
+        val portrait = audio
             .substringAfter("private fun PortraitAudioLayout")
         val portraitHeader = portrait.substringBefore("BoxWithConstraints(")
         assertTrue(

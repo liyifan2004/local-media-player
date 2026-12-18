@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player.PlaybackServiceSyncGate、ui.theme.AppSpacing/Spacing；读取主源码 ui/player（PlayerScreen、PlayerScreenEffects、PlayerScreenLayout、PlayerSheets、PlayerSheetsBinding、PlayerLockOverlay、PlayerControls、QueueMediaInfoSection、QueueAbRepeatSection、QueueSheet、PlayerAudioLayout）
-[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层同窗口 Snackbar 可聚焦、锁定全屏捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距、队列 LazyColumn contentType、横屏音频预留 token 化的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerFourteenthRoundStructureTest（前台服务回前台/开播重建与去重纯规则、弹层同窗口 Snackbar 可聚焦、锁定全屏捕获层语义与遍历门禁、相邻可点控件 ≥8dp 间距、队列 LazyColumn contentType、横屏音频预算 resolveLandscapeAudioContentBudget 纯规则与水平内边距/歌词行数/ token 门禁）
 [POS]: test/ui/player 的第十四轮复验结构门禁与纯规则。锁定本轮修复的接线与状态转换，防止服务停止后不重建、弹层 Snackbar 不可聚焦、空焦点节点、过密触控间距、缺 contentType 与裸 dp 预留回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -306,20 +306,89 @@ class PlayerFourteenthRoundStructureTest {
     }
 
     @Test
-    fun landscapeAudioLyricsReserveUsesSpacingTokens() {
+    fun landscapeAudioBudgetCountsChromeFontScaleAndLyrics() {
+        val fullHeight = resolveLandscapeAudioContentBudget(
+            artworkSizeDp = 160,
+            fontScale = 1f,
+            availableHeightDp = 300f,
+            hasLyrics = false,
+            hasDirectory = false,
+        )
+        assertEquals(160, fullHeight.artworkSizeDp)
+        assertEquals(0, fullHeight.lyricsMaxLines)
+
+        val withLyricsAndDirectory = resolveLandscapeAudioContentBudget(
+            artworkSizeDp = 160,
+            fontScale = 1f,
+            availableHeightDp = 300f,
+            hasLyrics = true,
+            hasDirectory = true,
+        )
+        assertEquals(108, withLyricsAndDirectory.artworkSizeDp)
+        assertEquals(1, withLyricsAndDirectory.lyricsMaxLines)
+
+        val largeFont = resolveLandscapeAudioContentBudget(
+            artworkSizeDp = 160,
+            fontScale = 2f,
+            availableHeightDp = 360f,
+            hasLyrics = true,
+            hasDirectory = true,
+        )
+        assertEquals(72, largeFont.artworkSizeDp)
+        assertEquals(1, largeFont.lyricsMaxLines)
+
+        val largeFontNoLyrics = resolveLandscapeAudioContentBudget(
+            artworkSizeDp = 160,
+            fontScale = 2f,
+            availableHeightDp = 360f,
+            hasLyrics = false,
+            hasDirectory = true,
+        )
+        assertEquals(80, largeFontNoLyrics.artworkSizeDp)
+        assertEquals(0, largeFontNoLyrics.lyricsMaxLines)
+
+        val invalidHeight = resolveLandscapeAudioContentBudget(
+            artworkSizeDp = 160,
+            fontScale = 2f,
+            availableHeightDp = 0f,
+            hasLyrics = true,
+            hasDirectory = true,
+        )
+        assertEquals(80, invalidHeight.artworkSizeDp)
+        assertEquals(2, invalidHeight.lyricsMaxLines)
+    }
+
+    @Test
+    fun landscapeAudioBudgetUsesTokensAndClampsLyricsLines() {
         val audio = source("ui/player/PlayerAudioLayout.kt")
-        val landscape = audio.substringAfter("if (isLandscape) {")
-            .substringBefore("PortraitAudioLayout(")
+        val budget = audio.substringAfter("internal fun resolveLandscapeAudioContentBudget(")
+            .substringBefore("@Composable\nfun AudioPlayerLayout(")
         assertFalse(
-            "横屏音频预留不得保留 72f/64f 裸数值",
-            landscape.contains("72f") || landscape.contains("64f"),
+            "横屏音频预算不得保留 72f/64f 裸数值",
+            budget.contains("72f") || budget.contains("64f"),
         )
         assertTrue(
-            "横屏歌词预留与留白引用 Spacing 语义 token",
-            landscape.contains("Spacing.s72") &&
-                landscape.contains("Spacing.s64") &&
-                landscape.contains("Spacing.none") &&
-                landscape.contains("val lyricsReserve ="),
+            "横屏音频预算引用 Spacing/TouchTarget/最小封面 token 并计入标题与目录高度",
+            budget.contains("Spacing.s12") &&
+                budget.contains("Spacing.s4") &&
+                budget.contains("AppComponentTokens.TouchTarget") &&
+                budget.contains("AppPlayerLayout.landscapeArtworkMinSize") &&
+                budget.contains("LANDSCAPE_AUDIO_TITLE_LINE_HEIGHT_DP") &&
+                budget.contains("safeFontScale"),
+        )
+        val landscape = audio.substringAfter("if (isLandscape) {")
+            .substringBefore("PortraitAudioLayout(")
+        assertTrue(
+            "横屏左侧内容必须经预算收缩封面并把歌词行数交给 AudioLyricsView",
+            landscape.contains("resolveLandscapeAudioContentBudget(") &&
+                landscape.contains("artworkSizeDp = contentBudget.artworkSizeDp") &&
+                landscape.contains("maxLines = contentBudget.lyricsMaxLines"),
+        )
+        assertTrue(
+            "横屏中心控制组容器必须保留 contentHorizontal 加 TV 过扫描水平内边距",
+            landscape.contains(
+                ".padding(horizontal = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal)",
+            ),
         )
     }
 }

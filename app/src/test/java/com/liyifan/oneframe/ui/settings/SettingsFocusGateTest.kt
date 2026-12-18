@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsScreen.kt、SettingsComponents.kt、ui/about/AboutScreen.kt 及页面源码
-[OUTPUT]: 导出 SettingsFocusGateTest（设置二级页实际焦点状态判定、更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点/无焦点补焦并保持可聚焦状态行、应用图标 IO 切换与加载态、页面禁止 requestFocus isSuccess 判断、关于页 Canvas 几何品牌标记与隐私分组层级源码门禁，5 个用例）
+[OUTPUT]: 导出 SettingsFocusGateTest（设置二级页实际焦点状态判定、更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点/无焦点补焦并保持可聚焦状态行、应用图标 IO 切换与加载态、页面禁止 requestFocus isSuccess 判断、关于页 Canvas 几何品牌标记与隐私分组层级（组标题 heading 语义）源码门禁、设置页根焦点非快照持有器不触发整页重组，5 个用例）
 [POS]: test/ui/settings 的焦点与平台线程门禁。锁定焦点成功判定改用 onFocusChanged/FocusState，设置页更新禁用态有聚焦入口，关于页初始焦点与 LifecycleResume 补焦恒指向首屏可见的更新卡，应用图标切换不在主线程做 PackageManager IPC。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,6 +50,13 @@ class SettingsFocusGateTest {
         assertFalse(
             "设置页不得再用 requestFocus().isSuccess 判断聚焦成功",
             screen.contains("requestFocus() }.isSuccess"),
+        )
+        assertTrue(
+            "设置页根焦点状态必须写入非快照 RootFocusHolder，仅在 LifecycleResumeEffect 内读取避免整页重组",
+            screen.contains("val rootFocusHolder = remember { RootFocusHolder() }") &&
+                screen.contains("class RootFocusHolder") &&
+                screen.contains("onFocusChanged { rootFocusHolder.hasFocus = it.hasFocus }") &&
+                !screen.contains("currentRootHasFocus"),
         )
     }
 
@@ -164,6 +171,14 @@ class SettingsFocusGateTest {
                 aboutRaw.contains("R.string.about_privacy_network_title") &&
                 aboutRaw.contains("privacyDeviceResources") &&
                 aboutRaw.contains("privacyNetworkResources"),
+        )
+        val privacyStart = aboutRaw.indexOf("private fun PrivacyGroup(")
+        val privacyBlock = aboutRaw.substring(privacyStart)
+        assertTrue(
+            "隐私分组标题必须具备 heading 语义",
+            privacyBlock.contains("text = title") &&
+                privacyBlock.contains("Modifier.semantics { heading() }") &&
+                about.contains("import androidx.compose.ui.semantics.heading"),
         )
     }
 

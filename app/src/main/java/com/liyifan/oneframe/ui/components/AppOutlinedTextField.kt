@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BasicTextField、interaction.MutableInteractionSource/collectIsFocusedAsState、background/border/clip、布局、shape.Shape）、Material3（Icon/Text/MaterialTheme/LocalContentColor）、runtime（Composable/CompositionLocalProvider/getValue/remember）、foundation 文本键盘（KeyboardOptions/KeyboardActions）、ui.graphics（SolidColor、ImageVector）、ui.semantics（contentDescription、error、semantics）、ui.text.TextStyle、ui.theme（appColors、controlBorder、AppComponentTokens、Spacing）
-[OUTPUT]: 导出 AppOutlinedTextField 统一填充式输入框组件与 internal 纯规则 resolveTextFieldVisualState、shouldShowTextFieldLabel、textFieldEmptyHint；surfaceElevated 填充容器、1dp controlBorder/accent/error/borderSubtle 描边、shapes.small/medium 圆角、48dp 最小高度、可选 label/placeholder/supportingText/errorMessage/leading/trailing 图标、IME/键盘动作、禁用态与 error 语义关联；空值时只显示 placeholder（缺省回退 label）并以 label 作为可访问名称，非空值时 label 以小标签显示于输入区上方
-[POS]: ui/components 的唯一输入框入口。搜索框、重命名与网络地址弹窗、标签输入等统一经 BasicTextField + decorationBox 绘制填充式外观，保持调用方传入 modifier 上的 focusRequester/semantics/liveRegion；空值仅渲染一行 placeholder（无 placeholder 时回退 label），label 仅在非空时作为输入区上方小标签呈现，空值态通过语义 contentDescription 保留 label 可访问名称避免双行重复；error 语义只取非空 errorMessage，缺省时即使 isError 也不把 supportingText/计数当错误描述或设置 error 语义。
+[INPUT]: 依赖 Compose foundation（BasicTextField、interaction.MutableInteractionSource/collectIsFocusedAsState、background/border/clip、布局、shape.Shape）、Material3（Icon/Text/MaterialTheme/LocalContentColor）、runtime（Composable/CompositionLocalProvider/getValue/remember）、foundation 文本键盘（KeyboardOptions/KeyboardActions）、ui.graphics（SolidColor、ImageVector）、ui.semantics（contentDescription、error、semantics）、ui.text.TextStyle、同包 appFocusRingForShape、ui.theme（appColors、controlBorder、AppComponentTokens、Spacing）
+[OUTPUT]: 导出 AppOutlinedTextField 统一填充式输入框组件与 internal 纯规则 resolveTextFieldVisualState、shouldShowTextFieldLabel、textFieldEmptyHint；surfaceElevated 填充容器、1dp controlBorder/accent/error/borderSubtle 描边、shapes.small/medium 圆角、48dp 最小高度、聚焦时经共享 interactionSource 与 appFocusRingForShape 按实体 shape 叠加 focus 焦点环、可选 label/placeholder/supportingText/errorMessage/leading/trailing 图标、IME/键盘动作、禁用态与 error 语义关联；空值时只显示 placeholder（缺省回退 label）并以 label 作为可访问名称，非空值时 label 以小标签显示于输入区上方
+[POS]: ui/components 的唯一输入框入口。搜索框、重命名与网络地址弹窗、标签输入等统一经 BasicTextField + decorationBox 绘制填充式外观，保持调用方传入 modifier 上的 focusRequester/semantics/liveRegion；聚焦态复用 BasicTextField 的 interactionSource 经 appFocusRingForShape 在输入框容器上绘制 accent/onAccent 焦点环并随输入模式增强，与错误红描边语义分离；空值仅渲染一行 placeholder（无 placeholder 时回退 label），label 仅在非空时作为输入区上方小标签呈现，空值态通过语义 contentDescription 保留 label 可访问名称避免双行重复；error 语义只取非空 errorMessage，缺省时即使 isError 也不把 supportingText/计数当错误描述或设置 error 语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -156,6 +156,10 @@ fun AppOutlinedTextField(
                         .clip(shape)
                         .background(appColors.surfaceElevated)
                         .border(AppComponentTokens.CardBorderWidth, borderColor, shape)
+                        .appFocusRingForShape(
+                            interactionSource = interactionSource,
+                            shape = shape,
+                        )
                         .padding(horizontal = Spacing.s12),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

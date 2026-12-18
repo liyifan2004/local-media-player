@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、clickable、layout）、material3（Icon、Text、MaterialTheme）、ui.platform.LocalDensity、ui.components（MediaThumbnail、LocalThumbnailStore、rememberTelevisionOverscanHorizontal/Vertical）、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView、resolvePortraitAudioContentBudget 与 ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、Spacing、appColors）、R.string.player_open_directory
-[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按宽度与最大 256dp 请求封面尺寸后交剩余高度预算收缩封面与限制歌词行数，内容列在加权区垂直居中使顶部与控制组上方留白均衡；大字体时按组合字体倍率收缩封面与扩大横屏歌词预留高度，横屏歌词预留与元数据/最小封面留白全部引用 Spacing 语义 token（s72/s64）；AudioArtwork 无可用缩略图时显示柔和 surfaceElevated 底与 accentContainer 圆形 tonal 徽章大音符图标；导出 portraitArtworkRequestDp 与 portraitArtworkMedallionSizeDp 纯规则）
-[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；封面使用 extraLarge 圆角无描边，标题竖屏 headlineSmall 横屏 titleLarge，目录行取 textSecondary 颜色，元数据间距紧凑）。PlayerScreen 在非视频媒体时调用它；竖屏在加权 BoxWithConstraints 内容区按宽度减边距与 256dp 上限确定封面请求尺寸，再经 resolvePortraitAudioContentBudget 约束封面尺寸与歌词行数，内容列在加权区内垂直居中使封面/信息区与顶部、控制组之间留白均衡；中心控制组与底部控制栏固定在加权区之外，中心控制组经 fillMaxWidth Box(contentAlignment = Center) 与 AppPlayerLayout.contentHorizontal + tvOverscanHorizontal 水平内边距水平居中且保留窄屏 24dp 安全边距，保证小屏大字号下控制栏始终可达；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度与字体倍率收缩封面，避免大字体下歌词与控件被挤压；封面缩略图可用时复用 MediaThumbnail 淡入真实封面，不可用或仍在读取时以柔和 tonal 徽章占位避免大空方框；目录行在提供 onOpenDirectory 时是可点击的 48dp 宽高按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
+[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按宽度与最大 256dp 请求封面尺寸后交剩余高度预算收缩封面与限制歌词行数，内容列在加权区垂直居中使顶部与控制组上方留白均衡；横屏左侧封面按 resolveLandscapeAudioContentBudget 计入标题/目录与字体倍率的剩余高度预算收缩封面并限制歌词行数，右侧中心控制组容器同样保留 contentHorizontal 加 TV 过扫描水平内边距；AudioArtwork 无可用缩略图时显示柔和 surfaceElevated 底与 accentContainer 圆形 tonal 徽章大音符图标；导出 portraitArtworkRequestDp、portraitArtworkMedallionSizeDp 与 LandscapeAudioContentBudget/resolveLandscapeAudioContentBudget 纯规则）
+[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；封面使用 extraLarge 圆角无描边，标题竖屏 headlineSmall 横屏 titleLarge，目录行取 textSecondary 颜色，元数据间距紧凑）。PlayerScreen 在非视频媒体时调用它；竖屏在加权 BoxWithConstraints 内容区按宽度减边距与 256dp 上限确定封面请求尺寸，再经 resolvePortraitAudioContentBudget 约束封面尺寸与歌词行数，内容列在加权区内垂直居中使封面/信息区与顶部、控制组之间留白均衡；中心控制组与底部控制栏固定在加权区之外，中心控制组经 fillMaxWidth Box(contentAlignment = Center) 与 AppPlayerLayout.contentHorizontal + tvOverscanHorizontal 水平内边距水平居中且保留窄屏 24dp 安全边距，保证小屏大字号下控制栏始终可达；横屏左侧展示封面与标题信息、右侧居中控制组（左右两侧均保留 contentHorizontal + tvOverscanHorizontal 水平内边距）、底部进度栏横跨全宽，左侧封面高度预算经 resolveLandscapeAudioContentBudget 计入两行标题、目录行 48dp 触达与字体倍率并优先收缩封面与歌词行数（最多两行），避免大字体与歌词溢出挤压控件；封面缩略图可用时复用 MediaThumbnail 淡入真实封面，不可用或仍在读取时以柔和 tonal 徽章占位避免大空方框；目录行在提供 onOpenDirectory 时是可点击的 48dp 宽高按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -66,6 +66,64 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 /** 竖屏音频封面请求上限：控制占位封面体量，同时受宽度减边距与高度预算约束。 */
 internal const val PORTRAIT_AUDIO_MAX_ARTWORK_DP: Int = 256
 
+private const val LANDSCAPE_AUDIO_TITLE_LINE_HEIGHT_DP: Float = 26f
+private const val LANDSCAPE_AUDIO_TITLE_MAX_LINES: Int = 2
+private const val LANDSCAPE_AUDIO_LYRICS_LINE_HEIGHT_DP: Float = 32f
+private const val LANDSCAPE_AUDIO_MAX_LYRICS_LINES: Int = 2
+
+internal data class LandscapeAudioContentBudget(
+    val artworkSizeDp: Int,
+    val lyricsMaxLines: Int,
+)
+
+/**
+ * 横屏音频左侧内容预算：按加权内容区可用高度计入两行标题、目录行触达高度、间隔与字体倍率，
+ * 收缩封面并优先将歌词从两行降为一行；高度非法时回退按字体倍率收缩后的封面与请求歌词行数。
+ */
+internal fun resolveLandscapeAudioContentBudget(
+    artworkSizeDp: Int,
+    fontScale: Float,
+    availableHeightDp: Float,
+    hasLyrics: Boolean,
+    hasDirectory: Boolean,
+): LandscapeAudioContentBudget {
+    val safeFontScale = fontScale.takeIf { it.isFinite() && it > 0f }?.coerceAtLeast(1f) ?: 1f
+    val minArtworkDp = AppPlayerLayout.landscapeArtworkMinSize.value.toInt()
+    val baseArtwork = (artworkSizeDp.coerceAtLeast(1) / safeFontScale).toInt()
+        .coerceAtLeast(minArtworkDp)
+    val requestedLyricsLines = if (hasLyrics) LANDSCAPE_AUDIO_MAX_LYRICS_LINES else 0
+    val availableHeight = availableHeightDp.takeIf { it.isFinite() && it > 0f }
+        ?: return LandscapeAudioContentBudget(
+            artworkSizeDp = baseArtwork,
+            lyricsMaxLines = requestedLyricsLines,
+        )
+    val chromeReserve = Spacing.s12.value +
+        LANDSCAPE_AUDIO_TITLE_LINE_HEIGHT_DP * safeFontScale * LANDSCAPE_AUDIO_TITLE_MAX_LINES +
+        if (hasDirectory) Spacing.s4.value + AppComponentTokens.TouchTarget.value else 0f
+    fun lyricsReserve(lines: Int): Float =
+        if (lines <= 0) {
+            0f
+        } else {
+            Spacing.s12.value + lines * LANDSCAPE_AUDIO_LYRICS_LINE_HEIGHT_DP * safeFontScale * 2f
+        }
+    fun artworkRoom(lines: Int): Float = availableHeight - chromeReserve - lyricsReserve(lines)
+    var lyricsLines = requestedLyricsLines
+    var room = artworkRoom(lyricsLines)
+    if (hasLyrics && room < baseArtwork && lyricsLines > 1) {
+        lyricsLines = 1
+        room = artworkRoom(lyricsLines)
+    }
+    val artwork = if (room >= baseArtwork) {
+        baseArtwork
+    } else {
+        room.toInt().coerceAtLeast(minArtworkDp)
+    }
+    return LandscapeAudioContentBudget(
+        artworkSizeDp = artwork,
+        lyricsMaxLines = lyricsLines,
+    )
+}
+
 private const val PORTRAIT_AUDIO_PLACEHOLDER_LARGE_ICON_MIN_DP: Int = 120
 private const val PORTRAIT_AUDIO_MEDALLION_MIN_DP: Int = 48
 private const val PORTRAIT_AUDIO_MEDALLION_MAX_DP: Int = 144
@@ -104,6 +162,7 @@ fun AudioPlayerLayout(
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val hasDirectory = item.displayDirectory().isNotEmpty()
     if (isLandscape) {
         Column(
             modifier = Modifier
@@ -116,15 +175,12 @@ fun AudioPlayerLayout(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                val lyricsReserve = if (lyricsLines.isNotEmpty()) {
-                    Spacing.s72 * fontScale
-                } else {
-                    Spacing.none
-                }
-                val safeArtworkSize = minOf(
-                    artworkSizeDp,
-                    (maxHeight - Spacing.s64 - lyricsReserve).value.toInt()
-                        .coerceAtLeast(Spacing.s72.value.toInt()),
+                val contentBudget = resolveLandscapeAudioContentBudget(
+                    artworkSizeDp = artworkSizeDp,
+                    fontScale = fontScale,
+                    availableHeightDp = maxHeight.value,
+                    hasLyrics = lyricsLines.isNotEmpty(),
+                    hasDirectory = hasDirectory,
                 )
                 Row(
                     modifier = Modifier.fillMaxSize(),
@@ -141,7 +197,7 @@ fun AudioPlayerLayout(
                     ) {
                         AudioArtwork(
                             item = item,
-                            artworkSizeDp = safeArtworkSize,
+                            artworkSizeDp = contentBudget.artworkSizeDp,
                             isLandscape = true,
                             onOpenDirectory = onOpenDirectory,
                         )
@@ -150,6 +206,7 @@ fun AudioPlayerLayout(
                             AudioLyricsView(
                                 lines = lyricsLines,
                                 positionMs = lyricsPositionProvider,
+                                maxLines = contentBudget.lyricsMaxLines,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -157,7 +214,8 @@ fun AudioPlayerLayout(
                     Box(
                         modifier = Modifier
                             .weight(0.56f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .padding(horizontal = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (controlsShown) {
