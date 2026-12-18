@@ -203,6 +203,8 @@
     <string name="folder_empty_title">No media files here</string>
     <string name="folder_empty_description_root">This folder has no playable video or audio. The files may have been moved. Go back to rescan or re-import.</string>
     <string name="folder_empty_description_nested">This folder and its subfolders have no playable media files.</string>
+    <string name="folder_dual_pane_empty_title">No direct media here</string>
+    <string name="folder_dual_pane_empty_description">This folder has no media files directly inside. Open a subfolder from the left to browse.</string>
     <string name="folder_hidden_empty_title">Media are hidden</string>
     <plurals name="folder_hidden_empty_description">
         <item quantity="one">%1$d media item is hidden. Restore it in Settings &gt; Library &gt; Hidden media.</item>

@@ -203,6 +203,8 @@
     <string name="folder_empty_title">这里没有媒体文件</string>
     <string name="folder_empty_description_root">这个文件夹中没有可播放的视频或音频，文件可能已被移走。可返回上一页重新扫描或重新导入。</string>
     <string name="folder_empty_description_nested">这个文件夹及其子文件夹中没有可播放的媒体文件。</string>
+    <string name="folder_dual_pane_empty_title">这里没有直属媒体</string>
+    <string name="folder_dual_pane_empty_description">这个文件夹没有直接包含的媒体文件，请从左侧选择子文件夹进入浏览。</string>
     <string name="folder_hidden_empty_title">媒体已被隐藏</string>
     <plurals name="folder_hidden_empty_description">
         <item quantity="one">当前有 %1$d 个媒体处于隐藏状态，可在「设置 &gt; 媒体库 &gt; 隐藏的媒体」中恢复显示。</item>

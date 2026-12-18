@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation.StringRes 与 R.string 的 folder_* 字符串资源；依赖 data（ImportedFolderEntity、MediaItemEntity、MediaAssociationSnapshot、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）；依赖 ui.components（AppUiMessage、AppUiUndoAction、appUiResource、appUiText）
-[OUTPUT]: 导出 toSelectionTarget、MediaUndo（含标签关联与外挂字幕/歌词关联快照）、FolderUndoAction、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带撤销动作）、FolderMessage.toUiMessage() 统一消息薄映射、FolderUiState（含显式 selectionMode 标志、loadFailed 加载失败标志与展开宽度双窗格 detailSubfolderPath/detailItems）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
-[POS]: ui/folder 的页面状态与提示消息模型。FolderMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留撤销动作类型；FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源、参数与可选复数 quantity 供 FolderMessages 按当前语言渲染；移除/恢复提示文案含「项媒体」对象说明；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态，hiddenCount 表示当前目录直属隐藏条目数，支持空目录区分全部媒体被隐藏），FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，items 仅保存当前目录或搜索筛选后可见媒体；detailSubfolderPath 保存展开宽度双窗格左栏当前选中的直接子文件夹（空串表示未选中，搜索态回落空串），detailItems 保存右栏详情媒体集合（当前目录直接媒体加选中子文件夹直接媒体，未选中或搜索态等同 items）。
+[OUTPUT]: 导出 toSelectionTarget、MediaUndo（含标签关联与外挂字幕/歌词关联快照）、FolderUndoAction、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带撤销动作）、FolderMessage.toUiMessage() 统一消息薄映射、FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
+[POS]: ui/folder 的页面状态与提示消息模型。FolderMessage 经 toUiMessage 映射到共享 AppUiMessage 并保留撤销动作类型；FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源、参数与可选复数 quantity 供 FolderMessages 按当前语言渲染；移除/恢复提示文案含「项媒体」对象说明；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态，hiddenCount 表示当前目录直属隐藏条目数，支持空目录区分全部媒体被隐藏），FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，subfolders 保存当前目录直接子文件夹，items 仅保存当前目录或搜索筛选后可见媒体，单栏与展开宽度双窗格共用同一状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -181,10 +181,6 @@ data class FolderUiState(
     val selectionMode: Boolean = false,
     /** 当前目录子树隐藏条目数（同文件夹且 parentPath 位于当前路径或其子目录），供空目录区分「文件移走」与「全部被隐藏」。 */
     val hiddenCount: Int = 0,
-    /** 展开宽度双窗格左栏选中的直接子文件夹相对路径；空串表示未选中子文件夹。 */
-    val detailSubfolderPath: String = "",
-    /** 展开宽度双窗格右栏媒体：当前目录直接媒体 + 选中子文件夹直接媒体；未选中或搜索态时等同 items。 */
-    val detailItems: List<MediaItemEntity> = emptyList(),
 ) {
     /** 搜索词去除首尾空白后非空即处于搜索态；空白回退正常目录浏览。 */
     val isSearchActive: Boolean

@@ -255,7 +255,10 @@ class PlayerRound27StructureTest {
         )
 
         val doc = designSystemDoc()
-        assertTrue("设计规范版本必须升至 2.35", doc.contains("  version: 2.35\n"))
+        assertTrue(
+            "设计规范版本必须不低于 2.35",
+            Regex("""  version: (?:2\.(?:3[5-9]|[4-9]\d)|[3-9]\.\d+)\n""").containsMatchIn(doc),
+        )
         val changelog = doc.substringAfter("## 10. 变更记录")
         val newRow = changelog.indexOf("| 2.35 | verified |")
         val oldRow = changelog.indexOf("| 2.34 | verified |")

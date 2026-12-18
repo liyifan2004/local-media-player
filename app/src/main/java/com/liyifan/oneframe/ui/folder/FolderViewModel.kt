@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle（ViewModel、ViewModelProvider、SavedStateHandle）、kotlinx.coroutines（Dispatchers、ExperimentalCoroutinesApi、flow 操作符含 combine 五源/flatMapLatest/catch/first）；依赖 R.string 的 folder_* 字符串资源；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）；依赖 domain（RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型）；依赖 ui.components（UiActionResult、runUiAction、launchUiAction）；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController、resolveFolderDetailPath 与 deriveFolderDetailItems（FolderContent.kt）
-[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/deselectAll/hideMedia/removeMedia/hideSelectedMedia/removeSelectedMedia/undoLastRemoval/undoLastHide/retryLoad/selectDetailSubfolder/clearDetailSubfolder）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow；文件内 internal 纯函数 resolveFolderInitialPath 与 internal 常量 FOLDER_STATE_CURRENT_PATH（folder_current_path）
-[POS]: ui/folder 的状态持有者。初始化偏好读取与初始路径校验经共享 runUiAction 统一取消重抛与 AppLog 失败记录；偏好恢复与持久化（注入 preferencesDispatcher 在 IO 异步读取偏好，加载前以安全默认值渲染，失败记录 AppLog 并回退默认；用户已改或 SavedStateHandle 已有的字段不被覆盖）并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH（供导航层读取目录条目真实路径），后续写入时同步保存以支持进程重建；展开宽度双窗格详情选中 detailSubfolderPath 由 MutableStateFlow 持有并经 SavedStateHandle（folder_detail_subfolder_path）与 rememberSaveable 等价的配置/进程重建路径保留，selectDetailSubfolder 只更新右栏详情选中（再次点击已选中项回落当前目录媒体）而不改变 currentPath，clearDetailSubfolder 清空详情选中，目录切换与搜索等重置路径时一并清空；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合独立叠加避免每次勾选重算；选中子文件夹时以同一筛选排序管线计算其直接媒体并经 deriveFolderDetailItems 与当前目录直接媒体合并为 detailItems，搜索态 detailSubfolderPath 回落空串且 detailItems 等同搜索可见 items；选中/全选/标题编辑/标签弹层/批量收藏观看隐藏移除等所有可见媒体操作统一经 activeItems 取详情合并集合或当前 items；观察流异常映射为加载失败态并经 retryLoad 重订阅；经 repository.observeHiddenItems 过滤当前文件夹中 parentPath 等于当前目录的隐藏条目数 hiddenCount 供空目录区分全部媒体被隐藏，观察失败时回退 0 保留原空目录文案；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重并经 launchUiAction 记录失败日志与提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、取消重抛、AppLog 失败记录与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideMedia 与 hideSelectedMedia 共用隐藏管线保存隐藏 id 快照并发出带「撤销」消息，undoLastHide 恢复显示；removeMedia 与 removeSelectedMedia 共用移除管线，移除前快照标签关联与外挂字幕/歌词关联，undoLastRemoval 恢复条目、标签关联与字幕/歌词关联；deselectAll 只清空选择保持多选。
+[INPUT]: 依赖 androidx.lifecycle（ViewModel、ViewModelProvider、SavedStateHandle）、kotlinx.coroutines（Dispatchers、ExperimentalCoroutinesApi、flow 操作符含 combine 四源/flatMapLatest/catch/first）；依赖 R.string 的 folder_* 字符串资源；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）；依赖 domain（RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型）；依赖 ui.components（UiActionResult、runUiAction、launchUiAction）；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
+[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/deselectAll/hideMedia/removeMedia/hideSelectedMedia/removeSelectedMedia/undoLastRemoval/undoLastHide/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow；文件内 internal 纯函数 resolveFolderInitialPath 与 internal 常量 FOLDER_STATE_CURRENT_PATH（folder_current_path）
+[POS]: ui/folder 的状态持有者。初始化偏好读取与初始路径校验经共享 runUiAction 统一取消重抛与 AppLog 失败记录；偏好恢复与持久化（注入 preferencesDispatcher 在 IO 异步读取偏好，加载前以安全默认值渲染，失败记录 AppLog 并回退默认；用户已改或 SavedStateHandle 已有的字段不被覆盖）并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH（供导航层读取目录条目真实路径），后续写入时同步保存以支持进程重建；folderContent 在后台线程按浏览选项与标签上下文计算当前目录直接子目录、直属媒体过滤排序与标签映射，选中集合独立叠加避免每次勾选重算；选中/全选/标题编辑/标签弹层/批量收藏观看隐藏移除等所有可见媒体操作统一读取当前 uiState.items；观察流异常映射为加载失败态并经 retryLoad 重订阅；经 repository.observeHiddenItems 过滤当前文件夹中 parentPath 等于当前目录的隐藏条目数 hiddenCount 供空目录区分全部媒体被隐藏，观察失败时回退 0 保留原空目录文案；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重并经 launchUiAction 记录失败日志与提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、取消重抛、AppLog 失败记录与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideMedia 与 hideSelectedMedia 共用隐藏管线保存隐藏 id 快照并发出带「撤销」消息，undoLastHide 恢复显示；removeMedia 与 removeSelectedMedia 共用移除管线，移除前快照标签关联与外挂字幕/歌词关联，undoLastRemoval 恢复条目、标签关联与字幕/歌词关联；deselectAll 只清空选择保持多选。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -91,8 +91,6 @@ private data class FolderContent(
     val subfolders: List<FolderDirectoryNode>,
     val directoryItemCount: Int,
     val filteredItems: List<MediaItemEntity>,
-    val detailSubfolderPath: String = "",
-    val detailFilteredItems: List<MediaItemEntity> = emptyList(),
     val options: BrowseOptions,
     val effectiveTagId: Long?,
     val tags: List<TagSummary>,
@@ -129,11 +127,6 @@ class FolderViewModel(
     private val currentPath = MutableStateFlow(
         RelativeFolderTree.normalizePath(
             savedStateHandle?.get<String>(FOLDER_STATE_CURRENT_PATH) ?: initialPath,
-        ),
-    )
-    private val detailSubfolderPath = MutableStateFlow(
-        RelativeFolderTree.normalizePath(
-            savedStateHandle?.get<String>(STATE_DETAIL_SUBFOLDER_PATH).orEmpty(),
         ),
     )
     private val browseOptions = MutableStateFlow(
@@ -293,10 +286,9 @@ class FolderViewModel(
     private val folderContent: Flow<FolderContent> = combine(
         folderItems,
         currentPath,
-        detailSubfolderPath,
         browseOptions,
         tagContext,
-    ) { folderAndItems, path, detailPath, options, tagContextValue ->
+    ) { folderAndItems, path, options, tagContextValue ->
         val folder = folderAndItems.folder
         val allItems = folderAndItems.items
         val effectiveTagId = options.selectedTagId?.takeIf { tagId ->
@@ -351,15 +343,6 @@ class FolderViewModel(
             } else {
                 directoryItems
             }
-            val effectiveDetailPath = if (searchActive) {
-                ""
-            } else {
-                resolveFolderDetailPath(
-                    currentPath = normalizedPath,
-                    detailSubfolderPath = detailPath,
-                    subfolderPaths = subfolders.map { subfolder -> subfolder.path },
-                )
-            }
             val tagMediaIds = MediaBrowsePolicy.mediaIdsForTag(effectiveTagId, tagContextValue.pairs)
             val filterAndSort: (List<MediaItemEntity>) -> List<MediaItemEntity> = { source ->
                 source
@@ -375,20 +358,6 @@ class FolderViewModel(
                     }
             }
             val filteredItems = filterAndSort(candidates)
-            val subfolderDetailItems = if (effectiveDetailPath.isEmpty()) {
-                emptyList()
-            } else {
-                filterAndSort(
-                    allItems.filter { item ->
-                        RelativeFolderTree.normalizePath(item.parentPath) == effectiveDetailPath
-                    },
-                )
-            }
-            val detailFilteredItems = deriveFolderDetailItems(
-                currentDirectoryItems = filteredItems,
-                subfolderItems = subfolderDetailItems,
-                detailSubfolderPath = effectiveDetailPath,
-            )
             val tagsById = tagContextValue.tags.associateBy { it.id }
             val tagsByMediaId = tagContextValue.pairs.groupBy { it.mediaId }.mapValues { (_, pairs) ->
                 TagPolicy.sortSummaries(pairs.mapNotNull { pair -> tagsById[pair.tagId] })
@@ -401,8 +370,6 @@ class FolderViewModel(
                 subfolders = subfolders,
                 directoryItemCount = directoryItems.size,
                 filteredItems = filteredItems,
-                detailSubfolderPath = effectiveDetailPath,
-                detailFilteredItems = detailFilteredItems,
                 options = options,
                 effectiveTagId = effectiveTagId,
                 tags = tagContextValue.tags,
@@ -465,12 +432,7 @@ class FolderViewModel(
                 searchRecursive = options.searchRecursive,
             )
         } else {
-            val activeItems = if (content.detailSubfolderPath.isNotEmpty()) {
-                content.detailFilteredItems
-            } else {
-                content.filteredItems
-            }
-            val selectionTargets = activeItems.map { it.toSelectionTarget() }
+            val selectionTargets = content.filteredItems.map { it.toSelectionTarget() }
             val visibleSelectedIds = MediaSelectionPolicy.retainSelectable(
                 selectedIds = rawSelection.ids,
                 targets = selectionTargets,
@@ -481,8 +443,6 @@ class FolderViewModel(
                 currentPath = content.normalizedPath,
                 subfolders = content.subfolders,
                 items = content.filteredItems,
-                detailSubfolderPath = content.detailSubfolderPath,
-                detailItems = content.detailFilteredItems,
                 allItems = content.allItems,
                 totalMediaCount = content.allItems.size,
                 sortField = options.sortField,
@@ -524,24 +484,6 @@ class FolderViewModel(
         currentPath.value = normalized
         resetSearchAndSelection()
         persistState()
-    }
-
-    /** 展开宽度双窗格左栏选择子文件夹：只更新右栏详情媒体，不改变 currentPath；再次点击已选中项回落当前目录媒体。 */
-    fun selectDetailSubfolder(path: String) {
-        val normalized = RelativeFolderTree.normalizePath(path)
-        if (normalized.isEmpty()) return
-        val current = detailSubfolderPath.value
-        val next = if (current == normalized) "" else normalized
-        if (next == current) return
-        detailSubfolderPath.value = next
-        persistDetailSubfolderPath()
-    }
-
-    /** 清空双窗格左栏选中子文件夹，右栏回落当前目录直接媒体。 */
-    fun clearDetailSubfolder() {
-        if (detailSubfolderPath.value.isEmpty()) return
-        detailSubfolderPath.value = ""
-        persistDetailSubfolderPath()
     }
 
     /** 返回上一级相对目录；已在根目录时返回 false。 */
@@ -687,13 +629,9 @@ class FolderViewModel(
         selectionModeEnabled.value = true
     }
 
-    /** 当前可见媒体列表：双窗格选中子文件夹时取详情合并集合，否则保持当前目录/搜索可见媒体。 */
-    private fun FolderUiState.activeItems(): List<MediaItemEntity> =
-        if (this.detailSubfolderPath.isNotEmpty()) this.detailItems else this.items
-
     /** 切换当前可见媒体的选中状态；长按或选择模式下点按调用，并自动进入多选模式。 */
     fun toggleSelection(id: Long) {
-        val target = uiState.value.activeItems()
+        val target = uiState.value.items
             .firstOrNull { it.id == id }
             ?.toSelectionTarget()
             ?: return
@@ -705,7 +643,7 @@ class FolderViewModel(
 
     /** 全选当前可见的全部媒体条目并保持多选模式。 */
     fun selectAll() {
-        val targets = uiState.value.activeItems().map { it.toSelectionTarget() }
+        val targets = uiState.value.items.map { it.toSelectionTarget() }
         if (targets.isEmpty()) return
         selectionModeEnabled.value = true
         selectedIds.value = MediaSelectionPolicy.selectAll(targets)
@@ -727,7 +665,7 @@ class FolderViewModel(
     /** 为当前恰好选中的单个可见媒体打开标题编辑弹窗；仅选中单个媒体时生效。 */
     fun openTitleEditor() {
         val state = uiState.value
-        val visibleItems = state.activeItems()
+        val visibleItems = state.items
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(
             state.selectedIds,
             visibleItems.map { it.toSelectionTarget() },
@@ -758,7 +696,7 @@ class FolderViewModel(
         val state = uiState.value
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(
             state.selectedIds,
-            state.activeItems().map { it.toSelectionTarget() },
+            state.items.map { it.toSelectionTarget() },
         )
         if (mediaIds.isEmpty()) return
         tagController.open(mediaIds)
@@ -791,7 +729,7 @@ class FolderViewModel(
     private fun selectedVisibleIds(state: FolderUiState): Set<Long> =
         MediaSelectionPolicy.retainSelectable(
             selectedIds = state.selectedIds,
-            targets = state.activeItems().map { it.toSelectionTarget() },
+            targets = state.items.map { it.toSelectionTarget() },
         )
 
     /**
@@ -840,7 +778,7 @@ class FolderViewModel(
     /** 把当前可见选中项批量标记为未观看：进度归零并移出历史，清空选择并提示结果。 */
     fun resetSelectedWatched() {
         val state = uiState.value
-        val targets = state.activeItems().map { it.toSelectionTarget() }
+        val targets = state.items.map { it.toSelectionTarget() }
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
         if (mediaIds.isEmpty()) return
         launchBatch(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_failed)) {
@@ -863,10 +801,10 @@ class FolderViewModel(
     /** 把当前可见选中项批量标记为已看完：写 positionMs=durationMs 并清空选择，失败提示重试。 */
     fun markSelectedWatched() {
         val state = uiState.value
-        val targets = state.activeItems().map { it.toSelectionTarget() }
+        val targets = state.items.map { it.toSelectionTarget() }
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
         if (mediaIds.isEmpty()) return
-        val expectedKnownCount = state.activeItems().count { it.id in mediaIds && it.durationMs > 0L }
+        val expectedKnownCount = state.items.count { it.id in mediaIds && it.durationMs > 0L }
         launchBatch(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed)) {
             val affected = repository.setWatchedBatch(mediaIds)
             val skipped = (mediaIds.size - affected).coerceAtLeast(0)
@@ -965,7 +903,7 @@ class FolderViewModel(
      */
     fun removeSelectedMedia() {
         val state = uiState.value
-        val targets = state.activeItems().map { it.toSelectionTarget() }
+        val targets = state.items.map { it.toSelectionTarget() }
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
         if (mediaIds.isEmpty()) return
         removeMediaIds(mediaIds.toList())
@@ -985,7 +923,7 @@ class FolderViewModel(
                 .filter { item -> item.id in mediaIds }
                 .map { item -> item.uri }
                 .ifEmpty {
-                    state.activeItems().filter { item -> item.id in mediaIds }.map { item -> item.uri }
+                    state.items.filter { item -> item.id in mediaIds }.map { item -> item.uri }
                 }
             val associationSnapshot = repository.snapshotMediaAssociations(associationUris)
             val result = repository.removeMediaByIds(mediaIds)
@@ -1046,7 +984,6 @@ class FolderViewModel(
         val handle = savedStateHandle ?: return
         val options = browseOptions.value
         handle[FOLDER_STATE_CURRENT_PATH] = currentPath.value
-        handle[STATE_DETAIL_SUBFOLDER_PATH] = detailSubfolderPath.value
         handle[STATE_SORT_FIELD] = options.sortField.name
         handle[STATE_SORT_DIRECTION] = options.sortDirection.name
         handle[STATE_GRID_MODE] = options.gridMode
@@ -1058,16 +995,8 @@ class FolderViewModel(
         handle[STATE_SEARCH_RECURSIVE] = options.searchRecursive
     }
 
-    private fun persistDetailSubfolderPath() {
-        val handle = savedStateHandle ?: return
-        if (handle.get<String>(STATE_DETAIL_SUBFOLDER_PATH) != detailSubfolderPath.value) {
-            handle[STATE_DETAIL_SUBFOLDER_PATH] = detailSubfolderPath.value
-        }
-    }
-
     private fun resetSearchAndSelection() {
         browseOptions.update { it.copy(searchQuery = "") }
-        detailSubfolderPath.value = ""
         clearSelection()
     }
 
@@ -1111,7 +1040,6 @@ class FolderViewModel(
         private const val STATE_TAG_ID = "folder_tag_id"
         private const val STATE_SEARCH_QUERY = "folder_search_query"
         private const val STATE_SEARCH_RECURSIVE = "folder_search_recursive"
-        private const val STATE_DETAIL_SUBFOLDER_PATH = "folder_detail_subfolder_path"
     }
 }
 
