@@ -93,7 +93,7 @@ class MediaLibrarySchemaGateTest {
         assertTrue(
             "schema 7 缺少 FTS4 建表 SQL",
             schema.contains(
-                "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(" +
+                "CREATE VIRTUAL TABLE IF NOT EXISTS `\${TABLE_NAME}` USING FTS4(" +
                     "`title` TEXT NOT NULL, `fileName` TEXT NOT NULL, " +
                     "tokenize=unicode61, content=`media_items`)",
             ),

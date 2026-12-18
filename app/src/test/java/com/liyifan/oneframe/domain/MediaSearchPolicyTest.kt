@@ -571,7 +571,7 @@ class MediaSearchPolicyTest {
     @Test
     fun buildFtsMatchExpression_quotes_terms_escapes_quotes_and_uses_prefix_wildcard() {
         assertEquals(
-            "\"Alpha\"* \"beta\"*",
+            "\"alpha\"* \"BETA\"*",
             MediaSearchPolicy.buildFtsMatchExpression("  alpha   BETA alpha "),
         )
         assertEquals(

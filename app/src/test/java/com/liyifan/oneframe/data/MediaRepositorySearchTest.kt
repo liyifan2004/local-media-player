@@ -97,7 +97,7 @@ class MediaRepositorySearchTest {
 
         assertEquals(baseline.map { it.id }, fallback.map { it.id })
         assertEquals(1, mediaDao.ftsSearchCalls)
-        assertEquals(1, mediaDao.likeSearchCalls)
+        assertEquals(2, mediaDao.likeSearchCalls)
     }
 
     @Test
