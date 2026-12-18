@@ -85,15 +85,14 @@ class SubtitleAssociationStore(context: Context) : SubtitleAssociationAccess {
 
     /** 批量删除多个媒体 URI 的外挂字幕关联与自动匹配关闭标记；空键或写入失败静默忽略，不抛出异常。 */
     override fun removeAll(mediaUris: Collection<String>) {
-        val keys = mediaUris.asSequence()
+        val keys = mediaUris
             .flatMap { uri ->
-                sequenceOfNotNull(
+                listOfNotNull(
                     SubtitleFilePolicy.associationKey(uri),
                     dismissalKey(uri),
                 )
             }
             .distinct()
-            .toList()
         if (keys.isEmpty()) return
         preferences.removeAll(keys, "批量删除字幕关联失败 count=${keys.size}")
     }

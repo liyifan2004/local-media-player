@@ -79,10 +79,9 @@ class LyricsAssociationStore(context: Context) : LyricsAssociationAccess {
 
     /** 批量删除多个媒体 URI 对应的歌词关联与自动匹配关闭标记；空集合与无效项静默跳过，写入失败不抛出异常。 */
     override fun removeAll(mediaUris: Collection<String>) {
-        val keys = mediaUris.asSequence()
-            .flatMap { uri -> sequenceOfNotNull(associationKey(uri), dismissalKey(uri)) }
+        val keys = mediaUris
+            .flatMap { uri -> listOfNotNull(associationKey(uri), dismissalKey(uri)) }
             .distinct()
-            .toList()
         if (keys.isEmpty()) return
         preferences.removeAll(keys, "批量删除歌词关联失败 count=${keys.size}")
     }
