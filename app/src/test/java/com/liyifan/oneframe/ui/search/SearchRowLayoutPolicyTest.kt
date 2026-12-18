@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui.search 源码
-[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式、最近搜索行共享焦点环源码检查 6 个用例）
+[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏复用共享 AppSortMenu 并删除私有 SearchSortMenu、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式、最近搜索行共享焦点环源码检查 7 个用例）
 [POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与 Snackbar 反馈以及错误态中性 EmptyState 样式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,6 +21,30 @@ class SearchRowLayoutPolicyTest {
         val source = KotlinSourceScanner.kotlinSources(mainJavaDir)
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
         return KotlinSourceScanner.maskNonCode(source.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun search_top_bar_reuses_shared_sort_menu_and_drops_private_copy() {
+        val screen = codeOf("ui/search/SearchScreen.kt")
+        val sharedSortMenu = codeOf("ui/components/AppSortMenu.kt")
+        assertTrue(
+            "搜索顶栏必须复用共享 AppSortMenu 传入当前排序状态与回调",
+            screen.contains("AppSortMenu(") &&
+                screen.contains("sortField = uiState.sortField") &&
+                screen.contains("sortDirection = uiState.sortDirection") &&
+                screen.contains("onSortFieldChange = onSortFieldChange") &&
+                screen.contains("onSortDirectionChange = onSortDirectionChange"),
+        )
+        val privateCopy = File(mainJavaDir, "com/liyifan/oneframe/ui/search/SearchSortMenu.kt")
+        assertTrue("搜索页不得再保留私有 SearchSortMenu 文件", !privateCopy.exists())
+        assertTrue(
+            "共享 AppSortMenu 必须使用 AppDropdownMenu/AppDropdownMenuItem、48dp 触达与焦点归还",
+            sharedSortMenu.contains("AppDropdownMenu(") &&
+                sharedSortMenu.contains("AppDropdownMenuItem(") &&
+                sharedSortMenu.contains("returnFocusRequester = triggerFocusRequester") &&
+                sharedSortMenu.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
+                sharedSortMenu.contains("AppComponentTokens.IconButtonSize"),
+        )
     }
 
     @Test

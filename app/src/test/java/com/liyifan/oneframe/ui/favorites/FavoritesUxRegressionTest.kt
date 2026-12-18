@@ -1,15 +1,18 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、FavoritesFilterControls.kt
-[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 并经受共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式、筛选行 FlowRow 换行源码门禁，6 个用例）
-[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误态中性样式与筛选行换行。
+[INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、ui/components/AppSortMenu.kt、AppPlayQueueMenu.kt、AppUndoSnackbar.kt
+[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与共享顶栏队列菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 并经受共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式、筛选行 FlowRow 换行、收藏复用共享排序/队列菜单与撤销消息模型映射源码门禁，7 个用例）
+[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误态中性样式与筛选行换行，并锁定排序/队列菜单与可撤销 Snackbar 收敛到共享组件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.favorites
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.components.AppUndoSnackbarMessage
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,12 +47,66 @@ class FavoritesUxRegressionTest {
             screen.contains("favorites_clear_all_dialog_title") &&
                 Regex("""modifier = Modifier\.semantics \{ heading\(\) \}""").containsMatchIn(screen),
         )
-        val controls = source("ui/favorites/FavoritesFilterControls.kt")
+        val sharedQueueMenu = source("ui/components/AppPlayQueueMenu.kt")
         assertTrue(
-            "FavoritesPlayQueueMenu 支持外部传入触发按钮 FocusRequester",
-            controls.contains("triggerFocusRequester: FocusRequester? = null") &&
-                controls.contains("resolvedTriggerFocusRequester"),
+            "共享 AppPlayQueueMenu 支持外部传入触发按钮 FocusRequester 并经 resolvedTriggerFocusRequester 归还",
+            sharedQueueMenu.contains("triggerFocusRequester: FocusRequester? = null") &&
+                sharedQueueMenu.contains("resolvedTriggerFocusRequester"),
         )
+        assertTrue(
+            "FavoritesScreen 必须复用共享 AppPlayQueueMenu 并透传 queueMenuTriggerRequester",
+            screen.contains("AppPlayQueueMenu(") &&
+                screen.contains("triggerFocusRequester = queueMenuTriggerRequester"),
+        )
+    }
+
+    @Test
+    fun favorites_reuses_shared_sort_queue_menus_and_undo_snackbar_model() {
+        val screen = source("ui/favorites/FavoritesScreen.kt")
+        assertTrue(
+            "收藏页必须复用共享 AppSortMenu 与 AppPlayQueueMenu 并删除私有菜单文件",
+            screen.contains("AppSortMenu(") &&
+                screen.contains("AppPlayQueueMenu(") &&
+                !File(mainJavaDir, "com/liyifan/oneframe/ui/favorites/FavoritesFilterControls.kt").exists(),
+        )
+        assertTrue(
+            "收藏消息经共享 showAppUndoSnackbar 展示、宿主使用 AppUndoSnackbarHost、导出消息包装为准共享 Info 模型",
+            screen.contains("showAppUndoSnackbar(") &&
+                screen.contains("AppUndoSnackbarHost(hostState = snackbarHostState)") &&
+                screen.contains("AppUndoSnackbarMessage.Info(text = text)") &&
+                screen.contains("favoritesSnackbarMessage(") &&
+                !screen.contains("showSnackbar(") &&
+                !screen.contains("currentSnackbarData"),
+        )
+        var undone: FavoritesMessage? = null
+        val undoable = FavoritesMessage.Removed(mediaId = 7L, title = "标题").toAppUndoSnackbarMessage(
+            text = "已取消收藏",
+            undoLabel = "撤销",
+            onUndo = { message -> undone = message },
+        )
+        assertTrue("Removed 消息必须映射为带撤销动作的 Undoable", undoable is AppUndoSnackbarMessage.Undoable)
+        val undoableMessage = undoable as AppUndoSnackbarMessage.Undoable
+        assertEquals("已取消收藏", undoableMessage.text)
+        assertEquals("撤销", undoableMessage.undoLabel)
+        undoableMessage.onUndo?.invoke()
+        assertEquals(FavoritesMessage.Removed(mediaId = 7L, title = "标题"), undone)
+
+        val hidden = FavoritesMessage.Hidden(title = "标题", mediaId = 9L).toAppUndoSnackbarMessage(
+            text = "已隐藏",
+            undoLabel = "撤销",
+            onUndo = { message -> undone = message },
+        )
+        assertTrue("Hidden 消息必须映射为带撤销动作的 Undoable", hidden is AppUndoSnackbarMessage.Undoable)
+        (hidden as AppUndoSnackbarMessage.Undoable).onUndo?.invoke()
+        assertEquals(FavoritesMessage.Hidden(title = "标题", mediaId = 9L), undone)
+
+        val info = FavoritesMessage.RemoveFailed.toAppUndoSnackbarMessage(
+            text = "取消收藏失败，请重试",
+            undoLabel = "撤销",
+            onUndo = { message -> undone = message },
+        )
+        assertTrue("非可撤销消息必须映射为 Info", info is AppUndoSnackbarMessage.Info)
+        assertNull("Info 不得携带撤销回调", info.onUndo)
     }
 
     @Test

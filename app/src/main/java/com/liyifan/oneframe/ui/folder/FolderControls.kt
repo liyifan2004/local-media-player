@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background/BorderStroke/布局）、Material3（Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppClickableSurface、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/FilterList/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme（含 tabular）、ui.formatDuration、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface；危险确认弹窗经 AppAlertDialog 默认聚焦取消
-[OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、sortStateDescription、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog（支持单条媒体标题文案与复数批量文案）、MarkUnwatchedConfirmDialog、MarkWatchedConfirmDialog、activeFolderFilterCount 纯规则；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel
-[POS]: ui/folder 的页头与批量操作控件层。MarkWatchedConfirmDialog 与 MarkUnwatchedConfirmDialog 同构（危险确认、说明将覆盖进度、默认聚焦取消、正文单一 polite liveRegion、确认状态描述复数资源）；sortStateDescription 组合当前排序字段与方向文案（folder_sort_state_description）；PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；FilterChipsRow 默认折叠为单行紧凑筛选入口（FilterList 图标 + 「筛选」或「筛选 · 激活数」，AppClickableSurface 提供 Button 角色、焦点环、48dp 触达与展开/收起 stateDescription，展开状态 rememberSaveable 保留），展开后以 Column 分组（组间距 8dp）：标签筛选与收藏开关各自独立全宽 FlowRow，播放状态与媒体类型各为「组标题独占一行 + 全宽 FlowRow 芯片」的 Column，FlowRow 横向/纵向间距 8dp 避免 320/360dp 与 200% 字号裁切，并以 playable/type 分组添加 selectableGroup 与分组标题 contentDescription 语义，独立收藏开关芯片复用共享 FilterToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片复用共享 TagFilterChip 并在独立行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏以等宽数字展示总时长并保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以独立 contentDescription（已选数量）加 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源（单条移除传入 mediaTitle 时使用单条文案），移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
+[INPUT]: 依赖 Compose foundation（background/BorderStroke/布局）、Material3（Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppClickableSurface、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（CheckCircle/DeleteOutline/Edit/FilterList/MoreVert/Replay/Sell/Star/StarBorder/VisibilityOff）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme（含 tabular）、ui.formatDuration、domain（PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface；危险确认弹窗经 AppAlertDialog 默认聚焦取消
+[OUTPUT]: 导出可组合 FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog（支持单条媒体标题文案与复数批量文案）、MarkUnwatchedConfirmDialog、MarkWatchedConfirmDialog、activeFolderFilterCount 纯规则；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel
+[POS]: ui/folder 的页头与批量操作控件层。MarkWatchedConfirmDialog 与 MarkUnwatchedConfirmDialog 同构（危险确认、说明将覆盖进度、默认聚焦取消、正文单一 polite liveRegion、确认状态描述复数资源）；排序菜单与播放队列菜单分别复用共享 ui.components.AppSortMenu 与 AppPlayQueueMenu（由 FolderScreen 直接装配），本文件只保留目录筛选与多选批量控件；FilterChipsRow 默认折叠为单行紧凑筛选入口（FilterList 图标 + 「筛选」或「筛选 · 激活数」，AppClickableSurface 提供 Button 角色、焦点环、48dp 触达与展开/收起 stateDescription，展开状态 rememberSaveable 保留），展开后以 Column 分组（组间距 8dp）：标签筛选与收藏开关各自独立全宽 FlowRow，播放状态与媒体类型各为「组标题独占一行 + 全宽 FlowRow 芯片」的 Column，FlowRow 横向/纵向间距 8dp 避免 320/360dp 与 200% 字号裁切，并以 playable/type 分组添加 selectableGroup 与分组标题 contentDescription 语义，独立收藏开关芯片复用共享 FilterToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片复用共享 TagFilterChip 并在独立行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏以等宽数字展示总时长并保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以独立 contentDescription（已选数量）加 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源（单条移除传入 mediaTitle 时使用单条文案），移除/未播放确认按钮保留 stateDescription；标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,10 +63,8 @@ import com.liyifan.oneframe.ui.components.TagFilterChip
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSelectionSummary
-import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
-import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
@@ -77,33 +75,6 @@ import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.formatDuration
-
-@Composable
-internal fun sortFieldLabelText(field: MediaSortField): String = stringResource(
-    when (field) {
-        MediaSortField.NAME -> R.string.folder_sort_field_name
-        MediaSortField.ADDED_AT -> R.string.folder_sort_field_added_at
-        MediaSortField.DURATION -> R.string.folder_sort_field_duration
-        MediaSortField.SIZE -> R.string.folder_sort_field_size
-        MediaSortField.PROGRESS -> R.string.folder_sort_field_progress
-    },
-)
-
-@Composable
-internal fun sortDirectionLabelText(direction: SortDirection): String = stringResource(
-    when (direction) {
-        SortDirection.ASC -> R.string.folder_sort_direction_asc
-        SortDirection.DESC -> R.string.folder_sort_direction_desc
-    },
-)
-
-@Composable
-internal fun sortStateDescription(field: MediaSortField, direction: SortDirection): String =
-    stringResource(
-        R.string.folder_sort_state_description,
-        sortFieldLabelText(field),
-        sortDirectionLabelText(direction),
-    )
 
 @Composable
 private fun playbackFilterLabel(filter: PlaybackFilter): String = stringResource(
@@ -123,39 +94,6 @@ private fun mediaTypeFilterLabel(filter: MediaTypeFilter): String = stringResour
         MediaTypeFilter.AUDIO -> R.string.folder_filter_audio
     },
 )
-
-@Composable
-internal fun SortMenuOption(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    AppDropdownMenuItem(
-        text = {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (selected) appColors.accent else appColors.textPrimary,
-            )
-        },
-        leadingIcon = {
-            Box(
-                modifier = Modifier.size(AppIconSize.s20),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) {
-                    Icon(
-                        imageVector = AppIcons.Check,
-                        contentDescription = stringResource(R.string.folder_selected),
-                        tint = appColors.accent,
-                        modifier = Modifier.size(AppIconSize.s18),
-                    )
-                }
-            }
-        },
-        onClick = onClick,
-    )
-}
 
 internal fun activeFolderFilterCount(
     playbackFilter: PlaybackFilter,
@@ -376,179 +314,6 @@ internal fun ActiveFiltersSummaryRow(
                 text = stringResource(R.string.folder_clear_filters),
                 style = MaterialTheme.typography.labelMedium,
                 color = appColors.accent,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun PlayQueueMenu(
-    mediaCount: Int,
-    onPlayAll: () -> Unit,
-    onShuffleAll: () -> Unit,
-    onExportPlaylist: () -> Unit,
-    onImportPlaylist: () -> Unit,
-    exportInProgress: Boolean = false,
-    importInProgress: Boolean = false,
-    triggerFocusRequester: FocusRequester? = null,
-) {
-    val hasMedia = mediaCount > 0
-    var menuExpanded by remember { mutableStateOf(false) }
-    val menuTriggerRequester = triggerFocusRequester ?: remember { FocusRequester() }
-    val queueStateDescription = pluralStringResource(
-        R.plurals.folder_play_queue_state_description,
-        mediaCount,
-        mediaCount,
-    )
-    val queueContentDescription = stringResource(R.string.folder_play_queue_content_description)
-    val playAllStateDescription = pluralStringResource(
-        R.plurals.folder_play_all_state_description,
-        mediaCount,
-        mediaCount,
-    )
-    val shuffleAllStateDescription = pluralStringResource(
-        R.plurals.folder_shuffle_all_state_description,
-        mediaCount,
-        mediaCount,
-    )
-    val exportStateDescription = if (exportInProgress) {
-        stringResource(R.string.folder_export_playlist_state_exporting)
-    } else {
-        pluralStringResource(
-            R.plurals.folder_export_playlist_state_description,
-            mediaCount,
-            mediaCount,
-        )
-    }
-    val importStateDescription = if (importInProgress) {
-        stringResource(R.string.folder_import_playlist_state_importing)
-    } else {
-        stringResource(R.string.folder_import_playlist_state_description)
-    }
-    Box {
-        AppFocusIconButton(
-            onClick = { menuExpanded = true },
-            modifier = Modifier
-                .size(AppComponentTokens.IconButtonSize)
-                .focusRequester(menuTriggerRequester)
-                .semantics {
-                    stateDescription = queueStateDescription
-                },
-        ) {
-            Icon(
-                imageVector = AppIcons.PlaylistPlay,
-                contentDescription = queueContentDescription,
-                tint = appColors.accent,
-            )
-        }
-        AppDropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            returnFocusRequester = menuTriggerRequester,
-        ) {
-            AppDropdownMenuItem(
-                enabled = hasMedia,
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .semantics { stateDescription = playAllStateDescription },
-                text = {
-                    Text(
-                        text = stringResource(R.string.folder_play_all),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (hasMedia) appColors.textPrimary else appColors.textTertiary,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = AppIcons.PlaylistPlay,
-                        contentDescription = null,
-                        tint = if (hasMedia) appColors.textSecondary else appColors.textTertiary,
-                        modifier = Modifier.size(AppIconSize.s20),
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    onPlayAll()
-                },
-            )
-            AppDropdownMenuItem(
-                enabled = hasMedia,
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .semantics { stateDescription = shuffleAllStateDescription },
-                text = {
-                    Text(
-                        text = stringResource(R.string.folder_shuffle_all),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (hasMedia) appColors.textPrimary else appColors.textTertiary,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = AppIcons.Shuffle,
-                        contentDescription = null,
-                        tint = if (hasMedia) appColors.textSecondary else appColors.textTertiary,
-                        modifier = Modifier.size(AppIconSize.s20),
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    onShuffleAll()
-                },
-            )
-            AppDropdownMenuItem(
-                enabled = hasMedia && !exportInProgress,
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .semantics { stateDescription = exportStateDescription },
-                text = {
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.folder_export_playlist_format,
-                            mediaCount,
-                            mediaCount,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (hasMedia && !exportInProgress) appColors.textPrimary else appColors.textTertiary,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = AppIcons.FileDownload,
-                        contentDescription = null,
-                        tint = if (hasMedia && !exportInProgress) appColors.textSecondary else appColors.textTertiary,
-                        modifier = Modifier.size(AppIconSize.s20),
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    onExportPlaylist()
-                },
-            )
-            AppDropdownMenuItem(
-                enabled = !importInProgress,
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .semantics { stateDescription = importStateDescription },
-                text = {
-                    Text(
-                        text = stringResource(R.string.folder_import_playlist),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (importInProgress) appColors.textTertiary else appColors.textPrimary,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = AppIcons.FileUpload,
-                        contentDescription = null,
-                        tint = if (importInProgress) appColors.textTertiary else appColors.textSecondary,
-                        modifier = Modifier.size(AppIconSize.s20),
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    onImportPlaylist()
-                },
             )
         }
     }

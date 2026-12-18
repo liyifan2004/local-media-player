@@ -34,4 +34,13 @@
         <item quantity="other">%1$d 个</item>
     </plurals>
     <string name="components_filter_selected">已选中</string>
+    <string name="components_sort_content_description">排序方式</string>
+    <string name="components_sort_state_description">按%1$s%2$s</string>
+    <string name="components_sort_field_name">名称</string>
+    <string name="components_sort_field_added_at">添加时间</string>
+    <string name="components_sort_field_duration">时长</string>
+    <string name="components_sort_field_size">文件大小</string>
+    <string name="components_sort_field_progress">播放进度</string>
+    <string name="components_sort_direction_asc">升序</string>
+    <string name="components_sort_direction_desc">降序</string>
 </resources>

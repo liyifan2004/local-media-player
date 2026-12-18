@@ -1,20 +1,18 @@
 /*
-[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/Icon/IconButton/HorizontalDivider/MaterialTheme/Text）、图标（Sort/Check）、semantics（stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 搜索排序资源、domain（MediaSortField、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、sortStateDescription 可组合标签映射与 SearchSortMenu 排序菜单入口；文件内私有 SearchSortMenuOption
-[POS]: ui/search 的排序控件层。SearchSortMenu 是 48dp 排序图标按钮，AppDropdownMenu/AppDropdownMenuItem 列出五个排序字段（每项 48dp 触达与 Check 高亮）及分隔后的升序/降序选项，图标承载当前排序状态语义（如「按名称升序」）；菜单关闭后经 AppDropdownMenu returnFocusRequester 把焦点归还排序按钮；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。与目录页 ui/folder/FolderControls 的交互保持一致，但独立实现以隔离包边界；只接受状态与回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/HorizontalDivider/Icon/MaterialTheme/Text）与 ui.theme（AppIcons、AppIconSize、Spacing、AppComponentTokens、appColors）、semantics（stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（mutableStateOf/remember）、ui.res.stringResource 与 R.string.components_sort_* 共享排序资源、domain（MediaSortField、SortDirection）；菜单容器与菜单项复用同包 AppDropdownMenu/AppDropdownMenuItem，触发按钮复用同包 AppFocusIconButton
+[OUTPUT]: 导出 AppSortMenu（排序图标按钮与五字段加升降序菜单，可选 footer 附加槽）及同包可组合标签映射 appSortFieldLabel、appSortDirectionLabel、appSortStateDescription
+[POS]: ui/components 的共享排序菜单。搜索、收藏与目录三页唯一排序入口：48dp 排序图标按钮以 stateDescription 播报当前字段与方向，菜单经 AppDropdownMenu 列出全部 MediaSortField 与 SortDirection（48dp 项、Check 高亮当前项、选中文案取 components_filter_selected），关闭后经 returnFocusRequester 把焦点归还触发按钮；全部可见文案取共享 components_sort_* 资源（中英一致），只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-package com.liyifan.oneframe.ui.search
+package com.liyifan.oneframe.ui.components
 
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,50 +30,57 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.components.AppDropdownMenu
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
-internal fun sortFieldLabel(field: MediaSortField): String = when (field) {
-    MediaSortField.NAME -> stringResource(R.string.search_sort_field_name)
-    MediaSortField.ADDED_AT -> stringResource(R.string.search_sort_field_added_at)
-    MediaSortField.DURATION -> stringResource(R.string.search_sort_field_duration)
-    MediaSortField.SIZE -> stringResource(R.string.search_sort_field_size)
-    MediaSortField.PROGRESS -> stringResource(R.string.search_sort_field_progress)
-}
+internal fun appSortFieldLabel(field: MediaSortField): String = stringResource(
+    when (field) {
+        MediaSortField.NAME -> R.string.components_sort_field_name
+        MediaSortField.ADDED_AT -> R.string.components_sort_field_added_at
+        MediaSortField.DURATION -> R.string.components_sort_field_duration
+        MediaSortField.SIZE -> R.string.components_sort_field_size
+        MediaSortField.PROGRESS -> R.string.components_sort_field_progress
+    },
+)
 
 @Composable
-internal fun sortDirectionLabel(direction: SortDirection): String = when (direction) {
-    SortDirection.ASC -> stringResource(R.string.search_sort_direction_asc)
-    SortDirection.DESC -> stringResource(R.string.search_sort_direction_desc)
-}
+internal fun appSortDirectionLabel(direction: SortDirection): String = stringResource(
+    when (direction) {
+        SortDirection.ASC -> R.string.components_sort_direction_asc
+        SortDirection.DESC -> R.string.components_sort_direction_desc
+    },
+)
 
 @Composable
-internal fun sortStateDescription(field: MediaSortField, direction: SortDirection): String =
-    stringResource(
-        R.string.search_sort_state_description,
-        sortFieldLabel(field),
-        sortDirectionLabel(direction),
-    )
+internal fun appSortStateDescription(
+    field: MediaSortField,
+    direction: SortDirection,
+): String = stringResource(
+    R.string.components_sort_state_description,
+    appSortFieldLabel(field),
+    appSortDirectionLabel(direction),
+)
 
 @Composable
-internal fun SearchSortMenu(
+internal fun AppSortMenu(
     sortField: MediaSortField,
     sortDirection: SortDirection,
     onSortFieldChange: (MediaSortField) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
+    modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val triggerFocusRequester = remember { FocusRequester() }
-    val description = sortStateDescription(sortField, sortDirection)
-    Box {
+    val description = appSortStateDescription(sortField, sortDirection)
+    Box(modifier = modifier) {
         AppFocusIconButton(
             onClick = { menuExpanded = true },
             modifier = Modifier
@@ -85,7 +90,7 @@ internal fun SearchSortMenu(
         ) {
             Icon(
                 imageVector = AppIcons.Sort,
-                contentDescription = stringResource(R.string.search_sort_content_description),
+                contentDescription = stringResource(R.string.components_sort_content_description),
                 tint = appColors.textSecondary,
             )
         }
@@ -95,8 +100,8 @@ internal fun SearchSortMenu(
             returnFocusRequester = triggerFocusRequester,
         ) {
             MediaSortField.entries.forEach { field ->
-                SearchSortMenuOption(
-                    text = sortFieldLabel(field),
+                AppSortMenuOption(
+                    text = appSortFieldLabel(field),
                     selected = sortField == field,
                     onClick = {
                         menuExpanded = false
@@ -109,8 +114,8 @@ internal fun SearchSortMenu(
                 color = appColors.borderSubtle,
             )
             SortDirection.entries.forEach { direction ->
-                SearchSortMenuOption(
-                    text = sortDirectionLabel(direction),
+                AppSortMenuOption(
+                    text = appSortDirectionLabel(direction),
                     selected = sortDirection == direction,
                     onClick = {
                         menuExpanded = false
@@ -118,12 +123,13 @@ internal fun SearchSortMenu(
                     },
                 )
             }
+            footer?.invoke()
         }
     }
 }
 
 @Composable
-private fun SearchSortMenuOption(
+private fun AppSortMenuOption(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -152,7 +158,7 @@ private fun SearchSortMenuOption(
                 if (selected) {
                     Icon(
                         imageVector = AppIcons.Check,
-                        contentDescription = stringResource(R.string.search_selected),
+                        contentDescription = stringResource(R.string.components_filter_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(AppIconSize.s18),
                     )

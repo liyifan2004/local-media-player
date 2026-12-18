@@ -3,7 +3,7 @@ level: L2
 parent: ../CLAUDE.md
 members:
   FolderSelectionModeTest.kt: 多选模式显式标志与空选中状态测试（2 个用例）
-  FolderRemovalUndoTest.kt: 目录页批量移除撤销纯逻辑测试（移除/缺失/恢复提示文案、可撤销快照转换、标签关联与外挂字幕/歌词关联快照按被移除条目过滤、结果默认快照与 FolderMessage 文本）
+  FolderRemovalUndoTest.kt: 目录页批量移除撤销纯逻辑测试（移除/缺失/恢复提示文案、可撤销快照转换、标签关联与外挂字幕/歌词关联快照按被移除条目过滤、结果默认快照、FolderMessage 文本与共享 AppUndoSnackbarMessage 映射，9 个用例）
   FolderRenameFocusReturnTest.kt: 单条重命名弹窗关闭归还实际挂载行菜单触发 requester 与旋转后按选择模式回退搜索按钮持久锚点的源码门禁（FocusRequester 透传、单条/多选触发区分与搜索按钮锚点注入，2 个用例）
   FolderTagFocusReturnTest.kt: 单条标签菜单触发 requester 透传、FolderScreen 弹层关闭经 rememberFocusReturnOnDismiss 归还焦点且无无条件移焦 effect、FolderTagDialog 可选 returnFocusRequester 与弹窗窗口 LocalFocusManager 下沉的源码门禁（2 个用例）
   FolderClickTargetFocusRingTest.kt: 子文件夹列表行、媒体列表行、网格媒体卡与标签行点击目标经 MutableInteractionSource + rememberAppFocusIndicationForShape 接入共享焦点环并保留 Role/onClickLabel 语义的源码门禁（1 个用例）
@@ -20,11 +20,11 @@ members:
   FolderScrollPolicyTest.kt: 目录滚动恢复纯规则与源码门禁（仅 scrollKey 变化时滚动、配置重建由 LazyState Saver 恢复、snapshotFlow 持续写回，2 个用例）
   FolderRowLayoutPolicyTest.kt: 目录媒体列表行紧凑阈值委托共享 MediaRowStackPolicy 的纯规则与源码门禁（2 个用例）
   FolderTagDialogStructureTest.kt: 标签弹层单一 LazyColumn、无嵌套滚动/限高与保留 IME/焦点恢复、所有 Lazy item/items 声明稳定 contentType、预设芯片复用 ChoiceChip enabled 与已选媒体副标题及媒体计数等宽数字、动作导向副标题中英文案门禁（5 个用例）
-  FolderControlsStructureTest.kt: 目录筛选折叠入口与展开 Column 分组标题独占一行、FlowRow 换行 8dp 间距与收藏独立成行、多选操作栏在权重 FlowRow 内自动换行且禁止横向滚动并保留 48dp/焦点/语义、activeFolderFilterCount 纯规则、顶栏布局结构门禁、根路径返回描述与空态通用返回上一页文案门禁与标记已播完确认弹窗门禁（默认折叠单行筛选入口与 rememberSaveable 展开状态、展开后 PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar、MarkWatchedConfirmDialog 危险确认/默认聚焦取消/liveRegion 与 FolderScreen 二次确认接线，9 个用例）
-  FolderVisualModernizationTest.kt: 目录页视觉现代化门禁（子文件夹网格卡与媒体网格卡常态无描边、shapes.large 16dp 圆角与 titleMedium 标题、图标 surfaceElevated 圆角瓦片、仅选中态 accent 边框、多按钮空态动作容器与按钮全宽等宽且单按钮紧凑居中、顶栏复数计数副标题传入统一 AppTopBar、目录顶栏下方 surfaceElevated extraLarge 胶囊工具栏成组容纳排序与视图切换并 SpaceBetween 对齐进入多选按钮，4 个用例）
+  FolderControlsStructureTest.kt: 目录筛选折叠入口与展开 Column 分组标题独占一行、FlowRow 换行 8dp 间距与收藏独立成行、多选操作栏在权重 FlowRow 内自动换行且禁止横向滚动并保留 48dp/焦点/语义、activeFolderFilterCount 纯规则、顶栏布局结构门禁、根路径返回描述与空态通用返回上一页文案门禁、目录复用共享排序/播放队列/撤销提示组件且无私有副本与标记已播完确认弹窗门禁（默认折叠单行筛选入口与 rememberSaveable 展开状态、展开后 PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar、MarkWatchedConfirmDialog 危险确认/默认聚焦取消/liveRegion 与 FolderScreen 二次确认接线，10 个用例）
+  FolderVisualModernizationTest.kt: 目录页视觉现代化门禁（子文件夹网格卡与媒体网格卡常态无描边、shapes.large 16dp 圆角与 titleMedium 标题、图标 surfaceElevated 圆角瓦片、仅选中态 accent 边框、多按钮空态动作容器与按钮全宽等宽且单按钮紧凑居中、顶栏复数计数副标题传入统一 AppTopBar、目录顶栏下方 surfaceElevated extraLarge 胶囊工具栏成组容纳共享 AppSortMenu 与视图切换并 SpaceBetween 对齐进入多选按钮，4 个用例）
   FolderGridTileHeightTest.kt: 子文件夹网格卡标题按 titleMedium 两行行高预留最小高度使同行卡片等高与禁用态无手写透明度门禁（2 个用例）
   FolderSearchStatePolicyTest.kt: 仅目录路径实际变化时收起搜索的纯规则、searchExpanded/上次路径 rememberSaveable、输入模式翻转不重跑首焦/补焦、仅聚焦成功才记录 lastRequestedKey 与 PredictiveBackHandler 返回优先级源码门禁（5 个用例）
-  FolderSortStateDescriptionTest.kt: 目录排序按钮当前排序字段与方向 stateDescription 的中英资源与源码门禁（2 个用例）
+  FolderSortStateDescriptionTest.kt: 共享 AppSortMenu 排序按钮当前排序字段与方向 stateDescription 的 components_sort_* 中英资源与源码门禁（2 个用例）
   FolderPlaylistImportDialogStructureTest.kt: 超大字号折叠未匹配标题纯规则与确认弹窗限高可滚动、未匹配标题两行换行源码门禁（2 个用例）
   FullScreenImePaddingGateTest.kt: 六页全屏空态/错误态不重复叠加 safeDrawing padding 与 imePadding 的源码门禁（1 个用例）
   FolderSearchAutoFocusTest.kt: 目录搜索自动聚焦纯规则与 FolderSearchInput/FolderRoute 源码门禁（仅点击展开、未处理、空搜索词且触屏时经 requestFocusBestEffort 聚焦弹键盘、失败 moveFocusOrClear，旋转恢复与返回不弹键盘，3 个用例）

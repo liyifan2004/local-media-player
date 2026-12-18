@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、androidx.annotation.StringRes、androidx.compose.material3（SnackbarHostState、SnackbarDuration、SnackbarResult）、R.string 的 history_* 字符串资源；依赖 data.RemovedHistoryEntry
-[OUTPUT]: 导出 HistoryMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带 undoMediaId 目标）、HistoryMessage.resolveText、HistoryUndoSlot（按媒体 id 保存多条可撤销移除快照的纯状态）、historyRemovalMessage 与 historyRemovalUndoable 消息函数、UNDO_ACTION_LABEL 与挂起函数 showHistoryMessage
-[POS]: ui/history 的 Snackbar 消息展示器与可撤销快照规则。HistoryViewModel 用 HistoryUndoSlot 按媒体 id 记录/移除/清空撤销快照并发出带目标 id 的 HistoryMessage；HistoryRoute 以单一收集循环传入 Context 与当前语言「撤销」文案调用 showHistoryMessage 按资源解析展示单次消息，Undoable/LocalizedUndoable 带撤销操作并在点击时把目标媒体 id 回传撤销回调。
+[INPUT]: 依赖 android.content.Context、androidx.annotation.StringRes、ui.components（AppUndoSnackbarMessage、resolveAppSnackbarText）、R.string 的 history_* 字符串资源；依赖 data.RemovedHistoryEntry
+[OUTPUT]: 导出 HistoryMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带 undoMediaId 目标）、HistoryMessage.resolveText(context) 与 HistoryMessage.toAppUndoSnackbarMessage 的文本纯重载和 Context 重载、HistoryUndoSlot（按媒体 id 保存多条可撤销移除快照的纯状态）、historyRemovalMessage 与 historyRemovalUndoable 消息函数
+[POS]: ui/history 的消息模型、可撤销快照规则与共享提示映射层。HistoryViewModel 用 HistoryUndoSlot 按媒体 id 记录/移除/清空撤销快照并发出带目标 id 的 HistoryMessage；HistoryRoute 以 collectLatest 将消息映射为共享 AppUndoSnackbarMessage 后经 showAppUndoSnackbar 展示，Undoable/LocalizedUndoable 带「撤销」操作并在点击时把目标媒体 id 回传撤销回调，Localized 文案经共享 resolveAppSnackbarText 解析。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,11 +9,10 @@ package com.liyifan.oneframe.ui.history
 
 import android.content.Context
 import androidx.annotation.StringRes
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.RemovedHistoryEntry
+import com.liyifan.oneframe.ui.components.AppUndoSnackbarMessage
+import com.liyifan.oneframe.ui.components.resolveAppSnackbarText
 
 /** 历史页一次性提示消息；Undoable/LocalizedUndoable 由页面展示带「撤销」操作的长时 Snackbar。 */
 sealed interface HistoryMessage {
@@ -89,44 +88,36 @@ internal fun historyRemovalUndoable(title: String, mediaId: Long? = null): Histo
         undoMediaId = mediaId,
     )
 
-internal const val UNDO_ACTION_LABEL = "撤销"
-
-internal suspend fun showHistoryMessage(
-    context: Context,
-    snackbarHostState: SnackbarHostState,
-    message: HistoryMessage,
+internal fun HistoryMessage.toAppUndoSnackbarMessage(
+    text: String,
+    undoLabel: String,
     onUndo: (Long?) -> Unit,
-    actionLabel: String = UNDO_ACTION_LABEL,
-) {
-    snackbarHostState.currentSnackbarData?.dismiss()
-    val text = message.resolveText(context)
-    when (message) {
-        is HistoryMessage.Info,
-        is HistoryMessage.LocalizedInfo -> snackbarHostState.showSnackbar(text)
+): AppUndoSnackbarMessage = when (this) {
+    is HistoryMessage.Info,
+    is HistoryMessage.LocalizedInfo -> AppUndoSnackbarMessage.Info(text = text)
 
-        is HistoryMessage.Undoable,
-        is HistoryMessage.LocalizedUndoable -> {
-            val result = snackbarHostState.showSnackbar(
-                message = text,
-                actionLabel = actionLabel,
-                duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) onUndo(message.undoMediaId)
-        }
-    }
+    is HistoryMessage.Undoable,
+    is HistoryMessage.LocalizedUndoable -> AppUndoSnackbarMessage.Undoable(
+        text = text,
+        undoLabel = undoLabel,
+        onUndo = { onUndo(undoMediaId) },
+    )
 }
+
+internal fun HistoryMessage.toAppUndoSnackbarMessage(
+    context: Context,
+    undoLabel: String,
+    onUndo: (Long?) -> Unit,
+): AppUndoSnackbarMessage = toAppUndoSnackbarMessage(
+    text = resolveText(context),
+    undoLabel = undoLabel,
+    onUndo = onUndo,
+)
 
 /** 按当前 Context 语言解析消息文案。 */
 internal fun HistoryMessage.resolveText(context: Context): String = when (this) {
     is HistoryMessage.Info -> text
     is HistoryMessage.Undoable -> text
-    is HistoryMessage.LocalizedInfo -> resolveLocalizedText(context, resId, args)
-    is HistoryMessage.LocalizedUndoable -> resolveLocalizedText(context, resId, args)
+    is HistoryMessage.LocalizedInfo -> resolveAppSnackbarText(context, resId, args)
+    is HistoryMessage.LocalizedUndoable -> resolveAppSnackbarText(context, resId, args)
 }
-
-private fun resolveLocalizedText(context: Context, resId: Int, args: List<Any>): String =
-    if (args.isEmpty()) {
-        context.getString(resId)
-    } else {
-        context.getString(resId, *args.toTypedArray())
-    }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、imePadding）、ui.focus.focusRequester、图标 AppIcons.StarBorder/VisibilityOff、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string 的 favorites_* 字符串资源、ui.semantics.heading、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppSnackbarHost、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
-[OUTPUT]: 导出 FavoritesRoute（含 onBrowseLibrary 与 onHiddenClick 回调）可组合函数与 favoritesMessageText（FavoritesScreen 支持加载/错误重试/空态（含全部收藏被隐藏时提示并跳转隐藏媒体页）/列表）（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen；清除全部弹窗标题 heading 语义并经 queueMenuTriggerRequester 归还顶栏菜单焦点）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。错误态/空库/收藏全部隐藏空态容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，筛选无结果空态容器在列表区叠加底部安全区，加载态居中保留 Scaffold 内边距（不叠加 imePadding），标题说明由 EmptyState 统一播报。空库判定使用未筛选的 Ready.allFavoritesCount，全部隐藏（allFavoritesCount 为 0 且 hiddenFavoritesCount 大于 0）时说明隐藏数量并展示前往隐藏媒体页入口，清除全部入口与确认数量使用包含隐藏收藏的 Ready.totalFavoritesCount，筛选无结果保留筛选栏与顶栏菜单并显示筛选空态；清除全部确认弹窗状态经 rememberSaveable 保留；FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内容列保留顶部与横向安全区、底部经 FavoritesGroupList bottomInset 进入 contentPadding 使列表可滚到系统栏后，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、错误重试态、无收藏空态、收藏已隐藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；空态/筛选空态/错误态由 EmptyState 统一播报 polite liveRegion 并采用默认中性图标样式，容器可滚动避免大字体/横屏裁切；TV/键盘输入下按状态 key 变化（含 error↔content、filtered-empty↔list）重新聚焦主操作或首条收藏，输入模式经 rememberUpdatedState 读取且不在首焦与 Resume 补焦 effect 键中（触屏首按硬件键盘不重跑首焦或抢焦点），未就绪时重置 lastRequestedKey 使重试回到同一状态仍补焦，经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus 兜底，触屏手机不主动请求。
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、imePadding）、ui.focus.focusRequester、图标 AppIcons（StarBorder/VisibilityOff/PlayArrow/PlaylistPlay/Shuffle/FileDownload/DeleteOutline）、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 favorites_* 字符串资源、ui.semantics.heading、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map、collectLatest）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、AppUndoSnackbarHost、AppUndoSnackbarMessage、showAppUndoSnackbar、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
+[OUTPUT]: 导出 FavoritesRoute（含 onBrowseLibrary 与 onHiddenClick 回调）可组合函数与 favoritesMessageText、FavoritesMessage.toAppUndoSnackbarMessage、favoritesSnackbarMessage（FavoritesScreen 支持加载/错误重试/空态（含全部收藏被隐藏时提示并跳转隐藏媒体页）/列表）（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen；清除全部弹窗标题 heading 语义并经 queueMenuTriggerRequester 归还顶栏菜单焦点）
+[POS]: ui/favorites 的收藏聚合页入口与骨架。错误态/空库/收藏全部隐藏空态容器可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，筛选无结果空态容器在列表区叠加底部安全区，加载态居中保留 Scaffold 内边距（不叠加 imePadding），标题说明由 EmptyState 统一播报。空库判定使用未筛选的 Ready.allFavoritesCount，全部隐藏（allFavoritesCount 为 0 且 hiddenFavoritesCount 大于 0）时说明隐藏数量并展示前往隐藏媒体页入口，清除全部入口与确认数量使用包含隐藏收藏的 Ready.totalFavoritesCount，筛选无结果保留筛选栏与顶栏菜单并显示筛选空态；清除全部确认弹窗状态经 rememberSaveable 保留；FavoritesRoute 以单一有界 Channel 汇集映射后的 AppUndoSnackbarMessage（操作消息经 favoritesSnackbarMessage 统一映射，导出结果消息包装为 Info；离开组合时关闭 Channel），消费端经 collectLatest 调用共享 showAppUndoSnackbar 展示使新消息取消旧展示，取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏复用共享 AppPlayQueueMenu（PlayArrow 图标、外部 queueMenuTriggerRequester 供清除全部弹窗归还焦点、可见收藏为空时隐藏播放/随机/导出并按 totalFavoritesCount 决定是否渲染、清除全部收藏按破坏性项独立分组），「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内容列保留顶部与横向安全区、底部经 FavoritesGroupList bottomInset 进入 contentPadding 使列表可滚到系统栏后，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 共享 AppSortMenu、共享 AppUndoSnackbarHost、加载态、错误重试态、无收藏空态、收藏已隐藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再入队展示防止旋转重播；空态/筛选空态/错误态由 EmptyState 统一播报 polite liveRegion 并采用默认中性图标样式，容器可滚动避免大字体/横屏裁切；TV/键盘输入下按状态 key 变化（含 error↔content、filtered-empty↔list）重新聚焦主操作或首条收藏，输入模式经 rememberUpdatedState 读取且不在首焦与 Resume 补焦 effect 键中（触屏首按硬件键盘不重跑首焦或抢焦点），未就绪时重置 lastRequestedKey 使重试回到同一状态仍补焦，经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus 兜底，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,10 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +68,12 @@ import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppSnackbarHost
+import com.liyifan.oneframe.ui.components.AppPlayQueueMenu
+import com.liyifan.oneframe.ui.components.AppPlayQueueMenuItem
+import com.liyifan.oneframe.ui.components.AppSortMenu
+import com.liyifan.oneframe.ui.components.AppUndoSnackbarHost
+import com.liyifan.oneframe.ui.components.AppUndoSnackbarMessage
+import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -84,16 +86,12 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-
-private sealed interface FavoritesSnackbarEvent {
-    data class ActionMessage(val message: FavoritesMessage, val text: String) : FavoritesSnackbarEvent
-
-    data class Plain(val text: String) : FavoritesSnackbarEvent
-}
 
 @Composable
 fun FavoritesRoute(
@@ -107,7 +105,7 @@ fun FavoritesRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val undoLabel = stringResource(R.string.favorites_undo)
-    val snackbarQueue = remember { Channel<FavoritesSnackbarEvent>(Channel.BUFFERED) }
+    val snackbarQueue = remember { Channel<AppUndoSnackbarMessage>(Channel.BUFFERED) }
     DisposableEffect(snackbarQueue) {
         onDispose { snackbarQueue.close() }
     }
@@ -118,49 +116,35 @@ fun FavoritesRoute(
                 .distinctUntilChanged()
                 .filterNotNull()
                 .collect { currentMessage ->
-                    val text = favoritesMessageText(context, currentMessage)
-                    viewModel.consumeMessage()
-                    snackbarQueue.send(
-                        FavoritesSnackbarEvent.ActionMessage(
-                            message = currentMessage,
-                            text = text,
-                        ),
+                    val snackbarMessage = favoritesSnackbarMessage(
+                        context = context,
+                        message = currentMessage,
+                        undoLabel = undoLabel,
+                        onUndo = { message ->
+                            when (message) {
+                                is FavoritesMessage.Removed -> viewModel.undoRemoveFavorite(message.mediaId)
+                                is FavoritesMessage.Hidden -> viewModel.undoHideFavorite(message.mediaId)
+                                else -> Unit
+                            }
+                        },
                     )
+                    viewModel.consumeMessage()
+                    snackbarQueue.send(snackbarMessage)
                 }
         }
-        for (event in snackbarQueue) {
-            when (event) {
-                is FavoritesSnackbarEvent.Plain ->
-                    snackbarHostState.showSnackbar(event.text)
-                is FavoritesSnackbarEvent.ActionMessage -> {
-                    val undoable = event.message is FavoritesMessage.Removed ||
-                        event.message is FavoritesMessage.Hidden
-                    val undoRequested = if (undoable) {
-                        val result = snackbarHostState.showSnackbar(
-                            message = event.text,
-                            actionLabel = undoLabel,
-                            duration = SnackbarDuration.Long,
-                        )
-                        result == SnackbarResult.ActionPerformed
-                    } else {
-                        snackbarHostState.showSnackbar(event.text)
-                        false
-                    }
-                    if (undoRequested) {
-                        when (val message = event.message) {
-                            is FavoritesMessage.Removed -> viewModel.undoRemoveFavorite(message.mediaId)
-                            is FavoritesMessage.Hidden -> viewModel.undoHideFavorite(message.mediaId)
-                            else -> Unit
-                        }
-                    }
-                }
-            }
+        snackbarQueue.receiveAsFlow().collectLatest { message ->
+            showAppUndoSnackbar(
+                snackbarHostState = snackbarHostState,
+                message = message,
+            )
         }
     }
     var showClearAllDialog by rememberSaveable { mutableStateOf(false) }
     val queueMenuTriggerRequester = remember { FocusRequester() }
     val playlistExport = rememberFavoritesPlaylistExport(
-        onMessage = { text -> snackbarQueue.trySend(FavoritesSnackbarEvent.Plain(text)) },
+        onMessage = { text ->
+            snackbarQueue.trySend(AppUndoSnackbarMessage.Info(text = text))
+        },
     )
     val exportSourceName = stringResource(R.string.favorites_export_source_name)
     val exportVisibleFavorites: () -> Unit = {
@@ -270,6 +254,32 @@ fun FavoritesRoute(
 internal fun favoritesMessageText(message: FavoritesMessage): String =
     favoritesMessageText(LocalContext.current, message)
 
+internal fun FavoritesMessage.toAppUndoSnackbarMessage(
+    text: String,
+    undoLabel: String,
+    onUndo: (FavoritesMessage) -> Unit,
+): AppUndoSnackbarMessage = when (this) {
+    is FavoritesMessage.Removed,
+    is FavoritesMessage.Hidden -> AppUndoSnackbarMessage.Undoable(
+        text = text,
+        undoLabel = undoLabel,
+        onUndo = { onUndo(this) },
+    )
+
+    else -> AppUndoSnackbarMessage.Info(text = text)
+}
+
+internal fun favoritesSnackbarMessage(
+    context: Context,
+    message: FavoritesMessage,
+    undoLabel: String,
+    onUndo: (FavoritesMessage) -> Unit,
+): AppUndoSnackbarMessage = message.toAppUndoSnackbarMessage(
+    text = favoritesMessageText(context, message),
+    undoLabel = undoLabel,
+    onUndo = onUndo,
+)
+
 internal fun favoritesMessageText(context: Context, message: FavoritesMessage): String = when (message) {
     is FavoritesMessage.Removed -> context.getString(R.string.favorites_message_removed)
     is FavoritesMessage.Restored -> context.getString(
@@ -365,20 +375,76 @@ private fun FavoritesScreen(
             .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = { AppUndoSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             AppTopBar(
                 title = screenTitle,
                 onBack = onBack,
                 actions = {
-                    FavoritesPlayQueueMenu(
-                        mediaCount = visibleFavoriteCount,
-                        libraryCount = readyState?.totalFavoritesCount ?: 0,
-                        onPlayAll = onPlayAll,
-                        onShuffleAll = onShuffleAll,
-                        onExportPlaylist = onExportPlaylist,
-                        exportInProgress = isExportingPlaylist,
-                        onClearAll = onClearAll,
+                    val hasVisibleFavorites = visibleFavoriteCount > 0
+                    val exportStateDescription = if (isExportingPlaylist) {
+                        stringResource(R.string.favorites_export_playlist_state_exporting)
+                    } else {
+                        pluralStringResource(
+                            R.plurals.favorites_export_playlist_state_description,
+                            visibleFavoriteCount,
+                            visibleFavoriteCount,
+                        )
+                    }
+                    AppPlayQueueMenu(
+                        triggerIcon = AppIcons.PlayArrow,
+                        triggerContentDescription = stringResource(
+                            R.string.favorites_play_queue_content_description,
+                        ),
+                        triggerStateDescription = pluralStringResource(
+                            R.plurals.favorites_play_queue_state_description,
+                            visibleFavoriteCount,
+                            visibleFavoriteCount,
+                        ),
+                        groups = listOfNotNull(
+                            if (hasVisibleFavorites) {
+                                listOf(
+                                    AppPlayQueueMenuItem(
+                                        label = stringResource(R.string.favorites_play_all),
+                                        icon = AppIcons.PlaylistPlay,
+                                        stateDescription = pluralStringResource(
+                                            R.plurals.favorites_play_all_state_description,
+                                            visibleFavoriteCount,
+                                            visibleFavoriteCount,
+                                        ),
+                                        onClick = onPlayAll,
+                                    ),
+                                    AppPlayQueueMenuItem(
+                                        label = stringResource(R.string.favorites_shuffle_all),
+                                        icon = AppIcons.Shuffle,
+                                        stateDescription = pluralStringResource(
+                                            R.plurals.favorites_shuffle_all_state_description,
+                                            visibleFavoriteCount,
+                                            visibleFavoriteCount,
+                                        ),
+                                        onClick = onShuffleAll,
+                                    ),
+                                    AppPlayQueueMenuItem(
+                                        label = stringResource(R.string.favorites_export_playlist),
+                                        icon = AppIcons.FileDownload,
+                                        stateDescription = exportStateDescription,
+                                        enabled = !isExportingPlaylist,
+                                        onClick = onExportPlaylist,
+                                    ),
+                                )
+                            } else {
+                                null
+                            },
+                            listOf(
+                                AppPlayQueueMenuItem(
+                                    label = stringResource(R.string.favorites_clear_all_action),
+                                    icon = AppIcons.DeleteOutline,
+                                    destructive = true,
+                                    onClick = onClearAll,
+                                ),
+                            ),
+                        ),
+                        visible = (readyState?.totalFavoritesCount ?: 0) > 0,
                         triggerFocusRequester = queueMenuTriggerRequester,
                     )
                 },
@@ -518,7 +584,7 @@ private fun FavoritesScreen(
                             onTagFilterChange = onTagFilterChange,
                             modifier = Modifier.weight(1f),
                         )
-                        FavoritesSortMenu(
+                        AppSortMenu(
                             sortField = state.sortField,
                             sortDirection = state.sortDirection,
                             onSortFieldChange = onSortFieldChange,

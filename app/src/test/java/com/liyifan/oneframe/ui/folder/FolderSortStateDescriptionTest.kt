@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderControls.kt、FolderScreen.kt 与 strings_folder 中英资源
-[OUTPUT]: 导出 FolderSortStateDescriptionTest（排序按钮当前字段与方向 stateDescription 的中英资源与源码门禁，2 个用例）
-[POS]: test/ui/folder 的排序无障碍状态测试。锁定目录排序按钮随 uiState 播报当前排序字段与方向。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components/AppSortMenu.kt、ui/folder/FolderScreen.kt 与 strings_components 中英资源
+[OUTPUT]: 导出 FolderSortStateDescriptionTest（共享排序菜单当前字段与方向 stateDescription 的中英资源、共享组件与目录装配源码门禁，2 个用例）
+[POS]: test/ui/folder 的排序无障碍状态测试。锁定目录排序按钮随 uiState 播报当前排序字段与方向，并复用共享 ui.components.AppSortMenu 与 components_sort_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,10 +33,10 @@ class FolderSortStateDescriptionTest {
     @Test
     fun sort_state_description_resources_exist_in_both_locales() {
         listOf("values" to "按", "values-en" to "Sorted by").forEach { (folder, expectedPrefix) ->
-            val strings = File(resDir(), "$folder/strings_folder.xml").readText(Charsets.UTF_8)
+            val strings = File(resDir(), "$folder/strings_components.xml").readText(Charsets.UTF_8)
             assertTrue(
-                "$folder/strings_folder.xml 必须定义了带字段与方向占位的 folder_sort_state_description",
-                strings.contains("<string name=\"folder_sort_state_description\">") &&
+                "$folder/strings_components.xml 必须定义了带字段与方向占位的 components_sort_state_description",
+                strings.contains("<string name=\"components_sort_state_description\">") &&
                     strings.contains("%1\$s") &&
                     strings.contains("%2\$s") &&
                     strings.contains(expectedPrefix),
@@ -46,21 +46,24 @@ class FolderSortStateDescriptionTest {
 
     @Test
     fun folder_sort_button_exposes_state_description_updated_with_ui_state() {
-        val controls = codeOf("ui/folder/FolderControls.kt")
+        val sharedMenu = codeOf("ui/components/AppSortMenu.kt")
         assertTrue(
-            "FolderControls 必须提供 sortStateDescription 组合函数并引用新资源",
-            controls.contains("internal fun sortStateDescription(field: MediaSortField, direction: SortDirection): String") &&
-                controls.contains("R.string.folder_sort_state_description") &&
-                controls.contains("sortFieldLabelText(field)") &&
-                controls.contains("sortDirectionLabelText(direction)"),
+            "共享 AppSortMenu 必须提供 appSortStateDescription 组合函数并引用共享排序资源",
+            sharedMenu.contains("internal fun appSortStateDescription(") &&
+                sharedMenu.contains("R.string.components_sort_state_description") &&
+                sharedMenu.contains("appSortFieldLabel(field)") &&
+                sharedMenu.contains("appSortDirectionLabel(direction)") &&
+                sharedMenu.contains("internal fun AppSortMenu(") &&
+                sharedMenu.contains(".semantics { stateDescription = description }"),
         )
         val screen = codeOf("ui/folder/FolderScreen.kt")
         assertTrue(
-            "目录排序按钮必须根据 uiState.sortField/sortDirection 计算 stateDescription",
-            screen.contains("val sortStateDescriptionText = sortStateDescription(") &&
-                screen.contains("uiState.sortField") &&
-                screen.contains("uiState.sortDirection") &&
-                screen.contains("stateDescription = sortStateDescriptionText"),
+            "目录排序按钮必须复用共享 AppSortMenu 并根据 uiState.sortField/sortDirection 传入当前排序",
+            screen.contains("AppSortMenu(") &&
+                screen.contains("sortField = uiState.sortField") &&
+                screen.contains("sortDirection = uiState.sortDirection") &&
+                screen.contains("onSortFieldChange = onSortFieldChange") &&
+                screen.contains("onSortDirectionChange = onSortDirectionChange"),
         )
     }
 }

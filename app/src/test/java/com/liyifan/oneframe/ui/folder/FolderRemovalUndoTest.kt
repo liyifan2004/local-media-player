@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 data（MediaAssociationSnapshot、MediaRemovalResult、MediaItemEntity）、domain（MediaType、SubtitleAssociation）与 ui.folder（mediaUndoFor、removalMessage、restoredMessage、FolderMessage）
-[OUTPUT]: 导出 FolderRemovalUndoTest（批量移除撤销快照、外挂字幕/歌词关联快照过滤与提示文案纯逻辑测试）
-[POS]: ui/folder 的单元测试。锁定移除结果快照转换、可撤销判定、标签与关联快照按被移除条目过滤、移除/缺失/恢复提示文案与消息文本。
+[INPUT]: 依赖 JUnit 4；依赖主源码 data（MediaAssociationSnapshot、MediaRemovalResult、MediaItemEntity）、domain（MediaType、SubtitleAssociation）、ui.folder（mediaUndoFor、removalMessage、restoredMessage、FolderMessage、toAppUndoSnackbarMessage）与 ui.components.AppUndoSnackbarMessage
+[OUTPUT]: 导出 FolderRemovalUndoTest（批量移除撤销快照、外挂字幕/歌词关联快照过滤、提示文案与共享 AppUndoSnackbarMessage 映射纯逻辑测试）
+[POS]: ui/folder 的单元测试。锁定移除结果快照转换、可撤销判定、标签与关联快照按被移除条目过滤、移除/缺失/恢复提示文案、消息文本与共享提示模型映射。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRemovalResult
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.SubtitleAssociation
+import com.liyifan.oneframe.ui.components.AppUndoSnackbarMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -138,5 +139,30 @@ class FolderRemovalUndoTest {
     fun undoable_message_carries_text() {
         val message: FolderMessage = FolderMessage.Undoable("已从媒体库移除 1 项媒体")
         assertEquals("已从媒体库移除 1 项媒体", message.text)
+    }
+
+    @Test
+    fun folder_messages_map_to_shared_undo_snackbar_model() {
+        var undoInvoked = false
+        val undoable = FolderMessage.LocalizedUndoable(resId = 1, undoAction = FolderUndoAction.HIDE)
+            .toAppUndoSnackbarMessage(
+                text = "已隐藏 1 项媒体",
+                undoLabel = "撤销",
+                onUndo = { undoInvoked = true },
+            )
+        assertTrue("Undoable/LocalizedUndoable 必须映射为 Undoable", undoable is AppUndoSnackbarMessage.Undoable)
+        val mappedUndoable = undoable as AppUndoSnackbarMessage.Undoable
+        assertEquals("已隐藏 1 项媒体", mappedUndoable.text)
+        assertEquals("撤销", mappedUndoable.undoLabel)
+        mappedUndoable.onUndo?.invoke()
+        assertTrue(undoInvoked)
+
+        val info = FolderMessage.LocalizedInfo(resId = 2).toAppUndoSnackbarMessage(
+            text = "已恢复 2 项媒体",
+            undoLabel = "撤销",
+            onUndo = { undoInvoked = true },
+        )
+        assertTrue("Info/LocalizedInfo 必须映射为 Info", info is AppUndoSnackbarMessage.Info)
+        assertNull("Info 不得携带撤销回调", info.onUndo)
     }
 }

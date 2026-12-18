@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、多选操作栏 FlowRow 换行无横向滚动、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、标记已播完确认弹窗与可访问性源码门禁）
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、多选操作栏 FlowRow 换行无横向滚动、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、目录复用共享排序/播放队列/撤销提示组件与无私有副本、标记已播完确认弹窗与可访问性源码门禁）
 [POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定筛选默认折叠为单行紧凑入口且展开状态可保存、展开后每组以 Column 纵排组标题与 FlowRow 芯片、相邻可点控件间距 8dp、收藏开关独立成行、PlaybackFilter/MediaTypeFilter 分组语义可区分，多选操作栏在加权区域内 FlowRow 换行且不存在窄条横向滚动，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案及多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -307,6 +307,40 @@ class FolderControlsStructureTest {
         assertTrue(
             "收藏开关必须独立成组/行并复用 FilterToggleChip",
             favoritesFlowStart > typeChips && favoritesBlock.contains("FilterToggleChip("),
+        )
+    }
+
+    @Test
+    fun folder_uses_shared_sort_queue_menus_and_undo_snackbar() {
+        val controls = rawCodeOf("ui/folder/FolderControls.kt")
+        assertFalse(
+            "FolderControls 不得再保留私有排序与播放队列菜单副本",
+            controls.contains("fun sortStateDescription(") ||
+                controls.contains("fun SortMenuOption(") ||
+                controls.contains("fun PlayQueueMenu(") ||
+                controls.contains("fun sortFieldLabelText("),
+        )
+        val screen = codeOf("ui/folder/FolderScreen.kt")
+        assertTrue(
+            "目录页必须复用共享 AppSortMenu 与 AppPlayQueueMenu",
+            screen.contains("AppSortMenu(") &&
+                screen.contains("AppPlayQueueMenu(") &&
+                screen.contains("AppPlayQueueMenuItem("),
+        )
+        assertTrue(
+            "目录页消息必须映射共享 AppUndoSnackbarMessage 并经 showAppUndoSnackbar 展示与 AppUndoSnackbarHost 渲染",
+            screen.contains("toAppUndoSnackbarMessage(") &&
+                screen.contains("showAppUndoSnackbar(") &&
+                screen.contains("AppUndoSnackbarHost(hostState = snackbarHostState)"),
+        )
+        val messages = codeOf("ui/folder/FolderMessages.kt")
+        assertTrue(
+            "FolderMessages 只保留消息到共享模型的映射，不得再直接操作 SnackbarHostState",
+            messages.contains("AppUndoSnackbarMessage") &&
+                messages.contains("resolveAppSnackbarText(") &&
+                !messages.contains("SnackbarHostState") &&
+                !messages.contains("showSnackbar(") &&
+                !messages.contains("currentSnackbarData"),
         )
     }
 

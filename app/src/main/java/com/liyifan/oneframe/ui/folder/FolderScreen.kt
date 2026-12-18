@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/Surface/IconButton/Text）、图标、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包状态、控制器、消息、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
+[INPUT]: 依赖 Compose Material3（Scaffold/Surface/IconButton/Text）、图标、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖同包状态、控制器、消息（toAppUndoSnackbarMessage）、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、initialFocusGroup、AppSortMenu、AppPlayQueueMenu、AppPlayQueueMenuItem、AppUndoSnackbarHost、showAppUndoSnackbar）、ui.player.PlaybackQueueHandoff、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 FolderRoute、internal FolderScreen（含仅在点击展开时置位的 searchAutoFocus 与处理回调，支持外部注入 searchButtonFocusRequester 作为关闭弹窗的持久锚点）与 internal FolderUiActions（收敛目录页全部交互回调）与 internal shouldCollapseFolderSearch；文件内私有 buildBreadcrumbs、FolderScrollMemory 与空目录 @Preview
-[POS]: ui/folder 的目录浏览页顶层编排。顶栏标题取当前目录名、副标题计数取当前目录子树可见媒体数，空目录态在顶部保留完整面包屑并可滚动、仅当前目录无子目录无可见媒体且非搜索态时展示（隐藏/移除唯一直接媒体后停留当前目录且子目录仍正常展示）；加载失败/不存在/空目录全屏空态可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，空目录面包屑保留顶部与横向安全区，内容可滚到系统栏后且不叠加 imePadding；根路径顶栏返回描述与不存在/根目录空态返回按钮使用通用返回上一页文案（folder_back），加载失败错误态使用 EmptyState 默认中性图标样式。搜索展开状态与上次路径均经 rememberSaveable 保留，仅 currentPath 实际变化时收起搜索；输入与展开状态在旋转与返回后保持，searchAutoFocus 仅用户点击搜索图标展开时置位并在处理/关闭/收起/进入多选后清除，旋转恢复与已有搜索词不自动聚焦弹键盘。持有消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态，并承载单条媒体移除确认弹窗（按媒体 id 经 rememberSaveable 保留、归还实际行菜单触发 requester，旋转后回退搜索按钮持久锚点，确认调用 removeMedia）；系统返回经 PredictiveBackHandler 仅在存在弹层/多选/搜索/子目录时启用并消费完整进度后按待确认导入→标题编辑→标签弹层→多选→搜索→上级目录优先级处理，顶栏返回按钮只负责层级返回；顶栏副标题以复数资源传入当前目录子树可见媒体数，等宽数字由统一 AppTopBar 承接；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让显示开孔，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留播放队列与搜索，排序与视图切换收进顶栏下第二行的 surfaceElevated 胶囊分组工具栏（Row SpaceBetween，行尾保留进入多选文本按钮，48dp 触达与焦点环不变）保证标题可读，排序按钮以 stateDescription 提供当前排序字段与方向，面包屑/筛选摘要/筛选芯片移入内容列表首项随列表滚动避免横屏与 IME 下顶栏过高挤压结果区；多选总时长在操作栏以等宽数字显示，进入多选时保留搜索上下文并聚焦操作栏，取消全选只清空选择保持多选，退出时按 searchFocused 聚焦搜索按钮或内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层关闭后经 rememberFocusReturnOnDismiss 归还焦点（选择模式归还操作栏标签触发 requester，单条行菜单入口归还菜单关闭的实际触发 requester，旋转后回退持久搜索按钮锚点），请求失败才兜底 moveFocusOrClear，不再在关闭时无条件移焦；单条重命名弹窗关闭归还至实际挂载的行菜单触发 requester 而批量重命名归还操作栏 requester；移除/标记已播完/标记未看确认弹窗状态经 rememberSaveable 旋转保留且选择清空时复位关闭并归还触发控件焦点；旋转后单条重命名、单条标签或单条移除触发 requester 丢失时由按选择模式切换的持久搜索按钮锚点承接归还焦点；单条菜单直出隐藏（onHideItem 调用 hideMedia）与移除确认（onRequestRemoveItem），无需先进入多选；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；业务 key 变化重新请求首项焦点（首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，以 rootHasFocus 实际焦点状态判定、失败时先重试再 moveFocus 回退，仅聚焦成功才写入 lastRequestedKey 使失败后同 key 仍可补焦），LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 持续保存、仅 scrollKey 实际变化时滚动恢复（配置重建由 LazyState Saver 保留），列表经 consumeWindowInsets 消费 Scaffold 内边距并接收 innerPadding 作为 contentPadding 叠加起止横向安全区与底部安全区使内容可滚到系统栏后；支持单条媒体长按菜单触发重命名/编辑标签/隐藏/移除；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
+[POS]: ui/folder 的目录浏览页顶层编排。顶栏标题取当前目录名、副标题计数取当前目录子树可见媒体数，空目录态在顶部保留完整面包屑并可滚动、仅当前目录无子目录无可见媒体且非搜索态时展示（隐藏/移除唯一直接媒体后停留当前目录且子目录仍正常展示）；加载失败/不存在/空目录全屏空态可垂直滚动并把 Scaffold safeDrawing 内边距（顶部、起止横向与底部/IME）放进滚动内容内边距，加载态居中保留 Scaffold 内边距，空目录面包屑保留顶部与横向安全区，内容可滚到系统栏后且不叠加 imePadding；根路径顶栏返回描述与不存在/根目录空态返回按钮使用通用返回上一页文案（folder_back），加载失败错误态使用 EmptyState 默认中性图标样式。搜索展开状态与上次路径均经 rememberSaveable 保留，仅 currentPath 实际变化时收起搜索；输入与展开状态在旋转与返回后保持，searchAutoFocus 仅用户点击搜索图标展开时置位并在处理/关闭/收起/进入多选后清除，旋转恢复与已有搜索词不自动聚焦弹键盘。持有消息收集（collectLatest 避免串行阻塞，经 FolderMessage.toAppUndoSnackbarMessage 映射后调用共享 showAppUndoSnackbar 展示，Scaffold snackbarHost 复用共享 AppUndoSnackbarHost）、标签/标题弹层与确认弹窗状态，并承载单条媒体移除确认弹窗（按媒体 id 经 rememberSaveable 保留、归还实际行菜单触发 requester，旋转后回退搜索按钮持久锚点，确认调用 removeMedia）；系统返回经 PredictiveBackHandler 仅在存在弹层/多选/搜索/子目录时启用并消费完整进度后按待确认导入→标题编辑→标签弹层→多选→搜索→上级目录优先级处理，顶栏返回按钮只负责层级返回；顶栏副标题以复数资源传入当前目录子树可见媒体数，等宽数字由统一 AppTopBar 承接；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让显示开孔，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留共享 AppPlayQueueMenu 播放队列与搜索，排序与视图切换收进顶栏下第二行的 surfaceElevated 胶囊分组工具栏（Row SpaceBetween，行尾保留进入多选文本按钮，48dp 触达与焦点环不变）保证标题可读，排序复用共享 AppSortMenu（footer 承载文件夹按名称排序说明）并由其提供当前排序字段与方向 stateDescription，面包屑/筛选摘要/筛选芯片移入内容列表首项随列表滚动避免横屏与 IME 下顶栏过高挤压结果区；多选总时长在操作栏以等宽数字显示，进入多选时保留搜索上下文并聚焦操作栏，取消全选只清空选择保持多选，退出时按 searchFocused 聚焦搜索按钮或内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层关闭后经 rememberFocusReturnOnDismiss 归还焦点（选择模式归还操作栏标签触发 requester，单条行菜单入口归还菜单关闭的实际触发 requester，旋转后回退持久搜索按钮锚点），请求失败才兜底 moveFocusOrClear，不再在关闭时无条件移焦；单条重命名弹窗关闭归还至实际挂载的行菜单触发 requester 而批量重命名归还操作栏 requester；移除/标记已播完/标记未看确认弹窗状态经 rememberSaveable 旋转保留且选择清空时复位关闭并归还触发控件焦点；旋转后单条重命名、单条标签或单条移除触发 requester 丢失时由按选择模式切换的持久搜索按钮锚点承接归还焦点；单条菜单直出隐藏（onHideItem 调用 hideMedia）与移除确认（onRequestRemoveItem），无需先进入多选；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；业务 key 变化重新请求首项焦点（首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，以 rootHasFocus 实际焦点状态判定、失败时先重试再 moveFocus 回退，仅聚焦成功才写入 lastRequestedKey 使失败后同 key 仍可补焦），LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 持续保存、仅 scrollKey 实际变化时滚动恢复（配置重建由 LazyState Saver 保留），列表经 consumeWindowInsets 消费 Scaffold 内边距并接收 innerPadding 作为 contentPadding 叠加起止横向安全区与底部安全区使内容可滚到系统栏后；支持单条媒体长按菜单触发重命名/编辑标签/隐藏/移除；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,11 +29,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,7 +68,6 @@ import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.Breadcrumb
@@ -82,13 +79,17 @@ import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.SortDirection
-import com.liyifan.oneframe.ui.components.AppSnackbarHost
+import com.liyifan.oneframe.ui.components.AppPlayQueueMenu
+import com.liyifan.oneframe.ui.components.AppPlayQueueMenuItem
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppSortMenu
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.AppUndoSnackbarHost
 import com.liyifan.oneframe.ui.components.BreadcrumbBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
+import com.liyifan.oneframe.ui.components.showAppUndoSnackbar
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberFocusReturnOnDismiss
@@ -100,7 +101,6 @@ import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -123,17 +123,18 @@ fun FolderRoute(
 
     LaunchedEffect(viewModel, undoActionLabel, context) {
         viewModel.messages.collectLatest { message ->
-            showFolderMessage(
-                context = context,
+            showAppUndoSnackbar(
                 snackbarHostState = snackbarHostState,
-                message = message,
-                onUndo = {
-                    when (message.undoAction) {
-                        FolderUndoAction.REMOVAL -> viewModel.undoLastRemoval()
-                        FolderUndoAction.HIDE -> viewModel.undoLastHide()
-                    }
-                },
-                actionLabel = undoActionLabel,
+                message = message.toAppUndoSnackbarMessage(
+                    context = context,
+                    undoLabel = undoActionLabel,
+                    onUndo = {
+                        when (message.undoAction) {
+                            FolderUndoAction.REMOVAL -> viewModel.undoLastRemoval()
+                            FolderUndoAction.HIDE -> viewModel.undoLastHide()
+                        }
+                    },
+                ),
             )
         }
     }
@@ -319,7 +320,7 @@ fun FolderRoute(
             onBack = onBack,
             onRetryLoad = viewModel::retryLoad,
         ),
-        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = { AppUndoSnackbarHost(hostState = snackbarHostState) },
         tagActionFocusRequester = tagActionFocusRequester,
     )
     if (tagState.visible) {
@@ -499,8 +500,6 @@ internal fun FolderScreen(
         append(':').append(uiState.searchRecursive)
         append(':').append(uiState.searchQuery)
     }
-    var sortMenuExpanded by remember { mutableStateOf(false) }
-    val sortMenuTriggerRequester = remember { FocusRequester() }
     var showRemoveDialog by rememberSaveable { mutableStateOf(false) }
     var showMarkUnwatchedDialog by rememberSaveable { mutableStateOf(false) }
     var showMarkWatchedDialog by rememberSaveable { mutableStateOf(false) }
@@ -680,14 +679,79 @@ internal fun FolderScreen(
                         onBack = onNavigateUp,
                         backContentDescription = backDescription,
                         actions = {
-                            PlayQueueMenu(
-                                mediaCount = uiState.items.size,
-                                onPlayAll = onPlayAll,
-                                onShuffleAll = onShuffleAll,
-                                onExportPlaylist = onExportPlaylist,
-                                exportInProgress = isExportingPlaylist,
-                                onImportPlaylist = onImportPlaylist,
-                                importInProgress = isImportingPlaylist,
+                            val visibleMediaCount = uiState.items.size
+                            val hasVisibleMedia = visibleMediaCount > 0
+                            val queueStateDescription = pluralStringResource(
+                                R.plurals.folder_play_queue_state_description,
+                                visibleMediaCount,
+                                visibleMediaCount,
+                            )
+                            val playAllStateDescription = pluralStringResource(
+                                R.plurals.folder_play_all_state_description,
+                                visibleMediaCount,
+                                visibleMediaCount,
+                            )
+                            val shuffleAllStateDescription = pluralStringResource(
+                                R.plurals.folder_shuffle_all_state_description,
+                                visibleMediaCount,
+                                visibleMediaCount,
+                            )
+                            val exportStateDescription = if (isExportingPlaylist) {
+                                stringResource(R.string.folder_export_playlist_state_exporting)
+                            } else {
+                                pluralStringResource(
+                                    R.plurals.folder_export_playlist_state_description,
+                                    visibleMediaCount,
+                                    visibleMediaCount,
+                                )
+                            }
+                            val importStateDescription = if (isImportingPlaylist) {
+                                stringResource(R.string.folder_import_playlist_state_importing)
+                            } else {
+                                stringResource(R.string.folder_import_playlist_state_description)
+                            }
+                            AppPlayQueueMenu(
+                                triggerIcon = AppIcons.PlaylistPlay,
+                                triggerContentDescription = stringResource(
+                                    R.string.folder_play_queue_content_description,
+                                ),
+                                triggerStateDescription = queueStateDescription,
+                                groups = listOf(
+                                    listOf(
+                                        AppPlayQueueMenuItem(
+                                            label = stringResource(R.string.folder_play_all),
+                                            icon = AppIcons.PlaylistPlay,
+                                            stateDescription = playAllStateDescription,
+                                            enabled = hasVisibleMedia,
+                                            onClick = onPlayAll,
+                                        ),
+                                        AppPlayQueueMenuItem(
+                                            label = stringResource(R.string.folder_shuffle_all),
+                                            icon = AppIcons.Shuffle,
+                                            stateDescription = shuffleAllStateDescription,
+                                            enabled = hasVisibleMedia,
+                                            onClick = onShuffleAll,
+                                        ),
+                                        AppPlayQueueMenuItem(
+                                            label = pluralStringResource(
+                                                R.plurals.folder_export_playlist_format,
+                                                visibleMediaCount,
+                                                visibleMediaCount,
+                                            ),
+                                            icon = AppIcons.FileDownload,
+                                            stateDescription = exportStateDescription,
+                                            enabled = hasVisibleMedia && !isExportingPlaylist,
+                                            onClick = onExportPlaylist,
+                                        ),
+                                        AppPlayQueueMenuItem(
+                                            label = stringResource(R.string.folder_import_playlist),
+                                            icon = AppIcons.FileUpload,
+                                            stateDescription = importStateDescription,
+                                            enabled = !isImportingPlaylist,
+                                            onClick = onImportPlaylist,
+                                        ),
+                                    ),
+                                ),
                                 triggerFocusRequester = effectiveQueueMenuFocusRequester,
                             )
                             if (folder != null) {
@@ -735,52 +799,12 @@ internal fun FolderScreen(
                                 shape = MaterialTheme.shapes.extraLarge,
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val sortStateDescriptionText = sortStateDescription(
-                                        uiState.sortField,
-                                        uiState.sortDirection,
-                                    )
-                                    Box {
-                                        AppFocusIconButton(
-                                            onClick = { sortMenuExpanded = true },
-                                            modifier = Modifier
-                                                .focusRequester(sortMenuTriggerRequester)
-                                                .semantics { stateDescription = sortStateDescriptionText },
-                                        ) {
-                                            Icon(
-                                                imageVector = AppIcons.Sort,
-                                                contentDescription = stringResource(R.string.folder_sort_content_description),
-                                                tint = appColors.textSecondary,
-                                            )
-                                        }
-                                        AppDropdownMenu(
-                                            expanded = sortMenuExpanded,
-                                            onDismissRequest = { sortMenuExpanded = false },
-                                            returnFocusRequester = sortMenuTriggerRequester,
-                                        ) {
-                                            MediaSortField.entries.forEach { field ->
-                                                SortMenuOption(
-                                                    text = sortFieldLabelText(field),
-                                                    selected = uiState.sortField == field,
-                                                    onClick = {
-                                                        sortMenuExpanded = false
-                                                        onSortFieldChange(field)
-                                                    },
-                                                )
-                                            }
-                                            HorizontalDivider(
-                                                modifier = Modifier.padding(vertical = Spacing.s4),
-                                                color = appColors.borderSubtle,
-                                            )
-                                            SortDirection.entries.forEach { direction ->
-                                                SortMenuOption(
-                                                    text = sortDirectionLabelText(direction),
-                                                    selected = uiState.sortDirection == direction,
-                                                    onClick = {
-                                                        sortMenuExpanded = false
-                                                        onSortDirectionChange(direction)
-                                                    },
-                                                )
-                                            }
+                                    AppSortMenu(
+                                        sortField = uiState.sortField,
+                                        sortDirection = uiState.sortDirection,
+                                        onSortFieldChange = onSortFieldChange,
+                                        onSortDirectionChange = onSortDirectionChange,
+                                        footer = {
                                             Text(
                                                 text = stringResource(R.string.folder_sort_folder_note),
                                                 style = MaterialTheme.typography.bodySmall,
@@ -790,8 +814,8 @@ internal fun FolderScreen(
                                                     vertical = Spacing.s8,
                                                 ),
                                             )
-                                        }
-                                    }
+                                        },
+                                    )
                                     AppFocusIconButton(onClick = onToggleViewMode) {
                                         Icon(
                                             imageVector = if (uiState.gridMode) AppIcons.ViewAgenda else AppIcons.GridView,
