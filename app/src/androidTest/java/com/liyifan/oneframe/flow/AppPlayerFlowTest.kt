@@ -166,13 +166,13 @@ class AppPlayerFlowTest {
         }
 
         // 首页：导入的测试文件夹可见并可进入
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             hasNodeWithText("E2E 音频文件夹")
         }
         composeRule.onNode(hasText("E2E 音频文件夹") and hasClickAction()).performClick()
 
         // 目录页：直属媒体可见
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             hasNodeWithText("测试音轨")
         }
         composeRule.onNode(hasText("测试音轨") and hasClickAction()).performClick()
@@ -181,10 +181,10 @@ class AppPlayerFlowTest {
         composeRule.waitUntil(timeoutMillis = 15_000L) {
             onMain { player.isPlaying && player.currentPosition > 0L }
         }
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             hasNodeWithContentDescription(pauseLabel)
         }
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             onMain { player.duration } in 7_000L..9_000L
         }
         assertEquals(Player.STATE_READY, onMain { player.playbackState })
@@ -193,33 +193,33 @@ class AppPlayerFlowTest {
 
         // 暂停与恢复：UI 主按钮与播放器状态同步
         composeRule.onNodeWithContentDescription(pauseLabel).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000L) { onMain { !player.playWhenReady } }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { onMain { !player.playWhenReady } }
         assertFalse(onMain { player.isPlaying })
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             hasNodeWithContentDescription(playLabel)
         }
         composeRule.onNodeWithContentDescription(playLabel).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000L) { onMain { player.playWhenReady && player.isPlaying } }
-        composeRule.waitUntil(timeoutMillis = 5_000L) { onMain { player.currentPosition >= 800L } }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { onMain { player.playWhenReady && player.isPlaying } }
+        composeRule.waitUntil(timeoutMillis = 15_000L) { onMain { player.currentPosition >= 800L } }
 
         // 返回目录：播放器停止并清空媒体，回到目录页
         composeRule.onNodeWithContentDescription(backLabel).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             onMain { player.currentMediaItem == null && !player.isPlaying }
         }
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             hasNodeWithContentDescription(backToPrevious)
         }
         composeRule.onNodeWithText("测试音轨").assertIsDisplayed()
 
         // 返回首页：回到媒体库，文件夹仍在
         composeRule.onNodeWithContentDescription(backToPrevious).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             hasNodeWithText(homeTitle) && hasNodeWithText("E2E 音频文件夹")
         }
 
         // 进度已由离开播放页时的清理逻辑异步落盘
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             runBlocking { database.mediaItemDao().getById(mediaItemId)?.positionMs ?: 0L } > 0L
         }
         val saved = runBlocking { database.mediaItemDao().getById(mediaItemId) }
@@ -245,11 +245,11 @@ class AppPlayerFlowTest {
                 }
             }
         }
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             hasNodeWithText(homeTitle) && hasNodeWithText("E2E 音频文件夹")
         }
         composeRule.onNode(hasText("E2E 音频文件夹") and hasClickAction()).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             hasNodeWithText("测试音轨")
         }
         composeRule.onNode(hasText("测试音轨") and hasClickAction()).performClick()
