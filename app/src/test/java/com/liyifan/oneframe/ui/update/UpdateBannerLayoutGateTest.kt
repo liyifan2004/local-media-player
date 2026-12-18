@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 update.UpdateUiState、update.shouldAnnounceUpdateStatusInCard、ui.update 的 updateBannerTopOffset/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight 与 ui.navigation.Routes，以及 ui/update/UpdatePrompt.kt、ui/components/AppWindowInsets.kt、AppTopBar.kt、AppTopBarMetrics.kt 源码
-[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由计算横幅偏移且 TV 纵向过扫描只由 appTopSafeInsets 叠加一次的纯规则；横幅读取 CurrentAppRoute.route 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁，4 个用例）
-[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，并锁定横幅按当前路由准确避开搜索输入框、目录副标题顶栏与第二操作行、带副标题页面且不重复叠加 TV 过扫描。
+[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由计算横幅偏移且 TV 纵向过扫描只由 appTopSafeInsets 叠加一次的纯规则；横幅读取 CurrentAppRoute.route 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁；错误提示中性样式与离开界面自动清理瞬时错误源码门禁，5 个用例）
+[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，锁定横幅按当前路由准确避开搜索输入框、目录副标题顶栏与第二操作行、带副标题页面且不重复叠加 TV 过扫描，并锁定横幅/设置卡错误提示使用中性 textSecondary 样式且离开界面自动清除瞬时错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -146,6 +146,29 @@ class UpdateBannerLayoutGateTest {
             metrics.contains("internal fun computeAppTopBarExpandedHeight(") &&
                 metrics.contains("internal fun shouldWrapAppTopBarText(") &&
                 metrics.contains("APP_TOP_BAR_MAX_SUBTITLE_LINES"),
+        )
+    }
+
+    @Test
+    fun update_error_ui_uses_neutral_tokens_and_clears_transient_errors_on_leave() {
+        val update = codeOf("ui/update/UpdatePrompt.kt")
+        val bannerTint = Regex(
+            """tint = if \(kind == UpdateGlobalBannerKind\.ERROR\) \{\s*appColors\.(\w+)""",
+        ).find(update)?.groupValues?.get(1)
+        assertEquals("横幅错误图标必须使用中性 textSecondary，不得使用红色 error", "textSecondary", bannerTint)
+        val statusColor = Regex(
+            """color = if \(state\.hasError\) \{\s*appColors\.(\w+)""",
+        ).find(update)?.groupValues?.get(1)
+        assertEquals("设置卡错误状态文字必须使用中性 textSecondary，不得使用红色 error", "textSecondary", statusColor)
+        assertTrue(
+            "横幅与设置卡离开组合时必须调用 clearTransientError 清除瞬时错误",
+            Regex("""DisposableEffect\([^)]*\)\s*\{\s*onDispose\s*\{\s*updateManager\.clearTransientError\(\)\s*\}""")
+                .findAll(update).count() >= 2,
+        )
+        assertTrue(
+            "关闭横幅时同时清除瞬时错误",
+            update.contains("updateManager.clearTransientError()") &&
+                update.contains("dismissedKey = currentKey"),
         )
     }
 }

@@ -9,7 +9,7 @@ members:
   FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试与 RenameMediaDialog 错误态 polite liveRegion 源码门禁（4 个用例）
   FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退、条目过多/文件过大拒绝文案映射与不引导重试、控制器 onRejected 与目录适配层接线源码门禁，4 个用例）
   FolderPlaylistImportTest.kt: M3U 导入纯函数与流程测试（MIME/文案/解析集成/顺序映射/确认条件/摘要与 #EXTM3U 头校验，9 个用例）
-  FolderViewModelTest.kt: 目录 ViewModel 单测：偏好异步调度加载源码门禁与偏好恢复持久化、当前路径写入 SavedStateHandle 供导航复用、目录浏览与导航、筛选排序与标签删除回落、搜索递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、信息消息（13 个用例）
+  FolderViewModelTest.kt: 目录 ViewModel 与展示纯规则单测：偏好异步调度加载源码门禁与偏好恢复持久化、当前路径写入 SavedStateHandle 供导航复用、目录浏览与导航、筛选排序与标签删除回落、搜索递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、隐藏/移除当前目录唯一直接媒体后停留当前目录且标题/计数/空态规则一致、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、信息消息（15 个用例）
   FolderMediaItemMenuStructureTest.kt: 单条媒体菜单直出隐藏/移除（48dp 触达、移除透传触发 requester 归还焦点、隐藏复用撤销）、SelectionMarker 取 surfaceHigh、列表/网格/内容回调接线、单条移除确认弹窗单条文案与焦点归还、FolderScreen 仅聚焦成功才记录 lastRequestedKey 源码门禁（5 个用例）
   FolderPendingPlaylistImportCodecTest.kt: 待确认播放列表导入 rememberSaveable 编解码测试（空值、含分隔符与中文标题往返、损坏文本回退 null，3 个用例）
   FolderPlaylistFallbackTest.kt: M3U 导入文件名兜底匹配单测（文件名/标题二级匹配、精确 URI 不计兜底、关闭兜底、重复条目去重、未匹配标题摘要与待确认字段传递，5 个用例）
@@ -18,7 +18,7 @@ members:
   FolderScrollPolicyTest.kt: 目录滚动恢复纯规则与源码门禁（仅 scrollKey 变化时滚动、配置重建由 LazyState Saver 恢复、snapshotFlow 持续写回，2 个用例）
   FolderRowLayoutPolicyTest.kt: 目录媒体列表行紧凑阈值委托共享 MediaRowStackPolicy 的纯规则与源码门禁（2 个用例）
   FolderTagDialogStructureTest.kt: 标签弹层单一 LazyColumn、无嵌套滚动/限高与保留 IME/焦点恢复、预设芯片复用 ChoiceChip enabled 与已选媒体副标题及媒体计数等宽数字门禁（3 个用例）
-  FolderControlsStructureTest.kt: 目录筛选折叠入口与展开 FlowRow 换行 8dp 间距、activeFolderFilterCount 纯规则、顶栏布局结构门禁、根路径返回描述与空态通用返回上一页文案门禁与标记已播完确认弹窗门禁（默认折叠单行筛选入口与 rememberSaveable 展开状态、展开后 PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar、MarkWatchedConfirmDialog 危险确认/默认聚焦取消/liveRegion 与 FolderScreen 二次确认接线，7 个用例）
+  FolderControlsStructureTest.kt: 目录筛选折叠入口与展开 Column 分组标题独占一行、FlowRow 换行 8dp 间距与收藏独立成行、activeFolderFilterCount 纯规则、顶栏布局结构门禁、根路径返回描述与空态通用返回上一页文案门禁与标记已播完确认弹窗门禁（默认折叠单行筛选入口与 rememberSaveable 展开状态、展开后 PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar、MarkWatchedConfirmDialog 危险确认/默认聚焦取消/liveRegion 与 FolderScreen 二次确认接线，8 个用例）
   FolderVisualModernizationTest.kt: 目录页视觉现代化门禁（子文件夹网格卡与媒体网格卡常态无描边、shapes.large 16dp 圆角与 titleMedium 标题、图标 surfaceElevated 圆角瓦片、仅选中态 accent 边框、目录顶栏下方 surfaceElevated extraLarge 胶囊工具栏成组容纳排序与视图切换并 SpaceBetween 对齐进入多选按钮，2 个用例）
   FolderGridTileHeightTest.kt: 子文件夹网格卡标题按 titleMedium 两行行高预留最小高度使同行卡片等高与禁用态无手写透明度门禁（2 个用例）
   FolderSearchStatePolicyTest.kt: 仅目录路径实际变化时收起搜索的纯规则、searchExpanded/上次路径 rememberSaveable、输入模式翻转不重跑首焦/补焦与仅聚焦成功才记录 lastRequestedKey 源码门禁（4 个用例）

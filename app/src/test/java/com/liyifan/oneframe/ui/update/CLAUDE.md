@@ -2,11 +2,11 @@ module: test/ui/update/
 level: L2
 parent: ../CLAUDE.md
 members:
-  UpdateErrorMessagesTest.kt: 更新错误映射纯 JVM 测试（结构化 detailKind 优先、空白详情回退 RETRY_LATER、旧中文文案原样保留、27 种错误资源不随 Locale 变化、状态字段写入，6 个用例）
+  UpdateErrorMessagesTest.kt: 更新错误映射纯 JVM 测试（结构化 detailKind 优先、空白详情回退 RETRY_LATER、旧中文文案原样保留、27 种错误资源不随 Locale 变化、状态字段写入、安装不兼容错误中性友好文案门禁，7 个用例）
   UpdatePromptProgressContrastTest.kt: 更新提示进度条对比度源码门禁（两处 AppLinearProgress 不得覆盖 trackColor/progressColor 或关闭分隔带，默认轨道引用 inactiveTrack 与 inactiveTrackSeparator，2 个用例）
   UpdateCancelDownloadPolicyTest.kt: 取消自动下载源码契约测试（横幅与设置卡均调用 cancelWaitingDownload、下载中横幅也提供取消、不再裸调调度器或 skipCurrentVersion）与 isCancelledDownloadOffer 纯状态判定，2 个用例
   UpdatePromptCopyConsistencyTest.kt: 需安装权限的更新提示文案与按钮名一致门禁（中文引用「去开启安装权限」、英文引用 “Open install permission”，不再写立即更新/Update now，1 个用例）
-  UpdateBannerLayoutGateTest.kt: 更新横幅与设置卡单源 liveRegion 判定、按 Search/Folder/带副标题/普通路由计算横幅偏移纯规则（TV 顶部过扫描仅由 appTopSafeInsets 提供、偏移不再重复叠加）与 token 高度、CurrentAppRoute.route 读取及 AppTopBar/AppWindowInsets 共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁（4 个用例）
+  UpdateBannerLayoutGateTest.kt: 更新横幅与设置卡单源 liveRegion 判定、按 Search/Folder/带副标题/普通路由计算横幅偏移纯规则（TV 顶部过扫描仅由 appTopSafeInsets 提供、偏移不再重复叠加）与 token 高度、CurrentAppRoute.route 读取及 AppTopBar/AppWindowInsets 共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁、错误提示中性 textSecondary 样式与离开/关闭时 clearTransientError 源码门禁（5 个用例）
   UpdateSettingsCardFocusabilityTest.kt: 更新卡可聚焦操作状态矩阵纯规则（下载中取消与就绪忽略可聚焦、离线不可）与禁用态可聚焦状态行、恢复可聚焦重请求焦点源码门禁（2 个用例）
   UpdateRound12AccessibilityTest.kt: 更新就绪弹窗正文限高可滚动并 imePadding 避让软键盘、横幅与设置卡进度条带更新下载上下文 contentDescription 与进度 stateDescription、资源键中英完整源码门禁（2 个用例）
   UpdateRound13GateTest.kt: 断网重试先经 hasNetworkConnection 与 resolveUpdateRetryNetworkAction 判定并无网络时写网络错误不放任 0% 下载态、就绪横幅缺安装权限切换「去开启安装权限」与说明资源门禁（2 个用例）

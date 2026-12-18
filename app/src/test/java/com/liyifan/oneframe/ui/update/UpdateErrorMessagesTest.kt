@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.update.UpdateErrorDetail、resolveUpdateErrorDetail、updateErrorResourceId 与 update.UpdateErrorKind/UpdateUiState/withUpdateError
-[OUTPUT]: 导出 UpdateErrorMessagesTest（结构化详情解析、空白详情回退、中文文案不再被精确匹配、资源映射独立性与中文 Locale 无关断言）
-[POS]: ui/update 错误本地化映射的纯 JVM 单元测试。锁定错误映射只依赖 UpdateErrorKind/detailKind 与空白判定，不依赖中文错误文案。
+[OUTPUT]: 导出 UpdateErrorMessagesTest（结构化详情解析、空白详情回退、中文文案不再被精确匹配、资源映射独立性与中文 Locale 无关断言、安装不兼容错误中性友好文案门禁）
+[POS]: ui/update 错误本地化映射的纯 JVM 单元测试。锁定错误映射只依赖 UpdateErrorKind/detailKind 与空白判定，不依赖中文错误文案，并锁定安装不兼容文案不含技术细节。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -85,5 +85,32 @@ class UpdateErrorMessagesTest {
         assertEquals(UpdateErrorKind.DOWNLOAD_FAILED, state.errorKind)
         assertEquals(UpdateErrorKind.DOWNLOAD_HTTP_STATUS, state.errorDetailKind)
         assertNotNull(state.errorDetail)
+    }
+
+    @Test
+    fun install_incompatible_messages_are_friendly_without_technical_details() {
+        val workingDir = java.io.File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val resDir = listOf(
+            java.io.File(workingDir, "src/main/res"),
+            java.io.File(workingDir, "app/src/main/res"),
+        ).first { java.io.File(it, "values/strings_update.xml").isFile }
+        val zh = java.io.File(resDir, "values/strings_update.xml").readText(Charsets.UTF_8)
+        val en = java.io.File(resDir, "values-en/strings_update.xml").readText(Charsets.UTF_8)
+
+        fun valueOf(xml: String, name: String): String =
+            Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
+
+        val zhSignature = valueOf(zh, "update_error_signature_mismatch")
+        val enSignature = valueOf(en, "update_error_signature_mismatch")
+        assertTrue("中文签名不匹配提示不得使用红色技术报错措辞", !zhSignature.contains("不可信"))
+        assertTrue("英文签名不匹配提示不得再出现 untrusted 技术详情", !enSignature.contains("untrusted"))
+        assertTrue("英文下载失败模板不得再以 Download failed 报错开头", !valueOf(en, "update_error_download_failed").contains("Download failed"))
+        assertTrue("中文不兼容提示必须给出可理解出路", zhSignature.contains("GitHub"))
+        assertTrue("英文不兼容提示必须给出可理解出路", enSignature.contains("GitHub"))
+        assertTrue(
+            "签名不匹配资源必须保留独立映射",
+            updateErrorResourceId(UpdateErrorKind.SIGNATURE_MISMATCH) !=
+                updateErrorResourceId(UpdateErrorKind.DOWNLOAD_APK_UNPARSEABLE),
+        )
     }
 }

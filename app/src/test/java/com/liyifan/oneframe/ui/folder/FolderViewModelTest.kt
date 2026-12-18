@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、普通信息消息）
-[POS]: ui/folder ViewModel 的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences。
+[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、单条隐藏与移除复用撤销快照、隐藏/移除当前目录唯一直接媒体后停留当前目录且标题/计数/空态规则一致、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、普通信息消息）
+[POS]: ui/folder ViewModel 与目录展示纯规则的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -846,5 +846,71 @@ class FolderViewModelTest {
     fun post_info_message_emits_to_message_stream() = withFixture { fixture ->
         fixture.viewModel.postInfoMessage("已导出播放列表")
         assertEquals(listOf<FolderMessage>(FolderMessage.Info("已导出播放列表")), fixture.messages)
+    }
+
+    @Test
+    fun hiding_or_removing_last_direct_media_stays_in_current_directory_with_consistent_helpers() = withFixture { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitUi { it.folder != null && !it.isLoading }
+
+        viewModel.openDirectory("Season")
+        viewModel.awaitUi { it.currentPath == "Season" && it.items.ids() == listOf(4L) }
+        viewModel.hideMedia(4L)
+        val seasonAfterHide = viewModel.awaitUi {
+            it.currentPath == "Season" && it.items.isEmpty() && it.mediaInDirectoryCount == 0
+        }
+        assertEquals(listOf("Season/Extras"), seasonAfterHide.subfolders.map { it.path })
+        assertEquals(4, seasonAfterHide.totalMediaCount)
+        assertFalse(
+            "子目录仍有媒体时不得判定当前目录为空态",
+            isFolderDirectoryEmpty(
+                subfolderCount = seasonAfterHide.subfolders.size,
+                itemCount = seasonAfterHide.items.size,
+                directMediaCount = seasonAfterHide.mediaInDirectoryCount,
+                searchActive = seasonAfterHide.isSearchActive,
+            ),
+        )
+        assertEquals("Season", folderDirectoryTitle("Movies", seasonAfterHide.currentPath))
+        assertEquals(1, folderDirectoryMediaCount(seasonAfterHide.allItems, seasonAfterHide.currentPath))
+
+        viewModel.openDirectory("Season/Extras")
+        viewModel.awaitUi { it.currentPath == "Season/Extras" && it.items.ids() == listOf(5L) }
+        viewModel.removeMedia(5L)
+        val extrasAfterRemove = viewModel.awaitUi {
+            it.currentPath == "Season/Extras" && it.items.isEmpty() && it.mediaInDirectoryCount == 0
+        }
+        assertEquals("Season/Extras", extrasAfterRemove.currentPath)
+        assertTrue(extrasAfterRemove.subfolders.isEmpty())
+        assertEquals(3, extrasAfterRemove.totalMediaCount)
+        assertTrue(
+            isFolderDirectoryEmpty(
+                subfolderCount = extrasAfterRemove.subfolders.size,
+                itemCount = extrasAfterRemove.items.size,
+                directMediaCount = extrasAfterRemove.mediaInDirectoryCount,
+                searchActive = extrasAfterRemove.isSearchActive,
+            ),
+        )
+        assertEquals("Extras", folderDirectoryTitle("Movies", extrasAfterRemove.currentPath))
+        assertEquals(0, folderDirectoryMediaCount(extrasAfterRemove.allItems, extrasAfterRemove.currentPath))
+        assertEquals(
+            "Movies",
+            folderDirectoryTitle("Movies", ""),
+        )
+    }
+
+    @Test
+    fun folder_empty_and_header_helpers_keep_title_count_and_list_consistent() = withFixture { fixture ->
+        val state = fixture.viewModel.awaitUi { it.folder != null && !it.isLoading }
+        assertEquals("Movies", folderDirectoryTitle("Movies", ""))
+        assertEquals("Season", folderDirectoryTitle("Movies", "Season"))
+        assertEquals("Extras", folderDirectoryTitle("Movies", "Season/Extras"))
+        assertEquals(5, folderDirectoryMediaCount(state.allItems, ""))
+        assertEquals(2, folderDirectoryMediaCount(state.allItems, "Season"))
+        assertEquals(1, folderDirectoryMediaCount(state.allItems, "Season/Extras"))
+        assertTrue(isFolderDirectoryEmpty(0, 0, 0, searchActive = false))
+        assertFalse(isFolderDirectoryEmpty(1, 0, 0, searchActive = false))
+        assertFalse(isFolderDirectoryEmpty(0, 1, 0, searchActive = false))
+        assertFalse(isFolderDirectoryEmpty(0, 0, 1, searchActive = false))
+        assertFalse(isFolderDirectoryEmpty(0, 0, 0, searchActive = true))
     }
 }

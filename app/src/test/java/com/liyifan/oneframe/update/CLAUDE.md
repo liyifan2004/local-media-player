@@ -11,4 +11,5 @@ members:
   UpdateInstallPolicyTest.kt: 待安装 APK 校验与检查错误归类测试：缺失/越界/合法 APK 判定、网络类检查异常可重试与未知异常不重试、未映射异常中文模板主文案与原始 detail 隔离、空消息 detailKind 回落（7 个用例）
   UpdateNotificationTest.kt: 更新下载通知纯规则与结构门禁测试（下载中已知进度/未知总长 indeterminate、等待 Wi-Fi、就绪含安装权限状态、离线保留就绪但隐藏下载、失败/取消/已忽略就绪/无版本不展示、进度百分比舍入夹取与 NaN/无穷、通知权限与开关/渠道关闭准入矩阵、UpdateManager 状态流接线与不可变显式广播 PendingIntent 及接收器动作源码门禁、中英资源键完备、清单接收器导出关闭）
   UpdateStartupAsyncTest.kt: 冷启动主线程同步 I/O 源码门禁：UpdateManager 构造期不读偏好/不加载初始状态/不注册网络回调而改为 IO 初始化协程、安装协调器延迟解析更新目录、ThumbnailStore 不在构造期 mkdirs、MainActivity 不读 SharedPreferences 而经 SplashScreen 保活等待 IO 异步预读启动主题（4 个用例）
+  UpdateIncompatibleErrorPolicyTest.kt: 安装不兼容错误纯 JVM 测试（签名不匹配等类型矩阵、后台自动下载静默清理下载状态与可用版本不写错误、手动检查/手动更新才展示中性提示、瞬时错误离开界面自动清除而安装权限引导错误保留、UpdateManager 静默与手动分流及 clearTransientError 源码门禁，4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -9,7 +9,7 @@ members:
   HistoryRowMenu.kt: 历史行尾 48dp 更多操作按钮与 AppDropdownMenu/AppDropdownMenuItem（统一焦点环，描述带媒体标题、收藏/取消收藏、标记为已播完/重置进度并移出历史（均确认后执行）/隐藏此媒体/错误色从历史中移除，48dp 项、禁用态、进度 stateDescription，经 returnFocusRequester 归还触发按钮，触发按钮 FocusRequester 可由 HistoryRow 传入供确认弹窗归还焦点）
   HistoryDateHeader.kt: 历史日期分组标题行（结构化 HistoryDateLabel 经 formatHistoryDateLabel 与 history_date_* 中英资源渲染，标题 titleSmall textPrimary、复数条数 bodySmall 等宽 textTertiary、仅保留 heading 语义、单行省略）
   HistoryFiltering.kt: 历史标签筛选纯规则（effectiveHistoryTagId、filterHistoryByTag、filterHistoryRecords 叠加 HistoryFilter 与 MediaBrowsePolicy 标签规则并保持顺序）
-  HistoryFilterControls.kt: 历史筛选控件 HistoryFilterChips（FlowRow 换行且横向/纵向间距 8dp，标签下拉复用共享 TagFilterChip，类型 48dp ChoiceChip 单选筛选位于内层 selectableGroup）
+  HistoryFilterControls.kt: 历史筛选控件 HistoryFilterChips（Column 分组间距 8dp：标签下拉复用共享 TagFilterChip 独立全宽 FlowRow，类型 48dp ChoiceChip 单选筛选位于单个全宽 FlowRow 的 selectableGroup 内，两个 FlowRow 横向/纵向间距 8dp 且互不嵌套）
   HistoryPlaylistExporter.kt: 历史 M3U 导出协调器（按日期分组展示顺序展平可见历史、CreateDocument audio/x-mpegurl、IO UTF-8 写 buildM3u、导出中防重复）
   HistoryExportAction.kt: 历史顶栏导出按钮与清空按钮组件（48dp FileDownload、stateDescription、独立 Channel Snackbar 队列）
   HistoryMinuteRefresh.kt: 整分钟刷新纯规则（HISTORY_MINUTE_MS=60000ms、HISTORY_MINUTE_MIN_WAIT_MS=1000ms、historyMinuteWaitMs 计算距下一整分钟且最低等待 1 秒、shouldRefreshHistoryMinute 仅分钟桶变化时触发更新），供 HistoryScreen 生命周期感知定时器调用

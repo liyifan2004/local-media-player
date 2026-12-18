@@ -44,8 +44,8 @@
     <string name="update_error_connect_server">Unable to connect to the update server.</string>
     <string name="update_error_package_missing">The update package no longer exists. Please check for updates again.</string>
     <string name="update_error_invalid_package_path">Invalid update package path. Please check for updates again.</string>
-    <string name="update_error_download_failed">Download failed: %1$s</string>
-    <string name="update_error_check_failed">Check for updates failed: %1$s</string>
+    <string name="update_error_download_failed">Update download did not finish: %1$s</string>
+    <string name="update_error_check_failed">Update check did not finish: %1$s</string>
     <string name="update_error_open_permission_settings_failed">Unable to open install permission settings: %1$s</string>
     <string name="update_error_prepare_install_file_failed">Unable to prepare installation file: %1$s</string>
     <string name="update_error_launch_installer_failed">Unable to launch installer: %1$s</string>
@@ -58,13 +58,13 @@
     <string name="update_error_download_redirect_invalid">Invalid download redirect address.</string>
     <string name="update_error_download_http_status">Update download failed (error %1$s). Try again later.</string>
     <string name="update_error_download_apk_empty">The downloaded update file is empty. Download it again.</string>
-    <string name="update_error_download_apk_unparseable">The downloaded update file is damaged. Download it again.</string>
-    <string name="update_error_package_name_mismatch">This update package is not for this app. Check for updates again.</string>
-    <string name="update_error_version_code_not_newer">This update is not newer than the current version and does not need to be installed.</string>
-    <string name="update_error_version_name_mismatch">The update version does not match the release info. Check for updates again.</string>
-    <string name="update_error_read_package_signature_failed">Unable to verify the update package. Check for updates again.</string>
-    <string name="update_error_read_installed_signature_failed">Unable to verify the current app. Check for updates again.</string>
-    <string name="update_error_signature_mismatch">The update package is untrusted, so installation stopped. Download from the official GitHub release page.</string>
+    <string name="update_error_download_apk_unparseable">This update cannot be installed. Please try again later.</string>
+    <string name="update_error_package_name_mismatch">This update is not for this app. Download it from the GitHub release page.</string>
+    <string name="update_error_version_code_not_newer">You already have the latest version, so this update is not needed.</string>
+    <string name="update_error_version_name_mismatch">The update version has changed. Please check for updates again.</string>
+    <string name="update_error_read_package_signature_failed">Could not verify this update package. Please check for updates again.</string>
+    <string name="update_error_read_installed_signature_failed">Could not verify the installed app. Please check for updates again.</string>
+    <string name="update_error_signature_mismatch">This update cannot be installed on this device. Download it from the GitHub release page.</string>
 
     <string name="update_error_download_timeout">Update download timed out. Check your network and try again.</string>
     <string name="update_banner_found">New version %1$s found, preparing to download…</string>

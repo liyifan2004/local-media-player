@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/BorderStroke/布局）、Material3（Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppClickableSurface、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/FilterList/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme（含 tabular）、ui.formatDuration、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface；危险确认弹窗经 AppAlertDialog 默认聚焦取消
 [OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、sortStateDescription、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog（支持单条媒体标题文案与复数批量文案）、MarkUnwatchedConfirmDialog、MarkWatchedConfirmDialog、activeFolderFilterCount 纯规则；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel
-[POS]: ui/folder 的页头与批量操作控件层。MarkWatchedConfirmDialog 与 MarkUnwatchedConfirmDialog 同构（危险确认、说明将覆盖进度、默认聚焦取消、正文单一 polite liveRegion、确认状态描述复数资源）；sortStateDescription 组合当前排序字段与方向文案（folder_sort_state_description）；PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；FilterChipsRow 默认折叠为单行紧凑筛选入口（FilterList 图标 + 「筛选」或「筛选 · 激活数」，AppClickableSurface 提供 Button 角色、焦点环、48dp 触达与展开/收起 stateDescription，展开状态 rememberSaveable 保留），展开后以 FlowRow 换行且横向/纵向间距 8dp 避免 320/360dp 与 200% 字号裁切，并以 playable/type 分组添加 selectableGroup 与分组标题 contentDescription 语义，独立收藏开关芯片复用共享 FilterToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片复用共享 TagFilterChip 并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏以等宽数字展示总时长并保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以独立 contentDescription（已选数量）加 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源（单条移除传入 mediaTitle 时使用单条文案），移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
+[POS]: ui/folder 的页头与批量操作控件层。MarkWatchedConfirmDialog 与 MarkUnwatchedConfirmDialog 同构（危险确认、说明将覆盖进度、默认聚焦取消、正文单一 polite liveRegion、确认状态描述复数资源）；sortStateDescription 组合当前排序字段与方向文案（folder_sort_state_description）；PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；FilterChipsRow 默认折叠为单行紧凑筛选入口（FilterList 图标 + 「筛选」或「筛选 · 激活数」，AppClickableSurface 提供 Button 角色、焦点环、48dp 触达与展开/收起 stateDescription，展开状态 rememberSaveable 保留），展开后以 Column 分组（组间距 8dp）：标签筛选与收藏开关各自独立全宽 FlowRow，播放状态与媒体类型各为「组标题独占一行 + 全宽 FlowRow 芯片」的 Column，FlowRow 横向/纵向间距 8dp 避免 320/360dp 与 200% 字号裁切，并以 playable/type 分组添加 selectableGroup 与分组标题 contentDescription 语义，独立收藏开关芯片复用共享 FilterToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片复用共享 TagFilterChip 并在独立行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏以等宽数字展示总时长并保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以独立 contentDescription（已选数量）加 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源（单条移除传入 mediaTitle 时使用单条文案），移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -248,23 +248,25 @@ internal fun FilterChipsRow(
         }
         if (filtersExpanded) {
             Spacer(Modifier.height(Spacing.s8))
-            FlowRow(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s8),
             ) {
                 if (tags.isNotEmpty() || selectedTagId != null) {
-                    TagFilterChip(
-                        tags = tags,
-                        selectedTagId = selectedTagId,
-                        onTagFilterChange = onTagFilterChange,
-                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    ) {
+                        TagFilterChip(
+                            tags = tags,
+                            selectedTagId = selectedTagId,
+                            onTagFilterChange = onTagFilterChange,
+                        )
+                    }
                 }
-                FlowRow(
-                    modifier = Modifier
-                        .selectableGroup()
-                        .semantics { contentDescription = playbackGroupLabel },
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(Spacing.s8),
                 ) {
                     Text(
@@ -272,19 +274,25 @@ internal fun FilterChipsRow(
                         style = MaterialTheme.typography.labelMedium,
                         color = appColors.textTertiary,
                     )
-                    PlaybackFilter.entries.forEach { filter ->
-                        ChoiceChip(
-                            text = playbackFilterLabel(filter),
-                            selected = playbackFilter == filter,
-                            onClick = { onPlaybackFilterChange(filter) },
-                        )
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectableGroup()
+                            .semantics { contentDescription = playbackGroupLabel },
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    ) {
+                        PlaybackFilter.entries.forEach { filter ->
+                            ChoiceChip(
+                                text = playbackFilterLabel(filter),
+                                selected = playbackFilter == filter,
+                                onClick = { onPlaybackFilterChange(filter) },
+                            )
+                        }
                     }
                 }
-                FlowRow(
-                    modifier = Modifier
-                        .selectableGroup()
-                        .semantics { contentDescription = mediaTypeGroupLabel },
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(Spacing.s8),
                 ) {
                     Text(
@@ -292,19 +300,34 @@ internal fun FilterChipsRow(
                         style = MaterialTheme.typography.labelMedium,
                         color = appColors.textTertiary,
                     )
-                    MediaTypeFilter.entries.forEach { filter ->
-                        ChoiceChip(
-                            text = mediaTypeFilterLabel(filter),
-                            selected = mediaTypeFilter == filter,
-                            onClick = { onMediaTypeFilterChange(filter) },
-                        )
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectableGroup()
+                            .semantics { contentDescription = mediaTypeGroupLabel },
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    ) {
+                        MediaTypeFilter.entries.forEach { filter ->
+                            ChoiceChip(
+                                text = mediaTypeFilterLabel(filter),
+                                selected = mediaTypeFilter == filter,
+                                onClick = { onMediaTypeFilterChange(filter) },
+                            )
+                        }
                     }
                 }
-                FilterToggleChip(
-                    text = stringResource(R.string.folder_filter_favorites),
-                    checked = onlyFavorites,
-                    onCheckedChange = onOnlyFavoritesChange,
-                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                ) {
+                    FilterToggleChip(
+                        text = stringResource(R.string.folder_filter_favorites),
+                        checked = onlyFavorites,
+                        onCheckedChange = onOnlyFavoritesChange,
+                    )
+                }
             }
         }
     }

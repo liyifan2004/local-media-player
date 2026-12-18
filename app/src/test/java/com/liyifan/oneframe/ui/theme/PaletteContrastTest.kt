@@ -419,6 +419,10 @@ class PaletteContrastTest {
                 "${themeId.name} 选中芯片描边 accent/surfaceElevated contrast $selectedBorderOnSurface < 3",
                 selectedBorderOnSurface >= 3.0,
             )
+            assertTrue(
+                "${themeId.name} 选中芯片容器 accentContainer 必须与未选态 surfaceElevated 可区分",
+                palette.accentContainer != palette.surfaceElevated,
+            )
             val selectedBorderOnContainer = contrast(palette.accent, palette.accentContainer)
             assertTrue(
                 "${themeId.name} 选中芯片描边 accent/accentContainer contrast $selectedBorderOnContainer < 3",
