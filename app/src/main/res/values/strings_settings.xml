@@ -28,7 +28,7 @@
     <string name="settings_search_keywords_subtitles">字幕 大小 位置 背景 颜色 描边 黑底 黄色 青色 绿色</string>
     <string name="settings_search_keywords_screen">亮屏 息屏 后台 后台播放 画中画 通知 权限 屏幕 锁屏</string>
     <string name="settings_search_keywords_library">标签 隐藏 统计 失效 清理 缓存 缩略图 文件夹 媒体库</string>
-    <string name="settings_search_keywords_advanced">音轨 字幕语言 语言 首选 续播 回退 长按 倍速 无痕 离线 AB 循环 恢复默认 偏好</string>
+    <string name="settings_search_keywords_advanced">音轨 字幕语言 语言 首选 续播 回退 长按 倍速 无痕 离线 AB 循环 恢复默认 重置 偏好</string>
     <string name="settings_search_keywords_updates">更新 软件更新 版本 自动更新 检查更新</string>
     <string name="settings_search_keywords_about">关于 备份 导入 导出 数据 隐私 许可 版本 恢复</string>
     <string name="settings_search_keywords_help">帮助 说明 功能 指引 教程 使用</string>
@@ -352,7 +352,7 @@
     <string name="settings_summary_advanced_format">无痕 %1$s，仅离线 %2$s</string>
     <string name="settings_summary_updates_online">自动检查与手动更新</string>
     <string name="settings_summary_updates_offline">仅离线模式已开启</string>
-    <string name="settings_summary_about_format">版本 v%1$s，备份与重置</string>
+    <string name="settings_summary_about_format">版本 v%1$s，备份与数据</string>
 
     <string name="settings_notification_title">播放与更新通知</string>
     <string name="settings_notification_subtitle">播放控制与更新下载进度共用系统通知权限；开启后可在锁屏与通知栏控制后台播放并查看更新</string>

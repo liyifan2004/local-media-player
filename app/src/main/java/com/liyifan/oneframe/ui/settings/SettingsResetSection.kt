@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（BorderStroke、PaddingValues、布局）、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppSpacing、Spacing、appColors）与同包 SettingLabel
+[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation 布局、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppSpacing、appColors）与同包 SettingLabel
 [OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls、SettingsResetSection 与 SettingsResetConfirmDialog 可组合函数
-[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗（经 rememberSaveable 旋转保留）与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 复用 AppTextButton 渲染错误色描边危险按钮（禁用态描边 borderSubtle、文字 textTertiary，heightIn 最小 48dp 随大字号撑高，无嵌套卡片 Surface），SettingsResetConfirmDialog 提供标题 heading 语义、不可撤销警告与错误色确认按钮，进行中禁用防重复。
+[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗（经 rememberSaveable 旋转保留）与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 直接复用 AppSecondaryButton(destructive = true) 渲染错误色危险按钮（全宽、默认最小高度 48dp 随大字号撑高、禁用态由组件统一 textTertiary 与中性描边，无嵌套卡片 Surface，保留 triggerModifier 与进行中 stateDescription），SettingsResetConfirmDialog 提供标题 heading 语义、不可撤销警告与错误色确认按钮，进行中禁用防重复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,15 +10,12 @@ package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTextButton
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -29,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -42,13 +38,11 @@ import androidx.compose.ui.semantics.stateDescription
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 internal data class SettingsResetUiState(
     val confirming: Boolean = false,
@@ -129,36 +123,22 @@ internal fun SettingsResetSection(
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         val resettingDescription = stringResource(R.string.settings_reset_in_progress_description)
         val resetEnabled = !state.resetting && !state.confirming
-        AppTextButton(
+        AppSecondaryButton(
+            text = if (state.resetting) {
+                stringResource(R.string.settings_reset_in_progress)
+            } else {
+                stringResource(R.string.settings_reset_button)
+            },
             onClick = onRequestReset,
             enabled = resetEnabled,
-            shape = MaterialTheme.shapes.small,
-            border = BorderStroke(
-                AppComponentTokens.CardBorderWidth,
-                if (resetEnabled) appColors.error else appColors.borderSubtle,
-            ),
-            contentPadding = PaddingValues(
-                horizontal = Spacing.s20,
-                vertical = Spacing.s8,
-            ),
+            destructive = true,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = AppComponentTokens.TouchTarget)
                 .then(triggerModifier)
                 .semantics {
                     if (state.resetting) stateDescription = resettingDescription
                 },
-        ) {
-            Text(
-                text = if (state.resetting) {
-                    stringResource(R.string.settings_reset_in_progress)
-                } else {
-                    stringResource(R.string.settings_reset_button)
-                },
-                style = MaterialTheme.typography.labelLarge,
-                color = if (resetEnabled) appColors.error else appColors.textTertiary,
-            )
-        }
+        )
     }
 }
 

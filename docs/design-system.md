@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.24
+  version: 2.25
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -127,8 +127,8 @@ omitted: []
 | `onAccent` | 强调色上的文字/图标 |
 | `accentContainer` | 选中行/选中卡/标签的强调容器底 |
 | `onAccentContainer` | 强调容器上的文字 |
-| `warning` | 音量 >100% 软件增益提示 |
-| `error` | 错误与危险操作 |
+| `warning` | 仅用于非阻塞限制提示（导入受限横幅图标、网络媒体最近/收藏上限提示）；音量 >100% 软件增益改用中性文字与图标 |
+| `error` | 仅用于校验错误与危险操作确认（输入框校验、危险确认按钮、危险操作入口与错误状态） |
 | `textPrimary` | 标题、正文强调 |
 | `textSecondary` | 次要文案、未选选项、元信息 |
 | `textTertiary` | 辅助说明、计数、路径、占位 |
@@ -258,12 +258,12 @@ omitted: []
 - `AppTopBar("媒体库")`：右侧设置（`textSecondary`）与导入 `+`（`accent`）。
 - **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.70→0.76→0.86→0.94）；顶部白色「继续观看/接下来观看」与「播放中 N%」（WATCHED 状态统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」）；底部白色标题/进度文案、`ProgressFill` 白进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。未看完统一经 `MediaWatchStatusPolicy.isUnfinished` 判定（含片尾 3 秒阈值），手动标记已播完后 Hero 推进同目录下一个而不是显示 100% 继续播放。
 - **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动；标题行「查看全部/清空」在字号倍率 ≥1.3 时移至标题下方，按钮单行不压缩并保留 48dp 热区与标题 `heading` 语义。
-- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium` + 1dp `borderSubtle` 描边，上部封面拼图（最多 4 格，内部缩略图关闭自身描边避免卡片双线），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名按 `titleSmall` 两行行高预留最小高度使同行卡片等高、位置说明、分类计数；根文件夹（路径为空）隐藏重命名入口，显示名固定为本地化根名。
+- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `surface` 底色 + `shapes.large` 16dp 圆角、无描边，上部封面拼图（最多 4 格，内部缩略图关闭自身描边避免卡片双线），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名按 `titleMedium` 两行行高预留最小高度使同行卡片等高、位置说明、分类计数；根文件夹（路径为空）隐藏重命名入口，显示名固定为本地化根名。
 - **空状态**：`EmptyState` +「导入文件夹」主按钮，可垂直滚动居中于内容区并叠加底部/IME 安全 padding，2.0× 字体或横屏下按钮仍可达。
 
 ### 6.2 目录页
 - 顶栏为文件夹名、媒体总数与网格/列表切换；子目录显示 48dp 热区的 `BreadcrumbBar`。
-- 网格：子文件夹卡（`surface` + `borderSubtle`，标题按 `titleSmall` 两行行高预留最小高度使同行卡片底边对齐）、媒体卡（16:10 缩略图 + 左上观看状态徽标 + 右下时长角标 + 进度条 + 标题/元信息）；收藏星标与 48dp 更多按钮位于信息区底部操作行，不与左上角徽标重叠。
+- 网格：子文件夹卡（`surface` 底色 + `shapes.large` 16dp 圆角、无描边，图标置于 `surfaceElevated` 圆角瓦片，标题 `titleMedium` 按两行行高预留最小高度使同行卡片底边对齐）、媒体卡（16:10 缩略图 + 左上观看状态徽标 + 右下时长角标 + 进度条 + 标题/元信息）；收藏星标与 48dp 更多按钮位于信息区底部操作行，不与左上角徽标重叠。
 - 列表：子文件夹行与媒体行直接排在页面上，媒体行 112×63 缩略图；行宽低于约 308dp 或字体倍率 ≥1.3 时尾部操作移至正文下方，紧凑标志由列表容器计算后传入行，行内不逐行使用 `BoxWithConstraints`。
 - 顶栏只保留标题/返回、播放队列与搜索；排序/视图/多选位于第二行；面包屑、筛选摘要与筛选芯片作为内容列表首个 header 项随列表滚动，横屏（370–425dp 高度）与 IME 弹出时不再挤占顶栏导致结果区被裁剪。
 - `PlaybackFilter` 与 `MediaTypeFilter` 两个 `selectableGroup` 分别以分组标题作为 `contentDescription`，TalkBack 可区分分组。
@@ -282,6 +282,8 @@ omitted: []
 ### 6.4 设置页
 - 顶栏仅标题「设置」；概览页为分类入口列表（每行带当前值摘要），点击进入二级页。
 - 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义；帮助页每个说明条目以共享 `MutableInteractionSource` + `rememberAppFocusIndicationForShape` 绘制可见焦点环并可聚焦（`focusGroup` + `focusable(interactionSource)` + 标题 `heading`），TV 遥控器可逐项移动焦点并滚动，初始焦点失败时 `moveFocus(Next)` 兜底。应用图标切换在 `Dispatchers.IO` 执行 `AppIconManager.apply`，期间禁用卡片选择并显示加载指示，失败回主线程回滚并 Snackbar 提示；网络媒体「清空最近」确认按钮使用 `appColors.error` 危险色。
+- 概览「关于与数据」摘要为「版本 vX，备份与数据」；恢复默认设置位于高级设置页，搜索关键词「重置 / reset」归入高级设置；恢复按钮直接复用 `AppSecondaryButton(destructive = true)`（全宽、最小 48dp 随大字号撑高、进行中禁用并保留 `stateDescription`）。
+- 关于页 GitHub 仓库区：打开仓库为 `AppPrimaryButton` 强调主操作，复制地址为中性 `AppSecondaryButton` 次操作，两按钮在 `FlowRow` 中以 `weight(1f)` 尽可能等宽排列并保持 48dp 最小高度。
 - **主题选择**：外观页只展示 Zinc Light / Zinc Dark 两张并排主题卡（与跟随系统开关配合），强调「一浅一深」克制默认；其余 7 套历史调色板仅保留在枚举与资源中兼容旧备份与内部对比度门禁，不再出现在设置界面。卡片保留迷你配色预览，作为 `Role.Button` 快捷入口映射到上方三段模式选择，不携带独立选中态或选中描边；旧存储非 Zinc 主题显示「当前使用旧主题」提示，点任一 Zinc 卡即可切换。
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
@@ -403,6 +405,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.25 | verified | 第十九轮验收：应用图标已应用样式偏好改为 lazy(SYNCHRONIZED) 首次 IO 读写时获取、关于摘要改「备份与数据」并将「重置 / reset」归入高级设置关键词、恢复默认按钮复用 AppSecondaryButton(destructive = true)、关于页 GitHub 打开改主操作且与复制按钮等宽、warning/error 语义与首页文件夹卡/子文件夹卡无描边 shapes.large 同步实现 |
 | 2.24 | verified | 第十八轮验收：设置入口行统一复用 SettingsEntryRow、图标样式大字号单列、设置搜索关键词与结果数播报、非危险操作去红、相邻操作按钮 ≥8dp、选项组标题间距统一、多按钮空态等宽、播放步长按钮回归 52dp、顶栏/标签计数等宽、进展文案与 RTL 箭头修正 |
 | 2.23 | verified | 残余清单批次：设置概览搜索、关于页许可全文与可聚焦入口、隐藏恢复撤销与空态来源、Room v6 查询索引、五页滚动内容内边距（可滚到系统栏后）、统一进度比例函数、移除未用依赖、Gradle Wrapper 校验和 |
 | 2.22 | verified | 第十七轮收口：搜索空库直达导入、输入框标签槽固定高度与内置返回释放焦点、更新/备份文案中性化与离线关闭引导、忽略按钮非危险色、隐私文案再收敛、主题网格大字号单列、FilterToggleChip 勾选线索、侧栏选中配色、返回焦点统一校验兜底、设置二级页滚动保持、导入扫描进度、首页文件夹移除撤销 |

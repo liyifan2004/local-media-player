@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/SharedPreferences、domain.AppIconStyle、system.AppIconApplyResult、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、launch）与 flow（MutableStateFlow、StateFlow、asStateFlow、update）、sync（Mutex、withLock）；调用同包 SettingsScreen.kt 的 applyAppIconStyleOnIo
+[INPUT]: 依赖 android.content.Context/SharedPreferences、domain.AppIconStyle、system.AppIconApplyResult、kotlin.LazyThreadSafetyMode、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、launch）与 flow（MutableStateFlow、StateFlow、asStateFlow、update）、sync（Mutex、withLock）；调用同包 SettingsScreen.kt 的 applyAppIconStyleOnIo
 [OUTPUT]: 导出 AppIconStyleApplyStorage 接口与 SharedPreferencesAppIconStyleApplyStorage、AppIconStyleApplyState、AppIconStyleApplyCoordinator 与进程级入口 AppIconStyleApply
-[POS]: ui/settings 的应用图标样式应用协调器。以进程级 CoroutineScope 串行执行 AppIconManager.apply 并通过 Mutex 合并多次请求到最新样式，离开设置页或旋转不会取消在途切换；实际已应用样式持久化到 app_icon_apply_state 供下次核对与补做/重试，失败时记录 rollbackStyle 与 failureRevision 并回调回滚期望设置，避免系统图标与设置不一致。
+[POS]: ui/settings 的应用图标样式应用协调器。以进程级 CoroutineScope 串行执行 AppIconManager.apply 并通过 Mutex 合并多次请求到最新样式，离开设置页或旋转不会取消在途切换；实际已应用样式持久化到 app_icon_apply_state 供下次核对与补做/重试，SharedPreferences 句柄经 lazy(SYNCHRONIZED) 在协调器 IO 协程首次读写时才获取，构造期不触碰磁盘解析，失败时记录 rollbackStyle 与 failureRevision 并回调回滚期望设置，避免系统图标与设置不一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,8 +27,10 @@ internal interface AppIconStyleApplyStorage {
 }
 
 internal class SharedPreferencesAppIconStyleApplyStorage(context: Context) : AppIconStyleApplyStorage {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    }
 
     override fun loadApplied(): AppIconStyle? {
         val raw = preferences.getString(KEY_APPLIED_STYLE, null) ?: return null

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test（runTest、runCurrent、advanceUntilIdle、backgroundScope、CompletableDeferred）、test/testing.KotlinSourceScanner；依赖主源码 ui.settings（AppIconStyleApplyCoordinator、AppIconStyleApplyStorage、AppIconStyleApplyState）、domain.AppIconStyle 与 system.AppIconApplyResult
-[OUTPUT]: 导出 AppIconStyleApplyCoordinatorTest（成功后持久化已应用样式与幂等跳过、按持久化已应用样式核对补做、失败记录回滚与回调、并发提交合并到最新样式、设置页经进程级协调器提交源码门禁，5 个用例）
+[OUTPUT]: 导出 AppIconStyleApplyCoordinatorTest（成功后持久化已应用样式与幂等跳过、按持久化已应用样式核对补做、失败记录回滚与回调、并发提交合并到最新样式、设置页经进程级协调器提交源码门禁、SharedPreferences 存储经 lazy(SYNCHRONIZED) 构造期不触碰磁盘并由 IO 协程首次读取，6 个用例）
 [POS]: test/ui/settings 的应用图标切换协调器单测。锁定离开页面或旋转不取消切换且系统图标与设置不一致时可恢复/重试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -160,6 +160,47 @@ class AppIconStyleApplyCoordinatorTest {
             coordinator.contains("CoroutineScope(SupervisorJob() + Dispatchers.IO)") &&
                 coordinator.contains("saveApplied") &&
                 coordinator.contains("loadApplied"),
+        )
+    }
+
+    @Test
+    fun shared_preferences_storage_defers_disk_load_until_coordinator_io_read() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val coordinator = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first {
+                KotlinSourceScanner.relativePath(it, mainJavaDir) ==
+                    "ui/settings/AppIconStyleApplyCoordinator.kt"
+            }
+            .readText(Charsets.UTF_8)
+        val storageStart = coordinator.indexOf("internal class SharedPreferencesAppIconStyleApplyStorage(")
+        val storageEnd = coordinator.indexOf("internal data class AppIconStyleApplyState", storageStart)
+        assertTrue("应找到 SharedPreferences 存储实现", storageStart >= 0 && storageEnd > storageStart)
+        val storageBlock = coordinator.substring(storageStart, storageEnd)
+        assertTrue(
+            "SharedPreferences 句柄必须经 lazy(SYNCHRONIZED) 在首次读写时才获取",
+            storageBlock.contains("private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED)"),
+        )
+        assertTrue(
+            "懒获取声明必须位于 getSharedPreferences 调用之前",
+            storageBlock.indexOf("by lazy(LazyThreadSafetyMode.SYNCHRONIZED)") in
+                0 until storageBlock.indexOf("getSharedPreferences("),
+        )
+        assertFalse(
+            "构造期不得急切同步调用 getSharedPreferences 解析磁盘 XML",
+            Regex("""private val \w+ = [^\n]*getSharedPreferences\(""").containsMatchIn(storageBlock),
+        )
+        val requestStart = coordinator.indexOf("fun requestApply(")
+        val drainStart = coordinator.indexOf("private suspend fun drainLocked()")
+        val drainEnd = coordinator.indexOf("private fun finishApplying()", drainStart)
+        assertTrue("应找到请求提交与 IO 消费路径", requestStart >= 0 && drainStart > requestStart && drainEnd > drainStart)
+        val requestBlock = coordinator.substring(requestStart, drainStart)
+        val drainBlock = coordinator.substring(drainStart, drainEnd)
+        assertTrue(
+            "协调器必须在 IO 作用域协程内经 drainLocked 首次读取已应用样式",
+            coordinator.contains("CoroutineScope(SupervisorJob() + Dispatchers.IO)") &&
+                requestBlock.contains("scope.launch { drainMutex.withLock { drainLocked() } }") &&
+                drainBlock.contains("val stored = storage.loadApplied()"),
         )
     }
 }

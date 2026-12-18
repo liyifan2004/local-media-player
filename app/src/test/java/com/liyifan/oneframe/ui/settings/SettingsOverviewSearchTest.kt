@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（settingsOverviewGroups、SettingsOverviewSearchEntry、filterSettingsOverviewGroups、SettingsOverviewGroup、SettingsPage）；读取 SettingsOverview.kt 与中英 strings_settings.xml
-[OUTPUT]: 导出 SettingsOverviewSearchTest（空白查询保留三组与全部入口、按标题/摘要/关键词过滤且隐藏空分组、无匹配返回空列表、常见中英文关键词命中对应设置页且中英关键词键一致、搜索框/清除/IME/结果数 liveRegion/空态/中英资源源码门禁，共 4 个用例）
+[OUTPUT]: 导出 SettingsOverviewSearchTest（空白查询保留三组与全部入口、按标题/摘要/关键词过滤且隐藏空分组、无匹配返回空列表、常见中英文关键词命中对应设置页且中英关键词键一致（含高级设置「重置/reset」）、关于摘要为「备份与数据」且不再宣称重置、搜索框/清除/IME/结果数 liveRegion/空态/中英资源源码门禁，共 5 个用例）
 [POS]: test/ui/settings 的设置概览搜索纯 JVM 测试。锁定过滤规则只裁剪入口与空分组而不改动未匹配分组顺序，关键词索引覆盖字体/主题/浅色/图标/音轨/倍速等常见查询，并检查设置页搜索框、结果数播报接线与资源键齐备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,7 @@ import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,7 +28,7 @@ class SettingsOverviewSearchTest {
         SettingsOverviewSearchEntry(SettingsPage.LIBRARY, "媒体库", "2 个标签，已隐藏 1 项", "缓存"),
         SettingsOverviewSearchEntry(SettingsPage.ADVANCED, "高级设置", "无痕 关，仅离线 关", "音轨"),
         SettingsOverviewSearchEntry(SettingsPage.UPDATES, "软件更新", "自动检查与手动更新", "更新"),
-        SettingsOverviewSearchEntry(SettingsPage.ABOUT, "关于与数据", "版本 v0.9.34，备份与重置", "备份"),
+        SettingsOverviewSearchEntry(SettingsPage.ABOUT, "关于与数据", "版本 v0.9.34，备份与数据", "备份"),
         SettingsOverviewSearchEntry(SettingsPage.HELP, "帮助与功能说明", "入口速查", "帮助"),
     )
 
@@ -101,6 +102,7 @@ class SettingsOverviewSearchTest {
             "图标" to SettingsPage.APPEARANCE,
             "音轨" to SettingsPage.ADVANCED,
             "倍速" to SettingsPage.PLAYBACK,
+            "重置" to SettingsPage.ADVANCED,
         )
         val enExpected = mapOf(
             "font" to SettingsPage.APPEARANCE,
@@ -109,6 +111,7 @@ class SettingsOverviewSearchTest {
             "icon" to SettingsPage.APPEARANCE,
             "audio track" to SettingsPage.ADVANCED,
             "speed" to SettingsPage.PLAYBACK,
+            "reset" to SettingsPage.ADVANCED,
         )
         zhExpected.forEach { (query, expectedPage) ->
             val matched = filterSettingsOverviewGroups(groups, zhEntries, query).flatMap { it.pages }
@@ -128,6 +131,20 @@ class SettingsOverviewSearchTest {
             zh.keys.filter { it.startsWith("settings_search_keywords_") }.toSet(),
             en.keys.filter { it.startsWith("settings_search_keywords_") }.toSet(),
         )
+    }
+
+    @Test
+    fun about_summary_points_to_backup_and_data_while_reset_keyword_lives_in_advanced() {
+        val zh = stringResources(resource("values/strings_settings.xml"))
+        val en = stringResources(resource("values-en/strings_settings.xml"))
+        assertEquals("版本 v%1\$s，备份与数据", zh.getValue("settings_summary_about_format"))
+        assertEquals("Version v%1\$s, Backup &amp; data", en.getValue("settings_summary_about_format"))
+        assertFalse("关于摘要不得再写重置（恢复默认位于高级设置）", zh.getValue("settings_summary_about_format").contains("重置"))
+        assertFalse("英文关于摘要不得再写 reset", en.getValue("settings_summary_about_format").contains("reset"))
+        val zhAdvanced = zh.getValue("settings_search_keywords_advanced").split(" ")
+        val enAdvanced = en.getValue("settings_search_keywords_advanced").split(" ")
+        assertTrue("中文高级设置关键词必须包含「重置」", "重置" in zhAdvanced)
+        assertTrue("英文高级设置关键词必须包含 reset", "reset" in enAdvanced)
     }
 
     @Test

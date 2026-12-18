@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、javax.xml.parsers.DocumentBuilderFactory 与 test/testing.KotlinSourceScanner；读取 ui/about/AboutScreen.kt、res/raw 许可证全文、values/strings.xml 与 values-en/strings.xml
-[OUTPUT]: 导出 AboutLicenseAndFocusGateTest（Apache 2.0 与 Lucide ISC 全文资源存在且内容完整、开源组件清单与中英字符串覆盖实际依赖且页脚不再宣称仓库查看、许可行与 GitHub 链接统一使用可聚焦组件与可见焦点环并带可读许可证弹窗、许可行 ChevronRight 按 RTL 镜像及 GitHub 浏览器启动经应用内主动启动守卫源码门禁，共 3 个用例）
+[OUTPUT]: 导出 AboutLicenseAndFocusGateTest（Apache 2.0 与 Lucide ISC 全文资源存在且内容完整、开源组件清单与中英字符串覆盖实际依赖且页脚不再宣称仓库查看、许可行与 GitHub 链接统一使用可聚焦组件与可见焦点环并带可读许可证弹窗、许可行 ChevronRight 按 RTL 镜像、GitHub 打开为主操作且复制为等宽中性次操作及打开浏览器经应用内主动启动守卫源码门禁，共 3 个用例）
 [POS]: test/ui/about 的关于页开源许可与链接焦点回归门禁。锁定许可证全文随包分发、组件清单完整、每个链接/许可能达 D-pad 焦点且许可详情弹窗可读可滚，许可行尾箭头 RTL 镜像，GitHub 浏览器打开叠加 FLAG_ACTIVITY_NO_USER_ACTION 并抑制自动画中画。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -156,13 +156,29 @@ class AboutLicenseAndFocusGateTest {
                 code.contains("AppLog.w(") &&
                 code.contains("R.string.about_license_load_failed"),
         )
+        val openButtons = KotlinSourceScanner.callBlocks(source, "AppPrimaryButton")
+            .filter { block -> block.text.contains("R.string.about_open_github_repo") }
+        val copyButtons = KotlinSourceScanner.callBlocks(source, "AppSecondaryButton")
+            .filter { block -> block.text.contains("R.string.about_copy_github_repo") }
         assertTrue(
-            "GitHub 仓库打开与复制入口必须使用可聚焦按钮组件",
-            code.contains("AppSecondaryButton(") &&
-                code.contains("AppTextButton(") &&
-                code.contains("R.string.about_copy_github_repo") &&
-                code.contains("R.string.about_open_github_repo") &&
-                code.contains("clipboardManager.setText(AnnotatedString(REPOSITORY_URL))"),
+            "打开 GitHub 仓库必须使用强调主操作 AppPrimaryButton，复制地址使用中性 AppSecondaryButton",
+            openButtons.size == 1 && copyButtons.size == 1,
+        )
+        assertTrue(
+            "GitHub 两按钮在 FlowRow 中以 weight(1f) 等宽且沿用组件 48dp 最小高度、复制不声明危险语义",
+            openButtons.single().text.contains("weight(1f)") &&
+                copyButtons.single().text.contains("weight(1f)") &&
+                !copyButtons.single().text.contains("destructive"),
+        )
+        assertTrue(
+            "复制按钮必须写剪贴板并保留 Snackbar 提示",
+            code.contains("clipboardManager.setText(AnnotatedString(REPOSITORY_URL))") &&
+                copyButtons.single().text.contains("showSnackbar(copiedMessage)"),
+        )
+        assertFalse(
+            "GitHub 链接区不得继续用 AppTextButton 承载复制主入口",
+            KotlinSourceScanner.callBlocks(source, "AppTextButton")
+                .any { block -> block.text.contains("R.string.about_copy_github_repo") },
         )
         assertFalse(
             "关于页不得用不可聚焦的 LinkAnnotation、裸 clickable 或 pointerInput 代替按钮入口",

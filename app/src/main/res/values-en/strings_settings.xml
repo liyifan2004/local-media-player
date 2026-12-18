@@ -352,7 +352,7 @@
     <string name="settings_summary_advanced_format">Incognito %1$s, Offline %2$s</string>
     <string name="settings_summary_updates_online">Auto and manual updates</string>
     <string name="settings_summary_updates_offline">Offline mode is on</string>
-    <string name="settings_summary_about_format">Version v%1$s, Backup &amp; reset</string>
+    <string name="settings_summary_about_format">Version v%1$s, Backup &amp; data</string>
 
     <string name="settings_notification_title">Playback and update notifications</string>
     <string name="settings_notification_subtitle">Playback controls and update progress share one notification permission; enable it to control background playback and see updates in the notification shade</string>
