@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.app.Application、android.content.Context、android.os.StrictMode、BuildConfig、data.AppLanguageStore、util.AppLog、util.withAppLocale、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、cancel、launch）、java.util.concurrent.atomic.AtomicBoolean 与同包的 AppContainer、recording.ScreenRecordingDevice、system.AppIconManager、update（UpdateScheduler、UpdateManager）
-[OUTPUT]: 导出 OneFrameApplication（持有 AppContainer；attachBaseContext 经 AppLocale 包装当前应用语言资源；onCreate 在 DEBUG 构建启用磁盘/网络/慢调用与泄漏检测的 StrictMode 日志策略，仅装配容器并把应用语言轻量存储旧数据迁移、录屏遗留 IS_PENDING 条目清理、桌面图标样式应用与周期更新调度提交到后台 IO 作用域各执行一次；onTerminate 释放更新单例并取消启动作用域）
+[OUTPUT]: 导出 OneFrameApplication（持有 AppContainer 与 internal startupTasksCompleted 启动任务完成标记；attachBaseContext 经 AppLocale 包装当前应用语言资源；onCreate 在 DEBUG 构建启用磁盘/网络/慢调用与泄漏检测的 StrictMode 日志策略，仅装配容器并把应用语言轻量存储旧数据迁移、录屏遗留 IS_PENDING 条目清理、桌面图标样式应用与周期更新调度提交到后台 IO 作用域各执行一次；onTerminate 释放更新单例并取消启动作用域）
 [POS]: 进程入口。AndroidManifest 的 android:name 指向此文件，负责在进程启动时装配延迟初始化的依赖容器（attachBaseContext 经 AppLanguageStore 缓存与极小 app_language 文件确定应用语言并用 AppLocale 包装基上下文，显式选择覆盖系统语言，SYSTEM 时其他系统语言归一英文资源），并在后台 IO 协程一次性迁移旧 app_settings 语言键到轻量小文件、幂等清理上次进程被杀遗留的 IS_PENDING 录屏 MediaStore 条目（经 ScreenRecordingDevice.cleanupStalePendingOutputs，异常经 AppLog 记录不崩溃）、应用持久化桌面图标样式、向 WorkManager 注册约每 15 分钟一次的更新检查任务（失败经 AppLog 记录不崩溃）；调试构建的 StrictMode 为主线程 IO/IPC 问题提供可重复日志信号。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,6 +30,9 @@ class OneFrameApplication : Application() {
 
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val startupTasksStarted = AtomicBoolean(false)
+
+    /** 启动后台任务（语言迁移、录屏清理、桌面图标应用、更新调度）是否已全部结束；供仪器测试等待启动竞态结束。 */
+    internal val startupTasksCompleted = AtomicBoolean(false)
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base.withAppLocale())
@@ -64,6 +67,7 @@ class OneFrameApplication : Application() {
             }.onFailure { error ->
                 AppLog.w(TAG, "注册周期更新检查失败", error)
             }
+            startupTasksCompleted.set(true)
         }
     }
 
