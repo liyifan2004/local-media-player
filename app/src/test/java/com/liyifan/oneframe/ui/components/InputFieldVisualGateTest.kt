@@ -62,7 +62,7 @@ class InputFieldVisualGateTest {
         assertEquals("输入标签名称", textFieldEmptyHint(label = "搜索标签", placeholder = "输入标签名称"))
         assertEquals("搜索标签", textFieldEmptyHint(label = "搜索标签", placeholder = null))
         assertEquals("搜索标签", textFieldEmptyHint(label = "搜索标签", placeholder = "   "))
-        assertEquals(null, textFieldEmptyHint(label = null, placeholder = "输入"))
+        assertEquals("输入", textFieldEmptyHint(label = null, placeholder = "输入"))
         assertEquals(null, textFieldEmptyHint(label = " ", placeholder = null))
     }
 

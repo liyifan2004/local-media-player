@@ -115,6 +115,9 @@ import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.domain.SubtitleTextColor
+import com.liyifan.oneframe.ui.player.PipModeState
+import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
+import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -245,10 +248,30 @@ fun SettingsRoute(
         onPauseOrDispose {}
     }
     val openNotificationSettings: () -> Unit = {
-        val intent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-            putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
+        val appContext = context.applicationContext
+        val intent = markAppInitiatedExternalIntent(
+            Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(AndroidSettings.EXTRA_APP_PACKAGE, appContext.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            },
+        )
+        val opened = launchAppInitiatedExternalActivity {
+            appContext.startActivity(intent)
         }
-        runCatching { context.startActivity(intent) }
+        if (!opened) {
+            val fallbackIntent = markAppInitiatedExternalIntent(
+                Intent(
+                    AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:${appContext.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            val fallbackOpened = launchAppInitiatedExternalActivity {
+                appContext.startActivity(fallbackIntent)
+            }
+            if (!fallbackOpened) {
+                PipModeState.clearAppInitiatedActivityLaunch()
+            }
+        }
     }
 
     SettingsScreen(
