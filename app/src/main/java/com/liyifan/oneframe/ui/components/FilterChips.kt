@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（layout、LocalIndication、toggleable）、Material3（Icon/MaterialTheme/Text、LocalContentColor）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppComponentTokens、AppIcons、AppIconSize、Spacing、appColors、rememberAppFocusIndicationForShape、tabular）、同包 AppDropdownMenu 与 ChoiceChip（appChipColors/appChipContainer）
-[OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，enabled 参数与禁用态、toggleable Role.Switch、经 appChipColors/appChipContainer 与 ChoiceChip 同视觉与 48dp 触达）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数且计数使用 tabular() 等宽数字、FocusRequester 归还、48dp 触达）
-[POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页/队列弹层复用；开关芯片视觉完全委托 ChoiceChip 的 appChipColors 与 appChipContainer，保留 toggleable 语义与焦点环；只持有菜单展开与焦点请求等局部 UI 状态，不持有业务状态；文案取自 strings_components 的 components_filter_* 资源。
+[OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，enabled 参数与禁用态、toggleable Role.Switch、经 appChipColors/appChipContainer 与 ChoiceChip 共用 tonal 选中态与 48dp 触达）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数且计数使用 tabular() 等宽数字、FocusRequester 归还、48dp 触达）
+[POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页/队列弹层复用；开关芯片视觉完全委托 ChoiceChip 的 appChipColors 与 appChipContainer（accentContainer 选中底、onAccentContainer 文字、accent 描边），保留 toggleable 语义与焦点环；只持有菜单展开与焦点请求等局部 UI 状态，不持有业务状态；文案取自 strings_components 的 components_filter_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

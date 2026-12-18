@@ -32,9 +32,10 @@
 
     <string name="about_title">关于一格</string>
     <string name="about_brand_name">一格 OneFrame</string>
-    <string name="about_version_format">v%1$s</string>
     <string name="about_brand_tagline">本地音视频播放器 · 按系统文件夹层级导入、浏览与续播 · 离线本地优先</string>
     <string name="about_privacy_section_title">隐私说明</string>
+    <string name="about_privacy_device_title">本机数据</string>
+    <string name="about_privacy_network_title">网络与追踪</string>
     <string name="about_privacy_local_database">媒体库元数据与播放进度仅保存在本机 Room 数据库。</string>
     <string name="about_privacy_local_preferences">应用设置、更新状态、搜索历史、网络媒体记录、导入浏览进度、字幕与歌词关联、文件夹偏好与通知引导标记仅保存在本机 SharedPreferences。</string>
     <string name="about_privacy_no_account_or_tracking">无账号、无广告、无统计上报、无内嵌追踪。</string>

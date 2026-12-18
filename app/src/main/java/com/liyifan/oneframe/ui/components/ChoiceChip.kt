@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 的 background、border、selectable、layout、shape、semantics.Role、LocalIndication；依赖 material3.Text、LocalContentColor、MaterialTheme；依赖 runtime（Composable、CompositionLocalProvider）；依赖 ui.theme（AppComponentTokens、Spacing、appColors、controlBorder、rememberAppFocusIndicationForShape）
-[OUTPUT]: 导出 ChoiceChip 文本简写与内容槽两个重载、internal AppChipColors 与 appChipColors(selected, enabled) 共享配色规则、internal Modifier.appChipContainer(selected, enabled, shape) 共享容器绘制（实色强调已选态、未选态 controlBorder 1dp 描边、enabled=false 时 surface 底 + borderSubtle 描边 + textTertiary 内容的明显禁用外观、默认 AppShapes.small 圆角、焦点环按 shape 推导圆角、统一 48dp 最小宽度与高度、可配置 role 语义含 Role.Button、文字简写使用 labelMedium 默认 12sp Medium 字重且最多两行不截断、内容槽支持图标/计数等自定义内容并经 LocalContentColor 同步禁用/选中文本色）
-[POS]: ui/components 的选项与开关芯片共享样式源。ChoiceChip 与同包 FilterToggleChip 共用 appChipColors 与 appChipContainer 绘制容器（底色、描边、禁用态），消除视觉复制的分叉；设置页分段选项、倍速与音量预设、定时选项、筛选开关共用默认圆角与形状焦点环，焦点环经 rememberAppFocusIndicationForShape 按实际 shape 对齐圆角，可选传入其他 Shape 或 role（独立开关可传 Role.Switch 配合 toggleable 语义由调用方提供，操作型芯片可传 Role.Button）；短标签也保证 48dp 最小宽高触控热区；需要图标或计数时使用 content 槽重载；禁用态（enabled=false）不响应点击/选择并切换为中性禁用底色、边框与文本色。
+[OUTPUT]: 导出 ChoiceChip 文本简写与内容槽两个重载、internal ChipVisualState 与 resolveChipVisualState(selected, enabled) 纯规则、internal AppChipColors 与 appChipColors(selected, enabled) 共享配色规则、internal Modifier.appChipContainer(selected, enabled, shape) 共享容器绘制（tonal 已选态 accentContainer 底 + onAccentContainer 文字 + accent 1dp 描边、未选态 surfaceElevated 底 + textSecondary 文字 + controlBorder 1dp 描边、enabled=false 时 surface 底 + borderSubtle 描边 + textTertiary 内容的明显禁用外观、默认 AppShapes.small 圆角、焦点环按 shape 推导圆角、统一 48dp 最小宽度与高度、可配置 role 语义含 Role.Button、文字简写使用 labelMedium 默认 12sp Medium 字重且最多两行不截断、内容槽支持图标/计数等自定义内容并经 LocalContentColor 同步禁用/选中文本色）
+[POS]: ui/components 的选项与开关芯片共享样式源。ChoiceChip 与同包 FilterToggleChip 共用 appChipColors 与 appChipContainer 绘制容器（底色、描边、禁用态），消除视觉复制的分叉；设置页分段选项、倍速与音量预设、定时选项、筛选开关共用默认圆角与形状焦点环，焦点环经 rememberAppFocusIndicationForShape 按实际 shape 对齐圆角，可选传入其他 Shape 或 role（独立开关可传 Role.Switch 配合 toggleable 语义由调用方提供，操作型芯片可传 Role.Button）；短标签也保证 48dp 最小宽高触控热区；需要图标或计数时使用 content 槽重载；禁用态（enabled=false）不响应点击/选择并切换为中性禁用底色、边框与文本色，优先级高于选中态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -91,6 +91,18 @@ fun ChoiceChip(
     )
 }
 
+internal enum class ChipVisualState {
+    DISABLED,
+    SELECTED,
+    UNSELECTED,
+}
+
+internal fun resolveChipVisualState(selected: Boolean, enabled: Boolean): ChipVisualState = when {
+    !enabled -> ChipVisualState.DISABLED
+    selected -> ChipVisualState.SELECTED
+    else -> ChipVisualState.UNSELECTED
+}
+
 /** ChoiceChip 与 FilterToggleChip 共用的芯片配色：禁用态、选中态与未选态的唯一来源。 */
 internal data class AppChipColors(
     val container: Color,
@@ -100,17 +112,22 @@ internal data class AppChipColors(
 
 @Composable
 internal fun appChipColors(selected: Boolean, enabled: Boolean): AppChipColors {
-    val containerColor = when {
-        !enabled -> appColors.surface
-        selected -> appColors.accent
-        else -> appColors.surfaceElevated
+    val state = resolveChipVisualState(selected = selected, enabled = enabled)
+    val containerColor = when (state) {
+        ChipVisualState.DISABLED -> appColors.surface
+        ChipVisualState.SELECTED -> appColors.accentContainer
+        ChipVisualState.UNSELECTED -> appColors.surfaceElevated
     }
-    val contentColor = when {
-        !enabled -> appColors.textTertiary
-        selected -> appColors.onAccent
-        else -> appColors.textSecondary
+    val contentColor = when (state) {
+        ChipVisualState.DISABLED -> appColors.textTertiary
+        ChipVisualState.SELECTED -> appColors.onAccentContainer
+        ChipVisualState.UNSELECTED -> appColors.textSecondary
     }
-    val borderColor = if (enabled) appColors.controlBorder else appColors.borderSubtle
+    val borderColor = when (state) {
+        ChipVisualState.DISABLED -> appColors.borderSubtle
+        ChipVisualState.SELECTED -> appColors.accent
+        ChipVisualState.UNSELECTED -> appColors.controlBorder
+    }
     return AppChipColors(
         container = containerColor,
         content = contentColor,
@@ -118,7 +135,7 @@ internal fun appChipColors(selected: Boolean, enabled: Boolean): AppChipColors {
     )
 }
 
-/** ChoiceChip 与 FilterToggleChip 共用的芯片容器绘制：圆角裁切、底色与描边。 */
+/** ChoiceChip 与 FilterToggleChip 共用的芯片容器绘制：圆角裁切、底色与 1dp 描边。 */
 @Composable
 internal fun Modifier.appChipContainer(
     selected: Boolean,
@@ -128,13 +145,7 @@ internal fun Modifier.appChipContainer(
     val colors = appChipColors(selected = selected, enabled = enabled)
     return clip(shape)
         .background(colors.container)
-        .then(
-            if (selected && enabled) {
-                Modifier
-            } else {
-                Modifier.border(AppComponentTokens.CardBorderWidth, colors.border, shape)
-            },
-        )
+        .border(AppComponentTokens.CardBorderWidth, colors.border, shape)
 }
 
 @Composable

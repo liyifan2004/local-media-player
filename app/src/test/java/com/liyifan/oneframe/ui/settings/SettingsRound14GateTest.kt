@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
-[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览分类收进单一圆角分组容器、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle，6 个用例）
+[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览分类收进单一圆角分组容器、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮禁用描边 borderSubtle，7 个用例）
 [POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览分组列表与窄屏/大字号排版。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -114,6 +114,30 @@ class SettingsRound14GateTest {
             "概览分组容器使用无内边距 SettingsCard 并以 1dp borderSubtle 分割线分隔行",
             block.contains("SettingsCard(contentPadding = PaddingValues(Spacing.none))") &&
                 block.contains("HorizontalDivider(color = appColors.borderSubtle)"),
+        )
+    }
+
+    @Test
+    fun advanced_settings_flatten_long_press_and_separate_sections_with_hairline() {
+        val raw = rawSource("ui/settings/SettingsScreen.kt")
+        val languageStart = raw.indexOf("item(key = \"language-card\"")
+        val advancedStart = raw.indexOf("item(key = \"advanced-playback-card\"", languageStart)
+        val advancedEnd = raw.indexOf("item(key = \"advanced-privacy-card\"", advancedStart)
+        assertTrue("找不到高级设置语言卡与播放卡", languageStart >= 0 && advancedStart > languageStart && advancedEnd > advancedStart)
+        val languageBlock = raw.substring(languageStart, advancedStart)
+        assertTrue(
+            "首选音轨与字幕两组必须在同卡内以 borderSubtle 分割线分层",
+            languageBlock.contains("HorizontalDivider(color = appColors.borderSubtle)"),
+        )
+        val playbackBlock = raw.substring(advancedStart, advancedEnd)
+        assertTrue(
+            "续播回退与长按倍速同卡内以 borderSubtle 分割线分层",
+            playbackBlock.contains("HorizontalDivider(color = appColors.borderSubtle)") &&
+                playbackBlock.contains("LongPressInfoRow("),
+        )
+        assertFalse(
+            "高级设置播放卡不得再嵌套 Surface 或额外底色子卡",
+            playbackBlock.contains("Surface(") || playbackBlock.contains("surfaceElevated"),
         )
     }
 

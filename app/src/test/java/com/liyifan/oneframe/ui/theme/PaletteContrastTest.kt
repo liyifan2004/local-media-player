@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
-[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/ScrubBufferedTrack/ScrubFill 最坏白帧+底栏遮罩 ≥3:1、HudTrack/HudFill 最坏 HUD 合成底 ≥3:1、锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、inactiveTrack/inactiveTrackSeparator 双色轨道表面与 accent ≥3:1、thumbnailPlaceholderIcon 对 surfaceElevated ≥3:1 且不透明、errorContainerColor 与 ColorScheme.errorContainer 同源且对全部表面层 ≥3:1、音频页 audioProgressTrack/Buffered/Fill 九套主题 ≥3:1、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充/底轨对表面对比 ≥3:1、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
+[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/ScrubBufferedTrack/ScrubFill 最坏白帧+底栏遮罩 ≥3:1、HudTrack/HudFill 最坏 HUD 合成底 ≥3:1、锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、inactiveTrack/inactiveTrackSeparator 双色轨道表面与 accent ≥3:1、thumbnailPlaceholderIcon 对 surfaceElevated ≥3:1 且不透明、errorContainerColor 与 ColorScheme.errorContainer 同源且对全部表面层 ≥3:1、音频页 audioProgressTrack/Buffered/Fill 九套主题 ≥3:1、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充/底轨对表面对比 ≥3:1、焦点环颜色与 TV 描边/焦点底色参数、芯片 tonal 选中/未选/禁用文字与描边对比、浅深色标记断言）
 [POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环/进度轨道/音频进度/占位图标/错误容器/挂件进度对实际容器与最坏合成底跌破 3:1 即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -402,6 +402,43 @@ class PaletteContrastTest {
             assertTrue("${themeId.name} checkbox 未选描边 $unchecked < 3", unchecked >= 3.0)
             assertTrue("${themeId.name} checkbox 选中色 $checked < 3", checked >= 3.0)
             assertTrue("${themeId.name} checkbox 勾选标记 $checkmark < 3", checkmark >= 3.0)
+        }
+    }
+
+    @Test
+    fun chip_tonal_states_meet_wcag_text_and_non_text_contrast() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val selectedText = contrast(palette.onAccentContainer, palette.accentContainer)
+            assertTrue(
+                "${themeId.name} 选中芯片文字 onAccentContainer/accentContainer contrast $selectedText < 4.5",
+                selectedText >= 4.5,
+            )
+            val selectedBorderOnSurface = contrast(palette.accent, palette.surfaceElevated)
+            assertTrue(
+                "${themeId.name} 选中芯片描边 accent/surfaceElevated contrast $selectedBorderOnSurface < 3",
+                selectedBorderOnSurface >= 3.0,
+            )
+            val selectedBorderOnContainer = contrast(palette.accent, palette.accentContainer)
+            assertTrue(
+                "${themeId.name} 选中芯片描边 accent/accentContainer contrast $selectedBorderOnContainer < 3",
+                selectedBorderOnContainer >= 3.0,
+            )
+            val unselectedText = contrast(palette.textSecondary, palette.surfaceElevated)
+            assertTrue(
+                "${themeId.name} 未选芯片文字 textSecondary/surfaceElevated contrast $unselectedText < 4.5",
+                unselectedText >= 4.5,
+            )
+            val unselectedBorder = contrast(palette.controlBorder, palette.surfaceElevated)
+            assertTrue(
+                "${themeId.name} 未选芯片描边 controlBorder/surfaceElevated contrast $unselectedBorder < 3",
+                unselectedBorder >= 3.0,
+            )
+            val disabledText = contrast(palette.textTertiary, palette.surface)
+            assertTrue(
+                "${themeId.name} 禁用芯片文字 textTertiary/surface contrast $disabledText < 4.5",
+                disabledText >= 4.5,
+            )
         }
     }
 

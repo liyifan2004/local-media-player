@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 ChipFocusGateTest（appFocusRingForShape 按 Shape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 保留形状焦点环与 48dp 触达、TagFilterChip 保留 ChoiceChip 触达与焦点归还、FilterToggleChip 委托 ChoiceChip 共享容器配色并支持 enabled 禁用态、筛选页迁移文件复用共享芯片且页面不重定义同名芯片、ui/components 的 11/12sp labelSmall/labelMedium 文本不覆盖字重，共 7 个用例）
+[OUTPUT]: 导出 ChipFocusGateTest（appFocusRingForShape 按 Shape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 保留形状焦点环与 48dp 触达、TagFilterChip 保留 ChoiceChip 触达与焦点归还、FilterToggleChip 委托 ChoiceChip 共享容器配色并支持 enabled 禁用态且选中态为 tonal accentContainer 底/onAccentContainer 字/accent 描边、未选态 surfaceElevated/controlBorder、筛选页迁移文件复用共享芯片且页面不重定义同名芯片、ui/components 的 11/12sp labelSmall/labelMedium 文本不覆盖字重，共 7 个用例）
 [POS]: test/ui/components 的芯片与焦点环源码门禁。锁定页面迁移后的共享芯片焦点环、48dp 热区、焦点归还路径与小字号字重规则，防止回退为无焦点环或无触达保证的私有实现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -120,9 +120,23 @@ class ChipFocusGateTest {
         )
         assertTrue(
             "共享配色必须统一定义禁用态 surface 底、borderSubtle 描边与 textTertiary 内容色",
-            choice.contains("!enabled -> appColors.surface") &&
-                choice.contains("!enabled -> appColors.textTertiary") &&
-                choice.contains("if (enabled) appColors.controlBorder else appColors.borderSubtle"),
+            choice.contains("ChipVisualState.DISABLED -> appColors.surface") &&
+                choice.contains("ChipVisualState.DISABLED -> appColors.textTertiary") &&
+                choice.contains("ChipVisualState.DISABLED -> appColors.borderSubtle"),
+        )
+        assertTrue(
+            "选中态必须收敛为 tonal accentContainer 底、onAccentContainer 文字与 accent 描边，未选态保持 surfaceElevated 与 controlBorder 描边",
+            choice.contains("ChipVisualState.SELECTED -> appColors.accentContainer") &&
+                choice.contains("ChipVisualState.SELECTED -> appColors.onAccentContainer") &&
+                choice.contains("ChipVisualState.SELECTED -> appColors.accent") &&
+                choice.contains("ChipVisualState.UNSELECTED -> appColors.surfaceElevated") &&
+                choice.contains("ChipVisualState.UNSELECTED -> appColors.textSecondary") &&
+                choice.contains("ChipVisualState.UNSELECTED -> appColors.controlBorder"),
+        )
+        assertTrue(
+            "共享容器必须为选中与未选态统一绘制 1dp 描边并在禁用态保留描边",
+            choice.contains(".border(AppComponentTokens.CardBorderWidth, colors.border, shape)") &&
+                !choice.contains("if (selected && enabled)"),
         )
         assertTrue(
             "FilterToggleChip 必须暴露 enabled 参数并委托共享容器与配色",

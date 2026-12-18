@@ -106,10 +106,16 @@ class ComponentRound11GateTest {
         )
         assertTrue(
             "禁用态必须切换中性底、borderSubtle 描边与 textTertiary 内容色",
-            chip.contains("!enabled -> appColors.surface") &&
-                chip.contains("!enabled -> appColors.textTertiary") &&
-                chip.contains("if (enabled) appColors.controlBorder else appColors.borderSubtle") &&
+            chip.contains("ChipVisualState.DISABLED -> appColors.surface") &&
+                chip.contains("ChipVisualState.DISABLED -> appColors.textTertiary") &&
+                chip.contains("ChipVisualState.DISABLED -> appColors.borderSubtle") &&
                 chip.contains("LocalContentColor provides contentColor"),
+        )
+        assertTrue(
+            "选中态使用 tonal accentContainer 底与 onAccentContainer 文字，未选态保留 surfaceElevated 底",
+            chip.contains("ChipVisualState.SELECTED -> appColors.accentContainer") &&
+                chip.contains("ChipVisualState.SELECTED -> appColors.onAccentContainer") &&
+                chip.contains("ChipVisualState.UNSELECTED -> appColors.surfaceElevated"),
         )
     }
 

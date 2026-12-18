@@ -32,9 +32,10 @@
 
     <string name="about_title">About OneFrame</string>
     <string name="about_brand_name">OneFrame</string>
-    <string name="about_version_format">v%1$s</string>
     <string name="about_brand_tagline">Local audio and video player · Import, browse, and resume by system folder hierarchy · Offline and local-first</string>
     <string name="about_privacy_section_title">Privacy</string>
+    <string name="about_privacy_device_title">On this device</string>
+    <string name="about_privacy_network_title">Network &amp; tracking</string>
     <string name="about_privacy_local_database">Media library metadata and playback progress are stored only in the local Room database.</string>
     <string name="about_privacy_local_preferences">App settings, update state, search history, network media records, import browsing progress, subtitle and lyrics associations, folder preferences, and notification onboarding flags are stored only in local SharedPreferences.</string>
     <string name="about_privacy_no_account_or_tracking">No accounts, no ads, no analytics, no embedded tracking.</string>

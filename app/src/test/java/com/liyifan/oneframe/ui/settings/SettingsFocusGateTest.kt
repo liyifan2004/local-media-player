@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsScreen.kt、SettingsComponents.kt、ui/about/AboutScreen.kt 及页面源码
-[OUTPUT]: 导出 SettingsFocusGateTest（设置二级页实际焦点状态判定、更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点/无焦点补焦并保持可聚焦状态行、应用图标 IO 切换与加载态、页面禁止 requestFocus isSuccess 判断的源码门禁，4 个用例）
+[OUTPUT]: 导出 SettingsFocusGateTest（设置二级页实际焦点状态判定、更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点/无焦点补焦并保持可聚焦状态行、应用图标 IO 切换与加载态、页面禁止 requestFocus isSuccess 判断、关于页 Canvas 几何品牌标记与隐私分组层级源码门禁，5 个用例）
 [POS]: test/ui/settings 的焦点与平台线程门禁。锁定焦点成功判定改用 onFocusChanged/FocusState，设置页更新禁用态有聚焦入口，关于页初始焦点与 LifecycleResume 补焦恒指向首屏可见的更新卡，应用图标切换不在主线程做 PackageManager IPC。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -131,6 +131,39 @@ class SettingsFocusGateTest {
         assertTrue(
             "requestFocus 返回 Unit，禁止以 runCatching.isSuccess 判断聚焦成功：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun about_uses_geometric_brand_mark_and_grouped_privacy_hierarchy() {
+        val about = codeOf("ui/about/AboutScreen.kt")
+        val aboutRaw = rawCodeOf("ui/about/AboutScreen.kt")
+        assertTrue(
+            "关于页品牌标记必须以 Compose Canvas 绘制圆角描边框与播放三角",
+            about.contains("Canvas(") &&
+                about.contains("drawRoundRect(") &&
+                about.contains("drawPath("),
+        )
+        assertTrue(
+            "品牌标记使用 accent 圆角方形底与 onAccent 几何图形",
+            about.contains("appColors.accent") &&
+                about.contains("appColors.onAccent") &&
+                about.contains("MaterialTheme.shapes.large"),
+        )
+        assertFalse(
+            "品牌区不得继续使用手绘条纹位图",
+            about.contains("ic_launcher_monochrome") || about.contains("painterResource"),
+        )
+        assertFalse(
+            "品牌区不得重复展示版本号或依赖 BuildConfig",
+            about.contains("about_version_format") || about.contains("BuildConfig"),
+        )
+        assertTrue(
+            "隐私说明必须分本机数据与网络追踪两组并以标题层级呈现",
+            aboutRaw.contains("R.string.about_privacy_device_title") &&
+                aboutRaw.contains("R.string.about_privacy_network_title") &&
+                aboutRaw.contains("privacyDeviceResources") &&
+                aboutRaw.contains("privacyNetworkResources"),
         )
     }
 
