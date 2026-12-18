@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、三个 DAO 与 domain.MediaType
 [OUTPUT]: 导出 MediaLibraryDatabase（单例 Room 数据库）与 MediaTypeConverter
-[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 5，包含 imported_folders、media_items、tags、media_tags 与 media_resume_states 五张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引，MIGRATION_3_4 为 media_items 增加 isHidden 列，MIGRATION_4_5 新建 media_resume_states 移除快照账本并从现有条目回填。由 AppContainer 持有唯一实例。
+[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 6，包含 imported_folders、media_items、tags、media_tags 与 media_resume_states 五张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引，MIGRATION_3_4 为 media_items 增加 isHidden 列，MIGRATION_4_5 新建 media_resume_states 移除快照账本并从现有条目回填，MIGRATION_5_6 为 media_items 新建 index_last_played_at、index_is_favorite 与 index_is_hidden 索引。由 AppContainer 持有唯一实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,7 +25,7 @@ import com.liyifan.oneframe.domain.MediaType
         MediaTagCrossRef::class,
         MediaResumeStateEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -110,12 +110,35 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_last_played_at` " +
+                        "ON `media_items` (`lastPlayedAt`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_is_favorite` " +
+                        "ON `media_items` (`isFavorite`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_is_hidden` " +
+                        "ON `media_items` (`isHidden`)",
+                )
+            }
+        }
+
         fun create(context: Context): MediaLibraryDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 MediaLibraryDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+            ).addMigrations(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+            ).build()
     }
 }
 
