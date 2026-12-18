@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.RelativeFolderTree
-[OUTPUT]: 导出 RelativeFolderTreeTest（已导入文件夹内的子目录计算与管理路径测试）
+[OUTPUT]: 导出 RelativeFolderTreeTest（已导入文件夹内的子目录计算、isWithinDirectory 子树归属与管理路径测试）
 [POS]: domain 层目录浏览规则的单元测试。覆盖无直属文件的中间目录、递归媒体数与自然排序。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,8 @@
 package com.liyifan.oneframe.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RelativeFolderTreeTest {
@@ -19,6 +21,18 @@ class RelativeFolderTreeTest {
         "Season2",
         "Season2/Extras/Deleted",
     )
+
+    @Test
+    fun isWithinDirectory_matches_self_descendants_and_root() {
+        assertTrue(RelativeFolderTree.isWithinDirectory("Season1", "Season1"))
+        assertTrue(RelativeFolderTree.isWithinDirectory("Season1/Extras", "Season1"))
+        assertTrue(RelativeFolderTree.isWithinDirectory("/Season1/Extras/", "Season1"))
+        assertTrue(RelativeFolderTree.isWithinDirectory("Season1", ""))
+        assertTrue(RelativeFolderTree.isWithinDirectory("", ""))
+        assertFalse(RelativeFolderTree.isWithinDirectory("Season10", "Season1"))
+        assertFalse(RelativeFolderTree.isWithinDirectory("Season2", "Season1"))
+        assertFalse(RelativeFolderTree.isWithinDirectory("", "Season1"))
+    }
 
     @Test
     fun childDirectories_of_root_returns_immediate_children_with_recursive_counts() {

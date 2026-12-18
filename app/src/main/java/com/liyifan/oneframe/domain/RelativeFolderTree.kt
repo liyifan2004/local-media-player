@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包的 NaturalOrder
-[OUTPUT]: 导出 FolderDirectoryNode 与 RelativeFolderTree（按已导入文件夹内的相对路径列出子文件夹及统计）
+[OUTPUT]: 导出 FolderDirectoryNode 与 RelativeFolderTree（按已导入文件夹内的相对路径列出子文件夹及统计，含 normalizePath 与 isWithinDirectory 子树归属判定）
 [POS]: domain 层的目录浏览规则。FolderViewModel 用它对媒体条目的 parentPath 集合计算当前目录的直接子文件夹、递归媒体数与子文件夹数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -16,6 +16,14 @@ data class FolderDirectoryNode(
 
 object RelativeFolderTree {
     fun normalizePath(path: String): String = path.trim('/').let { if (it == ".") "" else it }
+
+    /** 路径是否位于目录自身或其任意子目录下；目录为空串（导入文件夹根）时任何路径都算在内。 */
+    fun isWithinDirectory(path: String, directory: String): Boolean {
+        val normalizedPath = normalizePath(path)
+        val normalizedDirectory = normalizePath(directory)
+        if (normalizedDirectory.isEmpty()) return true
+        return normalizedPath == normalizedDirectory || normalizedPath.startsWith("$normalizedDirectory/")
+    }
 
     fun parentDirectory(path: String): String {
         val normalized = normalizePath(path)

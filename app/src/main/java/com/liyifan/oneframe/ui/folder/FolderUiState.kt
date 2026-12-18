@@ -155,7 +155,7 @@ data class FolderUiState(
     val selectedIds: Set<Long> = emptySet(),
     /** 显式多选模式标志；可由顶栏「选择」入口在零选中时进入，返回键或清空选择退出。 */
     val selectionMode: Boolean = false,
-    /** 当前目录直属隐藏条目数（同文件夹且 parentPath 等于当前路径），供空目录区分「文件移走」与「全部被隐藏」。 */
+    /** 当前目录子树隐藏条目数（同文件夹且 parentPath 位于当前路径或其子目录），供空目录区分「文件移走」与「全部被隐藏」。 */
     val hiddenCount: Int = 0,
 ) {
     /** 搜索词去除首尾空白后非空即处于搜索态；空白回退正常目录浏览。 */

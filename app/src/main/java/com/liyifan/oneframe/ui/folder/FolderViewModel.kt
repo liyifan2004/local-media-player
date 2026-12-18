@@ -392,7 +392,7 @@ class FolderViewModel(
     ) { content, rawSelection, hiddenItemsValue ->
         val hiddenCountValue = hiddenItemsValue.count { item ->
             item.folderId == folderId &&
-                RelativeFolderTree.normalizePath(item.parentPath) == content.normalizedPath
+                RelativeFolderTree.isWithinDirectory(item.parentPath, content.normalizedPath)
         }
         val options = content.options
         if (content.failed) {

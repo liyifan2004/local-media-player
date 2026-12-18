@@ -134,10 +134,9 @@ class FolderControlsStructureTest {
                 screen.contains("onClick = onOpenHidden"),
         )
         assertTrue(
-            "空目录隐藏计数按当前文件夹当前目录直属隐藏条目统计，不使用全库隐藏计数",
+            "空目录隐藏计数按当前文件夹当前目录子树隐藏条目统计，不使用全库隐藏计数",
             viewModel.contains("repository.observeHiddenItems()") &&
-                Regex("""RelativeFolderTree\.normalizePath\(\w+\.parentPath\) == content\.normalizedPath""")
-                    .containsMatchIn(viewModel) &&
+                viewModel.contains("RelativeFolderTree.isWithinDirectory(item.parentPath, content.normalizedPath)") &&
                 !viewModel.contains("observeHiddenCount"),
         )
         val nav = codeOf("ui/navigation/AppNavHost.kt")
