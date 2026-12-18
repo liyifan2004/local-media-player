@@ -97,4 +97,11 @@
     <string name="update_notification_cancel_download">取消下载</string>
     <string name="update_notification_install">安装</string>
     <string name="update_notification_open_install_permission">去开启安装权限</string>
+    <string name="update_notification_failed_title">新版本 v%1$s 下载未完成</string>
+    <string name="update_notification_failed_text">网络或连接中断，点「重试」可重新下载</string>
+    <string name="update_notification_retry_download">重试</string>
+    <string name="update_notification_dismiss">关闭</string>
+    <string name="update_notification_permission_title">通知权限未开启</string>
+    <string name="update_notification_permission_message">播放与更新通知共用同一通知权限。未开启时更新仍会继续下载，但下载进度与完成提醒不会显示在通知栏。</string>
+    <string name="update_notification_permission_action">开启通知</string>
 </resources>

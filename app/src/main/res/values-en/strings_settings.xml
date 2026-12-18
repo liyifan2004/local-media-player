@@ -343,10 +343,10 @@
     <string name="settings_summary_updates_offline">Offline mode is on</string>
     <string name="settings_summary_about_format">Version v%1$s, Backup &amp; reset</string>
 
-    <string name="settings_notification_title">Playback notifications</string>
-    <string name="settings_notification_subtitle">Allow lock-screen and notification controls for background playback</string>
+    <string name="settings_notification_title">Playback and update notifications</string>
+    <string name="settings_notification_subtitle">Playback controls and update progress share one notification permission; enable it to control background playback and see updates in the notification shade</string>
     <string name="settings_notification_enabled">Enabled</string>
-    <string name="settings_notification_disabled">Disabled</string>
+    <string name="settings_notification_disabled">Off (playback and update notifications won\'t show)</string>
     <string name="settings_notification_open">Turn on notifications</string>
 
     <string name="settings_subtitle_preview_title">Live preview</string>

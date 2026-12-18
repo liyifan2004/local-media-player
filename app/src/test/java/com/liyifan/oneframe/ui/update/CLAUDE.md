@@ -11,4 +11,5 @@ members:
   UpdateRound12AccessibilityTest.kt: 更新就绪弹窗正文限高可滚动并 imePadding 避让软键盘、横幅与设置卡进度条带更新下载上下文 contentDescription 与进度 stateDescription、资源键中英完整源码门禁（2 个用例）
   UpdateRound13GateTest.kt: 断网重试先经 hasNetworkConnection 与 resolveUpdateRetryNetworkAction 判定并无网络时写网络错误不放任 0% 下载态、就绪横幅缺安装权限切换「去开启安装权限」与说明资源门禁（2 个用例）
   UpdateInstallLaunchGuardTest.kt: 更新安装权限设置与安装器启动统一经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity 抑制自动画中画、失败保留错误回调且横幅安装委托 startInstall 源码门禁（1 个用例）
+  UpdateNotificationPermissionGuideTest.kt: Android 13+ 未授权通知权限引导规则矩阵、更新卡与下载横幅「开启通知」入口/系统通知设置守卫与详情回退/播放与更新同权及下载继续文案源码门禁、设置页通知卡文案与启动守卫门禁、中英资源键完备（4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

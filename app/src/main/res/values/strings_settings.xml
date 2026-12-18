@@ -343,10 +343,10 @@
     <string name="settings_summary_updates_offline">仅离线模式已开启</string>
     <string name="settings_summary_about_format">版本 v%1$s，备份与重置</string>
 
-    <string name="settings_notification_title">播放通知权限</string>
-    <string name="settings_notification_subtitle">开启后可在锁屏与通知栏控制后台播放</string>
+    <string name="settings_notification_title">播放与更新通知</string>
+    <string name="settings_notification_subtitle">播放控制与更新下载进度共用系统通知权限；开启后可在锁屏与通知栏控制后台播放并查看更新</string>
     <string name="settings_notification_enabled">已开启</string>
-    <string name="settings_notification_disabled">未开启</string>
+    <string name="settings_notification_disabled">未开启（播放与更新通知不会显示）</string>
     <string name="settings_notification_open">去开启通知权限</string>
 
     <string name="settings_subtitle_preview_title">实时预览</string>

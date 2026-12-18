@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest、android.app（NotificationChannel、NotificationManager、PendingIntent）、android.content（BroadcastReceiver、Context、Intent）、android.content.pm.PackageManager、android.os.Build、androidx.core.app.NotificationCompat、androidx.core.content.ContextCompat、MainActivity、util.AppLog、R.drawable.ic_notification_oneframe 与 R.string.update_notification_* 中英资源、同包 UpdateManager/UpdateScheduler/UpdateUiState
-[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID、纯规则类型 UpdateNotificationKind/UpdateNotificationAction/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync）、UpdateNotificationActionReceiver（取消下载与安装广播动作）
-[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、就绪、失败/取消/离线映射为 ongoing 进度通知或就绪安装通知并在无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过；取消下载与安装动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）与 UpdateManager.startInstall，渠道创建与通知发送异常记录 AppLog 不崩溃。
+[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID、纯规则类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldShowDownloadFailureNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync、dismiss）、UpdateNotificationActionReceiver（取消下载、安装、重试下载与关闭广播动作）
+[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过（权限检查异常按不可发送处理）；取消下载、安装、重试下载与关闭动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）、UpdateManager.startInstall、UpdateManager.retryDownload 与 dismissDownloadFailureNotification，渠道创建与通知发送异常记录 AppLog 不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,16 +31,22 @@ internal const val UPDATE_ACTION_CANCEL_DOWNLOAD: String =
     "com.liyifan.oneframe.update.action.CANCEL_DOWNLOAD"
 internal const val UPDATE_ACTION_INSTALL: String =
     "com.liyifan.oneframe.update.action.INSTALL"
+internal const val UPDATE_ACTION_RETRY_DOWNLOAD: String =
+    "com.liyifan.oneframe.update.action.RETRY_DOWNLOAD"
+internal const val UPDATE_ACTION_DISMISS: String =
+    "com.liyifan.oneframe.update.action.DISMISS"
 
 enum class UpdateNotificationKind {
     DOWNLOADING,
     WAITING_FOR_WIFI,
     READY,
+    FAILED,
 }
 
 enum class UpdateNotificationAction {
     CANCEL_DOWNLOAD,
     INSTALL,
+    RETRY_DOWNLOAD,
 }
 
 /** 通知展示映射结果：由 UpdateUiState 纯映射得到，供控制器与纯 JVM 测试共用。 */
@@ -60,10 +66,38 @@ internal fun updateNotificationProgressPercent(progress: Float?): Int? {
     return (progress.coerceIn(0f, 1f) * 100f).roundToInt().coerceIn(0, 100)
 }
 
+private val DOWNLOAD_FAILURE_NOTIFICATION_ERROR_KINDS = setOf(
+    UpdateErrorKind.DOWNLOAD_FAILED,
+    UpdateErrorKind.DOWNLOAD_TIMEOUT,
+    UpdateErrorKind.NETWORK_UNAVAILABLE,
+    UpdateErrorKind.DOWNLOAD_URL_INSECURE,
+    UpdateErrorKind.DOWNLOAD_REDIRECT_INSECURE,
+    UpdateErrorKind.DOWNLOAD_REDIRECT_MISSING,
+    UpdateErrorKind.DOWNLOAD_TOO_MANY_REDIRECTS,
+    UpdateErrorKind.DOWNLOAD_REDIRECT_INVALID,
+    UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
+    UpdateErrorKind.DOWNLOAD_APK_EMPTY,
+)
+
+/** 当前错误是否属于应在通知栏保留失败反馈的下载失败类型。 */
+internal fun isDownloadFailureNotificationErrorKind(kind: UpdateErrorKind?): Boolean =
+    kind != null && kind in DOWNLOAD_FAILURE_NOTIFICATION_ERROR_KINDS
+
+/** 下载失败或超时且无就绪版本、未离线、未忽略时保留非 ongoing 失败通知供重试。 */
+internal fun shouldShowDownloadFailureNotification(state: UpdateUiState): Boolean {
+    if (state.offlineMode) return false
+    if (state.downloading || state.waitingForWifi) return false
+    val available = state.availableVersionName ?: return false
+    if (state.readyVersionName != null) return false
+    if (state.skippedVersion == available) return false
+    return isDownloadFailureNotificationErrorKind(state.errorKind)
+}
+
 /**
  * 更新状态到通知展示的纯映射：
- * 就绪版本优先展示安装通知（被忽略时就绪版本不打扰）；离线、检查中、下载失败或已取消时不展示通知；
- * 可下载版本在下载中展示进度通知（总长未知为 indeterminate），等待 Wi-Fi 时展示可取消的等待通知。
+ * 就绪版本优先展示安装通知（被忽略时就绪版本不打扰）；离线、已取消或检查中不展示通知；
+ * 可下载版本在下载中展示进度通知（总长未知为 indeterminate），等待 Wi-Fi 时展示可取消的等待通知，
+ * 下载失败或超时时保留非 ongoing 失败通知并提供重试与关闭动作。
  */
 internal fun resolveUpdateNotification(state: UpdateUiState): UpdateNotificationSpec? {
     val readyVersion = state.readyVersionName
@@ -102,6 +136,17 @@ internal fun resolveUpdateNotification(state: UpdateUiState): UpdateNotification
             needsInstallPermission = false,
             ongoing = true,
             action = UpdateNotificationAction.CANCEL_DOWNLOAD,
+        )
+    }
+    if (shouldShowDownloadFailureNotification(state)) {
+        return UpdateNotificationSpec(
+            kind = UpdateNotificationKind.FAILED,
+            versionName = availableVersion,
+            progressPercent = null,
+            indeterminate = false,
+            needsInstallPermission = false,
+            ongoing = false,
+            action = UpdateNotificationAction.RETRY_DOWNLOAD,
         )
     }
     return null
@@ -154,7 +199,8 @@ internal class UpdateNotificationController(context: Context) {
             cancelInternal(notificationManager)
             return
         }
-        if (!canPostUpdateNotification(appContext)) {
+        val canPost = runCatching { canPostUpdateNotification(appContext) }.getOrDefault(false)
+        if (!canPost) {
             hasSynced = true
             lastSpec = null
             cancelInternal(notificationManager)
@@ -166,6 +212,13 @@ internal class UpdateNotificationController(context: Context) {
             ensureNotificationChannel(notificationManager)
             notificationManager.notify(UPDATE_NOTIFICATION_ID, buildNotification(spec))
         }.onFailure { AppLog.w(TAG, "更新通知发送失败 kind=${spec.kind}", it) }
+    }
+
+    /** 清理当前通知但保留最近 spec，避免同一失败状态在用户关闭后立即重新弹出。 */
+    @Synchronized
+    fun dismiss() {
+        val notificationManager = appContext.getSystemService(NotificationManager::class.java) ?: return
+        cancelInternal(notificationManager)
     }
 
     private fun cancelInternal(notificationManager: NotificationManager) {
@@ -196,6 +249,8 @@ internal class UpdateNotificationController(context: Context) {
                 appContext.getString(R.string.update_notification_waiting_wifi_title, spec.versionName)
             UpdateNotificationKind.READY ->
                 appContext.getString(R.string.update_notification_ready_title, spec.versionName)
+            UpdateNotificationKind.FAILED ->
+                appContext.getString(R.string.update_notification_failed_title, spec.versionName)
         }
         val text = when (spec.kind) {
             UpdateNotificationKind.DOWNLOADING -> spec.progressPercent?.let { percent ->
@@ -208,6 +263,8 @@ internal class UpdateNotificationController(context: Context) {
             } else {
                 appContext.getString(R.string.update_notification_ready_text)
             }
+            UpdateNotificationKind.FAILED ->
+                appContext.getString(R.string.update_notification_failed_text)
         }
         val builder = NotificationCompat.Builder(appContext, UPDATE_NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_oneframe)
@@ -220,7 +277,9 @@ internal class UpdateNotificationController(context: Context) {
             .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(
-                if (spec.kind == UpdateNotificationKind.READY) {
+                if (spec.kind == UpdateNotificationKind.READY ||
+                    spec.kind == UpdateNotificationKind.FAILED
+                ) {
                     NotificationCompat.CATEGORY_STATUS
                 } else {
                     NotificationCompat.CATEGORY_PROGRESS
@@ -255,6 +314,18 @@ internal class UpdateNotificationController(context: Context) {
                 ),
                 actionIntent(REQUEST_INSTALL, UPDATE_ACTION_INSTALL),
             )
+            UpdateNotificationAction.RETRY_DOWNLOAD -> {
+                builder.addAction(
+                    0,
+                    appContext.getString(R.string.update_notification_retry_download),
+                    actionIntent(REQUEST_RETRY, UPDATE_ACTION_RETRY_DOWNLOAD),
+                )
+                builder.addAction(
+                    0,
+                    appContext.getString(R.string.update_notification_dismiss),
+                    actionIntent(REQUEST_DISMISS, UPDATE_ACTION_DISMISS),
+                )
+            }
         }
         return builder.build()
     }
@@ -281,6 +352,8 @@ internal class UpdateNotificationController(context: Context) {
         private const val REQUEST_OPEN = 20
         private const val REQUEST_CANCEL = 21
         private const val REQUEST_INSTALL = 22
+        private const val REQUEST_RETRY = 23
+        private const val REQUEST_DISMISS = 24
     }
 }
 
@@ -295,6 +368,8 @@ class UpdateNotificationActionReceiver : BroadcastReceiver() {
                 cancelUpdateNotification(appContext)
             }
             UPDATE_ACTION_INSTALL -> UpdateManager.getInstance(appContext).startInstall()
+            UPDATE_ACTION_RETRY_DOWNLOAD -> UpdateManager.getInstance(appContext).retryDownload()
+            UPDATE_ACTION_DISMISS -> UpdateManager.getInstance(appContext).dismissDownloadFailureNotification()
         }
     }
 }

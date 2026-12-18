@@ -97,4 +97,11 @@
     <string name="update_notification_cancel_download">Cancel download</string>
     <string name="update_notification_install">Install</string>
     <string name="update_notification_open_install_permission">Open install permission</string>
+    <string name="update_notification_failed_title">Update v%1$s did not finish</string>
+    <string name="update_notification_failed_text">Connection was interrupted. Tap Retry to download again</string>
+    <string name="update_notification_retry_download">Retry</string>
+    <string name="update_notification_dismiss">Dismiss</string>
+    <string name="update_notification_permission_title">Notifications are off</string>
+    <string name="update_notification_permission_message">Playback and update notifications share one notification permission. Updates still download without it, but download progress and completion reminders won\'t appear in the notification shade.</string>
+    <string name="update_notification_permission_action">Turn on notifications</string>
 </resources>

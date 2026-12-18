@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 update（UpdateNotificationSpec、UpdateNotificationKind、UpdateNotificationAction、resolveUpdateNotification、updateNotificationProgressPercent、shouldPostUpdateNotification、UpdateErrorKind、UpdateUiState）与 update/UpdateManager.kt、update/UpdateNotification.kt、AndroidManifest.xml 与 strings_update 中英资源
-[OUTPUT]: 导出 UpdateNotificationTest（下载中已知进度/未知总长、等待 Wi-Fi、就绪/缺安装权限、离线、失败、取消、已忽略就绪版本、进度百分比边界、通知权限准入矩阵、UpdateManager 状态流接线与广播接收器源码门禁、中英通知文案键完备、清单私有接收器声明断言）
+[OUTPUT]: 导出 UpdateNotificationTest（下载中已知进度/未知总长、等待 Wi-Fi、就绪/缺安装权限、失败/超时保留非 ongoing 重试与关闭通知、离线/取消/已忽略清理、进度百分比边界、通知权限准入与 Android 13+ 权限引导矩阵、失败通知动作与安全权限源码门禁、UpdateManager 状态流接线与广播接收器源码门禁、中英通知文案键完备、清单私有接收器声明断言）
 [POS]: test/update 的更新下载通知纯规则与结构门禁测试。锁定状态到通知展示映射、Android 13+ 通知权限与渠道开关准入、不可变 PendingIntent 广播动作、状态流同步接线与中英资源完备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -147,19 +147,45 @@ class UpdateNotificationTest {
     }
 
     @Test
-    fun failed_cancelled_offline_and_skipped_states_hide_notification() {
+    fun failed_and_timed_out_downloads_keep_non_ongoing_retry_notification() {
+        for (errorKind in listOf(
+            UpdateErrorKind.DOWNLOAD_FAILED,
+            UpdateErrorKind.DOWNLOAD_TIMEOUT,
+            UpdateErrorKind.NETWORK_UNAVAILABLE,
+            UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
+            UpdateErrorKind.DOWNLOAD_APK_EMPTY,
+        )) {
+            val spec = resolveUpdateNotification(
+                state(availableVersion = "1.2.0", errorKind = errorKind),
+            ) ?: throw AssertionError("下载失败或超时必须保留失败通知 kind=$errorKind")
+            assertEquals("失败通知类型 kind=$errorKind", UpdateNotificationKind.FAILED, spec.kind)
+            assertEquals("1.2.0", spec.versionName)
+            assertNull("失败通知不展示进度百分比", spec.progressPercent)
+            assertFalse("失败通知不使用不确定进度", spec.indeterminate)
+            assertFalse("失败通知不得 ongoing", spec.ongoing)
+            assertFalse(spec.needsInstallPermission)
+            assertEquals(
+                "失败通知必须提供重试下载动作",
+                UpdateNotificationAction.RETRY_DOWNLOAD,
+                spec.action,
+            )
+        }
         assertNull(
-            "下载失败不保留进行中通知",
+            "非下载类错误不展示下载失败通知",
             resolveUpdateNotification(
-                state(availableVersion = "1.2.0", errorKind = UpdateErrorKind.DOWNLOAD_FAILED),
+                state(availableVersion = "1.2.0", errorKind = UpdateErrorKind.CHECK_FAILED),
             ),
         )
         assertNull(
-            "下载超时同样清理通知",
+            "安装不兼容错误不展示可重试下载通知",
             resolveUpdateNotification(
-                state(availableVersion = "1.2.0", errorKind = UpdateErrorKind.DOWNLOAD_TIMEOUT),
+                state(availableVersion = "1.2.0", errorKind = UpdateErrorKind.SIGNATURE_MISMATCH),
             ),
         )
+    }
+
+    @Test
+    fun cancelled_offline_and_skipped_states_hide_notification() {
         assertNull(
             "用户取消等待或下载后清理通知",
             resolveUpdateNotification(state(availableVersion = "1.2.0")),
@@ -182,9 +208,29 @@ class UpdateNotificationTest {
             ),
         )
         assertNull(
+            "离线模式清理失败通知",
+            resolveUpdateNotification(
+                state(
+                    availableVersion = "1.2.0",
+                    errorKind = UpdateErrorKind.DOWNLOAD_FAILED,
+                    offlineMode = true,
+                ),
+            ),
+        )
+        assertNull(
             "已忽略的就绪版本不展示安装通知",
             resolveUpdateNotification(
                 state(readyVersion = "1.2.0", skippedVersion = "1.2.0"),
+            ),
+        )
+        assertNull(
+            "已忽略的可用版本下载失败不展示通知",
+            resolveUpdateNotification(
+                state(
+                    availableVersion = "1.2.0",
+                    skippedVersion = "1.2.0",
+                    errorKind = UpdateErrorKind.DOWNLOAD_FAILED,
+                ),
             ),
         )
         assertNull(
@@ -220,6 +266,66 @@ class UpdateNotificationTest {
         assertFalse(shouldPostUpdateNotification(33, hasPermission = true, notificationsEnabled = false, channelBlocked = false))
         assertFalse(shouldPostUpdateNotification(33, hasPermission = true, notificationsEnabled = true, channelBlocked = true))
         assertFalse(shouldPostUpdateNotification(32, hasPermission = false, notificationsEnabled = false, channelBlocked = false))
+    }
+
+    @Test
+    fun notification_permission_guide_rule_requires_android13_and_missing_permission() {
+        assertFalse(
+            "Android 12 及以下无需 POST_NOTIFICATIONS 引导",
+            shouldShowUpdateNotificationPermissionGuide(sdkInt = 32, hasPermission = false),
+        )
+        assertTrue(
+            "Android 13 未授权时必须展示通知权限引导",
+            shouldShowUpdateNotificationPermissionGuide(sdkInt = 33, hasPermission = false),
+        )
+        assertTrue(
+            shouldShowUpdateNotificationPermissionGuide(sdkInt = 35, hasPermission = false),
+        )
+        assertFalse(
+            "已授权后不再引导",
+            shouldShowUpdateNotificationPermissionGuide(sdkInt = 33, hasPermission = true),
+        )
+    }
+
+    @Test
+    fun failure_notification_exposes_retry_and_dismiss_actions_and_friendly_copy() {
+        val notification = strippedSource("update/UpdateNotification.kt")
+        assertTrue(notification.contains("R.string.update_notification_failed_title"))
+        assertTrue(notification.contains("R.string.update_notification_failed_text"))
+        assertTrue(notification.contains("R.string.update_notification_retry_download"))
+        assertTrue(notification.contains("R.string.update_notification_dismiss"))
+        assertTrue(notification.contains("UPDATE_ACTION_RETRY_DOWNLOAD"))
+        assertTrue(notification.contains("UPDATE_ACTION_DISMISS"))
+        assertTrue(notification.contains("setOngoing(spec.ongoing)"))
+        assertTrue(
+            "权限检查异常时必须安全跳过而非崩溃",
+            notification.contains("runCatching { canPostUpdateNotification(appContext) }.getOrDefault(false)"),
+        )
+        val receiver = notification.substringAfter("class UpdateNotificationActionReceiver")
+        assertTrue(
+            "失败通知重试动作必须调用 UpdateManager.retryDownload",
+            receiver.contains("UPDATE_ACTION_RETRY_DOWNLOAD -> UpdateManager.getInstance(appContext).retryDownload()"),
+        )
+        assertTrue(
+            "失败通知关闭动作必须调用 dismissDownloadFailureNotification",
+            receiver.contains(
+                "UPDATE_ACTION_DISMISS -> UpdateManager.getInstance(appContext).dismissDownloadFailureNotification()",
+            ),
+        )
+        val zh = resource("values/strings_update.xml")
+        val en = resource("values-en/strings_update.xml")
+        for (key in listOf(
+            "update_notification_failed_title",
+            "update_notification_failed_text",
+            "update_notification_retry_download",
+            "update_notification_dismiss",
+            "update_notification_permission_title",
+            "update_notification_permission_message",
+            "update_notification_permission_action",
+        )) {
+            assertTrue("中文 strings_update 缺少 $key", zh.contains("name=\"$key\""))
+            assertTrue("英文 strings_update 缺少 $key", en.contains("name=\"$key\""))
+        }
     }
 
     @Test

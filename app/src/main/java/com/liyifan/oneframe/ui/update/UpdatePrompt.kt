@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme、TextFieldDefaults.MinHeight）、Compose runtime（DisposableEffect）、foundation（layout、FlowRow、focusable、interaction.MutableInteractionSource、verticalScroll、rememberScrollState、imePadding）、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton、initialFocusGroup、appFocusRing、appTopBarHeight、appTopSafeInsets、rememberTelevisionOrKeyboardInput）、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、ui.navigation（CurrentAppRoute、Routes）、update.UpdateManager/UpdateUiState/shouldShowPrompt/isSkippedUpdate/readyUpdateNeedsInstallPermission/canCancelAutoDownload/UpdateRetryNetworkAction/resolveUpdateRetryNetworkAction、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文限高 dialogMaxHeight 并可滚动且 imePadding 避让软键盘保持按钮可达，正文保留单一 liveRegion 语义，标题 heading 语义，忽略确认经 skipTriggerRequester 归还焦点）、UpdateStatusBannerHost（读取 CurrentAppRoute.route 按路由精确计算顶栏偏移：Search 含顶栏与搜索输入框高度、Folder 含副标题顶栏与该页第二操作行高度、Tags 等带副标题页按 appTopBarHeight(hasSubtitle = true)、普通页按 hasSubtitle = false，再叠加 appTopSafeInsets 状态栏安全区（TV 顶部过扫描已含其中、偏移规则不再重复叠加），无定时自动收起、可手动关闭且 TV/键盘下关闭前先 moveFocus 归还应用内容焦点、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，就绪横幅缺安装权限时切换「去开启安装权限」按钮、安装权限说明与 stateDescription，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」，下载中也提供「取消自动下载」，横幅容器使用 surfaceElevated 底色与留白分层、无非交互外框，下载进度条带「更新下载进度」contentDescription 与已下载百分比 stateDescription）、UpdateSettingsCard（状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、需安装权限时显示安装权限说明并以「去开启安装权限」按钮与 stateDescription 进入授权、就绪版本被忽略时优先显示取消忽略入口、AppLinearProgress 默认高对比轨道/分隔带下载进度条（带更新下载进度 contentDescription 与百分比 stateDescription）与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、自动下载中提供取消自动下载按钮、已忽略版本取消忽略按钮；无可用操作时保留可聚焦状态行供 Updates 页与 About 页首屏初始焦点落在卡内，操作恢复可聚焦且卡内保持焦点时重新请求焦点到操作区）、updateBannerRouteChrome/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight/updateBannerTopOffset 路由偏移纯规则、isCancelledDownloadOffer 与 updateSettingsCardHasFocusableAction 纯规则、rememberUpdateUiState 组合观察助手；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
+[INPUT]: 依赖 android.Manifest、android.content.（Context/Intent）、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、Compose Material3（Surface、Text、MaterialTheme、TextFieldDefaults.MinHeight）、Compose runtime（DisposableEffect）、foundation（layout、FlowRow、focusable、interaction.MutableInteractionSource、verticalScroll、rememberScrollState、imePadding）、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton、initialFocusGroup、appFocusRing、appTopBarHeight、appTopSafeInsets、rememberTelevisionOrKeyboardInput）、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、ui.platform（LocalContext、LocalFocusManager）、ui.navigation（CurrentAppRoute、Routes）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）、update.UpdateManager/UpdateUiState/shouldShowPrompt/isSkippedUpdate/readyUpdateNeedsInstallPermission/canCancelAutoDownload/UpdateRetryNetworkAction/resolveUpdateRetryNetworkAction/shouldShowUpdateNotificationPermissionGuide、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文限高 dialogMaxHeight 并可滚动且 imePadding 避让软键盘保持按钮可达，正文保留单一 liveRegion 语义，标题 heading 语义，忽略确认经 skipTriggerRequester 归还焦点）、UpdateStatusBannerHost（Android 13+ 未授予通知权限且正在下载或等待 Wi-Fi 时在横幅内展示「播放与更新通知共用权限、下载继续但通知不显示」说明与「开启通知」入口，经 markAppInitiatedExternalIntent + launchAppInitiatedExternalActivity 打开系统通知设置并以应用详情设置回退，读取 CurrentAppRoute.route 按路由精确计算顶栏偏移：Search 含顶栏与搜索输入框高度、Folder 含副标题顶栏与该页第二操作行高度、Tags 等带副标题页按 appTopBarHeight(hasSubtitle = true)、普通页按 hasSubtitle = false，再叠加 appTopSafeInsets 状态栏安全区（TV 顶部过扫描已含其中、偏移规则不再重复叠加），无定时自动收起、可手动关闭且 TV/键盘下关闭前先 moveFocus 归还应用内容焦点、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，就绪横幅缺安装权限时切换「去开启安装权限」按钮、安装权限说明与 stateDescription，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」，下载中也提供「取消自动下载」，横幅容器使用 surfaceElevated 底色与留白分层、无非交互外框，下载进度条带「更新下载进度」contentDescription 与已下载百分比 stateDescription）、UpdateSettingsCard（Android 13+ 未授予通知权限且非离线时展示播放与更新同权说明、下载继续但通知不显示的提示与「开启通知」按钮，经 markAppInitiatedExternalIntent + launchAppInitiatedExternalActivity 跳系统通知设置并随生命周期恢复刷新权限状态，状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、需安装权限时显示安装权限说明并以「去开启安装权限」按钮与 stateDescription 进入授权、就绪版本被忽略时优先显示取消忽略入口、AppLinearProgress 默认高对比轨道/分隔带下载进度条（带更新下载进度 contentDescription 与百分比 stateDescription）与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、自动下载中提供取消自动下载按钮、已忽略版本取消忽略按钮；无可用操作时保留可聚焦状态行供 Updates 页与 About 页首屏初始焦点落在卡内，操作恢复可聚焦且卡内保持焦点时重新请求焦点到操作区）、updateBannerRouteChrome/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight/updateBannerTopOffset 路由偏移纯规则、isCancelledDownloadOffer 与 updateSettingsCardHasFocusableAction 纯规则、rememberUpdateUiState 组合观察助手；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
 [POS]: ui/update 的更新提示与设置展示组件。所有更新错误提示采用中性 textSecondary/surface 样式（横幅错误图标与设置卡错误状态文字为 textSecondary，不使用错误红），横幅与设置卡经 DisposableEffect 在离开组合时调用 UpdateManager.clearTransientError 自动清除瞬时网络/下载与不兼容提示，关闭横幅时同步清除；全局横幅固定在当前路由顶栏实际结构（含搜索输入框、目录副标题顶栏与第二操作行、带副标题页）之下避免遮挡返回/搜索/导入，TV 顶部过扫描仅由 appTopSafeInsets 提供一次；更新状态同一时刻只由横幅或设置卡之一播报。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；两处进度条经 contentDescription/stateDescription 向 TalkBack 提供更新下载上下文与进度；错误重试先经 resolveUpdateRetryNetworkAction 区分无网络（直接调用 retryDownload 写入网络不可用错误、不弹移动数据确认）、不计费网络（立即重试）与计费网络（先经移动网络确认弹窗，经确认才 requireUnmetered=false 立即下载）；就绪与错误并存时弹窗正文与全局横幅、设置卡状态优先展示错误文案，横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装，正文限高可滚动并 imePadding）；忽略此版本先弹 AppAlertDialog 确认，就绪或可用版本被忽略后设置卡均显示取消忽略并重新检查入口，手动检查清除忽略；就绪版本缺少安装权限时设置卡显示说明与去开启安装权限按钮；等待 Wi-Fi 与自动下载中均可取消自动下载；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页与关于页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口，关于页显式保持 statusFocusableWhenDisabled = true 可聚焦状态行；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,14 @@
 
 package com.liyifan.oneframe.ui.update
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppCardContainer
@@ -61,6 +69,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -85,6 +94,9 @@ import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.navigation.CurrentAppRoute
 import com.liyifan.oneframe.ui.navigation.Routes
+import com.liyifan.oneframe.ui.player.PipModeState
+import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
+import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppLayout
@@ -106,6 +118,7 @@ import com.liyifan.oneframe.update.readyUpdateNeedsInstallPermission
 import com.liyifan.oneframe.update.resolveGlobalUpdateBanner
 import com.liyifan.oneframe.update.shouldAnnounceUpdateStatusInCard
 import com.liyifan.oneframe.update.shouldShowPrompt
+import com.liyifan.oneframe.update.shouldShowUpdateNotificationPermissionGuide
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -324,6 +337,12 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
         folderActionRowHeight = folderActionRowHeight,
     )
     val cancelAutoDownload: () -> Unit = updateManager::cancelWaitingDownload
+    val context = LocalContext.current
+    val notificationPermissionGranted = rememberUpdateNotificationPermissionGranted(context)
+    val showNotificationPermissionHint = shouldShowUpdateNotificationPermissionGuide(
+        sdkInt = Build.VERSION.SDK_INT,
+        hasPermission = notificationPermissionGranted,
+    ) && (kind == UpdateGlobalBannerKind.DOWNLOADING || kind == UpdateGlobalBannerKind.WAITING_WIFI)
     val focusManager = LocalFocusManager.current
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val bannerActionFocusRequester = remember { FocusRequester() }
@@ -405,6 +424,8 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
                         updateManager.clearTransientError()
                         dismissedKey = currentKey
                     },
+                    showNotificationPermissionHint = showNotificationPermissionHint,
+                    onOpenNotificationSettings = { openUpdateNotificationSettings(context) },
                 )
             }
         }
@@ -490,6 +511,48 @@ internal fun rememberUpdateUiState(updateManager: UpdateManager?): UpdateUiState
     return stateFlow.collectAsStateWithLifecycle(initialValue = null).value
 }
 
+private fun hasUpdateNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+
+/** 观察 Android 13+ 通知权限授权状态并在宿主回到前台时刷新。 */
+@Composable
+internal fun rememberUpdateNotificationPermissionGranted(context: Context): Boolean {
+    var granted by remember(context) { mutableStateOf(hasUpdateNotificationPermission(context)) }
+    LifecycleResumeEffect(context) {
+        granted = hasUpdateNotificationPermission(context)
+        onPauseOrDispose {}
+    }
+    return granted
+}
+
+/** 打开系统通知设置并复用应用内主动启动守卫；失败时回退到应用详情设置。 */
+private fun openUpdateNotificationSettings(context: Context) {
+    val appContext = context.applicationContext
+    val notificationIntent = markAppInitiatedExternalIntent(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+    val opened = launchAppInitiatedExternalActivity {
+        appContext.startActivity(notificationIntent)
+    }
+    if (opened) return
+    val fallbackIntent = markAppInitiatedExternalIntent(
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${appContext.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+    val fallbackOpened = launchAppInitiatedExternalActivity {
+        appContext.startActivity(fallbackIntent)
+    }
+    if (!fallbackOpened) {
+        PipModeState.clearAppInitiatedActivityLaunch()
+    }
+}
+
 private fun bannerKey(kind: UpdateGlobalBannerKind, state: UpdateUiState): String {
     val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
     return when (kind) {
@@ -510,6 +573,8 @@ private fun UpdateStatusBanner(
     onCancelAutoDownload: () -> Unit,
     actionFocusRequester: FocusRequester? = null,
     onDismiss: () -> Unit,
+    showNotificationPermissionHint: Boolean = false,
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
     val progress = state.downloadProgress?.coerceIn(0f, 1f)
@@ -636,6 +701,23 @@ private fun UpdateStatusBanner(
                     )
                 }
             }
+            if (showNotificationPermissionHint) {
+                Text(
+                    text = stringResource(R.string.update_notification_permission_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textSecondary,
+                    modifier = Modifier.padding(top = Spacing.s4),
+                )
+                AppTextButton(
+                    onClick = onOpenNotificationSettings,
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                ) {
+                    Text(
+                        text = stringResource(R.string.update_notification_permission_action),
+                        color = appColors.accent,
+                    )
+                }
+            }
             val hasAction = actionLabel != null && action != null
             val hasCancel = kind == UpdateGlobalBannerKind.WAITING_WIFI ||
                 kind == UpdateGlobalBannerKind.DOWNLOADING
@@ -717,6 +799,13 @@ fun UpdateSettingsCard(
         onDispose { updateManager.clearTransientError() }
     }
     val state by updateManager.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val notificationPermissionGranted = rememberUpdateNotificationPermissionGranted(context)
+    val showNotificationPermissionGuide = !state.offlineMode &&
+        shouldShowUpdateNotificationPermissionGuide(
+            sdkInt = Build.VERSION.SDK_INT,
+            hasPermission = notificationPermissionGranted,
+        )
     val actionFocusable = updateSettingsCardHasFocusableAction(state)
     val actionFocusRequester = remember { FocusRequester() }
     val statusFocusRequester = remember { FocusRequester() }
@@ -829,6 +918,26 @@ fun UpdateSettingsCard(
                     text = stringResource(R.string.update_settings_install_permission_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textSecondary,
+                )
+            }
+            if (showNotificationPermissionGuide) {
+                Spacer(Modifier.height(AppSpacing.tightGap))
+                Text(
+                    text = stringResource(R.string.update_notification_permission_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.textPrimary,
+                )
+                Spacer(Modifier.height(Spacing.s4))
+                Text(
+                    text = stringResource(R.string.update_notification_permission_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textSecondary,
+                )
+                Spacer(Modifier.height(AppSpacing.tightGap))
+                AppSecondaryButton(
+                    text = stringResource(R.string.update_notification_permission_action),
+                    onClick = { openUpdateNotificationSettings(context) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             val downloadProgress = state.downloadProgress

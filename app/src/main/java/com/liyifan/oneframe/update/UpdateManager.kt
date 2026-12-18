@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy（含 isInstallIncompatibleErrorKind/shouldSilentlyClearDownloadError/shouldAutoClearUpdateError）/shouldKeepPromptDismissed/UpdateNotificationController/resolveUpdateNotification/withoutSilentDownloadFailure、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel/flow.collect）、java.util.concurrent.atomic.AtomicReference
-[OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload、clearTransientError、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、hasNetworkConnection、release、companion releaseInstance）
-[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册并将结果合并入状态流；另在 IO 作用域收集状态流并经 UpdateNotificationController 与 resolveUpdateNotification 同步更新下载进度、等待 Wi-Fi 与就绪安装通知（无通知态清理残留）；前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；就绪版本被忽略后 UpdateSettingsCard 提供取消忽略入口，手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；下载遇到签名不匹配、包名/版本不匹配或更新包无法解析等安装不兼容错误时，后台自动下载经 shouldSilentlyClearDownloadError 记录 AppLog 后以 withoutSilentDownloadFailure 静默清理下载态与可用版本并返回 SUCCESS（不展示错误、不写状态错误、不重试），仅手动检查或用户主动重试下载（userInitiatedDownload 标记）写入结构化错误供界面展示中性友好提示；临时网络/持续错误可经 clearTransientError 在离开界面时自动清除；startInstall 等待异步初始化加载就绪状态后交由安装协调器在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent（支持通知安装动作冷启动进程场景），主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；setOfflineMode 在状态与偏好均与目标一致时早返回避免重复触发节流；retryDownload(requireUnmetered = true) 默认在计费网络等待 Wi-Fi，仅在用户确认后以 requireUnmetered = false 立即下载；retryDownload 与 downloadOnCurrentNetwork 在无网络连接时直接写入 NETWORK_UNAVAILABLE 错误并清除下载态；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
+[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy（含 isInstallIncompatibleErrorKind/shouldSilentlyClearDownloadError/shouldAutoClearUpdateError）/shouldKeepPromptDismissed/UpdateNotificationController/resolveUpdateNotification/withoutSilentDownloadFailure/resolveCancelledDownloadReset、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel/flow.collect）、java.util.concurrent.atomic.AtomicReference
+[OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload(requireUnmetered)、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload、dismissDownloadFailureNotification、clearTransientError、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、hasNetworkConnection、release、companion releaseInstance）
+[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册并将结果合并入状态流；另在 IO 作用域收集状态流并经 UpdateNotificationController 与 resolveUpdateNotification 同步更新下载进度、等待 Wi-Fi 与就绪安装通知（无通知态清理残留）；前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；就绪版本被忽略后 UpdateSettingsCard 提供取消忽略入口，手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；下载遇到签名不匹配、包名/版本不匹配或更新包无法解析等安装不兼容错误时，后台自动下载经 shouldSilentlyClearDownloadError 记录 AppLog 后以 withoutSilentDownloadFailure 静默清理下载态与可用版本并返回 SUCCESS（不展示错误、不写状态错误、不重试），仅手动检查或用户主动重试下载（userInitiatedDownload 标记）写入结构化错误供界面展示中性友好提示；临时网络/持续错误可经 clearTransientError 在离开界面时自动清除；下载任务取消（WorkManager 约束丢失或外部取消）在两处 CancellationException 重抛前经 resolveCancelledDownloadReset 清零 downloading/downloadProgress 并按场景回到 waitingForWifi 或空闲后刷新通知，backgroundDownload(requireUnmetered) 接收 Worker 输入数据并记录当前下载网络要求，dismissDownloadFailureNotification 关闭失败通知且保留最近 spec 避免同一失败状态立即重复弹出，onHostResumed 刷新通知以在授权返回后补发通知；startInstall 等待异步初始化加载就绪状态后交由安装协调器在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent（支持通知安装动作冷启动进程场景），主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；setOfflineMode 在状态与偏好均与目标一致时早返回避免重复触发节流；retryDownload(requireUnmetered = true) 默认在计费网络等待 Wi-Fi，仅在用户确认后以 requireUnmetered = false 立即下载；retryDownload 与 downloadOnCurrentNetwork 在无网络连接时直接写入 NETWORK_UNAVAILABLE 错误并清除下载态；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -103,6 +103,10 @@ class UpdateManager private constructor(context: Context) {
     @Volatile
     private var suppressedIncompatibleVersion: String? = null
 
+    /** 当前下载任务是否要求不计费网络，用于取消后决定回到等待 Wi-Fi 还是空闲。 */
+    @Volatile
+    private var activeDownloadRequiresUnmetered: Boolean = true
+
     private fun consumeUserInitiatedDownload(): Boolean =
         userInitiatedDownload.also { userInitiatedDownload = false }
 
@@ -113,10 +117,38 @@ class UpdateManager private constructor(context: Context) {
         scope.launch { initializeOnIo() }
         scope.launch {
             _state.collect { state ->
-                runCatching { notificationController.sync(resolveUpdateNotification(state)) }
-                    .onFailure { AppLog.w(TAG, "同步更新通知失败", it) }
+                syncNotification(state)
             }
         }
+    }
+
+    /** 按当前状态刷新更新通知；权限变化或取消复位后也可主动调用。 */
+    private fun refreshNotification() {
+        syncNotification(_state.value)
+    }
+
+    private fun syncNotification(state: UpdateUiState) {
+        runCatching { notificationController.sync(resolveUpdateNotification(state)) }
+            .onFailure { AppLog.w(TAG, "同步更新通知失败", it) }
+    }
+
+    /** 取消后按场景重置下载态并刷新通知，防 WorkManager 取消后残留下载中状态与旧进度通知。 */
+    private fun resetDownloadStateAfterCancellation() {
+        val current = _state.value
+        val reset = resolveCancelledDownloadReset(
+            wasDownloading = current.downloading,
+            isOffline = false,
+            requireUnmetered = activeDownloadRequiresUnmetered,
+            onUnmeteredNetwork = isOnUnmeteredNetwork(),
+        )
+        _state.update {
+            it.copy(
+                downloading = reset.downloading,
+                downloadProgress = reset.downloadProgress,
+                waitingForWifi = reset.waitingForWifi,
+            )
+        }
+        refreshNotification()
     }
 
     private fun initializeOnIo() {
@@ -193,6 +225,7 @@ class UpdateManager private constructor(context: Context) {
                 it.copy(downloading = true, downloadProgress = 0f, waitingForWifi = false)
                     .withoutUpdateError()
             }
+            activeDownloadRequiresUnmetered = true
             startCheckJob(manual = consumeUserInitiatedDownload(), forceDownload = true)
             return
         }
@@ -328,6 +361,7 @@ class UpdateManager private constructor(context: Context) {
 
     private fun applyOfflineState() {
         userInitiatedDownload = false
+        activeDownloadRequiresUnmetered = false
         _state.update {
             it.copy(
                 offlineMode = true,
@@ -387,6 +421,7 @@ class UpdateManager private constructor(context: Context) {
             return
         }
         userInitiatedDownload = true
+        activeDownloadRequiresUnmetered = false
         UpdateScheduler.enqueueDownload(appContext, requireUnmetered = false)
         _state.update {
             it.copy(downloading = true, downloadProgress = 0f, waitingForWifi = false).withoutUpdateError()
@@ -417,6 +452,7 @@ class UpdateManager private constructor(context: Context) {
             onUnmeteredNetwork = isOnUnmeteredNetwork(),
         )
         userInitiatedDownload = true
+        activeDownloadRequiresUnmetered = requireUnmetered
         UpdateScheduler.enqueueDownload(appContext, requireUnmetered = requireUnmetered)
         _state.update {
             if (waitForWifi) {
@@ -435,12 +471,13 @@ class UpdateManager private constructor(context: Context) {
         }
     }
 
-    suspend fun backgroundDownload(): Boolean {
+    suspend fun backgroundDownload(requireUnmetered: Boolean = true): Boolean {
         if (isOfflineActive()) {
             userInitiatedDownload = false
             applyOfflineState()
             return true
         }
+        activeDownloadRequiresUnmetered = requireUnmetered
         val manual = consumeUserInitiatedDownload()
         return checkInternal(manual = manual, forceDownload = true) == BackgroundCheckOutcome.SUCCESS
     }
@@ -450,11 +487,17 @@ class UpdateManager private constructor(context: Context) {
         val state = _state.value
         if (!state.waitingForWifi && !state.downloading) return
         userInitiatedDownload = false
+        activeDownloadRequiresUnmetered = false
         cancelCheckJob()
         UpdateScheduler.cancelDownload(appContext)
         _state.update {
             it.copy(downloading = false, downloadProgress = null, waitingForWifi = false)
         }
+    }
+
+    /** 用户关闭失败通知：仅清理通知，不改变更新错误状态，同一失败状态不立即重复弹出。 */
+    internal fun dismissDownloadFailureNotification() {
+        notificationController.dismiss()
     }
 
     private suspend fun checkInternal(
@@ -609,6 +652,7 @@ class UpdateManager private constructor(context: Context) {
                         applyOfflineState()
                         return BackgroundCheckOutcome.SUCCESS
                     }
+                    resetDownloadStateAfterCancellation()
                     throw error
                 } catch (error: Exception) {
                     AppLog.e(TAG, "下载更新失败 version=${latest.versionName} manual=$manual", error)
@@ -677,6 +721,7 @@ class UpdateManager private constructor(context: Context) {
             }
             val onUnmetered = isOnUnmeteredNetwork()
             if (manual) userInitiatedDownload = true
+            activeDownloadRequiresUnmetered = true
             UpdateScheduler.enqueueDownload(appContext, requireUnmetered = true)
             _state.update {
                 it.copy(
@@ -691,6 +736,7 @@ class UpdateManager private constructor(context: Context) {
                 applyOfflineState()
                 return BackgroundCheckOutcome.SUCCESS
             }
+            resetDownloadStateAfterCancellation()
             throw error
         } catch (error: Exception) {
             AppLog.w(TAG, "检查更新失败 manual=$manual forceDownload=$forceDownload", error)
@@ -826,6 +872,7 @@ class UpdateManager private constructor(context: Context) {
             if (!hostResumed) return
             if (installCoordinator.continuePendingInstall(_state.value.readyApkPath)) return
         }
+        refreshNotification()
         checkOnForeground()
     }
 
