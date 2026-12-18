@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 update（resolveCancelledDownloadReset、DownloadCancellationReset）与 update/UpdateManager.kt、update/UpdateWorkers.kt、update/UpdateNotification.kt 源码
-[OUTPUT]: 导出 UpdateDownloadCancellationTest（下载取消复位纯规则矩阵：离线空闲、约束丢失按需不计费网络回到等待 Wi-Fi、移动下载取消与用户已取消状态回到空闲且清除进度；UpdateManager 取消分支刷新通知与 Worker 透传 requireUnmetered 源码门禁、取消记录版本持久化 app_update 与重启后跳过自动重下、冷进程通知取消携带目标版本并等待初始化、仅手动/重新下载/新版本/下载完成清除源码门禁，6 个用例）
+[OUTPUT]: 导出 UpdateDownloadCancellationTest（下载取消复位纯规则矩阵：离线空闲、约束丢失按需不计费网络回到等待 Wi-Fi、移动下载取消与用户已取消状态回到空闲且清除进度；UpdateManager 取消分支刷新通知与 Worker 透传 requireUnmetered 源码门禁、取消记录版本持久化 app_update（commit 写盘并返回可等待 Job）与重启后跳过自动重下、冷进程通知取消携带目标版本等待初始化并 join 写盘后再 finish、仅手动/重新下载/新版本/下载完成清除源码门禁，6 个用例）
 [POS]: test/update 的 WorkManager 下载取消状态复位门禁。锁定任务因 Wi-Fi 约束丢失或取消时 downloading/downloadProgress/waitingForWifi 不残留、通知同步刷新，防止旧进度卡在通知栏与设置卡，并锁定被取消版本跨进程持久化后不会被自动检查与网络恢复静默重下。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -171,11 +171,12 @@ class UpdateDownloadCancellationTest {
     fun cancelled_version_is_persisted_to_app_update_and_restored_after_restart() {
         val manager = codeOf("update/UpdateManager.kt")
         assertTrue(
-            "取消记录必须与忽略版本同存 app_update 且经 IO 协程写盘",
+            "取消记录必须与忽略版本同存 app_update 且经 IO 协程 commit 写盘并返回可等待 Job",
             manager.contains("private const val KEY_CANCELLED_VERSION = \"cancelled_version\"") &&
                 Regex(
-                    """private fun updateCancelledVersion\(version: String\?\) \{[\s\S]*?if \(cancelledVersionName == version\) return[\s\S]*?cancelledVersionName = version[\s\S]*?scope\.launch \{[\s\S]*?runCatching \{[\s\S]*?preferences\.edit\(\)[\s\S]*?remove\(KEY_CANCELLED_VERSION\)[\s\S]*?putString\(KEY_CANCELLED_VERSION, version\)[\s\S]*?apply\(\)""",
-                ).containsMatchIn(manager),
+                    """private fun updateCancelledVersion\(version: String\?\): Job\? \{[\s\S]*?if \(cancelledVersionName == version\) return null[\s\S]*?cancelledVersionName = version[\s\S]*?return scope\.launch \{[\s\S]*?runCatching \{[\s\S]*?preferences\.edit\(\)[\s\S]*?remove\(KEY_CANCELLED_VERSION\)[\s\S]*?putString\(KEY_CANCELLED_VERSION, version\)[\s\S]*?editor\.commit\(\)""",
+                ).containsMatchIn(manager) &&
+                !manager.contains("editor.apply()"),
         )
         assertTrue(
             "IO 初始化必须加载持久化取消版本且不覆盖进程内新写入",
@@ -200,11 +201,19 @@ class UpdateDownloadCancellationTest {
                 notification.contains("putExtra(UPDATE_ACTION_EXTRA_VERSION, versionName)"),
         )
         assertTrue(
-            "接收器必须在 IO 协程读取版本并等待初始化完成后取消",
+            "接收器必须在 IO 协程读取版本并等待初始化完成与 commit 写盘完成后取消",
             notification.contains("val cancelledVersion = intent?.getStringExtra(UPDATE_ACTION_EXTRA_VERSION)") &&
                 notification.contains("cancelWaitingDownloadFromNotification(cancelledVersion)") &&
                 manager.contains("internal suspend fun cancelWaitingDownloadFromNotification(versionName: String?)") &&
-                manager.contains("initialization.await()\n        cancelWaitingDownload(versionName)"),
+                manager.contains("initialization.await()\n        cancelWaitingDownload(versionName)?.join()") &&
+                manager.contains("internal fun cancelWaitingDownload(versionName: String?): Job?"),
+        )
+        assertTrue(
+            "接收器保持 goAsync + IO + finally finish，取消路径在 finish 前等待写盘完成",
+            notification.contains("val pendingResult = goAsync()") &&
+                notification.indexOf("cancelWaitingDownloadFromNotification(cancelledVersion)") <
+                notification.indexOf("pendingResult.finish()") &&
+                notification.indexOf("pendingResult.finish()") > notification.indexOf("finally"),
         )
         assertTrue(
             "冷进程空状态收到版本时仍须写入取消记录而不是提前返回",

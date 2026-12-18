@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy（含 isInstallIncompatibleErrorKind/shouldSilentlyClearDownloadError/shouldAutoClearUpdateError/shouldRetryBackgroundDownload）/shouldKeepPromptDismissed/shouldSkipDownloadForCancelledVersion/UpdateNotificationController/resolveUpdateNotification/withoutSilentDownloadFailure/resolveCancelledDownloadReset、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel/flow.collect）、java.util.concurrent.atomic.AtomicReference
 [OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload(requireUnmetered) 返回 BackgroundCheckOutcome、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload、dismissDownloadFailureNotification、refreshLocalization、clearTransientError、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、hasNetworkConnection、release、companion releaseInstance）
-[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册，并把离线模式与「稍后」版本/时间读入进程内缓存供后续主线程判定复用；另在 IO 作用域收集状态流并经 UpdateNotificationController 与 resolveUpdateNotification 同步更新下载进度、等待 Wi-Fi 与就绪安装通知（无通知态清理残留）；前台按节流通过 releases/latest 重定向探测 GitHub Release，检查路径只探测版本并统一经 UpdateScheduler.enqueueDownload 交给 UpdateDownloadWorker 下载，不内联下载；下载仅在 Worker 调用的 backgroundDownloadLocked 内执行并订阅下载进度写入状态流，完成后写入预置并更新状态流弹出应用内提示；等待 Wi-Fi 切到不计费网络时也重新入队唯一 Worker 并进入下载中状态；下载中 checkOnForeground/manualCheck 直接返回，检查任务取消只清 checking 不重置 Worker 下载态；Worker 下载取消（约束丢失或外部取消）在 CancellationException 重抛前经 resolveCancelledDownloadReset 清零下载态并按场景回到 waitingForWifi 或空闲后刷新通知；安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；就绪版本被忽略后 UpdateSettingsCard 提供取消忽略入口，手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态，同时把被取消版本持久化到 app_update（cancelled_version，与忽略版本同经 IO 协程写盘，IO 初始化恢复到 cancelledVersionName 缓存且不覆盖进程内新记录）使自动检查/网络恢复在进程重启后仍对同一版本跳过入队下载（仍保持可发现更新），手动检查、用户点击重新下载/下载按钮、发现其他新版本、无更新与下载完成时清除持久化记录；通知接收器经 cancelWaitingDownloadFromNotification 在 IO 协程等待初始化完成后传入通知携带的目标版本，冷进程空状态也能记录取消；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查与后台下载均返回 BackgroundCheckOutcome（成功 SUCCESS、临时失败 RETRY、永久失败 FAILURE），下载失败经 shouldRetryBackgroundDownload 仅将临时网络/超时与可重试 HTTP 状态判为 RETRY，403/404、URL/重定向校验与包校验等永久失败判为 FAILURE 不再被 Worker 重试；下载遇到签名不匹配、包名/版本不匹配或更新包无法解析等安装不兼容错误时，后台自动下载经 shouldSilentlyClearDownloadError 记录 AppLog 后以 withoutSilentDownloadFailure 静默清理下载态与可用版本并返回 SUCCESS（不展示错误、不写状态错误、不重试），仅手动检查或用户主动重试下载（userInitiatedDownload 标记）写入结构化错误供界面展示中性友好提示；临时网络/持续错误可经 clearTransientError 在离开界面时自动清除；backgroundDownload(requireUnmetered) 接收 Worker 输入数据并记录当前下载网络要求、将 backgroundDownloadLocked 的 BackgroundCheckOutcome 原样返回 Worker，dismissDownloadFailureNotification 关闭失败通知且保留最近 spec 避免同一失败状态立即重复弹出，onHostResumed 刷新通知以在授权返回后补发通知；refreshLocalization 在应用语言切换后重置通知控制器去重并重发当前通知渠道与活跃通知；startInstall 等待异步初始化加载就绪状态后交由安装协调器在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent（支持通知安装动作冷启动进程场景），主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式在 IO 初始化时读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；setOfflineMode 在状态与缓存均与目标一致时早返回避免重复触发节流；retryDownload(requireUnmetered = true) 默认在计费网络等待 Wi-Fi，仅在用户确认后以 requireUnmetered = false 立即下载；retryDownload 与 downloadOnCurrentNetwork 在无网络连接时直接写入 NETWORK_UNAVAILABLE 错误并清除下载态；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
+[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册，并把离线模式与「稍后」版本/时间读入进程内缓存供后续主线程判定复用；另在 IO 作用域收集状态流并经 UpdateNotificationController 与 resolveUpdateNotification 同步更新下载进度、等待 Wi-Fi 与就绪安装通知（无通知态清理残留）；前台按节流通过 releases/latest 重定向探测 GitHub Release，检查路径只探测版本并统一经 UpdateScheduler.enqueueDownload 交给 UpdateDownloadWorker 下载，不内联下载；下载仅在 Worker 调用的 backgroundDownloadLocked 内执行并订阅下载进度写入状态流，完成后写入预置并更新状态流弹出应用内提示；等待 Wi-Fi 切到不计费网络时也重新入队唯一 Worker 并进入下载中状态；下载中 checkOnForeground/manualCheck 直接返回，检查任务取消只清 checking 不重置 Worker 下载态；Worker 下载取消（约束丢失或外部取消）在 CancellationException 重抛前经 resolveCancelledDownloadReset 清零下载态并按场景回到 waitingForWifi 或空闲后刷新通知；安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；就绪版本被忽略后 UpdateSettingsCard 提供取消忽略入口，手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态，同时把被取消版本持久化到 app_update（cancelled_version，经 IO 协程 updateCancelledVersion 用 commit 写盘并返回可等待 Job，IO 初始化恢复到 cancelledVersionName 缓存且不覆盖进程内新记录）使自动检查/网络恢复在进程重启后仍对同一版本跳过入队下载（仍保持可发现更新），手动检查、用户点击重新下载/下载按钮、发现其他新版本、无更新与下载完成时清除持久化记录；通知接收器经 cancelWaitingDownloadFromNotification 在 IO 协程等待初始化完成后传入通知携带的目标版本并 join 等待 commit 写盘 Job 完成后再返回，使接收器 finally finish 前取消记录已落盘，冷进程空状态也能记录取消；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查与后台下载均返回 BackgroundCheckOutcome（成功 SUCCESS、临时失败 RETRY、永久失败 FAILURE），下载失败经 shouldRetryBackgroundDownload 仅将临时网络/超时与可重试 HTTP 状态判为 RETRY，403/404、URL/重定向校验与包校验等永久失败判为 FAILURE 不再被 Worker 重试；下载遇到签名不匹配、包名/版本不匹配或更新包无法解析等安装不兼容错误时，后台自动下载经 shouldSilentlyClearDownloadError 记录 AppLog 后以 withoutSilentDownloadFailure 静默清理下载态与可用版本并返回 SUCCESS（不展示错误、不写状态错误、不重试），仅手动检查或用户主动重试下载（userInitiatedDownload 标记）写入结构化错误供界面展示中性友好提示；临时网络/持续错误可经 clearTransientError 在离开界面时自动清除；backgroundDownload(requireUnmetered) 接收 Worker 输入数据并记录当前下载网络要求、将 backgroundDownloadLocked 的 BackgroundCheckOutcome 原样返回 Worker，dismissDownloadFailureNotification 关闭失败通知且保留最近 spec 避免同一失败状态立即重复弹出，onHostResumed 刷新通知以在授权返回后补发通知；refreshLocalization 在应用语言切换后重置通知控制器去重并重发当前通知渠道与活跃通知；startInstall 等待异步初始化加载就绪状态后交由安装协调器在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent（支持通知安装动作冷启动进程场景），主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式在 IO 初始化时读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；setOfflineMode 在状态与缓存均与目标一致时早返回避免重复触发节流；retryDownload(requireUnmetered = true) 默认在计费网络等待 Wi-Fi，仅在用户确认后以 requireUnmetered = false 立即下载；retryDownload 与 downloadOnCurrentNetwork 在无网络连接时直接写入 NETWORK_UNAVAILABLE 错误并清除下载态；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -544,15 +544,15 @@ class UpdateManager private constructor(context: Context) {
      * 取消自动下载并持久化被取消版本；versionName 供冷进程通知取消传入目标版本，
      * 不依赖异步初始化完成后的状态流，进程重启后自动检查与网络恢复仍跳过该版本。
      */
-    internal fun cancelWaitingDownload(versionName: String?) {
+    internal fun cancelWaitingDownload(versionName: String?): Job? {
         val state = _state.value
         val activeDownload = state.waitingForWifi || state.downloading
-        if (!activeDownload && versionName == null) return
+        if (!activeDownload && versionName == null) return null
         val targetVersion = state.availableVersionName
             ?: state.readyVersionName
             ?: versionName
             ?: cancelledVersionName
-        if (targetVersion != null) updateCancelledVersion(targetVersion)
+        val persistJob = if (targetVersion != null) updateCancelledVersion(targetVersion) else null
         userInitiatedDownload = false
         activeDownloadRequiresUnmetered = false
         cancelCheckJob()
@@ -560,19 +560,26 @@ class UpdateManager private constructor(context: Context) {
         _state.update {
             it.copy(downloading = false, downloadProgress = null, waitingForWifi = false)
         }
+        return persistJob
     }
 
-    /** 通知接收器在 IO 协程调用：等待初始化完成后再取消，冷进程也不依赖未加载的状态流。 */
+    /**
+     * 通知接收器在 IO 协程调用：等待初始化完成后再取消，冷进程也不依赖未加载的状态流；
+     * 等待取消版本 commit 写盘任务完成后再返回，确保接收器 finish 前记录已落盘。
+     */
     internal suspend fun cancelWaitingDownloadFromNotification(versionName: String?) {
         initialization.await()
-        cancelWaitingDownload(versionName)
+        cancelWaitingDownload(versionName)?.join()
     }
 
-    /** 更新被取消版本缓存并投递 IO 写盘：null 清除 app_update 中的取消记录。 */
-    private fun updateCancelledVersion(version: String?) {
-        if (cancelledVersionName == version) return
+    /**
+     * 更新被取消版本缓存并投递 IO 写盘任务：null 清除 app_update 中的取消记录。
+     * 写盘使用 commit 保证任务完成时记录已落盘，通知接收器可 join 等待后再 finish。
+     */
+    private fun updateCancelledVersion(version: String?): Job? {
+        if (cancelledVersionName == version) return null
         cancelledVersionName = version
-        scope.launch {
+        return scope.launch {
             runCatching {
                 val editor = preferences.edit()
                 if (version == null) {
@@ -580,7 +587,9 @@ class UpdateManager private constructor(context: Context) {
                 } else {
                     editor.putString(KEY_CANCELLED_VERSION, version)
                 }
-                editor.apply()
+                if (!editor.commit()) {
+                    AppLog.w(TAG, "保存取消下载版本失败 version=$version commit=false")
+                }
             }.onFailure { AppLog.w(TAG, "保存取消下载版本失败 version=$version", it) }
         }
     }

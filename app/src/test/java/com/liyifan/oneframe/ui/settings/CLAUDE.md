@@ -2,7 +2,7 @@ module: test/ui/settings/
 level: L2
 parent: ../CLAUDE.md
 members:
-  AppLanguageSettingsTest.kt: 应用内语言切换源码门禁（高级设置展示 AppLanguageSection 并按界面语言/媒体轨道语言分组与首选音轨/字幕语言分层、概览高级设置摘要带出当前应用语言标签、切换经 repository::setAppLanguage 保存后 SettingsScreen 监听 settings.appLanguage 变化先刷新 UpdateManager 通知/播放与录屏通知渠道/桌面挂件/HomeViewModel 本地化名称再调用 activity?.recreate() 且 page 经 rememberSaveable 保留、AppLanguageSection 复用 FlowRow/selectableGroup/ChoiceChip/读屏模板与 appLanguageLabelRes 映射、仓库 app_language 持久化与 AppLanguageStore 小文件同步及 readPersistedAppLanguage 委托、中英文案与高级设置搜索关键词一致性及英文副标题 120 字符预算，5 个用例）
+  AppLanguageSettingsTest.kt: 应用内语言切换源码门禁（高级设置展示 AppLanguageSection 并按 titleMedium/textPrimary 的界面语言/媒体轨道语言一级分组与首选音轨/字幕语言分层且不重复渲染应用语言标题、概览高级设置摘要去前缀用紧凑分隔符/英文 ≤120 字符/三字段恒两行、切换经 repository::setAppLanguage 保存后 SettingsScreen 监听 settings.appLanguage 变化先刷新 UpdateManager 通知/播放与录屏通知渠道/桌面挂件/HomeViewModel 本地化名称再调用 activity?.recreate() 且 page 经 rememberSaveable 保留、AppLanguageSection 复用 FlowRow/selectableGroup/ChoiceChip/读屏模板与 appLanguageLabelRes 映射、仓库 app_language 持久化与 AppLanguageStore 小文件同步及 readPersistedAppLanguage 委托、中英文案与高级设置搜索关键词一致性及英文副标题 120 字符预算，5 个用例）
   SettingsCacheFormatTest.kt: 缩略图缓存大小格式化测试（B/KB/MB/GB 边界与无效值）
   PlayerOrientationVisibilityTest.kt: 播放器屏幕方向设置显示判定测试（紧凑手机/横屏紧凑显示，平板/宽屏/多窗口/TV 隐藏，最短边 600dp 边界，6 个用例）
   SettingsPendingImportCodecTest.kt: 待确认备份导入 rememberSaveable 轻量编解码测试（空值、设置导入仅 URI 往返、媒体库导入摘要往返且不含完整 JSON、URI 特殊字符转义、损坏文本回退 null）与媒体库导出 UTF-8 2MB 上限判定及常量同源断言（6 个用例）
@@ -14,7 +14,7 @@ members:
   SettingsRound12GateTest.kt: 概览返回重聚焦纯规则矩阵、历史/收藏/设置首焦与 Resume 补焦不随输入模式翻转重跑、选项读屏描述中英模板化（含外观明暗模式）与无硬编码全角冒号、应用图标切换 liveRegion polite 与禁用可聚焦焦点迁移源码门禁（4 个用例）
   SettingsMissingMediaRescanTest.kt: 失效媒体清理授权返回自动重检纯规则矩阵与 LifecycleResume 清错误/重检接线源码门禁（2 个用例）
   SettingsBackupExportPreflightTest.kt: 媒体库备份导出预检先于系统文件选择器、结果回调超限删空文件、2MB 常量同源与重试或少量精简文案且不引导删除数据源码门禁（2 个用例）
-  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览按 settingsOverviewGroups 三组单卡渲染（overview-group-{group}、labelMedium textTertiary 组标题、24dp 上间距与行内 borderSubtle 分割线、分区行复用 SettingsEntryRow 唯一实现）、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、高级设置语言与播放卡去嵌套并以 borderSubtle 分割线分层、通知状态行 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true) 并保留禁用/进行中/triggerModifier/stateDescription 且无手写描边与按 page 经 SaveableStateProvider 保留 LazyListState 源码门禁（9 个用例）
+  SettingsRound14GateTest.kt: 离开页面清空一次性事件纯规则、备份与失效媒体 ViewModel 作用域旋转续跑、备份结果不常驻、设置 Lazy 列表 contentType、概览按 settingsOverviewGroups 三组单卡渲染（overview-group-{group}、labelMedium textTertiary 组标题、24dp 上间距与行内 borderSubtle 分割线、分区行复用 SettingsEntryRow 唯一实现）、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行/三字段恒两行、高级设置语言与播放卡去嵌套并以 borderSubtle 分割线分层、通知状态行 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true) 并保留禁用/进行中/triggerModifier/stateDescription 且无手写描边与按 page 经 SaveableStateProvider 保留 LazyListState 源码门禁（9 个用例）
   SettingsThemeGridPolicyTest.kt: 外观主题精简纯规则与源码门禁（Zinc Light/Zinc Dark 双预览卡列表、旧七套主题仅显示旧主题提示且 Zinc 卡映射浅深模式、ThemeGrid 不遍历 AppThemeId.entries 且采用 SettingLabel 标题 + Role.Button 可点预览卡无独立选中描边或勾选标记、BoxWithConstraints 经 ScreenLayoutPolicy.themeGridColumns 按宽度与字体倍率降单列并保持两卡等高，4 个用例）
   AppIconStyleApplyCoordinatorTest.kt: 应用图标切换协调器纯 JVM 测试（成功持久化已应用样式并幂等跳过、按持久化已应用样式核对补做、失败记录回滚与回调、并发提交合并到最新样式、设置页经进程级协调器提交源码门禁、SharedPreferences 存储经 lazy(SYNCHRONIZED) 构造期不触碰磁盘并由 IO 协程首次读取，6 个用例）
   SettingsRound15GateTest.kt: 图标卡选中描边动画 State 仅在 drawWithContent 绘制阶段读取与禁用组合期 by 委托、主题预览卡改为无选中态 Role.Button 快捷入口、本包 tween 动画显式指定 MotionEasing 源码门禁（2 个用例）
@@ -25,7 +25,7 @@ members:
   SettingsRound18GateTest.kt: 第十八轮验收回归门禁（概览与二级页复用唯一 SettingsEntryRow、图标样式网格大字号单列纯规则与源码、选项组标题到芯片间距统一 AppSpacing.sectionHeaderGap、手势副标题去内部术语中英同步、返回迁移 PredictiveBackHandler 保留概览焦点恢复优先级、失效媒体设置入口以 suppressPause = false 经外部 Activity 守卫且备份 CreateDocument/OpenDocument/媒体库导出启动器保持默认守卫，6 个用例）
   SettingsRound20GateTest.kt: 第二十轮验收回归门禁（倍速生效范围与双击步长等宽分段、BoxWithConstraints 自适应与 doubleTapStepColumns 窄宽大字号降列纯规则、字幕概览按 SubtitleStylePolicy 带标签摘要与中英资源、通知/失效媒体单向系统设置跳转 suppressPause = false 且备份结果型选择器保持抑制暂停，3 个用例）
   SettingsRound21GateTest.kt: 第二十一轮验收回归门禁（备份导出/导入进行中按钮文案与加载/stateDescription/liveRegion 及中英资源、概览首块顶留白收敛 8dp、字幕预览标题 titleMedium 与 SettingLabel 对齐、统计视频/音频值占位符资源化、observeLibraryStats 经 flowOn(Dispatchers.Default) 后台聚合源码与运行线程断言、设计规范与实现同构门禁（v2.30），6 个用例）
-  SettingsRound22GateTest.kt: 第二十二轮验收回归门禁（已导入文件夹专用复数资源仅输出数值单位避免与标签重复、图标样式选中卡装饰性 Check 徽标非颜色线索且不改变布局、设计规范 v2.30 同步首页/目录/导入/高级设置/长按倍速真相、设置备份确认中英列出应用语言、字幕无背景/描边透明与琥珀色替换青色及亮暖色渐变样张底色衬托黑色描边、恢复默认与缓存清理委托 ViewModel 作用域保留一次性结果事件，6 个用例）
+  SettingsRound22GateTest.kt: 第二十二轮验收回归门禁（已导入文件夹专用复数资源仅输出数值单位避免与标签重复、图标样式选中卡装饰性 Check 徽标非颜色线索且不改变布局、设计规范 v2.30 同步首页/目录/导入/高级设置/长按倍速真相、设置备份确认中英列出应用语言、字幕无背景/描边透明与琥珀色替换青色及中灰暖调纯色样张底色对比度与设计规范 v2.32 §2.1 token 登记、恢复默认与缓存清理委托 ViewModel 作用域保留一次性结果事件，7 个用例）
   SettingsResetViewModelTest.kt: 恢复默认设置 ViewModel JVM 单测（确认弹窗请求/取消与未确认防重、进行中防重复/取消、成功与失败及异常结果事件、事件跨新收集者保留直到消费/清空，5 个用例）
   SettingsCacheViewModelTest.kt: 缓存 ViewModel JVM 单测（刷新加载占用、读取失败与重试恢复、清除完成刷新与结果事件、清除失败保留旧占用、部分失败且重读失败标记、进行中重复清除/刷新忽略与事件消费清空，6 个用例）
   AboutPrivacyCopyTest.kt: 隐私说明与备份确认文案纯 JVM 测试（中英 about_privacy_* 不含 Room/SharedPreferences/allowBackup/URI 等技术术语、本机存储/设置与使用记录只存本机/系统云备份关闭/主动导出不含文件名路径/无账号无追踪等事实保留且中英键集一致、不含通知引导标记等内部术语、设置备份确认弹窗明示应用语言及导入后界面语言切换，3 个用例）

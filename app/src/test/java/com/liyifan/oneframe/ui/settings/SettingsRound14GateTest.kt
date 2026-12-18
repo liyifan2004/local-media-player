@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsBackupSection.kt、SettingsBackupViewModel.kt、SettingsMissingMediaSection.kt、SettingsMissingMediaViewModel.kt、SettingsResetSection.kt、SettingsOperationEvent.kt、SettingsComponents.kt
-[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染并复用 SettingsEntryRow、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true)、按 page 经 SaveableStateProvider 保留 LazyListState，9 个用例）
+[OUTPUT]: 导出 SettingsRound14GateTest（离开页面清空事件纯规则、备份与失效媒体经 ViewModel 作用域与状态流在旋转后继续、备份结果事件只经一次性 Snackbar 展示、设置 Lazy 列表每项 contentType、概览按三组单卡与发丝分割线渲染并复用 SettingsEntryRow、入口行摘要按 settingsSummaryMaxLines 常规单行/≥1.3× 两行/三字段恒两行、高级设置分区去嵌套并以分割线分层、通知状态行 FlowRow 换行、恢复按钮复用 AppSecondaryButton(destructive = true)、按 page 经 SaveableStateProvider 保留 LazyListState，9 个用例）
 [POS]: test/ui/settings 的第十四轮旋转恢复与设计一致性源码门禁。锁定备份/清理任务不随组合取消、一次性结果不常驻、Lazy 列表稳定 contentType、概览三组分组标题与单行摘要、窄屏/大字号排版。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -136,6 +136,8 @@ class SettingsRound14GateTest {
         assertEquals(1, settingsSummaryMaxLines(1.29f))
         assertEquals(2, settingsSummaryMaxLines(1.3f))
         assertEquals(2, settingsSummaryMaxLines(2f))
+        assertEquals(2, settingsSummaryMaxLines(1f, fieldCount = 3))
+        assertEquals(2, settingsSummaryMaxLines(1.29f, fieldCount = 3))
         val screen = rawSource("ui/settings/SettingsScreen.kt")
         assertTrue(
             "概览页必须复用 SettingsEntryRow 作为唯一入口行实现",
@@ -155,7 +157,7 @@ class SettingsRound14GateTest {
         val entryRow = components.substring(entryStart, entryEnd)
         assertTrue(
             "SettingsEntryRow 摘要必须按字体倍率阈值单行或两行省略",
-            entryRow.contains("settingsSummaryMaxLines(LocalDensity.current.fontScale)") &&
+            entryRow.contains("settingsSummaryMaxLines(LocalDensity.current.fontScale, summaryFieldCount)") &&
                 Regex("""text = subtitle,[\s\S]*?maxLines = summaryMaxLines,[\s\S]*?TextOverflow\.Ellipsis""")
                     .containsMatchIn(entryRow),
         )

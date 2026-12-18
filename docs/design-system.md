@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.31
+  version: 2.32
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -136,6 +136,7 @@ omitted: []
 | `MediaOverlayTokens.OverlayPrimaryBackground` / `OverlayPrimaryContent` | 媒体暗遮罩上的主按钮配色（固定纯白底 + `PlayIconInk` 深墨内容） |
 | `MediaOverlayTokens.OverlayPlayButtonBackground` / `PlayIconInk` | 视频透明覆盖层 72dp 主播放键（82% 白底 + 深墨图标） |
 | `MediaOverlayTokens.ProgressTrack` / `ProgressFill` | 媒体缩略图进度条（55% 黑底轨 + 固定白填充） |
+| `MediaOverlayTokens.SubtitlePreviewBackground` | 字幕实时预览的中灰暖调纯色画面底（`#5E5953`，无渐变）；白色文字约 6.93:1、黄/琥珀约 5.68/4.91:1、绿约 4.22:1，黑色描边约 3.03:1，白字与黑色描边均可辨，透明底与描边预设可区分 |
 | `AppLinearProgress` 默认轨道 | 表面场景使用 `inactiveTrack` + 1dp `inactiveTrackSeparator` 高对比轨道/分隔带；更新下载进度条不得覆写 `trackColor`/`progressColor` |
 | `mediaPrimaryButtonColors(onMediaOverlay)` | 播放器 72dp 主播放键三色解析：覆盖层白圆，主题表面 `accent` 底 + `onAccent` 图标 |
 
@@ -408,6 +409,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.32 | verified | 第二十四轮验收：字幕预览改中灰暖调纯色底 `SubtitlePreviewBackground`（删渐变与 `SubtitlePreviewBackdropDim`）并登记 §2.1；设置概览高级设置摘要去语言前缀、用紧凑分隔符且三字段摘要恒允许两行；高级设置语言分组标题升 `titleMedium`/`textPrimary` 并去重「应用语言」；冷进程通知取消等待 `commit` 写盘后再 finish；挂件/磁贴后台播放通知权限待引导标记持久化并在消费或响应后清除 |
 | 2.31 | verified | 第二十三轮验收：字幕预览样张改亮画面并新增 SubtitlePreviewBackdropDim 使描边可辨、内联文字按钮统一继承 labelLarge、统计数值去重复、概览摘要带出应用语言并区分界面语言与轨道语言、比例选择器当前项 accent 与已选中语义、RTL 快退快进 HUD 镜像、宽屏 Hero 显式定高 |
 | 2.30 | verified | 第二十二轮验收：同步首页顶栏搜索/导入/溢出网络媒体与底部导航设置入口、目录第二行排序/视图工具栏、导入权限页主次按钮与当前文件夹卡 `surfaceElevated`、高级设置应用语言入口与长按倍速无嵌套描边；媒体库统计文件夹专用复数、应用图标选中卡勾选徽标、备份确认列出应用语言、字幕无背景/描边真透明与琥珀色替换青色 |
 | 2.29 | verified | 第二十一轮验收：设置备份导出/导入按钮进行中文案与加载/读屏状态、设置概览首块顶留白收敛 8dp、字幕预览标题统一 titleMedium、统计视频/音频值资源占位符化、媒体库统计后台 flowOn 聚合、设计规范与实现同构（播放器遮罩 token、Hero 顶部无百分比、导入分组无描边、竖屏音频封面上限 256dp、按压覆盖层覆盖导航项、主题卡 controlBorder 注释） |

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、focusable、interaction.MutableInteractionSource、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/toggleable/selectableGroup）与 ui.draw.drawWithContent、ui.geometry（CornerRadius、Offset、Size）、ui.graphics（Color、Outline、Shape、drawscope.DrawScope、drawscope.Stroke）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、Sell）、ImageVector 与 Dp、LocalDensity、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、LocalFocusManager、runtime（LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppIconStyle、AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、AppSpinner、AppSpinnerDefaults、ChoiceChip、appFocusRingForShape、rememberTelevisionOrKeyboardInput）与 ui.theme（AppColors、AppSpacing、AppIconSize、AppComponentTokens、Spacing、appColors、tabular、toPalette）；依赖 ui.player.shouldStackSpeedScopeChips 派生 doubleTapStepColumns；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出 SettingsEntryRow（概览行与二级页入口行共用唯一实现，支持 modifier 与 horizontalPadding）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SettingsGroupHeading（卡片内分区标题：labelLarge textSecondary + heading 语义）、SwitchRow、LongPressInfoRow（直接铺陈在 SettingsCard 表面的分区块，无嵌套底色与外框）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件与 internal 纯规则 settingsSummaryMaxLines（字体倍率 ≥1.3× 摘要允许两行，常规单行）、appIconStyleGridColumns（字体倍率 ≥1.3× 降为单列）及 doubleTapStepColumns（字体倍率 ≥1.3× 或可用宽度 <300dp 时双击步长芯片降为两列，常规四列）
-[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经透明 AppClickableSurface（shapes.medium 焦点环、无外框）提供概览行与二级页入口行唯一实现，统一 AppSettingsLayout.menuRowMinHeight 56dp 最小高度、水平内边距（默认 entryRowPaddingHorizontal，可传 menuRowPaddingHorizontal）、图标 AppIconSize.s24 与 AppSpacing.inlineGap 间距、bodyLarge 标题、bodySmall textTertiary 摘要（常规单行省略、字体倍率 ≥1.3× 经 settingsSummaryMaxLines 允许两行避免 200% 截断）、可选计数（tabular 等宽数字）与 RTL 镜像 Chevron（AppIconSize.s20）渲染；SettingsCard 经 AppCardContainer 无描边表面容器渲染，默认内边距 horizontal Spacing.s16 与 vertical Spacing.s12，供分组列表与二级页统一卡片层级；BackupSection 自带横向 Spacing.s16 内边距以适配无内边距关于卡；selectableCardBorder 为应用图标样式卡提供选中描边动画且动画 State 仅在下沉绘制阶段 lambda 读取（不触发卡片每帧重组），图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；LongPressInfoRow 复用 SettingLabel 层级（titleMedium heading 标题 + bodySmall textTertiary 说明，标题与下方 ChoiceChip 芯片同左缘对齐）直接铺陈在卡片表面，避免卡片套卡片双重底色；应用图标样式卡按 appIconStyleGridColumns 决定排布：常规字号三列同行以 height(IntrinsicSize.Max) 与卡片 fillMaxHeight 保证等高，字体倍率 ≥1.3× 降为单列横向卡（56dp 预览 + 标签 minLines 2/maxLines 3 不截断）并保持卡片等高，选中态除 accent 描边外还在卡片右上角叠加带 Check 图标的圆形 accent 徽标（16dp 容器 + 12dp 图标、onAccent 前景、contentDescription=null 且 clearAndSetSemantics 装饰节点，经 Box 叠加不改变布局与卡片高度，选中语义仍由 selectable(role=RadioButton) 表达）作为非颜色状态线索，切换应用期间禁用点击但卡片保留可聚焦入口（禁用描边改 borderSubtle 1dp、标签文字改 textTertiary，不手写透明度）、迁移原焦点并在完成后回焦当前选中卡，区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述），下方合并语义 liveRegion polite 状态行播报 applying/成功文案；选项读屏描述（含语言偏好）经 settings_option_content_description_format 中英模板拼装，不硬编码冒号；SettingLabel 区段标题使用 titleMedium 并带 heading 语义，SettingsGroupHeading 以 labelLarge textSecondary 与 heading 语义区分同卡内界面语言/媒体轨道语言分组，SwitchRow 标题使用 bodyLarge、说明使用 bodySmall textTertiary 且常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经一次性 Snackbar 播报（无内联结果文本），备份导出/导入进行中显示按钮内进行中文案、stateDescription、AppSpinner 与 polite liveRegion 状态说明行；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
+[OUTPUT]: 导出 SettingsEntryRow（概览行与二级页入口行共用唯一实现，支持 modifier 与 horizontalPadding）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SettingsGroupHeading（卡片内一级分组标题：titleMedium textPrimary + heading 语义）、SwitchRow、LongPressInfoRow（直接铺陈在 SettingsCard 表面的分区块，无嵌套底色与外框）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件与 internal 纯规则 settingsSummaryMaxLines（字段数 ≥3 的摘要恒允许两行，其余字体倍率 ≥1.3× 两行、常规单行；SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS=3）、appIconStyleGridColumns（字体倍率 ≥1.3× 降为单列）及 doubleTapStepColumns（字体倍率 ≥1.3× 或可用宽度 <300dp 时双击步长芯片降为两列，常规四列）
+[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经透明 AppClickableSurface（shapes.medium 焦点环、无外框）提供概览行与二级页入口行唯一实现，统一 AppSettingsLayout.menuRowMinHeight 56dp 最小高度、水平内边距（默认 entryRowPaddingHorizontal，可传 menuRowPaddingHorizontal）、图标 AppIconSize.s24 与 AppSpacing.inlineGap 间距、bodyLarge 标题、bodySmall textTertiary 摘要（常规单行省略、字体倍率 ≥1.3× 经 settingsSummaryMaxLines 允许两行避免 200% 截断，字段数 ≥3 如高级设置摘要恒允许两行避免窄屏三项截断，经 summaryFieldCount 传入）、可选计数（tabular 等宽数字）与 RTL 镜像 Chevron（AppIconSize.s20）渲染；SettingsCard 经 AppCardContainer 无描边表面容器渲染，默认内边距 horizontal Spacing.s16 与 vertical Spacing.s12，供分组列表与二级页统一卡片层级；BackupSection 自带横向 Spacing.s16 内边距以适配无内边距关于卡；selectableCardBorder 为应用图标样式卡提供选中描边动画且动画 State 仅在下沉绘制阶段 lambda 读取（不触发卡片每帧重组），图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；LongPressInfoRow 复用 SettingLabel 层级（titleMedium heading 标题 + bodySmall textTertiary 说明，标题与下方 ChoiceChip 芯片同左缘对齐）直接铺陈在卡片表面，避免卡片套卡片双重底色；应用图标样式卡按 appIconStyleGridColumns 决定排布：常规字号三列同行以 height(IntrinsicSize.Max) 与卡片 fillMaxHeight 保证等高，字体倍率 ≥1.3× 降为单列横向卡（56dp 预览 + 标签 minLines 2/maxLines 3 不截断）并保持卡片等高，选中态除 accent 描边外还在卡片右上角叠加带 Check 图标的圆形 accent 徽标（16dp 容器 + 12dp 图标、onAccent 前景、contentDescription=null 且 clearAndSetSemantics 装饰节点，经 Box 叠加不改变布局与卡片高度，选中语义仍由 selectable(role=RadioButton) 表达）作为非颜色状态线索，切换应用期间禁用点击但卡片保留可聚焦入口（禁用描边改 borderSubtle 1dp、标签文字改 textTertiary，不手写透明度）、迁移原焦点并在完成后回焦当前选中卡，区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述），下方合并语义 liveRegion polite 状态行播报 applying/成功文案；选项读屏描述（含语言偏好）经 settings_option_content_description_format 中英模板拼装，不硬编码冒号；SettingLabel 区段标题使用 titleMedium 并带 heading 语义，SettingsGroupHeading 以 titleMedium textPrimary 与 heading 语义作为一级分组标题区分同卡内界面语言/媒体轨道语言分组，AppLanguageSection 只渲染一条说明与选项芯片、不再重复渲染第二个应用语言标题，SwitchRow 标题使用 bodyLarge、说明使用 bodySmall textTertiary 且常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经一次性 Snackbar 播报（无内联结果文本），备份导出/导入进行中显示按钮内进行中文案、stateDescription、AppSpinner 与 polite liveRegion 状态说明行；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -140,9 +140,21 @@ import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.controlBorder
 
-/** 设置摘要行数：常规字号单行，字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）允许两行避免大字号截断。 */
-internal fun settingsSummaryMaxLines(fontScale: Float): Int =
-    if (fontScale >= FontScaleOption.XLARGE.scale) 2 else 1
+internal const val SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS: Int = 3
+
+/**
+ * 设置摘要行数：字段数 ≥3 的摘要（如高级设置的语言/无痕/离线三项）恒允许两行，
+ * 保证常规字号 360dp 与 320dp 窄屏下三项状态都可见；其余摘要常规单行，
+ * 字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）允许两行避免大字号截断。
+ */
+internal fun settingsSummaryMaxLines(fontScale: Float, fieldCount: Int = 1): Int =
+    if (fieldCount >= SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS ||
+        fontScale >= FontScaleOption.XLARGE.scale
+    ) {
+        2
+    } else {
+        1
+    }
 
 /** 应用图标样式网格列数：字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）降为单列，避免大字号标签截断。 */
 internal fun appIconStyleGridColumns(fontScale: Float): Int =
@@ -171,10 +183,11 @@ internal fun SettingsEntryRow(
     onClick: () -> Unit,
     verticalPadding: Dp = Spacing.s12,
     horizontalPadding: Dp = AppSettingsLayout.entryRowPaddingHorizontal,
+    summaryFieldCount: Int = 1,
     modifier: Modifier = Modifier,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val summaryMaxLines = settingsSummaryMaxLines(LocalDensity.current.fontScale)
+    val summaryMaxLines = settingsSummaryMaxLines(LocalDensity.current.fontScale, summaryFieldCount)
     AppClickableSurface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
@@ -419,13 +432,13 @@ internal fun SettingLabel(title: String, subtitle: String) {
     }
 }
 
-/** 卡片内分区标题：与 SettingLabel 的 titleMedium 区段标题区分，用于同卡内不同语义组。 */
+/** 卡片内一级分组标题：与 SettingLabel 同用 titleMedium/textPrimary 一级层级并带 heading 语义。 */
 @Composable
 internal fun SettingsGroupHeading(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = appColors.textSecondary,
+        style = MaterialTheme.typography.titleMedium,
+        color = appColors.textPrimary,
         modifier = Modifier.semantics { heading() },
     )
 }
@@ -878,6 +891,7 @@ internal fun FontScaleSection(
     }
 }
 
+/** 应用语言选项组：分组标题由调用方一级标题提供，title 仅作读屏组名，这里只保留一条说明并紧接选项芯片。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppLanguageSection(
@@ -886,7 +900,11 @@ internal fun AppLanguageSection(
     selectedLanguage: AppLanguage,
     onSelect: (AppLanguage) -> Unit,
 ) {
-    SettingLabel(title = title, subtitle = subtitle)
+    Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodySmall,
+        color = appColors.textTertiary,
+    )
     Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
     FlowRow(
         modifier = Modifier

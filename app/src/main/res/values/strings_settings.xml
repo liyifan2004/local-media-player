@@ -375,7 +375,7 @@
         <item quantity="other">%1$d 个标签，已隐藏 %2$d 项</item>
     </plurals>
     <string name="settings_library_summary_unavailable">标签、隐藏媒体、统计与缓存</string>
-    <string name="settings_summary_advanced_format">界面语言 %1$s，无痕 %2$s，仅离线 %3$s</string>
+    <string name="settings_summary_advanced_format">%1$s·无痕 %2$s·仅离线 %3$s</string>
     <string name="settings_summary_updates_online">自动检查与手动更新</string>
     <string name="settings_summary_updates_offline">仅离线模式已开启</string>
     <string name="settings_summary_about_format">版本 v%1$s，备份与数据</string>

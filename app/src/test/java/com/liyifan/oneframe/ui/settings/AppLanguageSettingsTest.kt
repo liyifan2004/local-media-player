@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt、data/AppLanguageStore.kt 与 values/values-en strings_settings.xml（含界面语言/媒体轨道语言分组、概览高级设置摘要语言标签与英文副标题长度预算断言）
-[OUTPUT]: 导出 AppLanguageSettingsTest（设置页应用语言选择 UI 与界面/媒体轨道语言分组、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板、语言变更保存后刷新更新通知/播放与录屏通知渠道/桌面挂件/首页本地化再 Activity recreate、仓库 app_language 持久化与 AppLanguageStore 同步及 attach 轻量读取入口、中英资源文案与键集一致性及概览高级设置摘要带出应用语言源码门禁，5 个用例）
+[OUTPUT]: 导出 AppLanguageSettingsTest（设置页应用语言选择 UI 与界面/媒体轨道语言一级分组及去重标题、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板且不重复渲染标题、语言变更保存后刷新更新通知/播放与录屏通知渠道/桌面挂件/首页本地化再 Activity recreate、仓库 app_language 持久化与 AppLanguageStore 同步及 attach 轻量读取入口、中英资源文案与键集一致性及概览高级设置摘要去前缀紧凑模板、三字段恒两行规则源码门禁，5 个用例）
 [POS]: test/ui/settings 的应用内语言切换回归门禁。锁定高级设置中的跟随系统/简体中文/English 入口与首选音轨/字幕语言分组分离、概览摘要带出当前应用语言，切换后主动刷新非 Activity 表面与首页本地化名称并经 Activity recreate 生效且中英文案同步。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -119,6 +119,27 @@ class AppLanguageSettingsTest {
                 section.contains("ChoiceChip(") &&
                 section.contains("shape = MaterialTheme.shapes.small") &&
                 section.contains("selected = selectedLanguage == option"),
+        )
+        assertTrue(
+            "界面语言分组标题为一级标题且应用语言卡片不再重复渲染第二个标题，只保留一条说明",
+            !section.contains("SettingLabel(") &&
+                section.contains("text = subtitle") &&
+                section.contains("AppSpacing.sectionHeaderGap"),
+        )
+        val headingStart = components.indexOf("internal fun SettingsGroupHeading(")
+        val headingEnd = components.indexOf("@Composable", headingStart + 1).let {
+            val next = components.indexOf("@OptIn", headingStart + 1)
+            if (it < 0) next else if (next < 0) it else minOf(it, next)
+        }
+        assertTrue("找不到 SettingsGroupHeading 实现", headingStart >= 0 && headingEnd > headingStart)
+        val heading = components.substring(headingStart, headingEnd)
+        assertTrue(
+            "SettingsGroupHeading 使用 titleMedium 与 textPrimary 一级标题层级而非更小更暗的 labelLarge/textSecondary",
+            heading.contains("MaterialTheme.typography.titleMedium") &&
+                heading.contains("appColors.textPrimary") &&
+                heading.contains("heading()") &&
+                !heading.contains("labelLarge") &&
+                !heading.contains("textSecondary"),
         )
         assertTrue(
             "选项来源为 AppLanguagePolicy.options，标签经 appLanguageLabelRes 映射",
@@ -251,13 +272,28 @@ class AppLanguageSettingsTest {
         )
         val zhXml = resource("values/strings_settings.xml")
         val enXml = resource("values-en/strings_settings.xml")
+        val zhSummary = stringValue(zhXml, "settings_summary_advanced_format")
+        val enSummary = stringValue(enXml, "settings_summary_advanced_format")
         assertEquals(
-            "界面语言 %1\$s，无痕 %2\$s，仅离线 %3\$s",
-            stringValue(zhXml, "settings_summary_advanced_format"),
+            "%1\$s·无痕 %2\$s·仅离线 %3\$s",
+            zhSummary,
         )
         assertEquals(
-            "UI language %1\$s, Incognito %2\$s, Offline %3\$s",
-            stringValue(enXml, "settings_summary_advanced_format"),
+            "%1\$s·Incognito %2\$s·Offline %3\$s",
+            enSummary,
+        )
+        assertTrue(
+            "高级设置摘要去掉界面语言前缀并使用紧凑分隔符，英文控制在 120 字符内",
+            !zhSummary.contains("界面语言") &&
+                !enSummary.contains("UI language") &&
+                enSummary.length <= 120,
+        )
+        assertTrue(
+            "三项字段摘要恒允许两行且概览行透传三字段数，保证 360dp/320dp 下三项状态都可见",
+            settingsSummaryMaxLines(1f, fieldCount = 3) == 2 &&
+                settingsSummaryMaxLines(1f) == 1 &&
+                screen.contains("summaryFieldCount = if (category.page == SettingsPage.ADVANCED)") &&
+                screen.contains("SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS"),
         )
     }
 }

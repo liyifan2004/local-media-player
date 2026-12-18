@@ -375,7 +375,7 @@
         <item quantity="other">%1$d tags, %2$d hidden</item>
     </plurals>
     <string name="settings_library_summary_unavailable">Tags, hidden media, stats &amp; cache</string>
-    <string name="settings_summary_advanced_format">UI language %1$s, Incognito %2$s, Offline %3$s</string>
+    <string name="settings_summary_advanced_format">%1$s·Incognito %2$s·Offline %3$s</string>
     <string name="settings_summary_updates_online">Auto and manual updates</string>
     <string name="settings_summary_updates_offline">Offline mode is on</string>
     <string name="settings_summary_about_format">Version v%1$s, Backup &amp; data</string>

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsLibraryStatsSection.kt、SettingsComponents.kt、SettingsResetSection.kt、SettingsCacheSection.kt、SettingsResetViewModel.kt、SettingsCacheViewModel.kt、SettingsLabelMappings.kt、SubtitlePreviewSection.kt、ui/player/PlayerScreenLayout.kt、ui/theme/Color.kt、values/values-en 的 strings_settings.xml 与 docs/design-system.md
-[OUTPUT]: 导出 SettingsRound22GateTest（统计已导入文件夹专用复数、应用图标选中卡勾选徽标、设计规范 v2.30 与实现同构、设置备份确认列出应用语言、字幕无背景/描边透明与琥珀色资源源码、恢复默认与缓存清理 ViewModel 作用域门禁，共 6 个用例）
-[POS]: test/ui/settings 的第二十二轮验收回归门禁。锁定图表/文案/字幕样式与异步操作作用域的验收修复，防止统计单位、选中态单一颜色线索、设计文档失同步、备份确认遗漏语言、字幕假透明/禁用青色与组合作用域任务丢失复发。
+[OUTPUT]: 导出 SettingsRound22GateTest（统计已导入文件夹专用复数、应用图标选中卡勾选徽标、设计规范 v2.30 与实现同构、设置备份确认列出应用语言、字幕无背景/描边透明与琥珀色资源源码、字幕预览中灰暖调纯色底对比度与设计规范 v2.32 §2.1 token 登记门禁、恢复默认与缓存清理 ViewModel 作用域门禁，共 7 个用例）
+[POS]: test/ui/settings 的第二十二轮验收回归门禁。锁定图表/文案/字幕样式与异步操作作用域的验收修复，防止统计单位、选中态单一颜色线索、设计文档失同步、备份确认遗漏语言、字幕假透明/禁用青色、字幕预览渐变亮底不可读与组合作用域任务丢失复发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -197,20 +197,71 @@ class SettingsRound22GateTest {
         )
         val colors = rawSource("ui/theme/Color.kt")
         assertTrue(
-            "字幕预览样张必须使用亮暖色渐变的亮画面底色以衬托黑色描边",
-            preview.contains("PreviewBackdropBrush") &&
-                preview.contains("Brush.linearGradient") &&
-                preview.contains("MediaOverlayTokens.SubtitlePreviewBackground") &&
-                preview.contains("MediaOverlayTokens.SubtitlePreviewBackdropDim") &&
+            "字幕预览样张必须使用中灰暖调纯色底，不使用渐变且删除亮画面暗部 token",
+            preview.contains("background(MediaOverlayTokens.SubtitlePreviewBackground)") &&
+                !preview.contains("Brush") &&
+                !preview.contains("linearGradient") &&
+                !preview.contains("SubtitlePreviewBackdropDim") &&
                 !preview.contains("background(Color.Black)") &&
-                colors.contains("val SubtitlePreviewBackground = Color(0xFFE8DFCF)") &&
-                colors.contains("val SubtitlePreviewBackdropDim = Color(0xFF9E9788)"),
+                colors.contains("val SubtitlePreviewBackground = Color(0xFF5E5953)") &&
+                !colors.contains("SubtitlePreviewBackdropDim"),
         )
         val player = rawSource("ui/player/PlayerScreenLayout.kt")
         assertTrue(
             "播放器外挂字幕继续直接应用策略的背景与描边参数",
             player.contains("captionStyle.backgroundColor") &&
                 player.contains("SubtitleEdgeType.OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE"),
+        )
+    }
+
+    private fun relativeLuminance(hex: String): Double {
+        val clean = hex.removePrefix("#")
+        fun channel(offset: Int): Double {
+            val value = clean.substring(offset, offset + 2).toInt(16) / 255.0
+            return if (value <= 0.03928) value / 12.92 else Math.pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
+    }
+
+    private fun contrastRatio(first: String, second: String): Double {
+        val firstLuminance = relativeLuminance(first)
+        val secondLuminance = relativeLuminance(second)
+        return (maxOf(firstLuminance, secondLuminance) + 0.05) /
+            (minOf(firstLuminance, secondLuminance) + 0.05)
+    }
+
+    @Test
+    fun subtitle_preview_solid_backdrop_meets_contrast_and_design_doc_registers_token() {
+        val colors = rawSource("ui/theme/Color.kt")
+        val match = Regex("""val SubtitlePreviewBackground = Color\(0xFF([0-9A-Fa-f]{6})\)""")
+            .find(colors)
+        assertTrue("Color.kt 必须定义中灰暖调 SubtitlePreviewBackground 纯色 token", match != null)
+        val backdrop = match!!.groupValues[1].uppercase()
+        assertEquals("字幕预览底色为中灰暖调 #5E5953", "5E5953", backdrop)
+        listOf("FFFFFF", "FFEB3B", "FFD54F").forEach { textColor ->
+            assertTrue(
+                "字幕前景色 #$textColor 对预览底色对比度必须 ≥4.5:1",
+                contrastRatio(textColor, backdrop) >= 4.5,
+            )
+        }
+        assertTrue(
+            "绿色字幕文字对预览底色保持可读（≥4.2:1，明显高于原亮底 1.24:1）",
+            contrastRatio("A5D6A7", backdrop) >= 4.2,
+        )
+        assertTrue(
+            "黑色描边阴影在暖灰底上保持可辨（非文本图形 ≥3:1）",
+            contrastRatio("000000", backdrop) >= 3.0,
+        )
+        val doc = designSystemDoc()
+        val tokenSection = doc.substring(
+            doc.indexOf("### 2.1 语义 Token"),
+            doc.indexOf("### 2.2"),
+        )
+        assertTrue(
+            "设计规范升至 2.32 并在 §2.1 登记字幕预览 token",
+            designSystemVersionAtLeast(doc, 2, 32) &&
+                doc.contains("| 2.32 | verified |") &&
+                tokenSection.contains("MediaOverlayTokens.SubtitlePreviewBackground"),
         )
     }
 

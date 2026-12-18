@@ -52,7 +52,7 @@ class SettingsRound18GateTest {
                 entryRow.contains("Spacer(Modifier.width(AppSpacing.inlineGap))") &&
                 Regex("""imageVector = AppIcons\.ChevronRight,[\s\S]*?size\(AppIconSize\.s20\)[\s\S]*?scale\(scaleX = if \(isRtl\) -1f else 1f, scaleY = 1f\)""")
                     .containsMatchIn(entryRow) &&
-                entryRow.contains("settingsSummaryMaxLines(LocalDensity.current.fontScale)"),
+                entryRow.contains("settingsSummaryMaxLines(LocalDensity.current.fontScale, summaryFieldCount)"),
         )
         assertEquals(
             "SettingsEntryRow 被 Tags/Hidden/About 三个二级页入口复用",
