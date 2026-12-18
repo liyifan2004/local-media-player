@@ -25,7 +25,7 @@
     <string name="settings_search_keywords_appearance">theme light dark font size icon app icon appearance system mode</string>
     <string name="settings_search_keywords_playback">speed playback speed auto play next persistent title playback orientation player orientation</string>
     <string name="settings_search_keywords_gestures">gestures touch double tap seek skip long press speed haptics vibration feedback</string>
-    <string name="settings_search_keywords_subtitles">subtitles size position background color outline shade</string>
+    <string name="settings_search_keywords_subtitles">subtitles size position background color outline shade amber</string>
     <string name="settings_search_keywords_screen">keep screen background playback picture in picture pip notification permission screen lock</string>
     <string name="settings_search_keywords_library">tags hidden stats missing media cleanup clear cache thumbnail folder library</string>
     <string name="settings_search_keywords_advanced">app language interface language audio track subtitle language preferred resume rewind long press speed incognito offline ab repeat reset defaults</string>
@@ -152,7 +152,7 @@
     <string name="settings_subtitle_color_subtitle">Choose subtitle text color; black, translucent, and outlined backgrounds keep text legible</string>
     <string name="settings_subtitle_color_white">White</string>
     <string name="settings_subtitle_color_yellow">Yellow</string>
-    <string name="settings_subtitle_color_cyan">Cyan</string>
+    <string name="settings_subtitle_color_amber">Amber</string>
     <string name="settings_subtitle_color_green">Green</string>
 
     <string name="settings_keep_screen_on_title">Keep screen on during video</string>
@@ -188,6 +188,10 @@
     <string name="settings_stats_used_label">Total size</string>
     <string name="settings_stats_video_audio_label">Video / audio</string>
     <string name="settings_stats_video_audio_value_format">%1$d / %2$d</string>
+    <plurals name="settings_stats_folders_count_format">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
     <string name="settings_stats_imported_folders_label">Imported folders</string>
     <string name="settings_stats_empty_no_folders">Your library is empty; no folders have been imported</string>
     <string name="settings_stats_empty_no_media">Your library is empty; imported folders have no media</string>
@@ -301,7 +305,7 @@
     <string name="settings_backup_error_invalid_content">The backup file is invalid or damaged. Use a backup exported by this app.</string>
     <string name="settings_library_backup_error_write_library">Cannot write to the media library</string>
     <string name="settings_backup_confirm_title">Import settings backup?</string>
-    <string name="settings_backup_confirm_message">Replaces all current settings with the backup, including theme, font size, gestures, preferred languages, offline and incognito modes, auto picture-in-picture, subtitles, equalizer, player orientation, and app icon style. This action cannot be undone.</string>
+    <string name="settings_backup_confirm_message">Replaces all current settings with the backup, including app language (the interface language switches after import), theme, font size, gestures, preferred languages, offline and incognito modes, auto picture-in-picture, subtitles, equalizer, player orientation, and app icon style. This action cannot be undone.</string>
     <string name="settings_backup_confirm_action">Import &amp; overwrite</string>
     <string name="settings_backup_confirm_action_state_description">Overwrite all current settings; cannot be undone</string>
     <string name="settings_library_backup_confirm_title">Import library backup?</string>

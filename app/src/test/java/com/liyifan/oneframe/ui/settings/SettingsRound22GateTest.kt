@@ -1,0 +1,250 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsLibraryStatsSection.kt、SettingsComponents.kt、SettingsResetSection.kt、SettingsCacheSection.kt、SettingsResetViewModel.kt、SettingsCacheViewModel.kt、SettingsLabelMappings.kt、SubtitlePreviewSection.kt、ui/player/PlayerScreenLayout.kt、values/values-en 的 strings_settings.xml 与 docs/design-system.md
+[OUTPUT]: 导出 SettingsRound22GateTest（统计已导入文件夹专用复数、应用图标选中卡勾选徽标、设计规范 v2.30 与实现同构、设置备份确认列出应用语言、字幕无背景/描边透明与琥珀色资源源码、恢复默认与缓存清理 ViewModel 作用域门禁，共 6 个用例）
+[POS]: test/ui/settings 的第二十二轮验收回归门禁。锁定图表/文案/字幕样式与异步操作作用域的验收修复，防止统计单位、选中态单一颜色线索、设计文档失同步、备份确认遗漏语言、字幕假透明/禁用青色与组合作用域任务丢失复发。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.settings
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsRound22GateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun rawSource(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+
+    private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
+
+    private fun resource(relativePath: String): String {
+        val candidates = listOf(
+            File(workingDir, "src/main/res/$relativePath"),
+            File(workingDir, "app/src/main/res/$relativePath"),
+        )
+        return candidates.first { it.isFile }.readText(Charsets.UTF_8)
+    }
+
+    private fun stringValue(xml: String, name: String): String =
+        Regex("""<string name="$name">([^<]*)</string>""").find(xml)?.groupValues?.get(1).orEmpty()
+
+    private fun pluralItems(xml: String, name: String): Map<String, String> {
+        val block = Regex("""<plurals name="$name">([\s\S]*?)</plurals>""")
+            .find(xml)?.groupValues?.get(1).orEmpty()
+        return Regex("""<item quantity="([^"]+)">([^<]*)</item>""").findAll(block)
+            .associate { match -> match.groupValues[1] to match.groupValues[2] }
+    }
+
+    private fun designSystemDoc(): String {
+        val candidates = buildList {
+            add(File(workingDir, "docs/design-system.md"))
+            var cursor: File? = workingDir
+            while (cursor != null) {
+                add(File(cursor, "docs/design-system.md"))
+                cursor = cursor.parentFile
+            }
+        }
+        return candidates.first { it.isFile }.readText(Charsets.UTF_8)
+    }
+
+    @Test
+    fun imported_folders_stat_uses_dedicated_folder_plural() {
+        val stats = rawSource("ui/settings/SettingsLibraryStatsSection.kt")
+        val labelIndex = stats.indexOf("R.string.settings_stats_imported_folders_label")
+        assertTrue("找不到已导入文件夹统计项", labelIndex >= 0)
+        val folderBlock = stats.substring(labelIndex, (labelIndex + 420).coerceAtMost(stats.length))
+        assertTrue(
+            "已导入文件夹必须使用文件夹专用复数资源而非通用条目复数",
+            folderBlock.contains("R.plurals.settings_stats_folders_count_format") &&
+                !folderBlock.contains("R.plurals.settings_stats_count_format"),
+        )
+        val totalBlock = stats.substring(
+            stats.indexOf("R.string.settings_stats_total_label"),
+            stats.indexOf("R.string.settings_stats_used_label"),
+        )
+        assertTrue(
+            "媒体总数继续使用通用条目复数资源",
+            totalBlock.contains("R.plurals.settings_stats_count_format"),
+        )
+        val zh = pluralItems(resource("values/strings_settings.xml"), "settings_stats_folders_count_format")
+        val en = pluralItems(resource("values-en/strings_settings.xml"), "settings_stats_folders_count_format")
+        assertEquals("中文单数单位必须为文件夹", "%1\$d 个文件夹", zh["one"])
+        assertEquals("中文复数单位必须为文件夹", "%1\$d 个文件夹", zh["other"])
+        assertEquals("%1\$d folder", en["one"])
+        assertEquals("%1\$d folders", en["other"])
+    }
+
+    @Test
+    fun selected_app_icon_card_shows_decorative_check_badge_without_layout_shift() {
+        val components = rawSource("ui/settings/SettingsComponents.kt")
+        val cardStart = components.indexOf("private fun AppIconStyleCard(")
+        val cardEnd = components.indexOf("private fun AppIconStylePreview(", cardStart)
+        assertTrue("找不到 AppIconStyleCard 实现", cardStart >= 0 && cardEnd > cardStart)
+        val card = components.substring(cardStart, cardEnd)
+        assertTrue(
+            "选中图标卡必须叠加右上角 Check 徽标作为非颜色状态线索",
+            card.contains("if (selected) {") &&
+                card.contains(".align(Alignment.TopEnd)") &&
+                card.contains("AppIcons.Check") &&
+                card.contains("contentDescription = null") &&
+                card.contains("appColors.onAccent"),
+        )
+        assertTrue(
+            "徽标为装饰节点且叠加在填充宽度的 Box 内，不改变三列布局与卡片高度",
+            card.contains("clearAndSetSemantics { }") &&
+                card.contains("Box(modifier = Modifier.fillMaxWidth())") &&
+                card.contains(".size(Spacing.s16)") &&
+                card.contains("AppIconSize.s12"),
+        )
+        assertTrue(
+            "选中语义继续由 RadioButton selectable 与 accent 描边表达",
+            card.contains("selectable(") &&
+                card.contains("role = Role.RadioButton") &&
+                card.contains("selectableCardBorder(selected = selected, shape = shape)"),
+        )
+    }
+
+    @Test
+    fun design_system_doc_v230_syncs_settings_home_folder_import_and_long_press_truth() {
+        val doc = designSystemDoc()
+        assertTrue(
+            "设计规范版本升至 2.30 且变更记录首行同步",
+            doc.contains("version: 2.30") && doc.contains("| 2.30 | verified |") &&
+                doc.contains("| 2.29 | verified |"),
+        )
+        assertTrue(
+            "首页顶栏同步搜索/导入/溢出网络媒体与底部导航设置入口",
+            doc.contains("溢出更多菜单（`MoreVert`，收纳网络媒体直链入口）") &&
+                doc.contains("设置、历史与收藏入口位于底部导航栏") &&
+                !doc.contains("右侧设置（`textSecondary`）与导入 `+`"),
+        )
+        assertTrue(
+            "目录页网格/列表切换归入第二行胶囊工具栏而非顶栏",
+            doc.contains("排序与网格/列表切换位于顶栏下方第二行的 `surfaceElevated` 胶囊工具栏") &&
+                !doc.contains("顶栏为文件夹名、媒体总数与网格/列表切换"),
+        )
+        assertTrue(
+            "导入权限页主按钮打开系统设置/允许访问并配次按钮跳过，当前文件夹卡未选 surfaceElevated",
+            doc.contains("永久拒绝时先展示中性说明并将主按钮改为「打开系统设置」") &&
+                doc.contains("次按钮恒为「暂不授权，返回媒体库」") &&
+                doc.contains("当前文件夹整夹选择卡：未选 `surfaceElevated` 无描边") &&
+                !doc.contains("当前文件夹整夹选择卡：`surface`/选中 `accentContainer` + 描边"),
+        )
+        assertTrue(
+            "长按倍速无嵌套底色与描边且高级设置含应用语言入口",
+            doc.contains("长按倍速直接铺陈于高级设置播放卡表面（无嵌套底色、无描边）") &&
+                doc.contains("`AppLanguageSection` 提供「跟随系统 / 简体中文 / English」") &&
+                !doc.contains("长按倍速为 `surfaceElevated` + `borderSubtle` 信息行"),
+        )
+    }
+
+    @Test
+    fun settings_backup_confirm_copy_lists_app_language_in_both_locales() {
+        val zh = stringValue(resource("values/strings_settings.xml"), "settings_backup_confirm_message")
+        val en = stringValue(resource("values-en/strings_settings.xml"), "settings_backup_confirm_message")
+        assertTrue(zh.contains("应用语言（导入后界面语言会切换）"))
+        assertTrue(en.contains("app language (the interface language switches after import)"))
+        assertTrue(zh.contains("主题") && zh.contains("字幕") && zh.contains("应用图标样式"))
+        assertTrue(en.contains("theme") && en.contains("subtitles") && en.contains("app icon style"))
+    }
+
+    @Test
+    fun subtitle_style_uses_transparent_none_outline_and_amber_instead_of_cyan() {
+        val zh = resource("values/strings_settings.xml")
+        val en = resource("values-en/strings_settings.xml")
+        assertTrue(zh.contains("name=\"settings_subtitle_color_amber\">琥珀</string>"))
+        assertTrue(en.contains("name=\"settings_subtitle_color_amber\">Amber</string>"))
+        assertFalse(zh.contains("settings_subtitle_color_cyan"))
+        assertFalse(en.contains("settings_subtitle_color_cyan"))
+        assertFalse(zh.contains("青色"))
+        assertFalse(en.contains(">Cyan<"))
+        val mappings = rawSource("ui/settings/SettingsLabelMappings.kt")
+        assertTrue(mappings.contains("SubtitleTextColor.AMBER -> R.string.settings_subtitle_color_amber"))
+        assertFalse(mappings.contains("CYAN"))
+        val policy = rawSource("domain/SubtitleStylePolicy.kt")
+        assertTrue(
+            "NONE 与 OUTLINE 背景必须真透明且 OUTLINE 使用描边边线类型",
+            policy.contains("NONE(\"none\", \"无\", SUBTITLE_COLOR_TRANSPARENT, SubtitleEdgeType.NONE)") &&
+                policy.contains("OUTLINE(\"outline\", \"描边\", SUBTITLE_COLOR_TRANSPARENT, SubtitleEdgeType.OUTLINE)"),
+        )
+        assertTrue(
+            "旧 cyan 存储值映射为 AMBER，枚举只保留暖调/中性色",
+            policy.contains("AMBER(\"amber\", \"琥珀\", 0xFFFFD54F.toInt())") &&
+                policy.contains("if (raw == LEGACY_SUBTITLE_COLOR_CYAN_STORAGE_KEY) return SubtitleTextColor.AMBER") &&
+                !policy.contains("SubtitleTextColor.CYAN") && !policy.contains("CYAN(\""),
+        )
+        val preview = rawSource("ui/settings/SubtitlePreviewSection.kt")
+        assertTrue(
+            "字幕预览继续从 SubtitleStylePolicy 解析前景/背景/描边而不写死底色",
+            preview.contains("val captionStyle = resolved.captionStyle") &&
+                preview.contains("Color(captionStyle.backgroundColor)") &&
+                preview.contains("captionStyle.edgeType == SubtitleEdgeType.OUTLINE"),
+        )
+        val player = rawSource("ui/player/PlayerScreenLayout.kt")
+        assertTrue(
+            "播放器外挂字幕继续直接应用策略的背景与描边参数",
+            player.contains("captionStyle.backgroundColor") &&
+                player.contains("SubtitleEdgeType.OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE"),
+        )
+    }
+
+    @Test
+    fun reset_and_cache_operations_run_in_viewmodel_scope_with_retained_events() {
+        listOf(
+            "ui/settings/SettingsResetSection.kt",
+            "ui/settings/SettingsCacheSection.kt",
+        ).forEach { path ->
+            val code = codeOf(path)
+            assertFalse("$path 不得再用 rememberCoroutineScope 承载异步任务", code.contains("rememberCoroutineScope"))
+            assertTrue("$path 必须收集 ViewModel 状态", code.contains("collectAsStateWithLifecycle()"))
+            assertTrue(
+                "$path 必须经一次性事件队列展示 Snackbar 并按 id 消费",
+                code.contains("consumeEvent") &&
+                    code.contains("clearEvents") &&
+                    code.contains("shouldClearSettingsEventsOnDispose"),
+            )
+        }
+        val resetViewModel = codeOf("ui/settings/SettingsResetViewModel.kt")
+        assertTrue(
+            "恢复默认 ViewModel 必须在 viewModelScope + IO 执行并保留确认/进行中与事件状态",
+            resetViewModel.contains("viewModelScope.launch") &&
+                resetViewModel.contains("withContext(ioDispatcher)") &&
+                resetViewModel.contains("MutableStateFlow") &&
+                resetViewModel.contains("throw cancelled") &&
+                resetViewModel.contains("val confirming") &&
+                resetViewModel.contains("val resetting") &&
+                resetViewModel.contains("val events: List<SettingsOperationEvent>"),
+        )
+        val cacheViewModel = codeOf("ui/settings/SettingsCacheViewModel.kt")
+        assertTrue(
+            "缓存 ViewModel 必须在 viewModelScope + IO 执行读取/清除并保留 usage/clearing 与事件状态",
+            cacheViewModel.contains("viewModelScope.launch") &&
+                cacheViewModel.contains("withContext(ioDispatcher)") &&
+                cacheViewModel.contains("MutableStateFlow") &&
+                cacheViewModel.contains("throw cancelled") &&
+                cacheViewModel.contains("val clearing") &&
+                cacheViewModel.contains("val events: List<SettingsOperationEvent>"),
+        )
+        val cacheSection = rawSource("ui/settings/SettingsCacheSection.kt")
+        assertTrue(
+            "缓存清理入口继续在屏幕恢复时刷新并由页面消费 Snackbar 事件",
+            cacheSection.contains("LifecycleResumeEffect(cacheViewModel)") &&
+                cacheSection.contains("cacheViewModel.refresh()") &&
+                cacheSection.contains("snackbarHostState.showSnackbar(event.message)"),
+        )
+        val resetSection = rawSource("ui/settings/SettingsResetSection.kt")
+        assertTrue(
+            "恢复默认结果 Snackbar 经由页面消费且重建后保留未消费事件",
+            resetSection.contains("snackbarHostState.showSnackbar(event.message)") &&
+                resetSection.contains("resetViewModel.consumeEvent(event.id)"),
+        )
+    }
+}

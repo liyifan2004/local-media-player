@@ -70,7 +70,7 @@ members:
   SpeedScopePolicy.kt: 倍速作用域与持久化规则
   StartupThemePolicy.kt: 启动主题键解析与深浅配对规则
   SubtitleFilePolicy.kt: 外挂字幕 MIME/语言/标签、关联编解码、BOM/UTF-8/UTF-16/GB18030 内容解码与 SRT/VTT/SSA/TTML 结构校验
-  SubtitleStylePolicy.kt: 字幕字号、背景、文字颜色组合与对比度规则
+  SubtitleStylePolicy.kt: 字幕字号、位置、背景与文字颜色规则（NONE/OUTLINE 背景真透明、OUTLINE 黑描边、SEMI 85% 黑底、SOLID 实底；WHITE/YELLOW/AMBER/GREEN 暖调中性色，旧 cyan 存储值映射 AMBER）
   TagPolicy.kt: 媒体标签校验、匹配、切换与合并规则
   TileStatePolicy.kt: 快速设置磁贴状态、仅播放中激活、PLAY/PAUSE/APP 图标语义与文案规则
   VolumeGainPolicy.kt: 0–300% 应用音量映射、PCM16/Float 增益与软限幅规则（增益 ≤1 时采样原样直通不经软限幅，增益 0 输出静音）

@@ -224,7 +224,7 @@ class SettingsRound21GateTest {
     @Test
     fun design_system_doc_matches_implementation_truths() {
         val doc = designSystemDoc()
-        assertTrue("设计规范版本升至 2.29 且变更记录首行同步", doc.contains("version: 2.29") && doc.contains("| 2.29 | verified |"))
+        assertTrue("设计规范版本升至 2.30 且变更记录首行同步", doc.contains("version: 2.30") && doc.contains("| 2.30 | verified |"))
         assertTrue(
             "播放器顶/底栏遮罩已同步为 MediaOverlayTokens",
             doc.contains("TopBarScrimStops") &&

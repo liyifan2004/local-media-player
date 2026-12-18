@@ -87,7 +87,7 @@ internal fun subtitleBackgroundSummaryRes(background: SubtitleBackground): Int =
 internal fun subtitleColorLabelRes(color: SubtitleTextColor): Int = when (color) {
     SubtitleTextColor.WHITE -> R.string.settings_subtitle_color_white
     SubtitleTextColor.YELLOW -> R.string.settings_subtitle_color_yellow
-    SubtitleTextColor.CYAN -> R.string.settings_subtitle_color_cyan
+    SubtitleTextColor.AMBER -> R.string.settings_subtitle_color_amber
     SubtitleTextColor.GREEN -> R.string.settings_subtitle_color_green
 }
 

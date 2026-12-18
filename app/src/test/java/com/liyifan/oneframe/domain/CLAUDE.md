@@ -55,11 +55,11 @@ members:
   PlaybackTrackPolicyTest.kt: 语言代码中文映射与未知回退、语言标签归一、等价与偏好匹配（空偏好不覆盖默认）、偏好标签、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项、设置语言偏好解析与 id 解析测试（16 个用例）
   SubtitleFilePolicyTest.kt: 外挂字幕文件规则测试：MIME/语言/标签推断、关联编解码边界、UTF-8/UTF-16/GB18030 编码识别与 SRT/VTT/SSA/TTML 结构校验（23 个用例）
   ScreenLayoutPolicyTest.kt: 横竖屏判断、扣除页面内边距与列间距的自适应列数（含 1280dp 6 列与最小瓦片校验）、主题网格列数与字体倍率 ≥1.5× 降单列与音频封面尺寸测试（5 个用例）
-  SettingsCodecTest.kt: 九套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退、应用语言键 system/zh/en 编解码与非法回退 SYSTEM 测试（9 个用例）
+  SettingsCodecTest.kt: 九套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退、字幕文字颜色 amber 与旧 cyan 映射 amber 测试（8 个用例）
   AutoPipPolicyTest.kt: 自动画中画纯规则测试：进入条件与各否决条件（含配置重建与应用内主动启动外部 Activity）、API 31+ 旧回调边界、宽高比回退与夹取（12 个用例）
   BackupJsonTest.kt: 共享手写 JSON 解析器测试（嵌套对象/数组/标量、转义与 Unicode 代理对、长字符串、重复键、深度上限、畸形输入与 parseObject 根类型，8 个用例）
-  AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试（含字幕文字颜色、均衡器、屏幕方向、应用语言、手势开关、自动连播等字段 round-trip/旧备份缺省/非法回退/类型错误/字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份，25 个用例）：v2 全字段（含首选音轨/字幕语言、续播回退、仅离线模式、无痕播放、自动画中画与字幕大小/背景）与非默认设置 round-trip、九套主题与默认值 round-trip、v1 旧备份兼容导入且新字段用默认值、离线/无痕/自动画中画布尔解析、默认 false 及类型错误、字幕大小/背景存储键解析、未知值回退 STANDARD/SEMI 与字段类型错误、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（16 个用例）
-  SubtitleStylePolicyTest.kt: 字幕样式纯规则测试：四档字号 fractionalTextSize、四种背景（70% 轻量底/85% 半透明底/实底）与四种文字颜色 ARGB/描边、resolve 组合、存储键解析与未知值回退 STANDARD/SEMI/WHITE、默认值与中文显示标签、4 色 × 4 背景 × 白/中灰/黑帧合成对比度 ≥4.5:1 门禁与不透明度递进（17 个用例）
+  AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试（含字幕文字颜色、均衡器、屏幕方向、手势开关、自动连播等字段 round-trip/旧备份缺省/非法回退/类型错误/字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份，24 个用例）：v2 全字段（含首选音轨/字幕语言、续播回退、仅离线模式、无痕播放、自动画中画与字幕大小/背景）与非默认设置 round-trip、九套主题与默认值 round-trip、v1 旧备份兼容导入且新字段用默认值、离线/无痕/自动画中画布尔解析、默认 false 及类型错误、字幕大小/背景存储键解析、未知值回退 STANDARD/SEMI 与字段类型错误、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（16 个用例）
+  SubtitleStylePolicyTest.kt: 字幕样式纯规则测试：四档字号 fractionalTextSize、NONE/OUTLINE 真透明底与黑色描边/85% 半透明底/实底、WHITE/YELLOW/AMBER/GREEN 文字颜色 ARGB（旧 cyan 映射 AMBER）、resolve 组合、存储键解析与未知值回退 STANDARD/SEMI/WHITE、默认值与中文显示标签、4 色 × SEMI/SOLID × 白/中灰/黑帧合成对比度 ≥4.5:1 门禁与不透明度递进（19 个用例）
   IncognitoPolicyTest.kt: 无痕播放纯规则测试：进度落盘与最近播放更新禁止、非无痕正常记录、位置记录需非无痕且时长为正、无痕标识显示、开启无痕时全部规则一致性（5 个用例）
   AppThemePairingTest.kt: 四组浅深配对主题与跟随系统深浅解析测试（2 个用例）
   MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、仅收藏过滤、标签过滤 mediaIdsForTag/matchesTag（null/存在/不存在/重复对去重）、进度归一化、五种排序字段与升降序及兜底顺序测试（22 个用例）

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation 布局、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppSpacing、appColors）与同包 SettingLabel
+[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation 布局、runtime（Composable、DisposableEffect、LaunchedEffect、getValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（collectAsStateWithLifecycle）、lifecycle-viewmodel-compose（viewModel、viewModelFactory、initializer）；依赖 data.AppSettingsRepository、ui.findActivity、ui.theme（AppSpacing、appColors）与同包 SettingsResetViewModel、SettingsResetState、shouldClearSettingsEventsOnDispose、SettingLabel
 [OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls、SettingsResetSection 与 SettingsResetConfirmDialog 可组合函数
-[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗（经 rememberSaveable 旋转保留）与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 直接复用 AppSecondaryButton(destructive = true) 渲染错误色危险按钮（全宽、默认最小高度 48dp 随大字号撑高、禁用态由组件统一 textTertiary 与中性描边，无嵌套卡片 Surface，保留 triggerModifier 与进行中 stateDescription），SettingsResetConfirmDialog 提供标题 heading 语义、不可撤销警告与错误色确认按钮，进行中禁用防重复。
+[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 将确认弹窗与重置任务委托给 SettingsResetViewModel（viewModelScope + IO 执行 AppSettingsRepository.resetToDefaults，旋转或重置应用语言触发 Activity 重建后 confirming/resetting 与一次性结果事件保留），页面经 Lifecycle 收集状态并在 LaunchedEffect 中展示 Snackbar 后按事件 id 消费，离开页面非配置变更时清空事件；SettingsResetSection 直接复用 AppSecondaryButton(destructive = true) 渲染错误色危险按钮（全宽、默认最小高度 48dp 随大字号撑高、禁用态由组件统一 textTertiary 与中性描边，无嵌套卡片 Surface，保留 triggerModifier 与进行中 stateDescription），SettingsResetConfirmDialog 提供标题 heading 语义、不可撤销警告与错误色确认按钮，进行中禁用防重复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,12 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -35,14 +33,15 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal data class SettingsResetUiState(
     val confirming: Boolean = false,
@@ -62,50 +61,45 @@ internal fun rememberSettingsResetControls(
     snackbarHostState: SnackbarHostState,
 ): SettingsResetControls {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var confirming by rememberSaveable(repository) { mutableStateOf(false) }
-    var resetting by remember(repository) { mutableStateOf(false) }
-    val state = SettingsResetUiState(confirming = confirming, resetting = resetting)
-
-    val onRequestReset: () -> Unit = {
-        if (!resetting) {
-            confirming = true
-        }
-    }
-
-    val onConfirmReset: () -> Unit = {
-        if (!resetting) {
-            resetting = true
-            scope.launch {
-                val success = try {
-                    withContext(Dispatchers.IO) { repository.resetToDefaults() }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    false
+    val appContext = context.applicationContext
+    val resetViewModel: SettingsResetViewModel = viewModel(
+        key = "settings-reset",
+        factory = remember(repository, appContext) {
+            viewModelFactory {
+                initializer {
+                    SettingsResetViewModel(
+                        context = appContext,
+                        repository = repository,
+                    )
                 }
-                confirming = false
-                resetting = false
-                val message = context.getString(
-                    if (success) R.string.settings_reset_success else R.string.settings_reset_failure,
-                )
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(message)
+            }
+        },
+    )
+    val resetState by resetViewModel.state.collectAsStateWithLifecycle()
+    val activity = context.findActivity()
+    DisposableEffect(resetViewModel, activity) {
+        onDispose {
+            if (shouldClearSettingsEventsOnDispose(activity?.isChangingConfigurations)) {
+                resetViewModel.clearEvents()
             }
         }
     }
-
-    val onDismissDialog: () -> Unit = {
-        if (!resetting) {
-            confirming = false
-        }
+    val nextResultEvent = resetState.events.firstOrNull()
+    LaunchedEffect(nextResultEvent?.id) {
+        val event = resetViewModel.state.value.events.firstOrNull() ?: return@LaunchedEffect
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(event.message)
+        resetViewModel.consumeEvent(event.id)
     }
-
+    val state = SettingsResetUiState(
+        confirming = resetState.confirming,
+        resetting = resetState.resetting,
+    )
     return SettingsResetControls(
         state = state,
-        onRequestReset = onRequestReset,
-        onConfirmReset = onConfirmReset,
-        onDismissDialog = onDismissDialog,
+        onRequestReset = resetViewModel::requestReset,
+        onConfirmReset = resetViewModel::confirmReset,
+        onDismissDialog = resetViewModel::dismissDialog,
     )
 }
 

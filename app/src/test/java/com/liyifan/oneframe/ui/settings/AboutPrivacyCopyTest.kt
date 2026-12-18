@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 javax.xml.parsers.DocumentBuilderFactory；读取 app/src/main/res/values/strings.xml 与 values-en/strings.xml 的 about_privacy_* 文案
-[OUTPUT]: 导出 AboutPrivacyCopyTest（中英隐私说明不含 Room/SharedPreferences/allowBackup/URI 等技术术语、本机存储与关闭云备份与备份不含文件名路径等事实保留、两语言键集一致，2 个用例）
-[POS]: test/ui/settings 的隐私说明文案纯 JVM 测试。锁定隐私说明使用普通用户可懂的本机存储表述，同时保留数据只存本机、系统云备份关闭、导出不含文件名路径等事实。
+[OUTPUT]: 导出 AboutPrivacyCopyTest（中英隐私说明不含 Room/SharedPreferences/allowBackup/URI 等技术术语、本机存储与关闭云备份与备份不含文件名路径等事实保留、两语言键集一致、设置备份确认文案明示覆盖应用语言且导入后界面语言会切换，3 个用例）
+[POS]: test/ui/settings 的隐私说明与备份确认文案纯 JVM 测试。锁定隐私说明使用普通用户可懂的本机存储表述，同时保留数据只存本机、系统云备份关闭、导出不含文件名路径等事实；并校验设置备份导入确认弹窗在中文与英文均列出应用语言及切换说明。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -112,5 +112,32 @@ class AboutPrivacyCopyTest {
                 en.getValue("about_privacy_library_backup").contains("only when you ask"),
         )
         assertTrue("英文说明无账号无追踪", en.getValue("about_privacy_no_account_or_tracking").contains("No accounts"))
+    }
+
+    @Test
+    fun settings_backup_confirm_message_lists_app_language_in_both_languages() {
+        val zh = readSingleSettingString("values/strings_settings.xml", "settings_backup_confirm_message")
+        val en = readSingleSettingString("values-en/strings_settings.xml", "settings_backup_confirm_message")
+        assertTrue("中文备份确认须列出应用语言", zh.contains("应用语言"))
+        assertTrue("中文备份确认须说明导入后界面语言会切换", zh.contains("导入后界面语言会切换"))
+        assertTrue("英文备份确认须列出应用语言", en.contains("app language"))
+        assertTrue("英文备份确认须说明导入后界面语言会切换", en.contains("interface language switches after import"))
+        listOf("主题", "字幕", "应用图标样式").forEach { part ->
+            assertTrue("中文备份确认仍需列出$part", zh.contains(part))
+        }
+        listOf("theme", "subtitles", "app icon style").forEach { part ->
+            assertTrue("英文备份确认仍需列出$part", en.contains(part))
+        }
+    }
+
+    private fun readSingleSettingString(relativePath: String, name: String): String {
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(resourceFile(relativePath))
+        val nodes = document.getElementsByTagName("string")
+        for (index in 0 until nodes.length) {
+            val element = nodes.item(index) as Element
+            if (element.getAttribute("name") == name) return element.textContent.trim()
+        }
+        throw AssertionError("$relativePath 缺少字符串 $name")
     }
 }

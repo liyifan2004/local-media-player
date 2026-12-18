@@ -236,7 +236,8 @@ class SettingsCodecTest {
         assertEquals(SubtitleTextColor.WHITE, SettingsCodec.DEFAULT_SUBTITLE_TEXT_COLOR)
         assertEquals(SubtitleTextColor.WHITE, SettingsCodec.parseSubtitleTextColor("white"))
         assertEquals(SubtitleTextColor.YELLOW, SettingsCodec.parseSubtitleTextColor("yellow"))
-        assertEquals(SubtitleTextColor.CYAN, SettingsCodec.parseSubtitleTextColor("cyan"))
+        assertEquals(SubtitleTextColor.AMBER, SettingsCodec.parseSubtitleTextColor("cyan"))
+        assertEquals(SubtitleTextColor.AMBER, SettingsCodec.parseSubtitleTextColor("amber"))
         assertEquals(SubtitleTextColor.GREEN, SettingsCodec.parseSubtitleTextColor("green"))
         listOf(null, "", "bogus", "YELLOW", "blue").forEach { raw ->
             assertEquals(SubtitleTextColor.WHITE, SettingsCodec.parseSubtitleTextColor(raw))
