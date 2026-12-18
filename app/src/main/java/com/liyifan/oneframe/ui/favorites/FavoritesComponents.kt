@@ -422,6 +422,8 @@ private fun FavoriteRow(
         },
         trailing = if (isSelectionMode) null else actionsMenu,
         mainRowModifier = rowInteractionModifier,
+        // 收藏行自行提供点击与焦点环，共享行外层的焦点缩放需监听同一交互源。
+        interactionSource = interactionSource,
     )
 }
 

@@ -73,11 +73,10 @@ fun MediaListRow(
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     selected: Boolean? = null,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val clampedProgress = progressFraction.coerceIn(0f, 1f)
     val rowShape = MaterialTheme.shapes.small
-    // 焦点缩放挂在整行外层：选中底色、描边与焦点环同步缩放，不会错位。
-    val interactionSource = remember { MutableInteractionSource() }
     val selectionModifier = if (selected != null) {
         Modifier
             .fillMaxWidth()
@@ -123,7 +122,8 @@ fun MediaListRow(
             modifier = rowModifier.then(mainRowModifier),
         )
     }
-    Box(modifier = modifier.then(selectionModifier).tvFocusScale(interactionSource)) {
+    // 缩放层必须在选中底色与描边之前（外层），底色、描边、内容与焦点环才会进入同一缩放层。
+    Box(modifier = modifier.tvFocusScale(interactionSource).then(selectionModifier)) {
         if (stackActions) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 mainRow(Modifier.fillMaxWidth())
