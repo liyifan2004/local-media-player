@@ -332,6 +332,8 @@
     <string name="player_record_screen_started">已开始录制屏幕</string>
     <string name="player_record_screen_saved">录屏已保存至相册 Movies/OneFrame，并正在加入媒体库「录屏」</string>
     <string name="player_record_screen_saved_app_storage">录屏已保存至应用专属文件夹（相册不可见）</string>
+    <string name="player_record_screen_share_action">分享</string>
+    <string name="player_record_screen_share_subject">分享录屏</string>
     <plurals name="player_record_screen_saved_segments">
         <item quantity="one">已保存 %1$d 段录屏至相册 Movies/OneFrame，并正在加入媒体库「录屏」</item>
         <item quantity="other">已保存 %1$d 段录屏至相册 Movies/OneFrame，并正在加入媒体库「录屏」</item>

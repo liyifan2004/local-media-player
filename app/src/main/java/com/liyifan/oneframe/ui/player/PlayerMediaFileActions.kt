@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.ContentResolver、android.content.ContentUris、android.content.Context、android.content.Intent、android.net.Uri、android.os.Build、android.provider.MediaStore；依赖 kotlinx.coroutines（Dispatchers、withContext）；依赖 R.string.player_share_media_file、player_share_link 与 player_open_externally 选择器标题资源、util.AppLog；依赖同包 markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity 与 PlayerMediaSharePolicy（classifyMediaShareUri、resolveMediaStoreFileLookup）
-[OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、suspend launchShareMediaFile、suspend launchOpenMediaExternally、launchShareMediaLink、launchShareText 与 launchOpenUriInBrowser
-[POS]: ui/player 的媒体外部动作工具。本地媒体分享/外部打开以挂起函数先经 resolveShareableMediaUri 净化：content:// 直接使用，file:// 经 resolveFileUriAsContentUri 以 withContext(Dispatchers.IO) 在 IO 线程查询 MediaStore 转为 content://（Android 10+ 以 DISPLAY_NAME 与 RELATIVE_PATH 定位，旧版本及未命中时回退 DATA 查询），挂起返回后再由调用方主线程构造 Intent 并启动，转换失败或其余 scheme 返回 FAILED，绝不把原始 file:// 写入 Intent 触发 FileUriExposedException；随后构造带读取授权与 ClipData 的选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器（直接启动并捕获 ActivityNotFoundException，不依赖 resolveActivity 定位处理应用），不强制媒体 MIME；全部外部 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION，并经 launchAppInitiatedExternalActivity(suppressPause = false) 标记应用内主动启动：仅抑制自动画中画，不抑制后台暂停，避免分享/打开/浏览等单向跳转后关闭后台播放仍继续播放；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
+[OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、suspend launchShareMediaFile、suspend launchShareMediaFiles（单分段 ACTION_SEND / 多分段 ACTION_SEND_MULTIPLE）、suspend launchOpenMediaExternally、launchShareMediaLink、launchShareText 与 launchOpenUriInBrowser
+[POS]: ui/player 的媒体外部动作工具。本地媒体分享（含录屏多分段 launchShareMediaFiles）/外部打开以挂起函数先经 resolveShareableMediaUri 净化：content:// 直接使用，file:// 经 resolveFileUriAsContentUri 以 withContext(Dispatchers.IO) 在 IO 线程查询 MediaStore 转为 content://（Android 10+ 以 DISPLAY_NAME 与 RELATIVE_PATH 定位，旧版本及未命中时回退 DATA 查询），挂起返回后再由调用方主线程构造 Intent 并启动，转换失败或其余 scheme 返回 FAILED，绝不把原始 file:// 写入 Intent 触发 FileUriExposedException；随后构造带读取授权与 ClipData 的选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器（直接启动并捕获 ActivityNotFoundException，不依赖 resolveActivity 定位处理应用），不强制媒体 MIME；全部外部 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION，并经 launchAppInitiatedExternalActivity(suppressPause = false) 标记应用内主动启动：仅抑制自动画中画，不抑制后台暂停，避免分享/打开/浏览等单向跳转后关闭后台播放仍继续播放；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,6 +42,60 @@ internal suspend fun launchShareMediaFile(
     val shareableUri = resolveShareableMediaUri(context, uri) ?: return MediaFileActionOutcome.FAILED
     return launchShareMediaFileWithUri(context, activity, shareableUri, mimeType, subject)
 }
+
+/**
+ * 以 ACTION_SEND / ACTION_SEND_MULTIPLE 分享一组媒体文件（如录屏分段）：
+ * 单文件走 ACTION_SEND，多文件以 EXTRA_STREAM 列表与多条目 ClipData 传播读取授权；
+ * 全部 URI 先经 resolveShareableMediaUri 净化，无可用 URI 返回 FAILED。选择器经应用内主动启动守卫。
+ */
+internal suspend fun launchShareMediaFiles(
+    context: Context,
+    activity: Activity?,
+    uris: List<Uri>,
+    mimeType: String,
+    subject: String,
+): MediaFileActionOutcome {
+    val shareableUris = uris.mapNotNull { uri -> resolveShareableMediaUri(context, uri) }.distinct()
+    if (shareableUris.isEmpty()) return MediaFileActionOutcome.FAILED
+    if (shareableUris.size == 1) {
+        return launchShareMediaFileWithUri(context, activity, shareableUris.single(), mimeType, subject)
+    }
+    return launchShareMediaFilesWithUris(context, activity, shareableUris, mimeType, subject)
+}
+
+private fun launchShareMediaFilesWithUris(
+    context: Context,
+    activity: Activity?,
+    shareableUris: List<Uri>,
+    mimeType: String,
+    subject: String,
+): MediaFileActionOutcome = runCatching {
+    val clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, shareableUris.first()).apply {
+        shareableUris.drop(1).forEach { uri -> addItem(ClipData.Item(uri)) }
+    }
+    val sendIntent = markAppInitiatedExternalIntent(
+        Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = mimeType
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(shareableUris))
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            setClipData(clipData)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        },
+    )
+    val chooser = markAppInitiatedExternalIntent(
+        Intent.createChooser(
+            sendIntent,
+            context.getString(R.string.player_share_media_file),
+        ).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        },
+    )
+    if (startChooser(context, activity, chooser)) {
+        MediaFileActionOutcome.STARTED
+    } else {
+        MediaFileActionOutcome.FAILED
+    }
+}.getOrElse { MediaFileActionOutcome.FAILED }
 
 /**
  * 以 ACTION_VIEW 用其他应用打开媒体：setDataAndType(uri, mimeType) 并声明读取授权。

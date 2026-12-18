@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 test/testing.makeMediaItem；读取 ui/home/HomeComponents.kt、ui/home/HomeRails.kt、ui/home/HomeDialogs.kt 与 ui/home/HomeScreen.kt
-[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、加载骨架与 FolderTile 同构的 16:9 封面与标题/路径/页脚行高预留及列数接线、空态限宽、多按钮空态动作全宽等宽与 Hero 按钮层级统一、轨道头复用 SectionHeader 与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮，8 个用例）
+[OUTPUT]: 导出 HomeVisualModernizationTest（首页文件夹卡无描边并使用 large 圆角与 titleMedium 标题、封面 16:9 比例与单一内容类型单格规则、加载骨架与 FolderTile 同构的 16:9 封面与标题/路径/页脚行高预留及列数接线、空态限宽、多按钮空态动作全宽等宽与 Hero 按钮层级统一、轨道头复用 SectionHeader 与 medium 圆角卡片、最近播放清空常规色与确认弹窗危险色、分组头紧凑合并文字按钮、FolderTile 重扫进度与占用原因接线，9 个用例）
 [POS]: test/ui/home 的首页视觉现代化源码门禁。锁定首页卡片去描边改底色分层、标题元信息层级、封面比例与拼图规则、加载骨架与真实卡片同构不跳动、空态说明宽度上限、Hero 次级按钮底色统一、轨道头统一 SectionHeader、清空操作克制配色与合并操作内联到分组头。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -52,6 +52,29 @@ class HomeVisualModernizationTest {
         assertTrue(
             "FolderTile 更多按钮应使用克制的 28dp 遮罩圆与 16dp 图标",
             tile.contains("size(AppIconSize.s28)") && tile.contains("size(AppIconSize.s16)"),
+        )
+    }
+
+    @Test
+    fun folder_tile_shows_rescan_progress_and_busy_reason() {
+        val code = codeOf("ui/home/HomeComponents.kt")
+        val tile = functionBlock(code, "internal fun FolderTile(", "@Composable\ninternal fun FolderGroupHeader(")
+        assertTrue(
+            "FolderTile 接收可选 scanProgress 并在页脚以复数资源显示已扫描数量",
+            tile.contains("scanProgress: MediaScanProgress? = null") &&
+                tile.contains("R.plurals.home_rescan_progress_format") &&
+                tile.contains("text = scanningProgressLabel"),
+        )
+        assertTrue(
+            "其他文件夹扫描中菜单项禁用并展示明确占用原因文案",
+            tile.contains("!rescanEnabled -> rescanBusyLabel") &&
+                tile.contains("enabled = isScanning || rescanEnabled"),
+        )
+        val home = codeOf("ui/home/HomeScreen.kt")
+        assertTrue(
+            "HomeRoute 将 rescanState.scanProgress 透传并仅传给正在扫描的文件夹卡",
+            home.contains("scanProgress = rescanState.scanProgress") &&
+                home.contains("scanProgress = if (scanningFolderId == summary.folder.id)"),
         )
     }
 

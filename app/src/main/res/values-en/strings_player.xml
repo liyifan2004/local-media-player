@@ -332,6 +332,8 @@
     <string name="player_record_screen_started">Screen recording started</string>
     <string name="player_record_screen_saved">Screen recording saved to Movies/OneFrame and being added to the Screen Recordings library</string>
     <string name="player_record_screen_saved_app_storage">Screen recording saved to app storage (not visible in gallery)</string>
+    <string name="player_record_screen_share_action">Share</string>
+    <string name="player_record_screen_share_subject">Share screen recording</string>
     <plurals name="player_record_screen_saved_segments">
         <item quantity="one">Saved %1$d screen recording segment to Movies/OneFrame and adding it to the Screen Recordings library</item>
         <item quantity="other">Saved %1$d screen recording segments to Movies/OneFrame and adding them to the Screen Recordings library</item>

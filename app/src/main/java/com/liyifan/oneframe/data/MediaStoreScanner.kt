@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.ContentResolver、MediaStore、Build、Environment、util.AppLog；依赖 domain.MediaCandidate、MediaType、MediaScanProgress、MediaScanProgressPolicy
 [OUTPUT]: 导出 MediaStoreScanResult、MediaStoreScanner.scan 与 scanWithPermissions（扫描设备音视频文件并给出相对存储根的目录路径与因缺少分类权限被跳过的媒体类型；可选 onProgress 回调按阶段与已读取数量上报扫描进度）
-[POS]: data 层的系统媒体库读取器。ImportViewModel 获得权限后调用它并经 onProgress 更新可观察扫描进度；HomeViewModel 重扫沿用同一入口且不传回调；光标逐行遍历时响应协程取消以便扫描中取消及时退出；查询 SecurityException 记录 AppLog 后按空结果降级并标记该媒体类型缺少权限；只读 MediaStore，不写文件。目录路径优先取 RELATIVE_PATH（API 29+），旧版本从 DATA 推导。
+[POS]: data 层的系统媒体库读取器。ImportViewModel 与 HomeViewModel 重扫调用同一入口并经 onProgress 更新可观察扫描进度；光标逐行遍历时响应协程取消以便扫描中取消及时退出；查询 SecurityException 记录 AppLog 后按空结果降级并标记该媒体类型缺少权限；只读 MediaStore，不写文件。目录路径优先取 RELATIVE_PATH（API 29+），旧版本从 DATA 推导。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

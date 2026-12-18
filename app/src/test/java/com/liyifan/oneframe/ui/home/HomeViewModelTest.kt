@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess、domain.MediaType/SubtitleAssociation、util.AppLog/AppLogWriter、R.string 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、删除与撤销恢复、清空最近播放及恢复失败专用文案、重扫分类权限缺失提示、中英资源校验）
-[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局 Snackbar 消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；撤销清空最近播放失败使用 home_restore_recently_played_failed 文案并记录 AppLog。
+[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（CompletableDeferred/runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess/MediaStoreScanResult、domain.MediaType/MediaCandidate/MediaScanProgress/MediaScanProgressPolicy/MediaScanStage/SubtitleAssociation、util.AppLog/AppLogWriter、R.string/R.plurals 与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、删除与撤销恢复、清空最近播放及恢复失败专用文案、重扫分类权限缺失提示、重扫进度与取消状态、新增/移除汇总与中英资源校验）
+[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局 Snackbar 消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；撤销清空最近播放失败使用 home_restore_recently_played_failed 文案并记录 AppLog；重扫经 onProgress 上报实时进度、取消立即清空状态并汇总新增与移除数量。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,10 @@ import com.liyifan.oneframe.data.MediaStoreScanResult
 import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.SubtitleAssociationAccess
 import com.liyifan.oneframe.data.TagEntity
+import com.liyifan.oneframe.domain.MediaCandidate
+import com.liyifan.oneframe.domain.MediaScanProgress
+import com.liyifan.oneframe.domain.MediaScanProgressPolicy
+import com.liyifan.oneframe.domain.MediaScanStage
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.SubtitleAssociation
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
@@ -26,6 +30,7 @@ import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.util.AppLogWriter
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -101,7 +106,7 @@ class HomeViewModelTest {
 
     private fun createFixture(
         hasMediaTypeAccess: (MediaType) -> Boolean = { true },
-        scanMediaStore: (suspend () -> MediaStoreScanResult)? = null,
+        scanMediaStore: (suspend ((MediaScanProgress) -> Unit) -> MediaStoreScanResult)? = null,
         tagDao: FakeTagDao = FakeTagDao(),
         subtitleStore: FakeSubtitleStore = FakeSubtitleStore(),
         lyricsStore: FakeLyricsStore = FakeLyricsStore(),
@@ -235,7 +240,7 @@ class HomeViewModelTest {
     fun rescan_reports_permission_required_when_existing_media_type_is_not_readable() = runTest(mainDispatcherRule.testDispatcher) {
         val fixture = createFixture(
             hasMediaTypeAccess = { mediaType -> mediaType != MediaType.AUDIO },
-            scanMediaStore = { error("permission check must run before scanning") },
+            scanMediaStore = { _ -> error("permission check must run before scanning") },
         )
         fixture.viewModel.rescanFolder(1L)
         advanceUntilIdle()
@@ -248,7 +253,7 @@ class HomeViewModelTest {
     @Test
     fun rescan_reports_permission_required_when_scanner_skips_denied_media_type() = runTest(mainDispatcherRule.testDispatcher) {
         val fixture = createFixture(
-            scanMediaStore = {
+            scanMediaStore = { _ ->
                 MediaStoreScanResult(
                     candidates = emptyList(),
                     deniedMediaTypes = setOf(MediaType.AUDIO),
@@ -293,6 +298,94 @@ class HomeViewModelTest {
                 deniedMediaTypes = emptySet(),
             ),
         )
+    }
+
+    @Test
+    fun rescan_reports_progress_and_cancel_resets_state() = runTest(mainDispatcherRule.testDispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val fixture = createFixture(
+            scanMediaStore = { onProgress ->
+                onProgress(MediaScanProgressPolicy.video(50))
+                gate.await()
+                MediaStoreScanResult(candidates = emptyList())
+            },
+        )
+        fixture.viewModel.rescanFolder(1L)
+        val scanning = fixture.viewModel.rescanState.value
+        assertEquals(1L, scanning.scanningFolderId)
+        assertEquals(MediaScanProgress(MediaScanStage.VIDEO, 50), scanning.scanProgress)
+        assertNull(scanning.message)
+
+        fixture.viewModel.cancelRescan()
+        val cancelled = fixture.viewModel.rescanState.value
+        assertNull(cancelled.scanningFolderId)
+        assertNull(cancelled.scanProgress)
+        assertEquals(R.string.home_rescan_cancelled, cancelled.message?.resId)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        val after = fixture.viewModel.rescanState.value
+        assertNull(after.scanningFolderId)
+        assertNull(after.scanProgress)
+        assertEquals(R.string.home_rescan_cancelled, after.message?.resId)
+    }
+
+    @Test
+    fun rescan_summarizes_added_and_removed_counts() = runTest(mainDispatcherRule.testDispatcher) {
+        fun candidate(uri: String, fileName: String) = MediaCandidate(
+            uri = uri,
+            fileName = fileName,
+            title = fileName.substringBeforeLast('.'),
+            directoryPath = "Show",
+            mediaType = MediaType.VIDEO,
+            durationMs = 60_000L,
+            sizeBytes = 1_000L,
+            dateModifiedMs = 1_000L,
+        )
+        val fixture = createFixture(
+            scanMediaStore = { onProgress ->
+                onProgress(MediaScanProgressPolicy.video(2))
+                MediaStoreScanResult(
+                    candidates = listOf(
+                        candidate("content://media/1", "ep1.mp4"),
+                        candidate("content://media/10", "ep3.mp4"),
+                    ),
+                )
+            },
+        )
+        fixture.viewModel.rescanFolder(1L)
+        advanceUntilIdle()
+        val state = fixture.viewModel.rescanState.value
+        assertNull(state.scanningFolderId)
+        assertNull(state.scanProgress)
+        val message = state.message
+        assertNotNull(message)
+        assertEquals(R.plurals.home_rescan_result_added_removed_format, message?.resId)
+        assertEquals(listOf(1, 3), message?.args)
+        assertEquals(1, message?.quantity)
+        val remainingPaths = fixture.mediaDao.currentItems().map { it.relativePath }.toSet()
+        assertEquals(setOf("ep1.mp4", "ep3.mp4"), remainingPaths)
+    }
+
+    @Test
+    fun rescan_strings_cover_progress_removal_and_busy_reason_in_both_locales() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_home.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_home.xml").readText(Charsets.UTF_8)
+        listOf(
+            "home_rescan_progress_format",
+            "home_rescan_result_removed_format",
+            "home_rescan_result_added_removed_format",
+        ).forEach { key ->
+            assertTrue("中文缺少复数资源 $key", zh.contains("name=\"$key\""))
+            assertTrue("英文缺少复数资源 $key", en.contains("name=\"$key\""))
+        }
+        assertTrue(zh.contains("name=\"home_rescan_busy\"") && zh.contains("正在扫描其他文件夹"))
+        assertTrue(en.contains("name=\"home_rescan_busy\"") && en.contains("Another folder is scanning"))
     }
 
     @Test

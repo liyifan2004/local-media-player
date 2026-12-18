@@ -60,6 +60,18 @@
         <item quantity="one">Scan complete: %1$d new media file added</item>
         <item quantity="other">Scan complete: %1$d new media files added</item>
     </plurals>
+    <plurals name="home_rescan_result_removed_format">
+        <item quantity="one">Scan complete: %1$d media file removed</item>
+        <item quantity="other">Scan complete: %1$d media files removed</item>
+    </plurals>
+    <plurals name="home_rescan_result_added_removed_format">
+        <item quantity="one">Scan complete: %1$d new media file added, %2$d removed</item>
+        <item quantity="other">Scan complete: %1$d new media files added, %2$d removed</item>
+    </plurals>
+    <plurals name="home_rescan_progress_format">
+        <item quantity="one">Scanning… %1$d item scanned</item>
+        <item quantity="other">Scanning… %1$d items scanned</item>
+    </plurals>
     <string name="home_rescan_up_to_date">Already up to date. No new media files.</string>
     <string name="home_rescan_no_media">No media files found in this folder</string>
     <string name="home_rescan_folder_missing">This folder is no longer in the library</string>
@@ -113,7 +125,7 @@
     <string name="home_restore_recently_played_failed">Could not restore recently played. Try again.</string>
     <string name="home_rescan_permission_required">Media access permission is required to rescan. Allow media access in system settings.</string>
     <string name="home_rescan_permission_settings_action">Open settings</string>
-    <string name="home_rescan_busy">Another folder is being scanned</string>
+    <string name="home_rescan_busy">Another folder is scanning. Rescan when it finishes.</string>
     <string name="home_expand_confirm_title">Split into subfolders?</string>
     <string name="home_expand_confirm_message">“%1$s” will be split into separate folders by subfolder. Its media and playback progress are kept; original files on this device are not changed.</string>
     <string name="home_expand_confirm_action">Split</string>
