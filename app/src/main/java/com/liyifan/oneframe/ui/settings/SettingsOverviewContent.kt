@@ -1,11 +1,18 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Text、HorizontalDivider）、foundation 布局与垂直滚动、runtime（Composable、remember）、ui.focus.FocusRequester、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppSettings、AppThemeId、FontScalePolicy、ScreenLayoutPolicy、StartupThemePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsLabelMappings 标签资源映射、isPlayerOrientationApplicable）；依赖 ui.components.AppTopBar 与 ui.theme（AppIcons、AppLayout、AppSettingsLayout、AppSpacing、Spacing、appColors）
-[OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与十个入口的忠实预览）
-[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成十个入口摘要，经 settingsOverviewGroups 分组渲染组标题、无内边距 SettingsCard 与 SettingsEntryRow，并复用 SettingsScreen 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态。
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text、HorizontalDivider）、foundation 布局与垂直滚动、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppSettings、AppThemeId、FontScalePolicy、ScreenLayoutPolicy、StartupThemePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsLabelMappings 标签资源映射、isPlayerOrientationApplicable）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（OneFrameTheme、AppIcons、AppLayout、AppSettingsLayout、AppSpacing、Spacing、appColors、tabular）
+[OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与十个入口的忠实预览，支持 searchQuery 展示过滤与无匹配空态，文件尾导出正常/1.4 倍大字号/搜索无结果 3 个页面级 @Preview）
+[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成十个入口摘要，经 settingsOverviewGroups 分组渲染组标题、无内边距 SettingsCard 与 SettingsEntryRow，并复用 SettingsScreen 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；页面级 @Preview 经 OneFrameTheme 包装复用真实分组、搜索过滤与空态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
+import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
+import com.liyifan.oneframe.ui.components.EmptyState
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -231,6 +238,7 @@ internal fun SettingsOverviewPreviewContent(
     themeId: AppThemeId,
     tagCount: Int = 4,
     hiddenCount: Int = 2,
+    searchQuery: String = "",
 ) {
     val settings = remember(themeId) { AppSettings(themeId = themeId) }
     BoxWithConstraints(
@@ -260,7 +268,19 @@ internal fun SettingsOverviewPreviewContent(
             hiddenCount = hiddenCount,
         )
         val categoriesByPage = categories.associateBy { it.page }
-        val groupSpecs = settingsOverviewGroups(includeUpdates = true)
+        val searchEntries = categories.map { category ->
+            SettingsOverviewSearchEntry(
+                page = category.page,
+                title = category.title,
+                summary = category.subtitle,
+                keywords = category.keywords,
+            )
+        }
+        val groupSpecs = filterSettingsOverviewGroups(
+            groups = settingsOverviewGroups(includeUpdates = true),
+            entries = searchEntries,
+            query = searchQuery,
+        )
         val searchFocusRequester = remember { FocusRequester() }
         Column(modifier = Modifier.fillMaxSize()) {
             AppTopBar(
@@ -284,11 +304,43 @@ internal fun SettingsOverviewPreviewContent(
                         ),
                 ) {
                     SettingsOverviewSearchField(
-                        query = "",
+                        query = searchQuery,
                         onQueryChange = {},
                         focusRequester = searchFocusRequester,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (searchQuery.isNotEmpty()) {
+                        val resultCount = groupSpecs.sumOf { it.pages.size }
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.settings_search_result_count_format,
+                                resultCount,
+                                resultCount,
+                            ),
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            color = appColors.textTertiary,
+                            modifier = Modifier
+                                .padding(top = Spacing.s8)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                    if (groupSpecs.isEmpty()) {
+                        EmptyState(
+                            icon = AppIcons.SearchOff,
+                            title = stringResource(R.string.settings_search_empty_title),
+                            description = stringResource(
+                                R.string.settings_search_empty_description,
+                                searchQuery.trim(),
+                            ),
+                            modifier = Modifier.padding(top = AppSpacing.blockGap),
+                            action = {
+                                AppPrimaryButton(
+                                    text = stringResource(R.string.settings_search_clear_action),
+                                    onClick = {},
+                                )
+                            },
+                        )
+                    }
                     groupSpecs.forEach { groupSpec ->
                         Column(
                             modifier = Modifier
@@ -329,5 +381,32 @@ internal fun SettingsOverviewPreviewContent(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun SettingsOverviewScreenPreview() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+        SettingsOverviewPreviewContent(themeId = AppThemeId.ZINC_LIGHT)
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 720, fontScale = 1.4f)
+@Composable
+private fun SettingsOverviewLargeFontPreview() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_DARK, fontScale = 1.4f) {
+        SettingsOverviewPreviewContent(themeId = AppThemeId.ZINC_DARK)
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun SettingsOverviewSearchEmptyPreview() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+        SettingsOverviewPreviewContent(
+            themeId = AppThemeId.ZINC_LIGHT,
+            searchQuery = "不存在的设置项",
+        )
     }
 }

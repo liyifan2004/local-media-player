@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量、禁止在 Color.kt 与 AppFocusIndication 动画白名单之外调用 copy(alpha = …) 派生色、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览必须覆盖底部弹层样张/播放器控制层焦点态/高对比度与 Phone/Foldable/Tablet/Desktop 多形态预览并保持 @Preview 声明格式且首页复用真实列数/HomeNavigationRail、设置概览复用真实分组/摘要/搜索框的源码扫描门禁）
-[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸、局部 copy(alpha) 派生色或继续散落 tween 数字与 CubicBezierEasing 曲线，并锁定预览画廊覆盖弹层、播放器焦点、高对比模式与多形态因子，同时保证多形态预览与真实列数策略、导航侧栏及设置概览分组摘要同构。
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量、禁止在 Color.kt 与 AppFocusIndication 动画白名单之外调用 copy(alpha = …) 派生色、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览必须覆盖底部弹层样张/播放器控制层焦点态/高对比度与 Phone/Foldable/Tablet/Desktop 多形态预览并保持 @Preview 声明格式且首页复用真实列数/HomeNavigationRail、设置概览复用真实分组/摘要/搜索框、Settings/Search/Tags/Import/History/Favorites/Player 页面级 @Preview 至少三个代表态且使用 OneFrameTheme 的源码扫描门禁）
+[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸、局部 copy(alpha) 派生色或继续散落 tween 数字与 CubicBezierEasing 曲线，并锁定预览画廊覆盖弹层、播放器焦点、高对比模式与多形态因子，同时保证多形态预览与真实列数策略、导航侧栏及设置概览分组摘要同构，并锁定 Settings/Search/Tags/Import/History/Favorites/Player 页面级 @Preview 代表态覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -296,5 +296,29 @@ class DesignSystemGateTest {
             "AppLinearProgress 默认 trackColor 必须引用 appColors.inactiveTrack",
             badgesSource.contains("trackColor: Color = appColors.inactiveTrack"),
         )
+    }
+
+    @Test
+    fun page_level_previews_cover_settings_search_tags_import_history_favorites_and_player() {
+        val expectedPages = listOf(
+            "ui/settings/SettingsOverviewContent.kt",
+            "ui/search/SearchScreen.kt",
+            "ui/tags/TagsScreen.kt",
+            "ui/importflow/ImportScreen.kt",
+            "ui/history/HistoryScreen.kt",
+            "ui/favorites/FavoritesScreen.kt",
+            "ui/player/PlayerPreviews.kt",
+        )
+        expectedPages.forEach { path ->
+            val file = kotlinSources().firstOrNull { relativePath(it) == path }
+            assertTrue("缺少页面级预览文件：$path", file != null)
+            val source = KotlinSourceScanner.stripComments(file!!.readText(Charsets.UTF_8))
+            val previewCount = Regex("""@Preview\s*\(""").findAll(source).count()
+            assertTrue(
+                "$path 必须包含至少 3 个页面级代表态 @Preview，当前 $previewCount 个",
+                previewCount >= 3,
+            )
+            assertTrue("$path 的页面级预览必须经 OneFrameTheme 组合主题与设计 token", source.contains("OneFrameTheme("))
+        }
     }
 }

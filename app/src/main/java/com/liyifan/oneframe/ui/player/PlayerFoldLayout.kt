@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.window.layout（WindowInfoTracker、WindowLayoutInfo、DisplayFeature、FoldingFeature）、Compose runtime（Composable、getValue、remember）、ui.platform（LocalConfiguration、LocalContext、LocalDensity）、ui.unit（Dp、dp）、lifecycle-runtime-compose.collectAsStateWithLifecycle、domain（FoldDisplayFeature/FoldDisplayOrientation/FoldDisplayState/FoldablePosturePolicy）、ui.findActivity、ui.theme.Spacing 与 kotlinx.coroutines.flow（flowOf、map）
+[INPUT]: 依赖 androidx.window.layout（WindowInfoTracker、WindowLayoutInfo、DisplayFeature、FoldingFeature）、Compose runtime（Composable、getValue、remember）、ui.platform（LocalContext、LocalDensity）、ui.components.rememberAppWindowSize、ui.unit（Dp、dp）、lifecycle-runtime-compose.collectAsStateWithLifecycle、domain（FoldDisplayFeature/FoldDisplayOrientation/FoldDisplayState/FoldablePosturePolicy）、ui.findActivity、ui.theme.Spacing 与 kotlinx.coroutines.flow（flowOf、map）
 [OUTPUT]: 导出 internal PlayerFoldPosture（isTabletop、hingeTop、hingeBottom、topPaneHeight、bottomPaneHeight）与 rememberPlayerFoldPosture() 组合函数
-[POS]: ui/player 的窗口折叠姿态读取层。经 WindowInfoTracker 收集当前 Activity 的 WindowLayoutInfo，将 FoldingFeature 映射为 domain 折叠特征并交 FoldablePosturePolicy 判定；仅 HALF_OPENED 且水平铰链（tabletop）时返回上下分区与铰链带尺寸，无 Activity、非折叠屏、平坦态与竖直铰链返回默认 non-tabletop 状态供播放页与音频页保持既有布局。
+[POS]: ui/player 的窗口折叠姿态读取层。窗口高度经 rememberAppWindowSize 读取（AppWindowSize.kt）。经 WindowInfoTracker 收集当前 Activity 的 WindowLayoutInfo，将 FoldingFeature 映射为 domain 折叠特征并交 FoldablePosturePolicy 判定；仅 HALF_OPENED 且水平铰链（tabletop）时返回上下分区与铰链带尺寸，无 Activity、非折叠屏、平坦态与竖直铰链返回默认 non-tabletop 状态供播放页与音频页保持既有布局。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -23,6 +22,7 @@ import com.liyifan.oneframe.domain.FoldDisplayFeature
 import com.liyifan.oneframe.domain.FoldDisplayOrientation
 import com.liyifan.oneframe.domain.FoldDisplayState
 import com.liyifan.oneframe.domain.FoldablePosturePolicy
+import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.Spacing
 import kotlinx.coroutines.flow.flowOf
@@ -40,10 +40,10 @@ internal data class PlayerFoldPosture(
 internal fun rememberPlayerFoldPosture(): PlayerFoldPosture {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
-    val configuration = LocalConfiguration.current
+    val windowSize = rememberAppWindowSize()
     val density = LocalDensity.current
     val windowHeightPx = with(density) {
-        configuration.screenHeightDp.dp.roundToPx().coerceAtLeast(0)
+        windowSize.heightDp.dp.roundToPx().coerceAtLeast(0)
     }
     val featuresFlow = remember(context, activity) {
         if (activity == null) {

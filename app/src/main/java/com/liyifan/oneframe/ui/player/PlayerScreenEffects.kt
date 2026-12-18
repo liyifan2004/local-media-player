@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.os.Build、android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、util.withAppLocale、Lifecycle/State/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（InteractionTiming、PlaybackResumePolicy、PlaybackTrackPolicy、SettingsCodec、TrackChoice、TrackDescriptor）、playback（PlaybackEngine、PlaybackService）、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、com.liyifan.oneframe.shouldUseDarkScrimForLightNavigationBar、同包 PlayerNotificationPermissionEffect、isCompactDeviceConfiguration 与 buildPlayerTechInfoState
+[INPUT]: 依赖 android.os.Build、android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、ui.components.rememberAppWindowSize、util.withAppLocale、Lifecycle/State/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（InteractionTiming、PlaybackResumePolicy、PlaybackTrackPolicy、SettingsCodec、TrackChoice、TrackDescriptor）、playback（PlaybackEngine、PlaybackService）、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、com.liyifan.oneframe.shouldUseDarkScrimForLightNavigationBar、同包 PlayerNotificationPermissionEffect、isCompactDeviceConfiguration 与 buildPlayerTechInfoState
 [OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、ScreenProgressObserverLifecycleEffect、PlaybackServiceSyncGate（decide 只读决策 / commit 仅 sync 成功后提交 / isSynced 判定）与 PlaybackServiceSyncEffect（回前台或 playWhenReady 变真时幂等重建前台服务与通知，失败后 ON_RESUME 或开播重试）、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerScreenState.toChromeState(isVideo)、PlayerSystemBarsEffect(activity, view, ui, isVideo, isInPip)、RestoreSystemBarsEffect、AutoHideControlsEffect(ui, isVideo, onAutoHide)、HudAutoHideEffect(ui, onHide)（在自身组合读取 hudVisible/hudRevision，按 InteractionTiming.HudVisibleMs 后隐藏 HUD）、PlaybackProgressEffect、PlaybackSnapshot、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState（PlayerTrackUiState 含 sourceMediaUri 与 hasTrackDescriptors）、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
 [POS]: ui/player 的播放页副作用集合。ScreenProgressObserverLifecycleEffect 将前台进度观察者登记绑定到 STARTED 生命周期（不可见释放计数让服务兜底落盘，回前台重新登记）；PlaybackServiceSyncEffect 监听 ON_START 与 playWhenReady 变真，经 PlaybackServiceSyncGate 仅在服务未运行且首次/切集/回前台/开始播放时调用 PlaybackService.sync，仅 sync 返回成功才 commit 已同步状态，失败不提交并在 ON_RESUME 或再次开播时重试，避免服务被系统回收后返回页面再播丢失前台服务与通知或重复启动；KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 按 min(宽,高) 判定紧凑手机且排除 TV 并在非多窗口隐藏系统栏，经 shouldUseDarkScrimForLightNavigationBar(paletteIsLight, Build.VERSION.SDK_INT) 在 API 26 浅色主题深色导航栏 scrim 下关闭浅色导航图标保持白色图标；RestoreSystemBarsEffect 离页按最新主题恢复并同样复用该深色 scrim 判定；PlaybackProgressEffect 每 InteractionTiming.ProgressSnapshotIntervalMs（200ms）快照并节流落盘；PlayerChromeState.shouldAutoHideControls 仅视频页生效（音频控件常显）且在触摸探索（TalkBack）下禁用自动隐藏；AutoHideControlsEffect 与 PlayerSystemBarsEffect 直接接收 ui 与 isVideo 并在自身效果组合经 toChromeState 构建 chrome 快照，高频播放/控制层状态读取不驱动 PlayerScreen 顶层重组，AutoHideControlsEffect 与 HudAutoHideEffect 的停留时长统一取 InteractionTiming.ControlsAutoHideMs/HudVisibleMs；HudAutoHideEffect 直接接收 PlayerScreenState，在自身重组域读取 ui.hudVisible 与 ui.hudRevision，避免 HUD 高频更新驱动 PlayerScreen 整页重组；PlayerPlaybackLifecycleEffect 仅保留播放错误监听与离页清理，shouldStopPlaybackOnDispose 仅在用户退出或 Activity finishing 时停止（配置重建与系统回收后台 Activity 保留会话），后台暂停由 PlaybackEngine 的 Activity 生命周期回调负责、播完自动连播由 PlayerViewModel 持有的后台控制器负责；rememberPlayerTrackUiState 以 LocalContext.current 经 withAppLocale() 构建本地化选项（不再用 applicationContext 进程启动语言）、输出原始轨道描述、sourceMediaId、sourceMediaUri 与 hasTrackDescriptors（供手动轨道选择恢复校验与换链接后重跑恢复），字幕轨道描述过滤 EXTERNAL_SUBTITLE_TRACK_ID 避免与外挂字幕节重复展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -32,6 +32,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.liyifan.oneframe.shouldUseDarkScrimForLightNavigationBar
+import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.components.isTelevisionUi
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
@@ -333,11 +334,12 @@ internal fun PlayerSystemBarsEffect(
     val chrome = ui.toChromeState(isVideo)
     val paletteIsLight = appColors.isLight
     val configuration = LocalConfiguration.current
+    val windowSize = rememberAppWindowSize()
     val context = LocalContext.current
     val allowImmersive = !isTelevisionUi(context, configuration) &&
         isCompactDeviceConfiguration(
-            widthDp = configuration.screenWidthDp.toFloat(),
-            heightDp = configuration.screenHeightDp.toFloat(),
+            widthDp = windowSize.widthDp,
+            heightDp = windowSize.heightDp,
         )
     SideEffect {
         val window = activity?.window

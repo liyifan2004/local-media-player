@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局/背景/aspectRatio/clip、android.content.res.Configuration、ui.platform（LocalConfiguration、LocalDensity）、Material3（MaterialTheme、Shapes、Typography）、runtime Composable、semantics（contentDescription、polite liveRegion、semantics）、ui.res.stringResource 与 R.string.components_loading、ui.Modifier、ui.graphics.RectangleShape、ui.unit.Dp、domain.ScreenLayoutPolicy（GRID_LARGE_FONT_SCALE），同包 AppSpinnerDefaults，ui.theme（appColors、AppSpacing、Spacing、AppHomeLayout）
+[INPUT]: 依赖 Compose foundation 布局/背景/aspectRatio/clip、ui.platform.LocalDensity、同包 rememberAppWindowSize、Material3（MaterialTheme、Shapes、Typography）、runtime Composable、semantics（contentDescription、polite liveRegion、semantics）、ui.res.stringResource 与 R.string.components_loading、ui.Modifier、ui.graphics.RectangleShape、ui.unit.Dp、domain.ScreenLayoutPolicy（GRID_LARGE_FONT_SCALE），同包 AppSpinnerDefaults，ui.theme（appColors、AppSpacing、Spacing、AppHomeLayout）
 [OUTPUT]: 导出 SkeletonPlaceholder(modifier, shape) 与 HomeSkeletonPlaceholder(modifier, columns = 2) 可组合函数
 [POS]: ui/components 的骨架屏占位组件。首页数据加载时展示静态卡片占位，不使用无限 shimmer（天然遵循减弱动态效果）；Hero 占位高度随横竖屏取 AppHomeLayout.heroMinHeightLandscape/heroMinHeightPortrait；文件夹卡片占位与真实 FolderTile 同构：surface 底色 shapes.large 卡片内 16:9 封面块 + 12dp 内容区，标题按 titleMedium 两行行高、路径按 bodySmall 行高、页脚按 max(AppSpinnerDefaults.SmallSize, bodySmall 行高 × 字体倍率对应的最大行数) 预留，使加载完成切到真实卡片不跳动；列数由调用方经 ScreenLayoutPolicy.gridColumns 传入；HomeSkeletonPlaceholder 根节点携带「加载中」contentDescription 与 polite liveRegion，加载完成后由真实内容替换。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,7 +7,6 @@
 
 package com.liyifan.oneframe.ui.components
 
-import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -60,7 +58,7 @@ fun HomeSkeletonPlaceholder(
     columns: Int = DefaultFolderPlaceholderColumns,
 ) {
     val loadingDescription = stringResource(R.string.components_loading)
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val landscape = rememberAppWindowSize().isLandscape
     val heroHeight = if (landscape) HeroPlaceholderLandscapeHeight else HeroPlaceholderPortraitHeight
     val skeletonColumns = columns.coerceAtLeast(1)
     Column(

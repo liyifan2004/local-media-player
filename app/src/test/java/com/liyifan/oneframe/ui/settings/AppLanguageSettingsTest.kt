@@ -84,7 +84,7 @@ class AppLanguageSettingsTest {
         val languageEffectStart = screenCode.indexOf("LaunchedEffect(settings.appLanguage)")
         val languageEffect = screenCode.substring(
             languageEffectStart,
-            screenCode.indexOf("val configuration = LocalConfiguration.current", languageEffectStart),
+            screenCode.indexOf("val windowSize = rememberAppWindowSize()", languageEffectStart),
         )
         assertTrue(
             "重建前必须刷新更新通知本地化、播放/录屏通知渠道、桌面挂件与首页本地化缓存",
