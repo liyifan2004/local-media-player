@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.folder 的 shouldApplyFolderScroll、FolderScrollEntry、resolveFolderScrollRestore、folderMediaLazyIndex、FolderScrollMemory
-[OUTPUT]: 导出 FolderScrollPolicyTest（scrollKey 实际变化判定、同布局按索引与跨布局按媒体锚点恢复、媒体惰性索引映射、滚动记忆往返与滚动恢复源码门禁 5 个用例）
-[POS]: test/ui/folder 的滚动恢复规则测试。锁定仅 scrollKey 变化时滚动、配置重建由 LazyState Saver 恢复并持续经 snapshotFlow 写回滚动记忆、双窗格与单栏切换按首个可见媒体 id 锚点定位而不复用另一形态的条目索引。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.folder 的 FolderScrollEntry、resolveFolderScrollRestore、folderMediaLazyIndex、FolderScrollMemory
+[OUTPUT]: 导出 FolderScrollPolicyTest（状态以 scrollKey 为输入与保存键重建并首帧落在锚点行或记忆位置、同布局按索引与跨布局按媒体锚点恢复、媒体惰性索引映射、滚动记忆往返与滚动恢复源码门禁 4 个用例）
+[POS]: test/ui/folder 的滚动恢复规则测试。锁定 scrollKey 变化时以锚点行或记忆位置重建状态、同键配置重建由 LazyState Saver 恢复并持续经 snapshotFlow 写回滚动记忆、双窗格与单栏切换按首个可见媒体 id 锚点定位而不复用另一形态的条目索引。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,21 +20,25 @@ class FolderScrollPolicyTest {
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
     @Test
-    fun scroll_applies_only_when_scroll_key_changes() {
-        assertFalse(shouldApplyFolderScroll(restoredKey = "grid:Movies", nextKey = "grid:Movies"))
-        assertTrue(shouldApplyFolderScroll(restoredKey = "grid:Movies", nextKey = "list:Movies"))
-        assertTrue(shouldApplyFolderScroll(restoredKey = "grid:Movies", nextKey = "grid:Movies/search"))
-    }
-
-    @Test
-    fun folder_content_persists_scroll_continuously_and_skips_same_key_scroll() {
+    fun folder_content_recreates_state_on_key_change_and_persists_scroll() {
         val sources = KotlinSourceScanner.kotlinSources(mainJavaDir)
         val content = sources.first {
             KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderContent.kt"
         }.readText(Charsets.UTF_8)
         val code = KotlinSourceScanner.maskNonCode(content)
-        assertTrue("网格与列表都必须使用 rememberSaveable 记住已应用的 scrollKey", code.contains("rememberSaveable"))
-        assertTrue("滚动前必须判断 scrollKey 是否实际变化", code.contains("shouldApplyFolderScroll(restoredScrollKey, scrollKey)"))
+        assertTrue(
+            "网格与列表都必须以 scrollKey 为输入与保存键创建状态",
+            code.contains("rememberSaveable(scrollKey, saver = LazyGridState.Saver, key = scrollKey)") &&
+                code.contains("rememberSaveable(scrollKey, saver = LazyListState.Saver, key = scrollKey)"),
+        )
+        assertTrue(
+            "状态首帧必须落在锚点行或记忆位置",
+            code.contains("firstVisibleItemIndex = anchorIndex ?: initialScroll?.getOrNull(0) ?: 0") &&
+                code.contains("firstVisibleItemScrollOffset = if (anchorIndex != null) 0 else initialScroll?.getOrNull(1) ?: 0"),
+        )
+        assertFalse("不得保留已废弃的滚动应用副作用", code.contains("restoredScrollKey"))
+        assertTrue("写回必须等待首帧布局完成", code.contains("filterNotNull()"))
+        assertTrue("锚点必须取首个媒体项键", code.contains("firstOrNull { item -> item.key is Long }"))
         assertTrue("滚动位置必须持续经 snapshotFlow 写回", code.contains("snapshotFlow"))
         assertTrue("网格与列表都必须写回带 key 的滚动快照", code.contains("saveScrollForComposition(scrollKey"))
         assertFalse("不得用 DisposableEffect 依赖旧 key 的 onDispose 覆盖滚动记忆", code.contains("DisposableEffect"))

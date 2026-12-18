@@ -18,7 +18,7 @@ members:
   FolderPlaylistFallbackTest.kt: M3U 导入文件名兜底匹配单测（文件名/标题二级匹配、精确 URI 不计兜底、关闭兜底、重复条目去重、未匹配标题摘要与待确认字段传递，5 个用例）
   FolderPathFallbackTest.kt: 深链初始相对路径校验单测（有效嵌套路径保留、缺失/空路径/空目录集合回落根目录，2 个用例）
   FolderAddedDateTest.kt: 列表添加日期本地化纯函数测试（时区分解、中文年月日与英文 M/D/YYYY 格式、非正时间戳回退未知，3 个用例）
-  FolderScrollPolicyTest.kt: 目录滚动恢复纯规则与源码门禁（仅 scrollKey 变化时滚动、配置重建由 LazyState Saver 恢复、snapshotFlow 持续写回、同布局按索引与跨布局按首个可见媒体 id 锚点恢复、媒体惰性索引映射、滚动记忆往返，5 个用例）
+  FolderScrollPolicyTest.kt: 目录滚动恢复纯规则与源码门禁（状态以 scrollKey 为输入与保存键重建并首帧落在锚点行或记忆位置、同键配置重建由 LazyState Saver 恢复、snapshotFlow 持续写回、同布局按索引与跨布局按首个可见媒体 id 锚点恢复、媒体惰性索引映射、滚动记忆往返，4 个用例）
   FolderRowLayoutPolicyTest.kt: 目录媒体列表行紧凑阈值委托共享 MediaRowStackPolicy 的纯规则与源码门禁（2 个用例）
   FolderTagDialogStructureTest.kt: 标签弹层单一 LazyColumn、无嵌套滚动/限高与保留 IME/焦点恢复、所有 Lazy item/items 声明稳定 contentType、预设芯片复用 ChoiceChip enabled 与已选媒体计数等宽数字、单条媒体独立副标题与多选三态说明中英文案门禁、新建输入行顶对齐与默认按钮高度、FolderScreen/PlayerScreen 调用点参数完整（7 个用例）
   FolderControlsStructureTest.kt: 目录筛选折叠入口与展开 Column 分组标题独占一行、FlowRow 换行 8dp 间距与收藏独立成行、多选操作栏在权重 FlowRow 内自动换行且禁止横向滚动并保留 48dp/焦点/语义、AppTextButton 内联文字按钮不覆盖 label 字号字重继承共享 labelLarge、activeFolderFilterCount 纯规则、顶栏布局结构门禁、根路径返回描述与空态通用返回上一页文案门禁、目录复用共享排序/播放队列/撤销提示组件且无私有副本、播放队列菜单仅在有目录且非加载中/失败/不存在时展示（正常空目录保留导入入口）与标记已播完/未播放常态进度确认（默认聚焦取消、liveRegion、accent 确认色、移除保留 error）门禁（默认折叠单行筛选入口与 rememberSaveable 展开状态、展开后 PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar、MarkWatchedConfirmDialog 确认/默认聚焦取消/liveRegion 与 FolderScreen 二次确认接线、多选总时长 48dp 居中容器、空目录全隐藏态隐藏说明与前往隐藏媒体入口及 AppNavHost 接线，12 个用例）
