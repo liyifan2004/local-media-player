@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 update.shouldShowUpdateNotificationPermissionGuide、ui/update/UpdatePrompt.kt、ui/settings/SettingsScreen.kt 与 strings_update/strings_settings 中英资源
-[OUTPUT]: 导出 UpdateNotificationPermissionGuideTest（Android 13+ 未授权引导规则矩阵、更新卡与下载横幅权限引导入口/系统通知设置跳转守卫/播放与更新同权文案源码门禁、设置页通知卡文案与启动守卫源码门禁、中英文案键完备）
+[OUTPUT]: 导出 UpdateNotificationPermissionGuideTest（Android 13+ 未授权引导规则矩阵、更新卡与下载横幅权限引导入口/系统通知设置跳转守卫（双回退均 suppressPause=false 不抑制后台暂停）/播放与更新同权文案源码门禁、设置页通知卡文案与启动守卫源码门禁、中英文案键完备）
 [POS]: test/ui/update 的通知权限引导门禁。锁定 Android 13+ 未授予 POST_NOTIFICATIONS 时设置更新卡与下载横幅提供「开启通知」入口且说明播放与更新通知同权、下载继续但通知不显示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -73,7 +73,9 @@ class UpdateNotificationPermissionGuideTest {
             openSettingsBlock.contains("Settings.ACTION_APP_NOTIFICATION_SETTINGS") &&
                 openSettingsBlock.contains("Settings.ACTION_APPLICATION_DETAILS_SETTINGS") &&
                 openSettingsBlock.contains("markAppInitiatedExternalIntent(") &&
-                openSettingsBlock.contains("launchAppInitiatedExternalActivity {") &&
+                Regex("""launchAppInitiatedExternalActivity\(suppressPause = false\)\s*\{""")
+                    .findAll(openSettingsBlock).count() == 2 &&
+                !Regex("""launchAppInitiatedExternalActivity\s*\{""").containsMatchIn(openSettingsBlock) &&
                 openSettingsBlock.contains("PipModeState.clearAppInitiatedActivityLaunch()"),
         )
         assertTrue(
@@ -91,7 +93,8 @@ class UpdateNotificationPermissionGuideTest {
         assertTrue(
             "设置页打开通知设置必须经应用内主动启动守卫并带详情设置回退",
             openBlock.contains("markAppInitiatedExternalIntent(") &&
-                openBlock.contains("launchAppInitiatedExternalActivity {") &&
+                Regex("""launchAppInitiatedExternalActivity(?:\(suppressPause = false\))?\s*\{""")
+                    .containsMatchIn(openBlock) &&
                 openBlock.contains("ACTION_APP_NOTIFICATION_SETTINGS") &&
                 openBlock.contains("ACTION_APPLICATION_DETAILS_SETTINGS") &&
                 openBlock.contains("PipModeState.clearAppInitiatedActivityLaunch()"),
