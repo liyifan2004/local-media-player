@@ -181,7 +181,7 @@
         <item quantity="one">%1$d media file</item>
         <item quantity="other">%1$d media files</item>
     </plurals>
-    <string name="home_meta_separator">, </string>
+    <string name="home_meta_separator">", "</string>
 
     <plurals name="home_remove_confirm">
         <item quantity="one">Remove %1$d item</item>

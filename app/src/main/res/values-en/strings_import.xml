@@ -61,7 +61,7 @@
         <item quantity="one">%1$s and %2$d more folder</item>
         <item quantity="other">%1$s and %2$d more folders</item>
     </plurals>
-    <string name="import_names_separator">, </string>
+    <string name="import_names_separator">", "</string>
     <string name="import_selected_folder_remove">Remove</string>
     <string name="import_selected_folder_remove_description">Deselect %1$s</string>
     <string name="import_selected_folders_manage">View or remove</string>

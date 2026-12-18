@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.15
+  version: 2.16
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -403,6 +403,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.16 | verified | 细节打磨：英文分隔符尾随空格修正、外观主题/图标文案精简防截断、Snackbar 四周内缩浮动呈现 |
 | 2.15 | verified | 友好容错与去横向筛选条：八页加载错误空态与播放器错误视图中性化（不留红色告警，表单校验/危险确认保留 error）；收藏与历史筛选由横向滚动改为 FlowRow 换行 |
 | 2.14 | verified | 设计三批精修：设置概览三分组（观看/媒体库/其他）与单行摘要、外观页系统/浅色/深色三段选择、底部导航 64dp、控制层自动隐藏对齐 5000ms（ui-research 调研结论） |
 | 2.13 | verified | 现代设计升级二期：输入框改填充式、芯片选中改 tonal、关于页几何品牌标记；首页合并收为行尾文字、清空改中性色、单类型文件夹单图标、目录筛选可折叠、视频顶栏两行元数据、音频封面自适应与占位徽章；补充克制降噪/直觉交互/严格对齐/轻量操作/一级概览二级操作/友好容错六条原则 |

@@ -267,7 +267,7 @@
     <string name="folder_retry">Retry</string>
     <string name="folder_filter_summary_format">Filters: %1$s</string>
     <string name="folder_filter_summary_tag_format">tag %1$s</string>
-    <string name="folder_filter_summary_separator">, </string>
+    <string name="folder_filter_summary_separator">", "</string>
     <plurals name="folder_playlist_import_fallback_note_format">
         <item quantity="one">%1$d item matched by file name</item>
         <item quantity="other">%1$d items matched by file name</item>
