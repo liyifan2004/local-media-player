@@ -1,0 +1,148 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源码（重点 ui/components、ui/theme、ui/navigation 与根文件）
+[OUTPUT]: 导出 ComponentRound15GateTest（ui 源码仅允许 collectAsStateWithLifecycle 生命周期感知收集、AppTopBar 操作区经 8dp 间距 Row 包裹且垂直居中不叠加尾部内边距、所属 ui 包与根文件 tween 调用必须显式传入 easing、Color.kt 顶层导出 AppColors.errorContainerColor 与不透明 thumbnailPlaceholderIcon，4 个用例）
+[POS]: test/ui/components 的第十五轮组件与主题源码门禁。防止导出状态脱离生命周期收集、顶栏多图标按钮紧贴、tween 漏传缓动曲线，以及错误容器与缩略图占位图标回退低对比派生色。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.components
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ComponentRound15GateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun relativePath(file: File): String =
+        KotlinSourceScanner.relativePath(file, mainJavaDir)
+
+    private fun codeOf(path: String): String {
+        val file = KotlinSourceScanner.kotlinSources(mainJavaDir).first { relativePath(it) == path }
+        return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun ui_sources_use_lifecycle_aware_state_collection() {
+        val forbiddenCall = Regex("""\.collectAsState\s*\(""")
+        val forbiddenImport = Regex("""import\s+androidx\.compose\.runtime\.collectAsState\b""")
+        val violations = KotlinSourceScanner.kotlinSources(mainJavaDir).flatMap { file ->
+            val path = relativePath(file)
+            if (!path.startsWith("ui/") && path != "MainActivity.kt") return@flatMap emptyList()
+            KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+                .lineSequence()
+                .mapIndexedNotNull { index, line ->
+                    if (forbiddenCall.containsMatchIn(line) || forbiddenImport.containsMatchIn(line)) {
+                        "$path:${index + 1}: ${line.trim()}"
+                    } else {
+                        null
+                    }
+                }
+                .toList()
+        }
+        assertTrue(
+            "ui 源码禁止非生命周期感知的 collectAsState/collectAsState()，请改用 collectAsStateWithLifecycle()：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+        val m3u = codeOf("ui/components/M3uPlaylistExportController.kt")
+        assertTrue(
+            "M3uPlaylistExportController 必须经 collectAsStateWithLifecycle 收集进程级导出状态",
+            m3u.contains("SharedM3uPlaylistExportExecutor.state.collectAsStateWithLifecycle()") &&
+                m3u.contains("import androidx.lifecycle.compose.collectAsStateWithLifecycle"),
+        )
+    }
+
+    @Test
+    fun app_top_bar_actions_use_eight_dp_spacing_row() {
+        val topBar = codeOf("ui/components/AppTopBar.kt")
+        val actionsStart = topBar.indexOf("actions = {")
+        assertTrue("AppTopBar 必须显式包装 TopAppBar actions 槽", actionsStart >= 0)
+        val colorsStart = topBar.indexOf("colors = TopAppBarDefaults", actionsStart)
+        assertTrue("AppTopBar TopAppBar 调用必须保留 colors 参数", colorsStart > actionsStart)
+        val actionsWrapper = topBar.substring(actionsStart, colorsStart)
+        assertTrue(
+            "AppTopBar actions 必须用 Row 包裹并以 Spacing.s8 设 8dp 间距且垂直居中",
+            actionsWrapper.contains("Row(") &&
+                actionsWrapper.contains("horizontalArrangement = Arrangement.spacedBy(Spacing.s8)") &&
+                actionsWrapper.contains("verticalAlignment = Alignment.CenterVertically") &&
+                actionsWrapper.contains("actions()"),
+        )
+        assertFalse(
+            "actions 容器不得额外叠加尾部内边距，避免与 TopAppBar 右侧内边距错位",
+            actionsWrapper.contains("padding(") || actionsWrapper.contains("Padding"),
+        )
+        assertTrue(
+            "AppTopBar 必须导入 Spacing 间距 token",
+            topBar.contains("import com.liyifan.oneframe.ui.theme.Spacing"),
+        )
+    }
+
+    @Test
+    fun owned_ui_tween_calls_specify_motion_easing() {
+        val ownedPaths = listOf(
+            "ui/theme/",
+            "ui/components/",
+            "ui/navigation/",
+        )
+        var scannedCalls = 0
+        val violations = KotlinSourceScanner.kotlinSources(mainJavaDir).flatMap { file ->
+            val path = relativePath(file)
+            val owned = path == "MainActivity.kt" ||
+                path == "AppContainer.kt" ||
+                ownedPaths.any { prefix -> path.startsWith(prefix) }
+            if (!owned) return@flatMap emptyList()
+            val source = file.readText(Charsets.UTF_8)
+            KotlinSourceScanner.callBlocks(source, "tween").mapNotNull { block ->
+                scannedCalls += 1
+                if (KotlinSourceScanner.hasTopLevelNamedArgument(block.text, "easing")) {
+                    null
+                } else {
+                    "$path:${KotlinSourceScanner.lineOf(source, block.start)}"
+                }
+            }
+        }
+        assertTrue("所属 ui 源码应至少存在一个 tween 调用供门禁扫描", scannedCalls > 0)
+        assertTrue(
+            "tween 调用必须显式传入 MotionEasing 的 easing 参数：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun theme_exports_error_container_extension_and_opaque_placeholder() {
+        val color = codeOf("ui/theme/Color.kt")
+        assertTrue(
+            "Color.kt 必须顶层导出 AppColors.errorContainerColor 扩展属性",
+            color.contains("val AppColors.errorContainerColor: Color"),
+        )
+        assertTrue(
+            "Color.kt 必须顶层导出 AppColors.thumbnailPlaceholderIcon 扩展属性",
+            color.contains("val AppColors.thumbnailPlaceholderIcon: Color"),
+        )
+        val placeholderGetter = Regex(
+            """val AppColors\.thumbnailPlaceholderIcon: Color\s+get\(\)\s*=\s*([^\n]+)""",
+        ).find(color)?.groupValues?.get(1)?.trim()
+        assertTrue(
+            "thumbnailPlaceholderIcon 必须直接返回不透明 textTertiary，不再叠加透明度：$placeholderGetter",
+            placeholderGetter == "textTertiary",
+        )
+        val errorContainerStart = color.indexOf("val AppColors.errorContainerColor: Color")
+        val errorContainerEnd = color.indexOf("fun AppColors.overlayAccent", errorContainerStart)
+        assertTrue("errorContainerColor 扩展属性后必须保留 overlayAccent 声明", errorContainerEnd > errorContainerStart)
+        val errorContainerBody = color.substring(errorContainerStart, errorContainerEnd)
+        assertTrue(
+            "errorContainerColor 必须由 error 与表面层混色派生且浅深主题分别取 surfaceElevated/surfaceHigh",
+            errorContainerBody.contains("mixColors(surfaceElevated, error, ErrorContainerLightRatio)") &&
+                errorContainerBody.contains("mixColors(surfaceHigh, error, ErrorContainerDarkRatio)"),
+        )
+        val schemeStart = color.indexOf("fun AppColors.toColorScheme()")
+        assertTrue("Color.kt 必须声明 AppColors.toColorScheme", schemeStart >= 0)
+        assertTrue(
+            "toColorScheme 的 errorContainer 必须复用 errorContainerColor 扩展属性",
+            color.substring(schemeStart).contains("errorContainer = errorContainerColor"),
+        )
+    }
+}

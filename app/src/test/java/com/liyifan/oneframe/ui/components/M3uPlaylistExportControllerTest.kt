@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines.test（runTest、advanceUntilIdle）与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（exportableM3uEntries、suggestedM3uPlaylistExportFileName、m3uPlaylistExportPayloadSizeBytes、planM3uPlaylistExport、createM3uPlaylistExportPayload、M3uPlaylistExportSessionStore、M3uPlaylistExportExecutor、M3uPlaylistExportRunState、M3uPlaylistExportSavedState、encode/decodeM3uPlaylistExportSavedState、M3U_EXPORT_MAX_ENTRY_COUNT、M3U_EXPORT_MAX_PAYLOAD_BYTES）与 domain（M3uEntry、M3uPlaylistPolicy）
 [OUTPUT]: 导出 M3uPlaylistExportControllerTest（可导出条目过滤、空条目返回 null、建议文件名规则、载荷快照、条目数与字节上限边界及超限拒绝、轻量保存状态编码往返与损坏回退、进程内缓存 token 恢复/缺失/逐出、进程级导出执行器完成与重建恢复、以及源码门禁测试）
-[POS]: ui/components 的公共 M3U 导出控制器单元测试。锁定空白/控制字符 URI 过滤、条目顺序与数量、建议文件名复用 M3uPlaylistPolicy 规则、明确的条目数与字节上限拒绝、rememberSaveable 仅保存 token/上限元数据且配置重建经进程内缓存恢复、token 丢失回调 Failure 不静默、导出写入移出组合域后进程级执行器状态与结果可恢复。
+[POS]: ui/components 的公共 M3U 导出控制器单元测试。锁定空白/控制字符 URI 过滤、条目顺序与数量、建议文件名复用 M3uPlaylistPolicy 规则、明确的条目数与字节上限拒绝、rememberSaveable 仅保存 token/上限元数据且配置重建经进程内缓存恢复、token 丢失回调 Failure 不静默、导出写入移出组合域后进程级执行器状态与结果可恢复，并门禁组合内使用生命周期感知的 collectAsStateWithLifecycle。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -328,7 +328,9 @@ class M3uPlaylistExportControllerTest {
         assertTrue(
             "写入任务必须交给进程级 M3uPlaylistExportExecutor 而非组合协程作用域",
             code.contains("SharedM3uPlaylistExportExecutor.start(") &&
-                code.contains("SharedM3uPlaylistExportExecutor.state.collectAsState()") &&
+                code.contains("SharedM3uPlaylistExportExecutor.state.collectAsStateWithLifecycle()") &&
+                code.contains("import androidx.lifecycle.compose.collectAsStateWithLifecycle") &&
+                !code.contains("import androidx.compose.runtime.collectAsState") &&
                 code.contains("M3uPlaylistExportExecutor(") &&
                 !code.contains("rememberCoroutineScope()"),
         )
