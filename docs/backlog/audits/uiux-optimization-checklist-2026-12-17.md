@@ -560,7 +560,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：多窗口、自由窗口、折叠屏悬停/展开时，屏幕级别 Configuration 与实际可用窗口尺寸可能不同步；布局列数、横竖屏音频封面与导航切换可能拿错尺寸，导致网格过挤或 Rail 不出现。
 - 优化建议：迁移到 `calculateWindowSizeClass`/`WindowSizeClass` 或 `BoxWithConstraints` 的最大约束宽高；`ScreenLayoutPolicy` 改为接受窗口约束；补充折叠屏/分屏测试。
 - 技能依据：material-3 references/layout-and-responsive.md（window size classes）；android adaptive / edge-to-edge 指南。
-- 状态：部分修复（v0.9.33 复核：未引入 WindowSizeClass，部分页面仍读 LocalConfiguration）
+- 状态：已修复（v0.9.48 屏幕尺寸读取收敛到 ui/components/AppWindowSize.kt（宽度分级/横竖屏/最短边纯规则 + 门禁），设置与播放器不再直接读 LocalConfiguration）
 
 ## [DS-40] 所有退出动画共用「强减速」Emphasized 曲线，缺少 M3 退出加速曲线
 - 优先级：P2
@@ -1402,7 +1402,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：Home/Folder/Settings/Search/Tags/Import/History/Favorites/Player 等页面均以私有/ViewModel 耦合 + 大量回调参数形式存在，没有可直接注入样例状态的无状态 composable，也没有页面级 `@Preview`；UI 改版只能靠整机仪器测试或真机验证。
 - 优化建议：为每个屏幕提取 `internal` 的纯状态 `XxxScreen(uiState, actions)` 并添加代表态 `@Preview`（加载/空/错误/正常/大字号），Route 只做 wiring。
 - 技能依据：compose-state-and-effects（previewable content composable）、compose-ui-testing-patterns
-- 状态：部分修复（v0.9.33 复核：仅首页/目录/隐藏页有无状态页面预览）
+- 状态：已修复（v0.9.48 为设置、搜索、标签、导入、历史、收藏、播放补页面级代表态 @Preview 并加预览覆盖门禁）
 
 ## [CP-87] 页面把 SnackbarHostState 当参数传入私有 Screen
 - 优先级：P2
