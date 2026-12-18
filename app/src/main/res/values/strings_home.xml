@@ -110,6 +110,7 @@
     <string name="home_folder_operation_failed">整理文件夹失败，请重试</string>
     <string name="home_delete_folder_failed">移除文件夹失败，请重试</string>
     <string name="home_clear_recently_played_failed">清空最近播放失败，请重试</string>
+    <string name="home_restore_recently_played_failed">恢复最近播放失败，请重试</string>
     <string name="home_rescan_permission_required">需要媒体读取权限才能重新扫描，请到系统设置中允许访问媒体</string>
     <string name="home_rescan_permission_settings_action">去设置</string>
     <string name="home_rescan_busy">另一个文件夹正在扫描</string>
@@ -182,6 +183,8 @@
         <item quantity="other">%1$d 个媒体文件</item>
     </plurals>
     <string name="home_meta_separator">，</string>
+
+    <string name="home_remove_folder_confirm">移除文件夹</string>
 
     <plurals name="home_remove_confirm">
         <item quantity="one">移除 %1$d 项</item>

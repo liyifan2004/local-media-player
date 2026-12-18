@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
-[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目）、ContinueCardState、HomeUndoAction（CLEAR_RECENT / RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText；构造支持注入本地化根目录名与未命名文件夹回退名
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
+[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_*（含 home_restore_recently_played_failed）与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、RemovedFolderSnapshot、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
+[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目与含隐藏媒体的 mediaCount）、ContinueCardState、HomeUndoAction（CLEAR_RECENT / RESTORE_FOLDER）、HomeMessage（资源 ID、参数、可撤销标记、撤销动作、可空复数 quantity、直出文本、去设置标记与可撤销文件夹目标 undoFolderId）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed/undoRemovedFolder(folderId)；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText；构造支持注入本地化根目录名与未命名文件夹回退名
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部可见媒体条目、收藏条目与隐藏媒体条目并在后台计算汇总（FolderSummary.mediaCount 统计含隐藏条目的全部条目数）、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后按 folderId 保存返回的 RemovedFolderSnapshot 到撤销快照表并以携带 undoFolderId 的可撤销消息提供恢复入口（失败写失败消息并去重），undoRemovedFolder(folderId) 按 id 取出对应快照经 repository.restoreRemovedFolder 事务恢复目录/条目/标签/外挂关联，失败记录 AppLog 并提示撤销失败；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息，撤销失败写入 home_restore_recently_played_failed 提示并在成功后清空快照；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈；暴露后台导入任务状态与终态消费入口供首页监听，重扫缺少权限消息携带「去设置」操作标记。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -69,6 +69,8 @@ data class FolderSummary(
     val subfolderCount: Int,
     val totalSizeBytes: Long,
     val coverItems: List<MediaItemEntity>,
+    /** 文件夹全部条目数（含隐藏媒体），供移除与合并确认计数避免遗漏隐藏记录。 */
+    val mediaCount: Int = videoCount + audioCount,
 )
 
 data class FolderGroupSummary(
@@ -162,8 +164,9 @@ class HomeViewModel(
                 repository.observeFolders(),
                 repository.observeAllItems(),
                 repository.observeFavorites(),
-            ) { folders, items, favorites ->
-                buildReadyState(folders, items, favorites) as HomeUiState
+                repository.observeHiddenItems(),
+            ) { folders, items, favorites, hiddenItems ->
+                buildReadyState(folders, items, favorites, hiddenItems) as HomeUiState
             }.catch { error ->
                 AppLog.failure("Home", "observeLibrary", error)
                 emit(HomeUiState.Error)
@@ -477,7 +480,7 @@ class HomeViewModel(
             } catch (error: Exception) {
                 AppLog.failure("Home", "undoClearRecentlyPlayed", error)
                 _rescanState.update {
-                    it.copy(message = HomeMessage(R.string.home_clear_recently_played_failed))
+                    it.copy(message = HomeMessage(R.string.home_restore_recently_played_failed))
                 }
             }
         }
@@ -597,8 +600,10 @@ class HomeViewModel(
         folders: List<ImportedFolderEntity>,
         items: List<MediaItemEntity>,
         favorites: List<MediaItemEntity>,
+        hiddenItems: List<MediaItemEntity>,
     ): HomeUiState.Ready {
         val itemsByFolder = items.groupBy { it.folderId }
+        val hiddenByFolder = hiddenItems.groupBy { it.folderId }
         val summaries = folders.map { folder ->
             val folderItems = itemsByFolder[folder.id].orEmpty()
             val videos = folderItems.filter { it.mediaType == MediaType.VIDEO }
@@ -612,6 +617,7 @@ class HomeViewModel(
                 coverItems = coverPool
                     .sortedWith { first, second -> NaturalOrder.compare(first.relativePath, second.relativePath) }
                     .take(4),
+                mediaCount = folderItems.size + hiddenByFolder[folder.id].orEmpty().size,
             )
         }
         val itemsById = items.associateBy { it.id }

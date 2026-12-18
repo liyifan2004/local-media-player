@@ -110,6 +110,7 @@
     <string name="home_folder_operation_failed">Could not organize folders. Try again.</string>
     <string name="home_delete_folder_failed">Could not remove the folder. Try again.</string>
     <string name="home_clear_recently_played_failed">Could not clear recently played. Try again.</string>
+    <string name="home_restore_recently_played_failed">Could not restore recently played. Try again.</string>
     <string name="home_rescan_permission_required">Media access permission is required to rescan. Allow media access in system settings.</string>
     <string name="home_rescan_permission_settings_action">Open settings</string>
     <string name="home_rescan_busy">Another folder is being scanned</string>
@@ -182,6 +183,8 @@
         <item quantity="other">%1$d media files</item>
     </plurals>
     <string name="home_meta_separator">", "</string>
+
+    <string name="home_remove_folder_confirm">Remove folder</string>
 
     <plurals name="home_remove_confirm">
         <item quantity="one">Remove %1$d item</item>

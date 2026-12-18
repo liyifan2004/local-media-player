@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion/heading）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals.home_* 首页资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、platform.LocalFocusManager、semantics（liveRegion/heading）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals.home_* 首页资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog、FolderOrganizeConfirmDialog 与 homeMessageText
-[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹、重命名文件夹或整理文件夹请求时渲染；显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；移除确认文案说明收藏/标签/隐藏记录一并移除、原文件不删除且移除后可在提示条中撤销或重新导入恢复，数量文案使用复数资源；确认弹窗仅正文保留单一 liveRegion；重命名弹窗使用 AppOutlinedTextField 并经 errorMessage 统一错误槽展示校验与服务端错误，错误态附加 mergeDescendants polite liveRegion 播报，首焦点经 withFrameNanos 等待并以输入框 onFocusChanged 实际焦点状态判定成功、失败重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗统一经 AppAlertDialog 并默认聚焦取消；禁用态取消/确认文字按 enabled 取 textTertiary；四个弹窗标题均带 heading 语义、支持 returnFocusRequester 归还触发控件焦点。
+[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹、重命名文件夹或整理文件夹请求时渲染；显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；移除确认文案说明收藏/标签/隐藏记录一并移除、原文件不删除且移除后可在提示条中撤销或重新导入恢复，媒体数量取 FolderSummary.mediaCount（含隐藏条目）并使用复数资源，数量为 0 时确认按钮回退通用 home_remove_folder_confirm 文案避免出现「移除 0 项」；确认弹窗仅正文保留单一 liveRegion；重命名弹窗使用 AppOutlinedTextField 并经 errorMessage 统一错误槽展示校验与服务端错误，错误态附加 mergeDescendants polite liveRegion 播报，LocalFocusManager 在 AppAlertDialog 内容 lambda 内读取以操作弹窗窗口焦点树，首焦点经 withFrameNanos 等待并以输入框 onFocusChanged 实际焦点状态判定成功、失败重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗统一经 AppAlertDialog 并默认聚焦取消；禁用态取消/确认文字按 enabled 取 textTertiary；四个弹窗标题均带 heading 语义、支持 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -112,7 +112,7 @@ internal fun DeleteFolderDialog(
     onDismiss: () -> Unit,
     returnFocusRequester: FocusRequester? = null,
 ) {
-    val mediaCount = summary.videoCount + summary.audioCount
+    val mediaCount = summary.mediaCount
     val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
     val displayName = if (MediaFolderTree.normalizePath(summary.folder.sourcePath).isEmpty()) {
         stringResource(R.string.home_internal_storage)
@@ -152,11 +152,15 @@ internal fun DeleteFolderDialog(
         confirmButton = {
             AppTextButton(onClick = onConfirm) {
                 Text(
-                    pluralStringResource(
-                        R.plurals.home_remove_confirm,
-                        mediaCount,
-                        mediaCount,
-                    ),
+                    text = if (mediaCount == 0) {
+                        stringResource(R.string.home_remove_folder_confirm)
+                    } else {
+                        pluralStringResource(
+                            R.plurals.home_remove_confirm,
+                            mediaCount,
+                            mediaCount,
+                        )
+                    },
                     color = appColors.error,
                 )
             }
@@ -188,7 +192,6 @@ internal fun RenameFolderDialog(
     val errorMessage = resultErrorText ?: validationError
     val canSubmit = !busy && validation == null
     val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
     var inputHasFocus by remember(summary.folder.id) { mutableStateOf(false) }
     val submit = {
         if (canSubmit) {
@@ -203,22 +206,6 @@ internal fun RenameFolderDialog(
             }
         } else if (errorMessage != null) {
             runCatching { focusRequester.requestFocus() }
-        }
-    }
-
-    LaunchedEffect(summary.folder.id) {
-        withFrameNanos { }
-        runCatching { focusRequester.requestFocus() }
-        withFrameNanos { }
-        var focused = inputHasFocus
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
-            withFrameNanos { }
-            focused = inputHasFocus
-        }
-        if (!focused) {
-            runCatching { focusManager.moveFocus(FocusDirection.Next) }
         }
     }
 
@@ -238,6 +225,22 @@ internal fun RenameFolderDialog(
             )
         },
         text = {
+            val focusManager = LocalFocusManager.current
+            LaunchedEffect(summary.folder.id) {
+                withFrameNanos { }
+                runCatching { focusRequester.requestFocus() }
+                withFrameNanos { }
+                var focused = inputHasFocus
+                if (!focused) {
+                    withFrameNanos { }
+                    runCatching { focusRequester.requestFocus() }
+                    withFrameNanos { }
+                    focused = inputHasFocus
+                }
+                if (!focused) {
+                    runCatching { focusManager.moveFocus(FocusDirection.Next) }
+                }
+            }
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())

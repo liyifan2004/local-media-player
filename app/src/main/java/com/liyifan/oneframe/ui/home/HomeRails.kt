@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、ui.focus（FocusRequester、focusRequester、focusRestorer）、data（MediaItemEntity、progressFraction）、domain；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose Material3、foundation（含 clickable 与 MutableInteractionSource）、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（含 rememberAppFocusIndicationForShape）、ui.focus（FocusRequester、focusRequester、focusRestorer）、data（MediaItemEntity、progressFraction）、domain；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()；最近播放与收藏轨道标题统一复用 SectionHeader（titleMedium + heading 语义），最近播放「查看全部」与常规次级色「清空」（清空按钮可接外部焦点 requester，危险错误色仅用于确认弹窗内确认按钮）在常规字号下作为 trailing、字号倍率 ≥1.3 时操作移至标题下方，按钮单行不压缩并保留 48dp 热区；收藏卡片在续播时展示已播放位置文本（总时长只保留时长角标，避免重复），卡片点击暴露 Role.Button 与 onClickLabel，封面与卡片统一 shapes.medium 圆角且标题与封面间距 8dp；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；缩略图不叠双层描边且图标尺寸取 AppIconSize，进度轨道取 MediaOverlayTokens.ProgressTrack；全部可见文案取自字符串/复数资源。
+[POS]: ui/home 的横向轨道层。FavoriteCard 与 RecentCard 进度比例复用 MediaItemEntity.progressFraction()；最近播放与收藏轨道标题统一复用 SectionHeader（titleMedium + heading 语义），最近播放「查看全部」与常规次级色「清空」（清空按钮可接外部焦点 requester，危险错误色仅用于确认弹窗内确认按钮）在常规字号下作为 trailing、字号倍率 ≥1.3 时操作移至标题下方，按钮单行不压缩并保留 48dp 热区；收藏卡片在续播时展示已播放位置文本（总时长只保留时长角标，避免重复），FavoriteCard 与 RecentCard 共享 MutableInteractionSource + rememberAppFocusIndicationForShape(shapes.medium) 焦点环并保留 Role.Button 与 onClickLabel，封面与卡片统一 shapes.medium 圆角且标题与封面间距 8dp；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；缩略图不叠双层描边且图标尺寸取 AppIconSize，进度轨道取 MediaOverlayTokens.ProgressTrack；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.home
 
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
@@ -58,6 +60,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
@@ -247,12 +250,17 @@ internal fun FavoriteCard(
         typeLabel,
     )
     val cardWidth = ScreenLayoutPolicy.recentCardWidthDp(LocalDensity.current.fontScale)
+    val playLabel = stringResource(R.string.home_play_action)
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)
     Column(
         modifier = Modifier
             .width(cardWidth.dp)
             .clip(MaterialTheme.shapes.medium)
             .clickable(
-                onClickLabel = stringResource(R.string.home_play_action),
+                interactionSource = interactionSource,
+                indication = focusIndication,
+                onClickLabel = playLabel,
                 role = Role.Button,
                 onClick = onClick,
             ),
@@ -340,11 +348,15 @@ internal fun RecentCard(
     }
     val cardWidth = ScreenLayoutPolicy.recentCardWidthDp(LocalDensity.current.fontScale)
     val playLabel = stringResource(R.string.home_play_action)
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)
     Column(
         modifier = Modifier
             .width(cardWidth.dp)
             .clip(MaterialTheme.shapes.medium)
             .clickable(
+                interactionSource = interactionSource,
+                indication = focusIndication,
                 onClickLabel = playLabel,
                 role = Role.Button,
                 onClick = onClick,

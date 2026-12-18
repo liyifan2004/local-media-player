@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess、domain.MediaType/SubtitleAssociation、util.AppLog/AppLogWriter、R.string 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、文件夹重命名成功消息与失败仅回调、删除文件夹清理与按 folderId 定向撤销恢复快照及冲突失败提示、删除对话框与撤销文案中英资源、清空最近播放、重扫分类权限缺失提示）
-[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局 Snackbar 消息；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败。
+[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage/HomeUndoAction、data.MediaRepository/MediaItemDao/ImportedFolderEntity/TagEntity/MediaTagCrossRef/SubtitleAssociationAccess/LyricsAssociationAccess、domain.MediaType/SubtitleAssociation、util.AppLog/AppLogWriter、R.string 与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、含隐藏条目与全隐藏文件夹的确认媒体数、文件夹重命名、删除与撤销恢复、清空最近播放及恢复失败专用文案、重扫分类权限缺失提示、中英资源校验）
+[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与外挂关联存储验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局 Snackbar 消息；FolderSummary.mediaCount 汇总可见与隐藏条目，全隐藏文件夹确认数不为 0；文件夹移除后按 undoFolderId 定向撤销恢复目录、条目、进度/收藏、标签与字幕/歌词关联，连续移除多个文件夹时互不覆盖，路径冲突时记录 AppLog 并提示撤销失败；撤销清空最近播放失败使用 home_restore_recently_played_failed 文案并记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.home
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.LyricsAssociationAccess
+import com.liyifan.oneframe.data.MediaItemDao
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanResult
 import com.liyifan.oneframe.data.MediaTagCrossRef
@@ -91,12 +92,20 @@ class HomeViewModelTest {
         val lyricsStore: FakeLyricsStore,
     )
 
+    private class FailingRestoreMediaItemDao(
+        private val delegate: MediaItemDao,
+    ) : MediaItemDao by delegate {
+        override suspend fun restoreLastPlayedAt(id: Long, lastPlayedAt: Long): Int =
+            error("模拟恢复最近播放失败")
+    }
+
     private fun createFixture(
         hasMediaTypeAccess: (MediaType) -> Boolean = { true },
         scanMediaStore: (suspend () -> MediaStoreScanResult)? = null,
         tagDao: FakeTagDao = FakeTagDao(),
         subtitleStore: FakeSubtitleStore = FakeSubtitleStore(),
         lyricsStore: FakeLyricsStore = FakeLyricsStore(),
+        mediaDaoWrapper: (FakeMediaItemDao) -> MediaItemDao = { it },
     ): Fixture {
         val mediaDao = FakeMediaItemDao(
             initial = listOf(
@@ -153,7 +162,7 @@ class HomeViewModelTest {
         )
         val repository = MediaRepository(
             folderDao = folderDao,
-            mediaItemDao = mediaDao,
+            mediaItemDao = mediaDaoWrapper(mediaDao),
             externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
             subtitleAssociationStore = subtitleStore,
             lyricsAssociationStore = lyricsStore,
@@ -441,5 +450,116 @@ class HomeViewModelTest {
                 assertTrue("中文缺少 $key", zh.contains("name=\"$key\""))
                 assertTrue("英文缺少 $key", en.contains("name=\"$key\""))
             }
+    }
+
+    @Test
+    fun folder_summary_media_count_includes_hidden_items() = runBlocking {
+        val fixture = createFixture()
+        fixture.mediaDao.setItems(
+            fixture.mediaDao.currentItems() + makeMediaItem(
+                id = 5L,
+                folderId = 1L,
+                title = "Hidden",
+                fileName = "hidden.mp4",
+                mediaType = MediaType.AUDIO,
+                relativePath = "hidden.mp4",
+                sizeBytes = 700L,
+                isHidden = true,
+            ),
+        )
+        val ready = withTimeout(5_000L) {
+            fixture.viewModel.uiState.first { it is HomeUiState.Ready }
+        } as HomeUiState.Ready
+        val summary = ready.folders.single()
+        assertEquals("可见视频数保持排除隐藏条目", 3, summary.videoCount)
+        assertEquals("可见音频数保持排除隐藏条目", 1, summary.audioCount)
+        assertEquals("确认用媒体数包含隐藏条目", 5, summary.mediaCount)
+        assertEquals("首页总媒体数保持可见条目口径", 4, ready.totalMediaCount)
+    }
+
+    @Test
+    fun all_hidden_folder_keeps_nonzero_media_count() = runBlocking {
+        val fixture = createFixture()
+        fixture.mediaDao.setItems(
+            listOf(
+                makeMediaItem(
+                    id = 10L,
+                    folderId = 1L,
+                    title = "Hidden 1",
+                    fileName = "hidden1.mp4",
+                    mediaType = MediaType.VIDEO,
+                    relativePath = "hidden1.mp4",
+                    isHidden = true,
+                ),
+                makeMediaItem(
+                    id = 11L,
+                    folderId = 1L,
+                    title = "Hidden 2",
+                    fileName = "hidden2.mp3",
+                    mediaType = MediaType.AUDIO,
+                    relativePath = "hidden2.mp3",
+                    isHidden = true,
+                ),
+            ),
+        )
+        val ready = withTimeout(5_000L) {
+            fixture.viewModel.uiState.first { it is HomeUiState.Ready }
+        } as HomeUiState.Ready
+        val summary = ready.folders.single()
+        assertEquals(0, summary.videoCount)
+        assertEquals(0, summary.audioCount)
+        assertEquals("全隐藏文件夹的确认媒体数不得为 0", 2, summary.mediaCount)
+    }
+
+    @Test
+    fun undo_clear_recently_played_failure_uses_restore_failure_message() = runBlocking {
+        val fixture = createFixture(
+            mediaDaoWrapper = { dao -> FailingRestoreMediaItemDao(dao) },
+        )
+        val viewModel = fixture.viewModel
+        viewModel.clearRecentlyPlayed()
+        assertTrue(fixture.mediaDao.currentItems().all { it.lastPlayedAt == null })
+        viewModel.consumeRescanMessage()
+        val logs = mutableListOf<String>()
+        AppLog.installWriterForTest(
+            AppLogWriter { _, tag, message, _ -> logs += "$tag:$message" },
+        )
+        try {
+            viewModel.undoClearRecentlyPlayed()
+        } finally {
+            AppLog.installWriterForTest(null)
+        }
+        val message = viewModel.rescanState.value.message
+        assertEquals(R.string.home_restore_recently_played_failed, message?.resId)
+        assertTrue(
+            "撤销恢复最近播放失败必须记录 AppLog",
+            logs.any { line -> line.contains("Home") && line.contains("undoClearRecentlyPlayed") },
+        )
+    }
+
+    @Test
+    fun restore_recently_played_failure_strings_exist_in_both_languages() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_home.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_home.xml").readText(Charsets.UTF_8)
+        assertTrue(
+            "中文恢复失败文案需与清空失败文案区分",
+            zh.contains("<string name=\"home_restore_recently_played_failed\">恢复最近播放失败，请重试</string>") &&
+                zh.contains("<string name=\"home_clear_recently_played_failed\">清空最近播放失败，请重试</string>"),
+        )
+        assertTrue(
+            "英文恢复失败文案需与清空失败文案区分",
+            en.contains("home_restore_recently_played_failed") &&
+                en.contains("Could not restore recently played. Try again.") &&
+                en.contains("Could not clear recently played. Try again."),
+        )
+        listOf("home_remove_folder_confirm", "home_remove_confirm").forEach { key ->
+            assertTrue("中文缺少 $key", zh.contains("name=\"$key\""))
+            assertTrue("英文缺少 $key", en.contains("name=\"$key\""))
+        }
     }
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、SnackbarHostState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage、AppSnackbarHost、requestFocusBestEffort、moveFocusOrClear）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore/persistNetworkMediaHistorySuspending 与 kotlinx.coroutines（Dispatchers.IO、withContext、Mutex、withLock、launch）
-[OUTPUT]: 导出 internal 可组合 NetworkMediaDialog（onPlay 回传完整 NetworkMediaEntry，撤销删除基于当前列表按原索引插回；主链接失焦错误经 polite liveRegion 播报；编辑弹窗 IME 完成键保存并收起键盘）、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes 与 internal shouldAutoFocusNetworkMediaInput
-[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验与服务端错误统一经 errorMessage 错误槽展示与关联语义，存在错误时输入框声明 polite liveRegion 播报失焦校验失败原因；编辑弹窗链接输入框 IME 完成键绑定保存（合法校验后经 persistNetworkMediaHistorySuspending 在挂起协程写盘，成功关闭并收起键盘，写盘失败回滚条目、以内联错误提示并回焦链接输入框，校验失败聚焦回链接输入框）；historyStore 经 SharedPreferencesNetworkMediaHistoryStore 的懒获取 SharedPreferences 句柄在组合期不解析磁盘 XML，历史加载与所有写盘均在 IO 线程执行，写盘操作经 rememberCoroutineScope 启动并由 Mutex 串行化，挂起结果回到主线程后检查写盘结果、失败时回滚 entries 并经 Snackbar（编辑弹窗为内联错误、主表单播放为 Toast）提示，不静默吞掉；操作按钮 FlowRow 仅以 spacedBy 控制间距并随行对齐，不叠加额外 Spacer 与起始内边距；历史行编辑/收藏/删除三个 48dp 图标操作按钮使用 AppSpacing.controlGap 8dp 间距；聚焦统一经 requestFocusBestEffort + moveFocusOrClear 判定与兜底；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（按原索引插回当前列表，已存在忽略）与使用 appColors.error 危险色的清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销与写盘失败提示。
+[INPUT]: 依赖 Compose foundation（布局、clickable、MutableInteractionSource、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、SnackbarHostState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage、AppSnackbarHost、requestFocusBestEffort、moveFocusOrClear）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos、DisposableEffect、SideEffect）、focus（FocusManager、FocusRequester）、draw.clip、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing、rememberAppFocusIndicationForShape）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore/persistNetworkMediaHistorySuspending 与 kotlinx.coroutines（Dispatchers.IO、withContext、Mutex、withLock、launch、CoroutineStart、Job、ensureActive）
+[OUTPUT]: 导出 internal 可组合 NetworkMediaDialog（onPlay 回传完整 NetworkMediaEntry，撤销删除基于当前列表按原索引插回；主链接失焦错误经 polite liveRegion 播报；编辑弹窗 IME 完成键保存并收起键盘；主表单与历史行播放带 submitting 防重与弹层关闭取消）、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes 与 internal shouldAutoFocusNetworkMediaInput
+[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验与服务端错误统一经 errorMessage 错误槽展示与关联语义，存在错误时输入框声明 polite liveRegion 播报失焦校验失败原因；编辑弹窗链接输入框 IME 完成键绑定保存（合法校验后经 persistNetworkMediaHistorySuspending 在挂起协程写盘，成功关闭并收起键盘，写盘失败回滚条目、以内联错误提示并回焦链接输入框，校验失败聚焦回链接输入框）；historyStore 经 SharedPreferencesNetworkMediaHistoryStore 的懒获取 SharedPreferences 句柄在组合期不解析磁盘 XML，历史加载与所有写盘均在 IO 线程执行，写盘操作经 rememberCoroutineScope 启动并由 Mutex 串行化，挂起结果回到主线程后检查写盘结果、失败时回滚 entries 并经 Snackbar（编辑弹窗为内联错误、主表单播放为 Toast）提示，不静默吞掉；操作按钮 FlowRow 仅以 spacedBy 控制间距并随行对齐，不叠加额外 Spacer 与起始内边距；历史行编辑/收藏/删除三个 48dp 图标操作按钮使用 AppSpacing.controlGap 8dp 间距；LocalFocusManager.current 均在 ModalBottomSheet 内容 lambda 与编辑 AppAlertDialog 内容 lambda 内读取并经 DialogFocusManagerHolder 透传异步回焦，使 clearFocus/moveFocus 操作弹层窗口焦点树；聚焦统一经 requestFocusBestEffort + moveFocusOrClear 判定与兜底；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；主表单与历史行播放共用 submitting 状态（防双击重复派发，Play 按钮 loading 禁用并显示进行中），提交协程以 LAZY Job 持有并在弹层 dismissed、visible 变 false 或组合销毁时取消，写盘完成与 onPlay 前经 ensureActive 校验确保关闭后不再跳转且保留写盘失败回滚与 Toast/内联错误提示；历史播放行经共享 MutableInteractionSource + rememberAppFocusIndicationForShape(shapes.medium) 绘制焦点环并带 Role.Button 与播放 onClickLabel 及 48dp 热区，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（按原索引插回当前列表，已存在忽略）与使用 appColors.error 危险色的清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销与写盘失败提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,7 +46,9 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +58,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -92,8 +97,12 @@ import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.controlBorder
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -135,12 +144,22 @@ internal fun NetworkMediaDialog(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var rendered by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
+    var playJob by remember { mutableStateOf<Job?>(null) }
+    DisposableEffect(Unit) {
+        onDispose { playJob?.cancel() }
+    }
     LaunchedEffect(visible) {
         if (visible) {
             rendered = true
-        } else if (rendered) {
-            runCatching { sheetState.hide() }
-            rendered = false
+        } else {
+            playJob?.cancel()
+            playJob = null
+            submitting = false
+            if (rendered) {
+                runCatching { sheetState.hide() }
+                rendered = false
+            }
         }
     }
     var url by rememberSaveable { mutableStateOf("") }
@@ -149,15 +168,7 @@ internal fun NetworkMediaDialog(
     val validation = NetworkMediaPolicy.validateNetworkUrl(url)
     val errorMessage = if (showUrlError) validation?.let { networkUrlErrorMessage(it) } else null
     val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
     val focusScope = rememberCoroutineScope()
-    val requestFocusOrFallback: (FocusRequester) -> Unit = { requester ->
-        focusScope.launch {
-            if (!requester.requestFocusBestEffort()) {
-                focusManager.moveFocusOrClear()
-            }
-        }
-    }
     val context = LocalContext.current
     val networkFallbackTitle = stringResource(R.string.media_fallback_network)
     val historyStore = remember(context) {
@@ -241,7 +252,8 @@ internal fun NetworkMediaDialog(
     }
     val playUrl: (String, String?, MediaType?) -> Unit = { targetUrl, existingTitle, existingType ->
         val checked = NetworkMediaPolicy.validateNetworkUrl(targetUrl)
-        if (checked == null) {
+        if (checked == null && !submitting) {
+            submitting = true
             val normalized = targetUrl.trim()
             val now = System.currentTimeMillis()
             val entry = NetworkMediaEntry(
@@ -252,41 +264,38 @@ internal fun NetworkMediaDialog(
                 lastUsedAt = now,
             )
             val normalizedKey = NetworkMediaHistoryPolicy.urlKey(normalized)
-            snackbarScope.launch {
-                var savedInList = false
-                val persistResult = historyPersistMutex.withLock {
-                    val updatedEntries = NetworkMediaHistoryPolicy.updateRecent(
-                        entries,
-                        entry,
-                        fallbackTitle = networkFallbackTitle,
-                    )
-                    savedInList = updatedEntries.any { item ->
-                        NetworkMediaHistoryPolicy.urlKey(item.url) == normalizedKey
+            val job = snackbarScope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    var savedInList = false
+                    val persistResult = historyPersistMutex.withLock {
+                        val updatedEntries = NetworkMediaHistoryPolicy.updateRecent(
+                            entries,
+                            entry,
+                            fallbackTitle = networkFallbackTitle,
+                        )
+                        savedInList = updatedEntries.any { item ->
+                            NetworkMediaHistoryPolicy.urlKey(item.url) == normalizedKey
+                        }
+                        persistHistory(updatedEntries, false)
                     }
-                    persistHistory(updatedEntries, false)
+                    ensureActive()
+                    if (!persistResult.saved) {
+                        Toast.makeText(context, saveFailedNotice, Toast.LENGTH_LONG).show()
+                    } else if (!savedInList) {
+                        Toast.makeText(context, notSavedNotice, Toast.LENGTH_LONG).show()
+                    }
+                    ensureActive()
+                    onPlay(entry)
+                    onDismiss()
+                } finally {
+                    if (playJob === coroutineContext[Job]) {
+                        playJob = null
+                        submitting = false
+                    }
                 }
-                if (!persistResult.saved) {
-                    Toast.makeText(context, saveFailedNotice, Toast.LENGTH_LONG).show()
-                } else if (!savedInList) {
-                    Toast.makeText(context, notSavedNotice, Toast.LENGTH_LONG).show()
-                }
-                onPlay(entry)
-                onDismiss()
             }
-        }
-    }
-    val submit = {
-        if (entriesLoaded) {
-            val checked = NetworkMediaPolicy.validateNetworkUrl(url)
-            if (checked == null) {
-                showUrlError = false
-                val normalized = url.trim()
-                val saved = NetworkMediaHistoryPolicy.savedMetadataFor(entries, normalized)
-                playUrl(normalized, saved?.title, saved?.mediaType)
-            } else {
-                showUrlError = true
-                requestFocusOrFallback(focusRequester)
-            }
+            playJob = job
+            job.start()
         }
     }
     val hasRecent = entries.any { !it.isFavorite }
@@ -305,6 +314,9 @@ internal fun NetworkMediaDialog(
             showClearRecentConfirm = false
             editingEntryUrl = null
             editingTriggerRequester = null
+            submitting = false
+            playJob?.cancel()
+            playJob = null
             snackbarHostState.currentSnackbarData?.dismiss()
             return@LaunchedEffect
         }
@@ -317,29 +329,58 @@ internal fun NetworkMediaDialog(
             )
         }
         entries = loaded
+        if (entriesEmptyAtOpen.value == null) {
+            entriesEmptyAtOpen.value = loaded.isEmpty()
+        }
         entriesLoaded = true
-        val initialEmpty = entriesEmptyAtOpen.value ?: loaded.isEmpty().also {
-            entriesEmptyAtOpen.value = it
-        }
-        if (!shouldAutoFocusNetworkMediaInput(televisionOrKeyboardInput, initialEmpty)) {
-            return@LaunchedEffect
-        }
-        withFrameNanos { }
-        if (!focusRequester.requestFocusBestEffort()) {
-            focusManager.moveFocusOrClear()
-        }
     }
 
     if (!rendered) return
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            playJob?.cancel()
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = appColors.surface,
         shape = MaterialTheme.shapes.extraLarge,
         dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.controlBorder) },
         contentWindowInsets = { appSheetWindowInsets() },
     ) {
+        val focusManager = LocalFocusManager.current
+        val requestFocusOrFallback: (FocusRequester) -> Unit = { requester ->
+            focusScope.launch {
+                if (!requester.requestFocusBestEffort()) {
+                    focusManager.moveFocusOrClear()
+                }
+            }
+        }
+        val submit = {
+            if (entriesLoaded && !submitting) {
+                val checked = NetworkMediaPolicy.validateNetworkUrl(url)
+                if (checked == null) {
+                    showUrlError = false
+                    val normalized = url.trim()
+                    val saved = NetworkMediaHistoryPolicy.savedMetadataFor(entries, normalized)
+                    playUrl(normalized, saved?.title, saved?.mediaType)
+                } else {
+                    showUrlError = true
+                    requestFocusOrFallback(focusRequester)
+                }
+            }
+        }
+        LaunchedEffect(entriesLoaded) {
+            if (!entriesLoaded) return@LaunchedEffect
+            val initialEmpty = entriesEmptyAtOpen.value ?: return@LaunchedEffect
+            if (!shouldAutoFocusNetworkMediaInput(televisionOrKeyboardInput, initialEmpty)) {
+                return@LaunchedEffect
+            }
+            withFrameNanos { }
+            if (!focusRequester.requestFocusBestEffort()) {
+                focusManager.moveFocusOrClear()
+            }
+        }
         Box(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -391,9 +432,11 @@ internal fun NetworkMediaDialog(
                 ),
                 keyboardActions = KeyboardActions(
                     onDone = {
-                        if (NetworkMediaPolicy.validateNetworkUrl(url) == null && entriesLoaded) {
-                            submit()
-                            focusManager.clearFocus()
+                        if (NetworkMediaPolicy.validateNetworkUrl(url) == null) {
+                            if (entriesLoaded && !submitting) {
+                                submit()
+                                focusManager.clearFocus()
+                            }
                         } else {
                             showUrlError = true
                             requestFocusOrFallback(focusRequester)
@@ -414,7 +457,10 @@ internal fun NetworkMediaDialog(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s8),
             ) {
                 AppTextButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        playJob?.cancel()
+                        onDismiss()
+                    },
                     modifier = Modifier.heightIn(min = Spacing.s48),
                 ) {
                     Text(
@@ -426,7 +472,8 @@ internal fun NetworkMediaDialog(
                 AppPrimaryButton(
                     text = stringResource(R.string.home_play_action),
                     onClick = submit,
-                    enabled = entriesLoaded,
+                    enabled = entriesLoaded && !submitting,
+                    loading = submitting,
                 )
             }
             Spacer(Modifier.height(Spacing.s12))
@@ -499,6 +546,7 @@ internal fun NetworkMediaDialog(
                                 NetworkMediaHistoryRow(
                                     entry = entry,
                                     stackActions = stackActions,
+                                    playEnabled = !submitting,
                                     onPlay = { playUrl(entry.url, entry.title, entry.mediaType) },
                                     onToggleFavorite = {
                                         snackbarScope.launch {
@@ -610,10 +658,13 @@ internal fun NetworkMediaDialog(
         var editError by rememberSaveable(original.url) { mutableStateOf<String?>(null) }
         val editTitleFocusRequester = remember(original.url) { FocusRequester() }
         val editUrlFocusRequester = remember(original.url) { FocusRequester() }
-        LaunchedEffect(original.url) {
-            withFrameNanos { }
-            if (!editTitleFocusRequester.requestFocusBestEffort()) {
-                focusManager.moveFocusOrClear()
+        val editFocusManagerHolder = remember(original.url) { DialogFocusManagerHolder() }
+        val requestFocusOrFallback: (FocusRequester) -> Unit = { requester ->
+            val focusManager = editFocusManagerHolder.focusManager
+            focusScope.launch {
+                if (!requester.requestFocusBestEffort() && focusManager != null) {
+                    focusManager.moveFocusOrClear()
+                }
             }
         }
         val editUrlValidation = NetworkMediaPolicy.validateNetworkUrl(editUrl)
@@ -684,6 +735,14 @@ internal fun NetworkMediaDialog(
                 )
             },
             text = {
+                val focusManager = LocalFocusManager.current
+                SideEffect { editFocusManagerHolder.focusManager = focusManager }
+                LaunchedEffect(original.url) {
+                    withFrameNanos { }
+                    if (!editTitleFocusRequester.requestFocusBestEffort()) {
+                        focusManager.moveFocusOrClear()
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
@@ -765,6 +824,7 @@ internal fun NetworkMediaDialog(
 private fun NetworkMediaHistoryRow(
     entry: NetworkMediaEntry,
     stackActions: Boolean,
+    playEnabled: Boolean,
     onPlay: () -> Unit,
     onToggleFavorite: () -> Unit,
     onEdit: (FocusRequester) -> Unit,
@@ -782,6 +842,7 @@ private fun NetworkMediaHistoryRow(
                 entry = entry,
                 displayTitle = displayTitle,
                 playLabel = playLabel,
+                playEnabled = playEnabled,
                 onPlay = onPlay,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -811,6 +872,7 @@ private fun NetworkMediaHistoryRow(
                 entry = entry,
                 displayTitle = displayTitle,
                 playLabel = playLabel,
+                playEnabled = playEnabled,
                 onPlay = onPlay,
                 modifier = Modifier.weight(1f),
             )
@@ -831,13 +893,20 @@ private fun NetworkMediaHistoryInfo(
     entry: NetworkMediaEntry,
     displayTitle: String,
     playLabel: String,
+    playEnabled: Boolean,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)
     Column(
         modifier = modifier
             .heightIn(min = Spacing.s48)
+            .clip(MaterialTheme.shapes.medium)
             .clickable(
+                interactionSource = interactionSource,
+                indication = focusIndication,
+                enabled = playEnabled,
                 onClickLabel = playLabel,
                 role = Role.Button,
                 onClick = onPlay,
@@ -938,4 +1007,9 @@ private fun NetworkMediaHistoryActions(
             )
         }
     }
+}
+
+/** 持有编辑弹窗窗口自身的 LocalFocusManager，供弹窗内与异步回调定位焦点树。 */
+private class DialogFocusManagerHolder {
+    var focusManager: FocusManager? = null
 }

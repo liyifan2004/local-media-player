@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、首页首焦记录时机、历史行操作间距、SharedPreferences 懒获取、首页可撤销快照隔离与系统设置外部启动守卫源码门禁，16 个用例）
-[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、历史写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色。
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、写盘挂起 IO 调度与互斥串行化/失败回滚与失败提示、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存与失焦错误/重命名错误 liveRegion、首页顶栏 accent 导入入口不重复与移除图标统一、清空最近确认危险色、首页首焦记录时机、历史行操作间距、SharedPreferences 懒获取、首页可撤销快照隔离与系统设置外部启动守卫、移除/合并确认含隐藏媒体计数、首页卡片与历史行共享焦点环、弹窗窗口 LocalFocusManager 下沉、网络播放 submitting 防重与关闭取消提交源码门禁，20 个用例）
+[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、历史写盘在协程互斥锁内经挂起 Store 于 IO 执行且失败回滚提示、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦/重命名错误 liveRegion 播报、首页顶栏常驻导入入口与移除图标统一、首页首焦仅成功记录 lastRequestedKey，以及危险清空操作统一使用 error 色；同时锁定移除/合并确认媒体数包含隐藏条目、首页卡片与网络历史行共享焦点环、LocalFocusManager 在弹层/对话框内容内读取、网络播放提交防重与弹层关闭取消提交。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -328,6 +328,177 @@ class NetworkMediaDialogUxGateTest {
             "编辑弹窗链接错误同样经 polite liveRegion 播报并接入 errorMessage 错误槽",
             dialog.contains("if (editUrlError != null || editError != null)") &&
                 dialog.contains("errorMessage = editError ?: editUrlError"),
+        )
+    }
+
+    @Test
+    fun folder_removal_and_merge_confirmation_counts_include_hidden_items() {
+        val dialogs = codeOf("ui/home/HomeDialogs.kt")
+        val deleteStart = dialogs.indexOf("internal fun DeleteFolderDialog(")
+        val deleteEnd = dialogs.indexOf("internal fun RenameFolderDialog(", deleteStart)
+        assertTrue("找不到 DeleteFolderDialog", deleteStart >= 0 && deleteEnd > deleteStart)
+        val deleteBlock = dialogs.substring(deleteStart, deleteEnd)
+        assertTrue(
+            "移除确认媒体数必须取 FolderSummary.mediaCount（含隐藏条目）",
+            deleteBlock.contains("val mediaCount = summary.mediaCount"),
+        )
+        assertFalse(
+            "移除确认不得再只统计可见视频与音频数",
+            deleteBlock.contains("summary.videoCount + summary.audioCount"),
+        )
+        assertTrue(
+            "数量为 0 时确认按钮回退通用移除文件夹文案，避免显示「移除 0 项」",
+            deleteBlock.contains("R.string.home_remove_folder_confirm"),
+        )
+        val home = codeOf("ui/home/HomeScreen.kt")
+        assertTrue(
+            "合并确认媒体数必须汇总 mediaCount 以包含隐藏条目",
+            home.contains("val mediaCount = folders.sumOf { it.mediaCount }"),
+        )
+        assertFalse(
+            "合并确认不得再按可见视频与音频计数汇总",
+            home.contains("folders.sumOf { it.videoCount + it.audioCount }"),
+        )
+        val viewModel = codeOf("ui/home/HomeViewModel.kt")
+        assertTrue(
+            "HomeViewModel 必须合并隐藏条目流并计入文件夹 mediaCount",
+            viewModel.contains("repository.observeHiddenItems()") &&
+                viewModel.contains("mediaCount = folderItems.size + hiddenByFolder[folder.id].orEmpty().size"),
+        )
+    }
+
+    @Test
+    fun home_cards_and_network_history_rows_use_shared_focus_ring() {
+        val rails = codeOf("ui/home/HomeRails.kt")
+        val favoriteStart = rails.indexOf("internal fun FavoriteCard(")
+        val recentStart = rails.indexOf("internal fun RecentCard(", favoriteStart)
+        val railsEnd = rails.indexOf("private fun homeFavoriteLocationLabel(", recentStart)
+        assertTrue("找不到 FavoriteCard/RecentCard", favoriteStart >= 0 && recentStart > favoriteStart && railsEnd > recentStart)
+        listOf(
+            "FavoriteCard" to rails.substring(favoriteStart, recentStart),
+            "RecentCard" to rails.substring(recentStart, railsEnd),
+        ).forEach { (name, block) ->
+            assertTrue("$name 必须共享 MutableInteractionSource", block.contains("MutableInteractionSource()"))
+            assertTrue(
+                "$name 必须经 rememberAppFocusIndicationForShape 按 shapes.medium 绘制焦点环",
+                block.contains("rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)"),
+            )
+            assertTrue(
+                "$name clickable 必须使用共享 interactionSource 与焦点环 indication",
+                block.contains("interactionSource = interactionSource") &&
+                    block.contains("indication = focusIndication"),
+            )
+            assertTrue(
+                "$name 必须保留 Role.Button 与 onClickLabel 语义",
+                block.contains("role = Role.Button") &&
+                    block.contains("onClickLabel = playLabel"),
+            )
+        }
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        val infoStart = dialog.indexOf("private fun NetworkMediaHistoryInfo(")
+        val infoEnd = dialog.indexOf("private fun NetworkMediaHistoryActions(", infoStart)
+        assertTrue("找不到 NetworkMediaHistoryInfo", infoStart >= 0 && infoEnd > infoStart)
+        val info = dialog.substring(infoStart, infoEnd)
+        assertTrue(
+            "历史行主点击区必须接入共享焦点环",
+            info.contains("MutableInteractionSource()") &&
+                info.contains("rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)") &&
+                info.contains("interactionSource = interactionSource") &&
+                info.contains("indication = focusIndication"),
+        )
+        assertTrue(
+            "历史行必须保留 Role.Button/onClickLabel 与 48dp 热区",
+            info.contains("role = Role.Button") &&
+                info.contains("onClickLabel = playLabel") &&
+                info.contains("heightIn(min = Spacing.s48)"),
+        )
+    }
+
+    @Test
+    fun focus_managers_are_read_inside_bottom_sheet_and_dialog_content() {
+        val dialogs = codeOf("ui/home/HomeDialogs.kt")
+        val renameStart = dialogs.indexOf("internal fun RenameFolderDialog(")
+        val renameEnd = dialogs.indexOf("internal fun FolderOrganizeConfirmDialog(", renameStart)
+        assertTrue("找不到 RenameFolderDialog", renameStart >= 0 && renameEnd > renameStart)
+        val rename = dialogs.substring(renameStart, renameEnd)
+        val alertIndex = rename.indexOf("AppAlertDialog(")
+        val textSlotIndex = rename.indexOf("text = {", alertIndex)
+        val focusManagerIndex = rename.indexOf("LocalFocusManager.current")
+        assertTrue(
+            "重命名弹窗必须在 AppAlertDialog 内容 lambda 内读取 LocalFocusManager",
+            alertIndex >= 0 && textSlotIndex > alertIndex && focusManagerIndex > textSlotIndex,
+        )
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        val modalIndex = dialog.indexOf("ModalBottomSheet(")
+        val clearConfirmIndex = dialog.indexOf("if (showClearRecentConfirm)", modalIndex)
+        assertTrue("找不到 ModalBottomSheet", modalIndex >= 0 && clearConfirmIndex > modalIndex)
+        assertFalse(
+            "网络媒体弹层外层不得读取父窗口 LocalFocusManager",
+            dialog.substring(0, modalIndex).contains("LocalFocusManager.current"),
+        )
+        val modalBlock = dialog.substring(modalIndex, clearConfirmIndex)
+        assertTrue(
+            "ModalBottomSheet 内容 lambda 内必须读取弹层自身 LocalFocusManager",
+            modalBlock.contains("val focusManager = LocalFocusManager.current"),
+        )
+        val editStart = dialog.indexOf("editingEntry?.let { original ->")
+        assertTrue("找不到编辑弹窗区块", editStart >= 0)
+        val editBlock = dialog.substring(editStart)
+        val editAlertIndex = editBlock.indexOf("AppAlertDialog(")
+        val editTextIndex = editBlock.indexOf("text = {", editAlertIndex)
+        val editFocusIndex = editBlock.indexOf("LocalFocusManager.current")
+        assertTrue(
+            "编辑弹窗必须在 AppAlertDialog 内容 lambda 内读取弹窗自身 LocalFocusManager",
+            editAlertIndex >= 0 && editTextIndex > editAlertIndex && editFocusIndex > editTextIndex,
+        )
+    }
+
+    @Test
+    fun network_play_submission_is_guarded_and_cancelled_on_dismiss() {
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        assertTrue(
+            "提交中状态必须存在于弹层内",
+            dialog.contains("var submitting by remember { mutableStateOf(false) }"),
+        )
+        assertTrue(
+            "playUrl 与 submit 入口必须校验 submitting 防止双击重复派发",
+            dialog.contains("if (checked == null && !submitting)") &&
+                dialog.contains("if (entriesLoaded && !submitting)"),
+        )
+        assertTrue(
+            "Play 按钮提交中必须禁用并显示加载态",
+            dialog.contains("enabled = entriesLoaded && !submitting") &&
+                dialog.contains("loading = submitting"),
+        )
+        assertTrue(
+            "提交协程必须经 LAZY Job 持有并在弹层关闭、隐藏或组合销毁时取消",
+            dialog.contains("CoroutineStart.LAZY") &&
+                dialog.contains("DisposableEffect(Unit)") &&
+                dialog.contains("playJob?.cancel()") &&
+                dialog.contains("if (playJob === coroutineContext[Job])") &&
+                Regex("""playJob\?\.cancel\(\)""").findAll(dialog).count() >= 4,
+        )
+        assertTrue(
+            "弹层 onDismissRequest 必须先取消提交任务",
+            dialog.substring(dialog.indexOf("ModalBottomSheet("))
+                .substringBefore("val focusManager = LocalFocusManager.current")
+                .contains("playJob?.cancel()"),
+        )
+        val playStart = dialog.indexOf("val playUrl:")
+        val playEnd = dialog.indexOf("LaunchedEffect(rendered)", playStart)
+        assertTrue("找不到 playUrl 区块", playStart >= 0 && playEnd > playStart)
+        val playBlock = dialog.substring(playStart, playEnd)
+        val ensureIndex = playBlock.indexOf("ensureActive()")
+        val onPlayIndex = playBlock.indexOf("onPlay(entry)")
+        assertTrue(
+            "写盘后必须 ensureActive 再执行 onPlay 跳转，划掉弹层后不再跳转",
+            ensureIndex >= 0 && onPlayIndex > ensureIndex,
+        )
+        assertTrue(
+            "写盘失败回滚与 Toast 提示必须保留",
+            playBlock.contains("persistHistory(updatedEntries, false)") &&
+                playBlock.contains("if (!persistResult.saved)") &&
+                playBlock.contains("Toast.makeText(context, saveFailedNotice, Toast.LENGTH_LONG).show()"),
         )
     }
 }
