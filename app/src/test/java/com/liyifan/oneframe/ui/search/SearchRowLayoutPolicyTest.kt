@@ -1,6 +1,8 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui.search 源码
-[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏复用共享 AppSortMenu 并删除私有 SearchSortMenu、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式、最近搜索行共享焦点环源码检查 7 个用例）
+[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏复用共享 AppSortMenu 并删除私有 SearchSortMenu、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式、搜索错误中性文案中英同步、空态主次按钮规则、最近搜索行共享焦点环源码检查 8 个用例）
+||||||| parent of 10f05d8 (fix(folder,search,tags,favorites,history): 第二十轮验收修复)
+[OUTPUT]: 导出 SearchRowLayoutPolicyTest（搜索结果迁移共享 MediaListRow/MediaRowStackPolicy/HighlightedText、顶栏横向安全区与结果计数等宽数字、筛选芯片 8dp 间距、空库按钮文案与导入路由直达接线、收藏星标与成功/失败 Snackbar 及错误态中性 EmptyState 样式、最近搜索行共享焦点环源码检查 6 个用例）
 [POS]: test/ui/search 的搜索布局约束测试。锁定搜索结果复用共享无描边媒体行与共享高亮组件、顶栏输入区横向安全区、结果计数等宽数字、收藏星标与 Snackbar 反馈以及错误态中性 EmptyState 样式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -176,6 +178,56 @@ class SearchRowLayoutPolicyTest {
                 !screen.contains("onErrorContainer") &&
                 !screen.contains("iconTint =") &&
                 !screen.contains("iconContainer ="),
+        )
+    }
+
+    @Test
+    fun search_error_copy_is_neutral_actionable_and_synced_in_both_languages() {
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_search.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_search.xml").readText(Charsets.UTF_8)
+        assertTrue(
+            "中文搜索失败文案必须中性可操作且不归因存储权限",
+            zh.contains("""<string name="search_error_failed">搜索失败，请稍后重试</string>""") &&
+                !zh.contains("存储权限"),
+        )
+        assertTrue(
+            "英文搜索失败文案必须中性可操作且不归因存储权限",
+            en.contains("""<string name="search_error_failed">Search failed. Try again.</string>""") &&
+                !en.contains("storage access", ignoreCase = true),
+        )
+        val screen = codeOf("ui/search/SearchScreen.kt")
+        assertTrue(
+            "搜索错误态映射统一使用中性 failure 文案资源",
+            Regex("""is SearchError\.Failed -> stringResource\(R\.string\.search_error_failed\)""")
+                .containsMatchIn(screen),
+        )
+    }
+
+    @Test
+    fun search_empty_state_actions_follow_primary_and_secondary_button_rule() {
+        val screen = codeOf("ui/search/SearchScreen.kt")
+        val emptyStart = screen.indexOf("private fun EmptySearchResults(")
+        val emptyEnd = screen.indexOf("private suspend fun FocusRequester.requestFocusVerified(", emptyStart)
+        assertTrue("应找到 EmptySearchResults", emptyStart >= 0 && emptyEnd > emptyStart)
+        val empty = screen.substring(emptyStart, emptyEnd)
+        assertTrue(
+            "空库空态导入动作使用 AppPrimaryButton",
+            Regex("""AppPrimaryButton\(\s*text = stringResource\(R\.string\.search_empty_library_action\)""")
+                .containsMatchIn(empty),
+        )
+        assertTrue(
+            "单按钮无结果空态清除搜索动作使用 AppPrimaryButton 并保持紧凑",
+            Regex("""AppPrimaryButton\(\s*text = stringResource\(R\.string\.search_clear_query\),\s*onClick = clearAndFocus,\s*leadingIcon = AppIcons\.Close,?\s*\)""")
+                .containsMatchIn(empty),
+        )
+        assertTrue(
+            "清除筛选与清除搜索双动作空态才使用 AppPrimaryButton + AppSecondaryButton 全宽等宽",
+            Regex("""AppPrimaryButton\(\s*text = stringResource\(R\.string\.search_clear_filters\)[\s\S]{0,400}?AppSecondaryButton\(\s*text = stringResource\(R\.string\.search_clear_query\)""")
+                .containsMatchIn(empty),
         )
     }
 }

@@ -1,7 +1,10 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt、ui/folder/FolderMediaGridTile.kt 与 ui/folder/FolderScreen.kt
-[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组、多按钮空态等宽全宽按钮与顶栏复数计数副标题，4 个用例）
+[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组、多按钮空态等宽全宽按钮、空态唯一救援按钮统一 AppPrimaryButton 与顶栏复数计数副标题，5 个用例）
 [POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定共享排序菜单与视图切换收进顶栏下方胶囊分组工具栏。
+||||||| parent of 10f05d8 (fix(folder,search,tags,favorites,history): 第二十轮验收修复)
+[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组、多按钮空态等宽全宽按钮、空态唯一救援按钮统一 AppPrimaryButton 与顶栏复数计数副标题，5 个用例）
+[POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定排序与视图切换收进顶栏下方胶囊分组工具栏。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -80,6 +83,53 @@ class FolderVisualModernizationTest {
         assertFalse(
             "单按钮筛选空态保持紧凑居中，不强制全宽",
             filterEmpty.contains("fillMaxWidth()"),
+        )
+        assertTrue(
+            "单按钮筛选空态的唯一救援动作必须使用 AppPrimaryButton",
+            filterEmpty.contains("AppPrimaryButton(text = stringResource(R.string.folder_clear_filters)") &&
+                !filterEmpty.contains("AppSecondaryButton"),
+        )
+    }
+
+    @Test
+    fun single_action_empty_states_use_primary_button_across_library_pages() {
+        val folderScreen = codeOf("ui/folder/FolderScreen.kt")
+        val emptyDirStart = folderScreen.indexOf("emptyDirectoryShown ->")
+        val emptyDirEnd = folderScreen.indexOf("else -> {", emptyDirStart)
+        assertTrue("应找到空目录空态分支", emptyDirStart >= 0 && emptyDirEnd > emptyDirStart)
+        val emptyDir = folderScreen.substring(emptyDirStart, emptyDirEnd)
+        assertTrue(
+            "空目录唯一返回动作必须使用 AppPrimaryButton",
+            emptyDir.contains("AppPrimaryButton(") &&
+                !emptyDir.contains("AppSecondaryButton"),
+        )
+        assertFalse(
+            "FolderScreen 单按钮空态不得再使用 AppSecondaryButton",
+            folderScreen.contains("AppSecondaryButton"),
+        )
+        listOf(
+            "ui/search/SearchScreen.kt" to "search_retry",
+            "ui/favorites/FavoritesScreen.kt" to "favorites_retry",
+            "ui/history/HistoryScreen.kt" to "history_retry",
+        ).forEach { (path, retryString) ->
+            val screen = codeOf(path)
+            assertTrue(
+                "$path 错误态唯一救援动作必须使用 AppPrimaryButton",
+                Regex("""AppPrimaryButton\(\s*text = stringResource\(R\.string\.$retryString\)""")
+                    .containsMatchIn(screen),
+            )
+        }
+        val favorites = codeOf("ui/favorites/FavoritesScreen.kt")
+        assertTrue(
+            "收藏页空态与错误态唯一救援动作全部使用 AppPrimaryButton 且无 AppSecondaryButton",
+            !favorites.contains("AppSecondaryButton") &&
+                Regex("""AppPrimaryButton\(""").findAll(favorites).count() >= 4,
+        )
+        val history = codeOf("ui/history/HistoryScreen.kt")
+        assertTrue(
+            "历史页空态与错误态唯一救援动作全部使用 AppPrimaryButton 且无 AppSecondaryButton",
+            !history.contains("AppSecondaryButton") &&
+                Regex("""AppPrimaryButton\(""").findAll(history).count() >= 3,
         )
     }
 

@@ -1,7 +1,11 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、ui/components/AppSortMenu.kt、AppPlayQueueMenu.kt、AppUndoSnackbar.kt
-[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与共享顶栏队列菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 并经受共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式、筛选行 FlowRow 换行、收藏复用共享排序/队列菜单与撤销消息模型映射源码门禁，7 个用例）
+[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与共享顶栏队列菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 并经受共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式、空态唯一救援按钮统一 AppPrimaryButton、筛选行 FlowRow 换行、收藏复用共享排序/队列菜单与撤销消息模型映射源码门禁，7 个用例）
 [POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误态中性样式与筛选行换行，并锁定排序/队列菜单与可撤销 Snackbar 收敛到共享组件。
+||||||| parent of 10f05d8 (fix(folder,search,tags,favorites,history): 第二十轮验收修复)
+[INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、FavoritesFilterControls.kt
+[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、全部收藏被隐藏时空态提示并跳转隐藏媒体页、未就绪重置 lastRequestedKey 并经受共享 requestFocusVerified 重试补焦、错误态采用 EmptyState 默认中性样式、筛选行 FlowRow 换行源码门禁，6 个用例）
+[POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还、隐藏收藏空态引导、重试后首焦点补焦不丢失与错误态中性样式与筛选行换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -191,6 +195,27 @@ class FavoritesUxRegressionTest {
             "收藏页保留 appColors 导入",
             screen.contains("import com.liyifan.oneframe.ui.theme.appColors"),
         )
+    }
+
+    @Test
+    fun favorites_empty_states_use_primary_button_for_single_rescue_action() {
+        val screen = source("ui/favorites/FavoritesScreen.kt")
+        assertFalse(
+            "收藏页单按钮空态与错误态不得使用 AppSecondaryButton",
+            screen.contains("AppSecondaryButton"),
+        )
+        listOf(
+            "favorites_retry",
+            "favorites_hidden_empty_open_hidden",
+            "favorites_back_to_library",
+            "favorites_clear_filters",
+        ).forEach { key ->
+            assertTrue(
+                "收藏页空态救援动作 $key 必须使用 AppPrimaryButton",
+                Regex("""AppPrimaryButton\(\s*text = stringResource\([\s\S]{0,200}?R\.string\.$key""")
+                    .containsMatchIn(screen),
+            )
+        }
     }
 
     @Test

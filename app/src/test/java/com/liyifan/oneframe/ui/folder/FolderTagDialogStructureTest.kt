@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderTagDialog.kt
-[OUTPUT]: 导出 FolderTagDialogStructureTest（标签弹层单 LazyColumn 无嵌套滚动且保留 IME 与焦点恢复、所有 Lazy item/items 声明稳定 contentType、预设芯片复用 ChoiceChip enabled 与媒体计数等宽数字、标签弹层副标题动作导向文案门禁 5 个用例）
+[OUTPUT]: 导出 FolderTagDialogStructureTest（标签弹层单 LazyColumn 无嵌套滚动且保留 IME 与焦点恢复、所有 Lazy item/items 声明稳定 contentType、预设芯片复用 ChoiceChip enabled 与媒体计数等宽数字、单条媒体独立副标题与多选三态说明门禁、新建输入行顶对齐与默认按钮高度、FolderScreen/PlayerScreen 调用点参数完整，7 个用例）
 [POS]: test/ui/folder 的标签弹层布局门禁。防止外层 verticalScroll 嵌套限高 LazyColumn 回归，并锁定每个 Lazy item 稳定 contentType、预设芯片禁用态与等宽计数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -86,6 +86,61 @@ class FolderTagDialogStructureTest {
             "副标题不得再罗列四段三态枚举说明",
             zh.contains("全部未选中时全部添加") || en.contains("adds to all when none or some are selected"),
         )
+        assertTrue(
+            "单条媒体必须使用独立简短文案，不再展示多选部分选中三态说明",
+            zh.contains("""<string name="folder_tag_dialog_subtitle_single">点按标签添加或移除</string>""") &&
+                en.contains("""<string name="folder_tag_dialog_subtitle_single">Tap a tag to add or remove</string>"""),
+        )
+        val code = KotlinSourceScanner.maskNonCode(dialogSource)
+        assertTrue(
+            "selectedMediaIds.size == 1 时使用单条文案，仅多选保留三态说明复数资源",
+            Regex("""if \(state\.selectedMediaIds\.size == 1\)\s*\{\s*stringResource\(R\.string\.folder_tag_dialog_subtitle_single\)""")
+                .containsMatchIn(code) &&
+                Regex("""pluralStringResource\(\s*R\.plurals\.folder_tag_dialog_subtitle,""").containsMatchIn(code),
+        )
+    }
+
+    @Test
+    fun new_tag_input_row_aligns_top_with_default_button_height() {
+        val code = KotlinSourceScanner.maskNonCode(dialogSource)
+        val inputStart = code.indexOf("AppOutlinedTextField(")
+        val buttonStart = code.indexOf("AppPrimaryButton(", inputStart)
+        assertTrue("应找到新建输入框与按钮", inputStart >= 0 && buttonStart > inputStart)
+        val rowStart = code.lastIndexOf("Row(", inputStart)
+        assertTrue(
+            "新建输入行必须顶对齐，与标签管理页输入行保持一致",
+            rowStart >= 0 && code.substring(rowStart, inputStart).contains("verticalAlignment = Alignment.Top"),
+        )
+        val buttonBlock = code.substring(buttonStart, code.indexOf("\n                    )", buttonStart))
+        assertFalse(
+            "新建按钮不得覆写固定高度，沿用组件 48dp 最小高度",
+            buttonBlock.contains("height =") || buttonBlock.contains("Spacing.s56"),
+        )
+    }
+
+    @Test
+    fun tag_dialog_call_sites_pass_complete_arguments() {
+        val screen = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt" }
+            .readText(Charsets.UTF_8)
+        val player = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/player/PlayerScreen.kt" }
+            .readText(Charsets.UTF_8)
+        listOf("FolderScreen" to screen, "PlayerScreen" to player).forEach { (name, source) ->
+            val calls = KotlinSourceScanner.callBlocks(source, "FolderTagDialog")
+            assertTrue("$name 应调用 FolderTagDialog", calls.isNotEmpty())
+            calls.forEach { call ->
+                listOf(
+                    "state =",
+                    "onDismiss =",
+                    "onToggleTag =",
+                    "onCreateTag =",
+                    "returnFocusRequester =",
+                ).forEach { param ->
+                    assertTrue("$name 的 FolderTagDialog 调用缺少 $param", call.text.contains(param))
+                }
+            }
+        }
     }
 
     @Test
@@ -109,7 +164,7 @@ class FolderTagDialogStructureTest {
             "标签行媒体计数与已选媒体副标题必须使用等宽数字",
             code.contains("bodySmall.tabular()") &&
                 Regex(
-                    """R\.plurals\.folder_tag_dialog_subtitle[\s\S]{0,220}bodySmall\.tabular\(\)""",
+                    """R\.plurals\.folder_tag_dialog_subtitle[\s\S]{0,400}bodySmall\.tabular\(\)""",
                 ).containsMatchIn(code),
         )
     }

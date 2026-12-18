@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester、onFocusChanged）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 TagsRoute 可组合函数（弹窗关闭焦点归还优先实际触发 requester，旋转后回退页面持久锚点）；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar（合并与删除成功均带「撤销」操作，按消息 mergeId/deleteId 定向调用 undoMerge/undoDelete）；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、加载/错误重试/空态/列表状态机、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误作为唯一错误槽并在错误态附加 mergeDescendants polite liveRegion、写库失败时聚焦输入框，创建成功焦点回到输入框）与顶对齐 56dp 按钮、标签搜索框与复数命中数（等宽数字）、Loading（DelayedLoadingIndicator）/Error（EmptyState 重试，默认中性图标样式）/空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗目标按标签 id 经 rememberSaveable 保存，旋转后临时触发 FocusRequester 丢失时统一回退到页面初始焦点持久锚点，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）首焦点 withFrameNanos 重试与 moveFocus(Next) 回退、失败经 errorMessage 关联并在错误态附加 mergeDescendants polite liveRegion 且回焦输入框、输入经 rememberSaveable 保留；合并弹窗正文限高可垂直滚动并 imePadding 避让键盘，列出目标标签单选列表（AppOutlinedTextField 搜索过滤）并说明合并行为，合并成功 Snackbar 提供「撤销」并按消息 mergeId 定向调用 undoMerge(mergeId) 恢复来源标签与关联；删除确认弹窗使用复数资源展示受影响媒体数，确认后 Snackbar 提供「撤销」并按 deleteId 调用 undoDelete(deleteId) 恢复同名标签与媒体关联；删除弹窗默认聚焦取消；TV/键盘输入下首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，首次进入聚焦新建输入框并接入 onFocusChanged 实际焦点状态判定与 moveFocus 兜底，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusManager、FocusRequester、focusRestorer、focusRequester、onFocusChanged）、runtime（SideEffect、LaunchedEffect、rememberUpdatedState 等）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
+[OUTPUT]: 导出 TagsRoute 可组合函数（弹窗关闭焦点归还优先实际触发 requester，旋转后回退页面持久锚点）；文件内私有 TagsScreen、DialogFocusManagerHolder、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar（合并与删除成功均带「撤销」操作，按消息 mergeId/deleteId 定向调用 undoMerge/undoDelete）；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、加载/错误重试/空态/列表状态机、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误作为唯一错误槽并在错误态附加 mergeDescendants polite liveRegion、写库失败时聚焦输入框，创建成功焦点回到输入框）与同 Row 顶对齐、沿用组件默认 48dp 最小高度的新建按钮、标签搜索框与复数命中数（等宽数字）、Loading（DelayedLoadingIndicator）/Error（EmptyState 重试，默认中性图标样式）/空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；首焦经共享 requestFocusVerified 判定成功后才写入 lastRequestedKey，失败后同 key 可重试补焦；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗目标按标签 id 经 rememberSaveable 保存，旋转后临时触发 FocusRequester 丢失时统一回退到页面初始焦点持久锚点，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）在 AppAlertDialog 的 text 内容 lambda 内读取弹窗窗口 LocalFocusManager 并经 DialogFocusManagerHolder + SideEffect 透传给异步失败回调回焦输入框，首焦点经 requestFocusVerified 以实际焦点状态判定、失败经 errorMessage 关联并在错误态附加 mergeDescendants polite liveRegion、输入经 rememberSaveable 保留；合并弹窗正文限高可垂直滚动并 imePadding 避让键盘，列出目标标签单选列表（AppOutlinedTextField 搜索过滤）并说明合并行为，合并成功 Snackbar 提供「撤销」并按消息 mergeId 定向调用 undoMerge(mergeId) 恢复来源标签与关联；删除确认弹窗使用复数资源展示受影响媒体数，确认后 Snackbar 提供「撤销」并按 deleteId 调用 undoDelete(deleteId) 恢复同名标签与媒体关联；删除弹窗默认聚焦取消；TV/键盘输入下首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，首次进入聚焦新建输入框并接入 onFocusChanged 实际焦点状态判定与 moveFocus 兜底，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -64,9 +64,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -382,7 +384,6 @@ private fun TagsScreen(
                     onClick = submitNewTag,
                     loading = busy,
                     enabled = !busy && newTagName.isNotBlank() && liveValidationError == null,
-                    height = Spacing.s56,
                 )
             }
             when {
@@ -561,6 +562,11 @@ private fun TagsScreen(
 }
 
 
+/** 持有编辑弹窗窗口自身的 LocalFocusManager，供弹窗内与异步失败回调定位焦点树。 */
+private class DialogFocusManagerHolder {
+    var focusManager: FocusManager? = null
+}
+
 /** 仅在页面首次就绪时请求一次初始焦点；返回页面时保留焦点记忆，不覆盖焦点恢复。 */
 @Composable
 private fun rememberFirstEntryFocusRequester(
@@ -576,12 +582,12 @@ private fun rememberFirstEntryFocusRequester(
     LaunchedEffect(isReady, key) {
         val targetKey = key?.toString() ?: return@LaunchedEffect
         if (!currentEnabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
-        lastRequestedKey = targetKey
-        requester.requestFocusVerified(
+        val focused = requester.requestFocusVerified(
             focusManager = focusManager,
             hasFocus = hasFocus,
             tag = "TagsScreen",
         )
+        if (focused) lastRequestedKey = targetKey
     }
     return requester
 }
@@ -598,19 +604,12 @@ private fun EditTagDialog(
     var name by rememberSaveable(tag.id) { mutableStateOf(tag.name) }
     var editError by rememberSaveable(tag.id) { mutableStateOf<TagsError?>(null) }
     val focusRequester = remember(tag.id) { FocusRequester() }
-    val focusManager = LocalFocusManager.current
+    val dialogFocusManagerHolder = remember { DialogFocusManagerHolder() }
     val focusScope = rememberCoroutineScope()
     var inputHasFocus by remember(tag.id) { mutableStateOf(false) }
     val errorText = when (val currentError = editError) {
         null -> null
         else -> tagsErrorMessage(currentError)
-    }
-    LaunchedEffect(tag.id) {
-        focusRequester.requestFocusVerified(
-            focusManager = focusManager,
-            hasFocus = { inputHasFocus },
-            tag = "TagsScreen",
-        )
     }
     AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -628,6 +627,15 @@ private fun EditTagDialog(
             )
         },
         text = {
+            val dialogFocusManager = LocalFocusManager.current
+            SideEffect { dialogFocusManagerHolder.focusManager = dialogFocusManager }
+            LaunchedEffect(tag.id) {
+                focusRequester.requestFocusVerified(
+                    focusManager = dialogFocusManager,
+                    hasFocus = { inputHasFocus },
+                    tag = "TagsScreen",
+                )
+            }
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
@@ -688,8 +696,10 @@ private fun EditTagDialog(
                         } else {
                             editError = resultError
                             focusScope.launch {
+                                val dialogFocusManager = dialogFocusManagerHolder.focusManager
+                                    ?: return@launch
                                 focusRequester.requestFocusVerified(
-                                    focusManager = focusManager,
+                                    focusManager = dialogFocusManager,
                                     hasFocus = { inputHasFocus },
                                     tag = "TagsScreen",
                                 )

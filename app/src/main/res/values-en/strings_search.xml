@@ -9,7 +9,7 @@
     <string name="search_error_title">Search failed</string>
     <string name="search_error_format">Search failed: %1$s</string>
     <string name="search_error_unknown">Unknown error</string>
-    <string name="search_error_failed">Search failed. Check storage access and try again.</string>
+    <string name="search_error_failed">Search failed. Try again.</string>
     <string name="search_favorite_update_failed">Failed to update favorites. Try again.</string>
     <string name="search_favorite_added_format">Added %1$s to favorites</string>
     <string name="search_favorite_removed_format">Removed %1$s from favorites</string>

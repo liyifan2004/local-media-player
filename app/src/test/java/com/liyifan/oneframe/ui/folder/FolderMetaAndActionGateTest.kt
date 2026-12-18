@@ -33,12 +33,31 @@ class FolderMetaAndActionGateTest {
         assertTrue("列表行必须用 FlowRow 组织短信息块", flowStart >= 0)
         val flowBlock = body.substring(flowStart, matchingBraceEnd(body, body.indexOf('{', flowStart)))
         assertTrue(
-            "类型、排序依据、观看状态与标签芯片必须在同一短信息块内",
-            flowBlock.contains("MediaMetaText(item = item)") &&
-                flowBlock.contains("MetaSeparator()") &&
-                flowBlock.contains("sortMetaText") &&
+            "类型与排序依据必须合并为单个单行元信息文本，与观看状态及标签芯片同处一个短信息块",
+            flowBlock.contains("MediaMetaText(item = item, sortMetaText = sortMetaText)") &&
                 flowBlock.contains("WatchStatusBadge(") &&
                 flowBlock.contains("MediaTagChips("),
+        )
+        assertFalse(
+            "排序依据不得作为 FlowRow 独立子项拆行，禁止残留 MetaSeparator 或单独排序 Text",
+            flowBlock.contains("MetaSeparator") ||
+                items.contains("private fun MetaSeparator") ||
+                flowBlock.contains("text = sortMetaText"),
+        )
+        val metaStart = items.indexOf("internal fun MediaMetaText(")
+        assertTrue("应找到 MediaMetaText", metaStart >= 0)
+        val metaCode = items.substring(metaStart)
+        assertTrue(
+            "类型与排序依据必须经 folder_list_meta_combined_format 合并为单个 Text 且不可拆分",
+            metaCode.contains("R.string.folder_list_meta_combined_format") &&
+                metaCode.contains("sortMetaText != baseMetaText") &&
+                metaCode.contains("maxLines = 1") &&
+                Regex("""bodySmall\.tabular\(\)""").containsMatchIn(metaCode),
+        )
+        assertFalse(
+            "MediaMetaText 不得拆成多个 Text 或允许换行",
+            Regex("""\bText\(""").findAll(metaCode).count() != 1 ||
+                metaCode.contains("maxLines = 2"),
         )
         assertTrue(
             "长标题必须先于短信息块独立成行",
@@ -60,6 +79,17 @@ class FolderMetaAndActionGateTest {
             "网格卡类型元信息与标签芯片合入同一 FlowRow 短信息块",
             gridFlowBlock.contains("MediaMetaText(item = item)") &&
                 gridFlowBlock.contains("MediaTagChips("),
+        )
+        val resZh = File(workingDir, "src/main/res/values/strings_folder.xml").let {
+            if (it.isFile) it else File(workingDir, "app/src/main/res/values/strings_folder.xml")
+        }.readText(Charsets.UTF_8)
+        val resEn = File(workingDir, "src/main/res/values-en/strings_folder.xml").let {
+            if (it.isFile) it else File(workingDir, "app/src/main/res/values-en/strings_folder.xml")
+        }.readText(Charsets.UTF_8)
+        assertTrue(
+            "中英均提供「类型 · 排序依据」合并格式资源",
+            resZh.contains("""<string name="folder_list_meta_combined_format">%1$s · %2$s</string>""") &&
+                resEn.contains("""<string name="folder_list_meta_combined_format">%1$s · %2$s</string>"""),
         )
     }
 

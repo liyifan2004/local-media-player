@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt 与 ui/tags/TagsComponents.kt
-[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数与合并目标媒体计数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary 仅删除确认按钮使用 error 错误色、删除确认显示关联媒体数与删除撤销 Snackbar、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点的源码门禁，8 个用例）
-[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、命中数与合并目标媒体计数等宽、标签行删除图标常态中性色（仅确认弹窗保留错误红）、输入错误 polite liveRegion 播报、删除确认关联媒体数文案与撤销动作接线、输入模式翻转不重跑首焦/补焦，以及旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点。
+[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数与合并目标媒体计数等宽数字、输入错误统一错误槽与错误态 polite liveRegion、标签行删除图标常态使用 textSecondary 仅删除确认按钮使用 error 错误色、删除确认显示关联媒体数与删除撤销 Snackbar、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点、首焦仅验证成功后才记录 lastRequestedKey、新建标签输入行顶对齐与默认 48dp 按钮高度、EditTagDialog 经 holder 使用弹窗窗口焦点管理器的源码门禁，11 个用例）
+[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、命中数与合并目标媒体计数等宽、标签行删除图标常态中性色（仅确认弹窗保留错误红）、输入错误 polite liveRegion 播报、删除确认关联媒体数文案与撤销动作接线、输入模式翻转不重跑首焦/补焦、旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点、首焦失败可重试、新建输入行与按钮顶对齐保持一致，以及 EditTagDialog 焦点兜底作用于弹窗窗口而非父窗口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -161,6 +161,82 @@ class TagsScreenStructureTest {
             "不得在旋转重建后直接向丢失的临时触发 requester 请求焦点",
             code.contains("returnFocusRequester = editingTriggerRequester,") ||
                 code.contains("returnFocusRequester = deletingTriggerRequester,"),
+        )
+    }
+
+    @Test
+    fun initial_focus_only_records_last_requested_key_after_verified_success() {
+        val helperStart = code.indexOf("private fun rememberFirstEntryFocusRequester(")
+        val helperEnd = code.indexOf("private fun EditTagDialog(", helperStart)
+        assertTrue("找不到 rememberFirstEntryFocusRequester", helperStart >= 0 && helperEnd > helperStart)
+        val helper = code.substring(helperStart, helperEnd)
+        val verifiedIndex = helper.indexOf("val focused = requester.requestFocusVerified(")
+        val recordIndex = helper.indexOf("if (focused) lastRequestedKey = targetKey")
+        assertTrue(
+            "必须经 requestFocusVerified 成功后才写入 lastRequestedKey，失败同 key 可重试",
+            verifiedIndex >= 0 && recordIndex > verifiedIndex,
+        )
+        assertFalse(
+            "不得在请求焦点前预写 lastRequestedKey",
+            Regex("""lastRequestedKey = targetKey\s*\n\s*requester\.requestFocusVerified""")
+                .containsMatchIn(helper),
+        )
+    }
+
+    @Test
+    fun create_tag_row_aligns_top_with_default_48dp_button_height() {
+        val rowStart = code.indexOf("AppOutlinedTextField(\n                    value = newTagName")
+        assertTrue("应找到新建标签输入框", rowStart >= 0)
+        val rowContainerStart = code.lastIndexOf("Row(", rowStart)
+        assertTrue(
+            "新建标签输入行必须顶对齐",
+            rowContainerStart >= 0 &&
+                code.substring(rowContainerStart, rowStart).contains("verticalAlignment = Alignment.Top"),
+        )
+        val buttonStart = code.indexOf("AppPrimaryButton(", rowStart)
+        val buttonEnd = code.indexOf("\n                )", buttonStart)
+        assertTrue("应找到新建标签按钮", buttonStart > rowStart && buttonEnd > buttonStart)
+        assertFalse(
+            "新建标签按钮不得覆写固定 56dp 高度，沿用组件默认 48dp 最小高度",
+            code.substring(buttonStart, buttonEnd).contains("height =") ||
+                code.contains("height = Spacing.s56"),
+        )
+    }
+
+    @Test
+    fun edit_tag_dialog_uses_dialog_window_focus_manager_via_holder() {
+        val dialogStart = code.indexOf("private fun EditTagDialog(")
+        val dialogEnd = code.indexOf("private fun MergeTagDialog(", dialogStart)
+        assertTrue("找不到 EditTagDialog", dialogStart >= 0 && dialogEnd > dialogStart)
+        val dialog = code.substring(dialogStart, dialogEnd)
+        val alertIndex = dialog.indexOf("AppAlertDialog(")
+        assertTrue(
+            "不得在 AppAlertDialog 之外（父窗口）读取 LocalFocusManager.current",
+            alertIndex >= 0 && !dialog.substring(0, alertIndex).contains("LocalFocusManager.current"),
+        )
+        val textStart = dialog.indexOf("text = {", alertIndex)
+        val confirmStart = dialog.indexOf("confirmButton = {", alertIndex)
+        assertTrue("应找到 text 与 confirmButton lambda", textStart > alertIndex && confirmStart > textStart)
+        val textBlock = dialog.substring(textStart, confirmStart)
+        assertTrue(
+            "弹窗内容 lambda 内读取弹窗窗口 LocalFocusManager 并经 holder 传递异步失败回调",
+            textBlock.contains("val dialogFocusManager = LocalFocusManager.current") &&
+                textBlock.contains("SideEffect { dialogFocusManagerHolder.focusManager = dialogFocusManager }") &&
+                textBlock.contains("LaunchedEffect(tag.id)") &&
+                textBlock.contains("focusRequester.requestFocusVerified(") &&
+                textBlock.contains("focusManager = dialogFocusManager"),
+        )
+        assertTrue(
+            "异步重命名失败回调必须经 holder 取弹窗窗口焦点管理器回焦输入框",
+            Regex("""val dialogFocusManager = dialogFocusManagerHolder\.focusManager\s*\?: return@launch""")
+                .containsMatchIn(dialog) &&
+                dialog.contains("focusManager = dialogFocusManager"),
+        )
+        assertTrue(
+            "EditTagDialog 持有 DialogFocusManagerHolder 且提供对应类",
+            dialog.contains("val dialogFocusManagerHolder = remember { DialogFocusManagerHolder() }") &&
+                code.contains("private class DialogFocusManagerHolder") &&
+                code.contains("var focusManager: FocusManager? = null"),
         )
     }
 }

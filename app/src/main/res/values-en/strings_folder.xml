@@ -154,6 +154,7 @@
     <string name="folder_favorite_remove">Remove from favorites</string>
     <string name="folder_media_type_video">Video</string>
     <string name="folder_media_type_audio">Audio</string>
+    <string name="folder_list_meta_combined_format">%1$s · %2$s</string>
     <string name="folder_list_meta_added_format">Added %1$s</string>
     <string name="folder_list_meta_added_unknown">Date added unknown</string>
     <string name="folder_list_meta_full_date_format">%2$d/%3$d/%1$d</string>
@@ -362,6 +363,7 @@
         <item quantity="one">Selected %1$d item · Tap a tag to add or remove; tapping a partially selected tag adds it to all</item>
         <item quantity="other">Selected %1$d items · Tap a tag to add or remove; tapping a partially selected tag adds it to all</item>
     </plurals>
+    <string name="folder_tag_dialog_subtitle_single">Tap a tag to add or remove</string>
     <string name="folder_favorite_add_title_format">Add %1$s to favorites</string>
     <string name="folder_favorite_remove_title_format">Remove %1$s from favorites</string>
 </resources>

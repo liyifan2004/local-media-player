@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BoxWithConstraints、LazyVerticalGrid/LazyColumn/布局/PaddingValues/LaunchedEffect）、ui.focus（FocusRequester、focusRestorer）、ui.res.pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy、RelativeFolderTree）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
+[INPUT]: 依赖 Compose foundation（BoxWithConstraints、LazyVerticalGrid/LazyColumn/布局/PaddingValues/LaunchedEffect）、ui.focus（FocusRequester、focusRestorer）、ui.res.pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）、FolderGridPolicy（folderGridColumns）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy、RelativeFolderTree）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent（均接收 Scaffold innerPadding 作为 contentPadding 基准与可选 header 首项槽位）与纯函数 folderDirectoryTitle、folderDirectoryMediaCount、isFolderDirectoryEmpty；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层与目录展示纯规则。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，配置重建由 LazyState Saver 保留滚动位置，仅 scrollKey 实际变化时滚动到目标并持续经 snapshotFlow 写回 FolderScrollMemory，宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，列表由容器计算紧凑标志传入行避免逐行 BoxWithConstraints；以 BoxWithConstraints 可用宽度计算网格列数（TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；接收 header 槽位把面包屑与筛选行作为 Lazy 首项随内容滚动，递归搜索命中子目录媒体时经 searchSubpathFor 传入相对目录路径；单条媒体标签编辑、隐藏与移除回调（onEditMediaTags 与附带触发 requester 的 onHideItem、onRequestRemoveItem）透传到网格卡与列表行；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态标题说明由 EmptyState 统一播报 polite liveRegion，多按钮空态动作容器与主次按钮全宽等宽、单按钮保持紧凑居中；folderDirectoryTitle 取当前目录名、folderDirectoryMediaCount 统计当前目录子树可见媒体数、isFolderDirectoryEmpty 仅在当前目录无子目录/无直属媒体且非搜索态时判定目录空态。不持有业务状态。
+[POS]: ui/folder 的目录内容渲染层与目录展示纯规则。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，配置重建由 LazyState Saver 保留滚动位置，仅 scrollKey 实际变化时滚动到目标并持续经 snapshotFlow 写回 FolderScrollMemory，宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，列表由容器计算紧凑标志传入行避免逐行 BoxWithConstraints；以 BoxWithConstraints 可用宽度与 LocalDensity.fontScale 经 folderGridColumns 计算网格列数（大字号按倍率降列，TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；接收 header 槽位把面包屑与筛选行作为 Lazy 首项随内容滚动，递归搜索命中子目录媒体时经 searchSubpathFor 传入相对目录路径；单条媒体标签编辑、隐藏与移除回调（onEditMediaTags 与附带触发 requester 的 onHideItem、onRequestRemoveItem）透传到网格卡与列表行；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态标题说明由 EmptyState 统一播报 polite liveRegion，空态唯一救援动作统一 AppPrimaryButton，存在主次多个动作时主按钮 AppPrimaryButton 与次按钮 AppSecondaryButton 全宽等宽、单按钮保持紧凑居中；folderDirectoryTitle 取当前目录名、folderDirectoryMediaCount 统计当前目录子树可见媒体数、isFolderDirectoryEmpty 仅在当前目录无子目录/无直属媒体且非搜索态时判定目录空态。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -132,7 +132,7 @@ private fun FilterEmptyState(
         description = description,
         modifier = modifier,
         action = {
-            AppSecondaryButton(text = stringResource(R.string.folder_clear_filters), onClick = onClearFilters)
+            AppPrimaryButton(text = stringResource(R.string.folder_clear_filters), onClick = onClearFilters)
         },
     )
 }
@@ -232,9 +232,10 @@ internal fun FolderGridContent(
     val safeStart = innerPadding.calculateStartPadding(layoutDirection)
     val safeEnd = innerPadding.calculateEndPadding(layoutDirection)
     BoxWithConstraints(modifier = modifier) {
-    val folderColumns = ScreenLayoutPolicy.gridColumns(
-        maxWidth.value,
-        if (televisionDevice) 280f else 180f,
+    val folderColumns = folderGridColumns(
+        widthDp = maxWidth.value,
+        fontScale = LocalDensity.current.fontScale,
+        televisionDevice = televisionDevice,
     )
     LazyVerticalGrid(
         columns = GridCells.Fixed(folderColumns),

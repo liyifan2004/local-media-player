@@ -154,6 +154,7 @@
     <string name="folder_favorite_remove">取消收藏</string>
     <string name="folder_media_type_video">视频</string>
     <string name="folder_media_type_audio">音频</string>
+    <string name="folder_list_meta_combined_format">%1$s · %2$s</string>
     <string name="folder_list_meta_added_format">添加于 %1$s</string>
     <string name="folder_list_meta_added_unknown">添加时间未知</string>
     <string name="folder_list_meta_full_date_format">%1$d年%2$d月%3$d日</string>
@@ -362,6 +363,7 @@
         <item quantity="one">已选 %1$d 个媒体 · 点按标签添加或移除，部分选中时点按会全部添加</item>
         <item quantity="other">已选 %1$d 个媒体 · 点按标签添加或移除，部分选中时点按会全部添加</item>
     </plurals>
+    <string name="folder_tag_dialog_subtitle_single">点按标签添加或移除</string>
     <string name="folder_favorite_add_title_format">收藏「%1$s」</string>
     <string name="folder_favorite_remove_title_format">取消收藏「%1$s」</string>
 </resources>
