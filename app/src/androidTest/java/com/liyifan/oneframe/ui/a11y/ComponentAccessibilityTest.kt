@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、SemanticsMatcher、isHeading、assertHeightIsAtLeast、assertWidthIsAtLeast、assertHasClickAction、assertIsSelected、performClick）、androidx.compose.ui.semantics（Role、SemanticsProperties、ProgressBarRangeInfo、LiveRegionMode、liveRegion、selectableGroup、semantics、getOrNull）、material3.Text、OneFrameTheme、ui.theme.AppIcons 与 ui.components 公共组件
+[INPUT]: 依赖 Compose UI Test（createComposeRule、SemanticsMatcher、isHeading、assertHeightIsAtLeast、assertWidthIsAtLeast、assertHasClickAction、assertIsSelected、performClick）、InstrumentationRegistry 与 R.string.components_back、androidx.compose.ui.semantics（Role、SemanticsProperties、ProgressBarRangeInfo、LiveRegionMode、liveRegion、selectableGroup、semantics、getOrNull）、material3.Text、OneFrameTheme、ui.theme.AppIcons 与 ui.components 公共组件
 [OUTPUT]: 导出 ComponentAccessibilityTest（主/次按钮角色与 48dp 高度、ChoiceChip 单选角色/选中态/48dp 宽高与 role=Button 变体、FilterToggleChip Switch 角色/48dp 宽高与切换、TagFilterChip Button 角色/48dp 宽高、AppTopBar 标题 heading 与 paneTitle/返回按钮 48dp、AppOutlinedTextField 错误语义、PlaybackProgressBar 进度语义、AppAlertDialog 标题与按钮可见、EmptyState 标题说明合并 polite liveRegion 且操作按钮独立、调用方额外设置 liveRegion 时仍只有单一含文本播报节点 12 个仪器测试）
 [POS]: androidTest 的无障碍语义断言套件。直接挂载通用组件，锁定可访问角色、标题语义、最小触摸高度、错误关联、进度播报与空态单次播报，防止组件回归无形状可访问信息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -37,6 +37,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
@@ -192,7 +194,9 @@ class ComponentAccessibilityTest {
         }
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "设置")).assertExists()
         composeRule.onNodeWithText("设置").assertIsDisplayed().assert(isHeading())
-        val back = composeRule.onNodeWithContentDescription("返回")
+        val backLabel = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.components_back)
+        val back = composeRule.onNodeWithContentDescription(backLabel)
         back.assertHasClickAction().assertHeightIsAtLeast(48.dp)
         back.performClick()
         composeRule.runOnIdle {

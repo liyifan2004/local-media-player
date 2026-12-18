@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onNodeWithText/assertIsDisplayed）、Material3 SnackbarHostState、CompositionLocalProvider；依赖 data（ThumbnailStore、MediaItemEntity）、domain.MediaType、ui.components.LocalThumbnailStore、ui.theme.OneFrameTheme 与 ui.hidden.HiddenMediaScreen
-[OUTPUT]: 导出 HiddenMediaFontScaleTest（1.5× 与 2.0× 字号下隐藏管理页标题、搜索框、条目与取消隐藏按钮仍可见）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onNodeWithText/onNodeWithContentDescription/assertIsDisplayed）、Material3 SnackbarHostState、CompositionLocalProvider；依赖 data（ThumbnailStore、MediaItemEntity）、domain.MediaType、ui.components.LocalThumbnailStore、ui.theme.OneFrameTheme 与 ui.hidden.HiddenMediaScreen；依赖 R.string.hidden_search_placeholder 与 hidden_search_label
+[OUTPUT]: 导出 HiddenMediaFontScaleTest（1.5× 与 2.0× 字号下隐藏管理页标题、搜索框占位与可访问名称、条目与取消隐藏按钮仍可见）
 [POS]: androidTest 的隐藏管理页大字号回归测试。使用本地缩略图存储与示例条目挂载真实 HiddenMediaScreen，验证动态字号下搜索框与关键操作可见。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.R
@@ -65,16 +66,19 @@ class HiddenMediaFontScaleTest {
         }
         val title = context.getString(R.string.hidden_title)
         val searchLabel = context.getString(R.string.hidden_search_label)
+        val searchPlaceholder = context.getString(R.string.hidden_search_placeholder)
         val unhide = context.getString(R.string.hidden_unhide)
         composeRule.onNodeWithText(title).assertIsDisplayed()
-        composeRule.onNodeWithText(searchLabel).assertIsDisplayed()
+        composeRule.onNodeWithText(searchPlaceholder).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(searchLabel).assertIsDisplayed()
         composeRule.onNodeWithText("隐藏条目").assertIsDisplayed()
         composeRule.onNodeWithText(unhide).assertIsDisplayed()
 
         composeRule.runOnUiThread { scale.value = 2.0f }
         composeRule.waitForIdle()
         composeRule.onNodeWithText(title).assertIsDisplayed()
-        composeRule.onNodeWithText(searchLabel).assertIsDisplayed()
+        composeRule.onNodeWithText(searchPlaceholder).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(searchLabel).assertIsDisplayed()
         composeRule.onNodeWithText(unhide).assertIsDisplayed()
     }
 }

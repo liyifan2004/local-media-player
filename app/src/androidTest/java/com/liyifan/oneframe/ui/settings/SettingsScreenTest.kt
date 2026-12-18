@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、isSelectable、hasText、hasClickAction、hasScrollAction、performScrollToNode、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、ZincDarkPalette、domain.AppThemeId 与 R.string 的 appearance_mode_* 与 settings_theme_*_title 字符串资源
+[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、isSelectable、hasText、hasContentDescription、hasClickAction、hasScrollAction、performScrollToNode、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、ZincDarkPalette、domain.AppThemeId 与 R.string 的 appearance_mode_*、settings_option_content_description_format 与 settings_theme_*_title 字符串资源
 [OUTPUT]: 导出 SettingsScreenTest（点击锌夜石墨预览卡后对应深色模式 Chip 选中、全局强调色与持久化同步更新，预览卡不暴露独立选中态，跟随系统下点击预览卡关闭跟随并选中对应模式，三段明暗模式切换主题并同步 followSystemTheme，1.5×/2.0× 字号与 320dp 小屏横屏最大字号下主题模式与「主题」区可达可见，说明文案常显，6 个仪器测试，并备份/恢复本机设置）
-[POS]: androidTest 的设置页主题切换测试。经 ComponentActivity 宿主挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、主题模式三段（跟随系统/浅色/深色）为唯一选中来源、Zinc 浅深预览卡作为按钮快捷切换对应模式且不显示第二套选中态、主题令牌生效与 SharedPreferences 持久化；主题卡与模式文案从 targetContext 字符串资源动态读取以兼容中英文环境。
+[POS]: androidTest 的设置页主题切换测试。经 ComponentActivity 宿主挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、主题模式三段（跟随系统/浅色/深色）为唯一选中来源、Zinc 浅深预览卡作为按钮快捷切换对应模式且不显示第二套选中态、主题令牌生效与 SharedPreferences 持久化；主题卡与模式文案从 targetContext 字符串资源动态读取以兼容中英文环境，外观模式三段选择器同时以区块选项内容描述定位以与英文应用图标「Light」卡片消歧。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -57,6 +58,18 @@ class SettingsScreenTest {
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun appearanceModeNode(label: String) = composeRule.onNode(
+        hasText(label) and
+            isSelectable() and
+            hasContentDescription(
+                context.getString(
+                    R.string.settings_option_content_description_format,
+                    context.getString(R.string.appearance_mode_title),
+                    label,
+                ),
+            ),
+    )
 
     private lateinit var preferences: SharedPreferences
     private var backup: Map<String, Any?> = emptyMap()
@@ -117,7 +130,7 @@ class SettingsScreenTest {
         composeRule.waitForIdle()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(zincLightTitle))
         composeRule.waitForIdle()
-        composeRule.onNode(hasText(lightLabel) and isSelectable()).assertIsSelected()
+        appearanceModeNode(lightLabel).assertIsSelected()
         composeRule.onNode(hasText(zincLightTitle) and isSelectable()).assertDoesNotExist()
         composeRule.onNodeWithText("OTHER_THEME").assertIsDisplayed()
 
@@ -126,8 +139,8 @@ class SettingsScreenTest {
 
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(darkLabel))
         composeRule.waitForIdle()
-        composeRule.onNode(hasText(darkLabel) and isSelectable()).assertIsSelected()
-        composeRule.onNode(hasText(lightLabel) and isSelectable()).assertIsNotSelected()
+        appearanceModeNode(darkLabel).assertIsSelected()
+        appearanceModeNode(lightLabel).assertIsNotSelected()
         composeRule.onNode(hasText(zincDarkTitle) and isSelectable()).assertDoesNotExist()
         composeRule.onNodeWithText("ZINC_DARK_ACTIVE").assertIsDisplayed()
         assertEquals(AppThemeId.ZINC_DARK, repository.settings.value.themeId)
@@ -243,10 +256,10 @@ class SettingsScreenTest {
         val zincDarkTitle = context.getString(R.string.settings_theme_zinc_dark_title)
         composeRule.onNodeWithText(appearanceTitle).performClick()
         composeRule.waitForIdle()
-        composeRule.onNode(hasText(systemLabel) and isSelectable()).performClick()
+        appearanceModeNode(systemLabel).performClick()
         composeRule.waitForIdle()
         assertEquals(true, repository.settings.value.followSystemTheme)
-        composeRule.onNode(hasText(systemLabel) and isSelectable()).assertIsSelected()
+        appearanceModeNode(systemLabel).assertIsSelected()
 
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(zincDarkTitle))
         composeRule.waitForIdle()
@@ -257,8 +270,8 @@ class SettingsScreenTest {
         assertEquals(AppThemeId.ZINC_DARK, repository.settings.value.themeId)
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(darkLabel))
         composeRule.waitForIdle()
-        composeRule.onNode(hasText(darkLabel) and isSelectable()).assertIsSelected()
-        composeRule.onNode(hasText(systemLabel) and isSelectable()).assertIsNotSelected()
+        appearanceModeNode(darkLabel).assertIsSelected()
+        appearanceModeNode(systemLabel).assertIsNotSelected()
     }
 
     @Test
@@ -285,24 +298,24 @@ class SettingsScreenTest {
         val darkLabel = context.getString(R.string.appearance_mode_dark)
         composeRule.onNodeWithText(appearanceTitle).performClick()
         composeRule.waitForIdle()
-        composeRule.onNode(hasText(lightLabel) and isSelectable()).assertIsSelected()
+        appearanceModeNode(lightLabel).assertIsSelected()
 
-        composeRule.onNode(hasText(darkLabel) and isSelectable()).performClick()
+        appearanceModeNode(darkLabel).performClick()
         composeRule.waitForIdle()
         assertEquals(false, repository.settings.value.followSystemTheme)
         assertEquals(AppThemeId.ZINC_DARK, repository.settings.value.themeId)
-        composeRule.onNode(hasText(darkLabel) and isSelectable()).assertIsSelected()
-        composeRule.onNode(hasText(lightLabel) and isSelectable()).assertIsNotSelected()
+        appearanceModeNode(darkLabel).assertIsSelected()
+        appearanceModeNode(lightLabel).assertIsNotSelected()
 
-        composeRule.onNode(hasText(systemLabel) and isSelectable()).performClick()
+        appearanceModeNode(systemLabel).performClick()
         composeRule.waitForIdle()
         assertEquals(true, repository.settings.value.followSystemTheme)
-        composeRule.onNode(hasText(systemLabel) and isSelectable()).assertIsSelected()
+        appearanceModeNode(systemLabel).assertIsSelected()
 
-        composeRule.onNode(hasText(lightLabel) and isSelectable()).performClick()
+        appearanceModeNode(lightLabel).performClick()
         composeRule.waitForIdle()
         assertEquals(false, repository.settings.value.followSystemTheme)
         assertEquals(AppThemeId.ZINC_LIGHT, repository.settings.value.themeId)
-        composeRule.onNode(hasText(lightLabel) and isSelectable()).assertIsSelected()
+        appearanceModeNode(lightLabel).assertIsSelected()
     }
 }

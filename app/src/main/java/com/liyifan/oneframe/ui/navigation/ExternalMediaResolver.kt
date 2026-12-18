@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.net.Uri、android.provider.OpenableColumns、android.widget.Toast、kotlinx.coroutines（Dispatchers.IO/withContext）、androidx.navigation.NavHostController、R.string/R.plurals 的 external_media_unsupported/external_media_no_progress/external_media_ignored_format/external_media_dropped_over_limit_format/media_fallback_* 资源；依赖 domain.ExternalFilePolicy、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、同包 PendingExternalMedia/Routes
+[INPUT]: 依赖 android.content.Context、android.net.Uri、android.provider.OpenableColumns、android.widget.Toast、kotlinx.coroutines（Dispatchers、withContext）、androidx.navigation.NavHostController、R.string/R.plurals 的 external_media_unsupported/external_media_no_progress/external_media_ignored_format/external_media_dropped_over_limit_format/media_fallback_* 资源；依赖 domain.ExternalFilePolicy、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、同包 PendingExternalMedia/Routes
 [OUTPUT]: 导出 internal suspend openIncomingExternalMedia、internal ExternalMediaResolution/resolveExternalMediaItemsWithFailures、internal ExternalMediaLimitNotice/resolveExternalMediaLimitNotice、internal resolveExternalMediaItems 与 internal isGenericMimeType
-[POS]: ui/navigation 的外部媒体意图解析适配层。AppNavHost 消费 PendingExternalMedia 时调用；按 ExternalFilePolicy 过滤受支持 URI，在 IO 线程查询 displayName 与 MIME 并解析为 ExternalMediaItem 列表，过滤 application/octet-stream 与通配 MIME 等通用 MIME 后回退到意图 MIME 或由扩展名推断；resolveExternalMediaLimitNotice 汇总格式忽略数与超出单次上限截断数，部分成功时经中英复数资源合并为单个 Toast 告知用户避免重复弹两次；整队列写入一次性交接后，若当前在播放页先 popBackStack，再经同包 navigateToPlayerPreservingFolder 重建播放页（返回栈含 FOLDER 时 popUpTo(FOLDER) 保留目录下层栈，否则 popUpTo(HOME)），避免外部媒体替换播放页清空目录返回栈。
+[POS]: ui/navigation 的外部媒体意图解析适配层。AppNavHost 消费 PendingExternalMedia 时调用；按 ExternalFilePolicy 过滤受支持 URI，在 IO 线程查询 displayName 与 MIME 并解析为 ExternalMediaItem 列表，过滤 application/octet-stream 与通配 MIME 等通用 MIME 后回退到意图 MIME 或由扩展名推断；resolveExternalMediaLimitNotice 汇总格式忽略数与超出单次上限截断数，部分成功时经中英复数资源合并为单个 Toast 告知用户避免重复弹两次；解析完成后以 Dispatchers.Main.immediate 切回主线程写入一次性交接并展示 Toast，若当前在播放页先 popBackStack，再经同包 navigateToPlayerPreservingFolder 重建播放页（返回栈含 FOLDER 时 popUpTo(FOLDER) 保留目录下层栈，否则 popUpTo(HOME)），避免外部媒体替换播放页清空目录返回栈并确保 NavController 在主线程调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,7 +30,9 @@ internal suspend fun openIncomingExternalMedia(
 ) {
     val supportedUris = ExternalFilePolicy.supportedIncomingUris(pending.uris)
     if (supportedUris.isEmpty()) {
-        Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
+        withContext(Dispatchers.Main.immediate) {
+            Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
+        }
         return
     }
     val resolution = withContext(Dispatchers.IO) {
@@ -41,50 +43,52 @@ internal suspend fun openIncomingExternalMedia(
         )
     }
     val items = resolution.items
-    if (items.isEmpty()) {
-        Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
-        return
-    }
-    val limitNotice = resolveExternalMediaLimitNotice(
-        pending = pending,
-        supportedCount = supportedUris.size,
-        failedCount = resolution.failedCount,
-    )
-    val limitMessages = buildList {
-        if (limitNotice.ignoredCount > 0) {
-            add(
-                context.resources.getQuantityString(
-                    R.plurals.external_media_ignored_format,
-                    limitNotice.ignoredCount,
-                    limitNotice.ignoredCount,
-                ),
-            )
+    withContext(Dispatchers.Main.immediate) {
+        if (items.isEmpty()) {
+            Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
+            return@withContext
         }
-        if (limitNotice.droppedCount > 0) {
-            add(
-                context.resources.getQuantityString(
-                    R.plurals.external_media_dropped_over_limit_format,
-                    limitNotice.droppedCount,
-                    limitNotice.droppedCount,
-                ),
-            )
+        val limitNotice = resolveExternalMediaLimitNotice(
+            pending = pending,
+            supportedCount = supportedUris.size,
+            failedCount = resolution.failedCount,
+        )
+        val limitMessages = buildList {
+            if (limitNotice.ignoredCount > 0) {
+                add(
+                    context.resources.getQuantityString(
+                        R.plurals.external_media_ignored_format,
+                        limitNotice.ignoredCount,
+                        limitNotice.ignoredCount,
+                    ),
+                )
+            }
+            if (limitNotice.droppedCount > 0) {
+                add(
+                    context.resources.getQuantityString(
+                        R.plurals.external_media_dropped_over_limit_format,
+                        limitNotice.droppedCount,
+                        limitNotice.droppedCount,
+                    ),
+                )
+            }
         }
+        if (limitMessages.isNotEmpty()) {
+            Toast.makeText(context, limitMessages.joinToString("\n"), Toast.LENGTH_LONG).show()
+        }
+        ExternalMediaHandoff.set(
+            ExternalMediaRequest(
+                items = items,
+                startIndex = 0,
+            ),
+        )
+        // 当前已在播放页时先出栈，再经保留目录的导航助手重建播放页，确保新建 ViewModel 消费本次交接。
+        if (navController.currentDestination?.route == Routes.PLAYER) {
+            navController.popBackStack()
+        }
+        navigateToPlayerPreservingFolder(navController, EXTERNAL_MEDIA_ID)
+        Toast.makeText(context, R.string.external_media_no_progress, Toast.LENGTH_LONG).show()
     }
-    if (limitMessages.isNotEmpty()) {
-        Toast.makeText(context, limitMessages.joinToString("\n"), Toast.LENGTH_LONG).show()
-    }
-    ExternalMediaHandoff.set(
-        ExternalMediaRequest(
-            items = items,
-            startIndex = 0,
-        ),
-    )
-    // 当前已在播放页时先出栈，再经保留目录的导航助手重建播放页，确保新建 ViewModel 消费本次交接。
-    if (navController.currentDestination?.route == Routes.PLAYER) {
-        navController.popBackStack()
-    }
-    navigateToPlayerPreservingFolder(navController, EXTERNAL_MEDIA_ID)
-    Toast.makeText(context, R.string.external_media_no_progress, Toast.LENGTH_LONG).show()
 }
 
 /** 外部媒体打开时的忽略统计：格式不支持/读取失败数与被单次上限截断的数量。 */

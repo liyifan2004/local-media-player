@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、AlertDialogDefaults、BasicAlertDialog、ExperimentalMaterial3Api、MaterialTheme、Surface、Text）、foundation.layout.Box、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、withFrameNanos）、ui（Modifier、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、graphics.Color、graphics.Shape、platform.LocalFocusManager、semantics.heading、semantics.semantics、text.TextStyle、unit.Dp、window.DialogProperties）；依赖 ui.theme.appColors；依赖同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback
+[INPUT]: 依赖 Android View.requestFocusFromTouch、Compose Material3（AlertDialog、AlertDialogDefaults、BasicAlertDialog、ExperimentalMaterial3Api、MaterialTheme、Surface、Text）、foundation.layout.Box、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、withFrameNanos）、ui（Modifier、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、graphics.Color、graphics.Shape、platform.LocalFocusManager、platform.LocalView、platform.LocalWindowInfo、semantics.heading、semantics.semantics、text.TextStyle、unit.Dp、window.DialogProperties）；依赖 ui.theme.appColors；依赖同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback
 [OUTPUT]: 导出 AppAlertDialog（标准 AlertDialog 同构包装与自定义 content 重载，默认 shapes.extraLarge 24dp 圆角与 surfaceElevated/textPrimary/textSecondary 语义色，标准 title 统一包裹为合并 heading 语义节点）、AppDialogTitle（自定义内容对话框标题统一入口，带 heading 语义）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）与 rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)
-[POS]: ui/components 的统一对话框包装。默认形状取 MaterialTheme.shapes.extraLarge（24dp）并默认使用 appColors.surfaceElevated 容器、textPrimary 标题、textSecondary 图标/正文语义色，调用方传参可显式覆盖；TV/键盘输入下在弹窗内容自身的 FocusManager 内于打开后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，失败重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底，避免跳出弹窗落到遮罩后的父窗口；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点（请求失败由 restoreFocusOrFallback 兜底），未提供时不调用父窗 moveFocus，保留父窗打开前焦点避免跳回顶部；标准 title 槽统一经 mergeDescendants + heading 语义包裹，调用方自有标题可复用 AppDialogTitle 或传入 title 槽，合并节点只声明一次 heading 不重复播报；保留全部原参数并以显式传参覆盖默认值，ui/ 下所有 AlertDialog 唯一入口；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底，已观测目标以实际 hasFocus 判定，未观测外部目标以 focusRequester 请求是否抛出判定并重试一次，不覆盖调用方自身聚焦逻辑。
+[POS]: ui/components 的统一对话框包装。默认形状取 MaterialTheme.shapes.extraLarge（24dp）并默认使用 appColors.surfaceElevated 容器、textPrimary 标题、textSecondary 图标/正文语义色，调用方传参可显式覆盖；TV/键盘输入下在弹窗内容自身的 FocusManager 内于弹窗窗口获得焦点后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，首次请求失败时先对弹窗视图调用 requestFocusFromTouch 退出触摸模式再重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底，避免跳出弹窗落到遮罩后的父窗口；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点（请求失败由 restoreFocusOrFallback 兜底），未提供时不调用父窗 moveFocus，保留父窗打开前焦点避免跳回顶部；标准 title 槽统一经 mergeDescendants + heading 语义包裹，调用方自有标题可复用 AppDialogTitle 或传入 title 槽，合并节点只声明一次 heading 不重复播报；保留全部原参数并以显式传参覆盖默认值，ui/ 下所有 AlertDialog 唯一入口；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底，已观测目标以实际 hasFocus 判定，未观测外部目标以 focusRequester 请求是否抛出判定并重试一次，不覆盖调用方自身聚焦逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
@@ -33,6 +34,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -130,10 +133,23 @@ fun AppAlertDialog(
                     .initialFocusGroup(confirmFocusRequester),
             ) {
                 val focusManager = LocalFocusManager.current
-                LaunchedEffect(initialFocus, focusRequestEnabled, dismissButton != null) {
-                    if (!focusRequestEnabled || initialFocus == AlertDialogInitialFocus.NONE) {
+                val dialogView = LocalView.current
+                val dialogWindowFocused = LocalWindowInfo.current.isWindowFocused
+                var initialFocusApplied by remember(initialFocus) { mutableStateOf(false) }
+                LaunchedEffect(
+                    initialFocus,
+                    focusRequestEnabled,
+                    dismissButton != null,
+                    dialogWindowFocused,
+                ) {
+                    if (!focusRequestEnabled ||
+                        initialFocus == AlertDialogInitialFocus.NONE ||
+                        !dialogWindowFocused ||
+                        initialFocusApplied
+                    ) {
                         return@LaunchedEffect
                     }
+                    initialFocusApplied = true
                     val preferred = if (
                         initialFocus == AlertDialogInitialFocus.DISMISS && dismissButton != null
                     ) {
@@ -163,6 +179,7 @@ fun AppAlertDialog(
                     withFrameNanos { }
                     var focused = preferredHasFocus()
                     if (!focused) {
+                        runCatching { dialogView.requestFocusFromTouch() }
                         withFrameNanos { }
                         runCatching { preferred.requestFocus() }
                         withFrameNanos { }
@@ -257,20 +274,20 @@ fun AppAlertDialog(
                     .focusTarget(),
                 propagateMinConstraints = true,
             ) {
-                LaunchedEffect(initialFocusRequester, focusRequestEnabled) {
-                    if (!focusRequestEnabled) return@LaunchedEffect
-                    val requester = initialFocusRequester ?: return@LaunchedEffect
-                    contentHasFocus = false
-                    withFrameNanos { }
-                    runCatching { requester.requestFocus() }
-                    withFrameNanos { }
-                    var focused = contentHasFocus
-                    if (!focused) {
-                        withFrameNanos { }
-                        runCatching { requester.requestFocus() }
-                        withFrameNanos { }
-                        focused = contentHasFocus
+                val dialogView = LocalView.current
+                val dialogWindowFocused = LocalWindowInfo.current.isWindowFocused
+                var initialFocusApplied by remember(initialFocusRequester) { mutableStateOf(false) }
+                LaunchedEffect(initialFocusRequester, focusRequestEnabled, dialogWindowFocused) {
+                    if (!focusRequestEnabled || !dialogWindowFocused || initialFocusApplied) {
+                        return@LaunchedEffect
                     }
+                    val requester = initialFocusRequester ?: return@LaunchedEffect
+                    initialFocusApplied = true
+                    contentHasFocus = false
+                    val focused = requester.requestDialogInitialFocus(
+                        dialogView = dialogView,
+                        hasFocus = { contentHasFocus },
+                    )
                     if (!focused) {
                         dialogFocusManager.moveFocusOrClear()
                     }
@@ -279,6 +296,25 @@ fun AppAlertDialog(
             }
         }
     }
+}
+
+/**
+ * 对话框初始焦点请求：等待一帧后请求目标焦点，失败时先对弹窗视图调用
+ * requestFocusFromTouch 退出触摸模式（键盘/TV 输入下窗口仍可能处于触摸模式）再重试一次。
+ */
+private suspend fun FocusRequester.requestDialogInitialFocus(
+    dialogView: View,
+    hasFocus: () -> Boolean,
+): Boolean {
+    withFrameNanos { }
+    runCatching { requestFocus() }
+    withFrameNanos { }
+    if (hasFocus()) return true
+    runCatching { dialogView.requestFocusFromTouch() }
+    withFrameNanos { }
+    runCatching { requestFocus() }
+    withFrameNanos { }
+    return hasFocus()
 }
 
 /**

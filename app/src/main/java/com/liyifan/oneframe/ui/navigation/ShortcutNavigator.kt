@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.widget.Toast、androidx.navigation.NavHostController、R.string.shortcut_continue_empty、AppDependencies、domain（ContinueWatchingPolicy、DynamicShortcutPolicy、ResumeHistoryEntry）、kotlinx.coroutines（CancellationException、Dispatchers、flow.first、withContext）
 [OUTPUT]: 导出 internal suspend openContinueWatchingShortcut(dependencies, navController, context)
-[POS]: ui/navigation 的快捷方式导航适配层。AppNavHost 消费 CONTINUE_WATCHING 静态快捷方式时调用；在 Dispatchers.IO 经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取最近历史并挑选最近未看完目标，再回主线程经 navigateToPlayerTarget 复用同目标深链逻辑（传入 resolveObservedEngineMediaId 读取的引擎当前媒体 id，同目标保留当前播放页/队列/随机/循环状态）；无记录时在 IO 判断媒体库是否为空，为空导航导入页，否则回到首页，并统一 Toast 说明。
+[POS]: ui/navigation 的快捷方式导航适配层。AppNavHost 消费 CONTINUE_WATCHING 静态快捷方式时调用；在 Dispatchers.IO 经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取最近历史并挑选最近未看完目标，再以 Dispatchers.Main.immediate 切回主线程经 navigateToPlayerTarget 复用同目标深链逻辑（传入 resolveObservedEngineMediaId 读取的引擎当前媒体 id，同目标保留当前播放页/队列/随机/循环状态）；无记录时在 IO 判断媒体库是否为空，再在主线程为空导航导入页，否则回到首页，并统一 Toast 说明，确保 NavController 与 Toast 始终在主线程调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,11 +48,13 @@ internal suspend fun openContinueWatchingShortcut(
         null
     }
     if (targetId != null) {
-        navigateToPlayerTarget(
-            navController = navController,
-            targetMediaId = targetId,
-            currentEngineMediaId = resolveObservedEngineMediaId(navController, dependencies),
-        )
+        withContext(Dispatchers.Main.immediate) {
+            navigateToPlayerTarget(
+                navController = navController,
+                targetMediaId = targetId,
+                currentEngineMediaId = resolveObservedEngineMediaId(navController, dependencies),
+            )
+        }
         return
     }
     val libraryEmpty = try {
@@ -64,14 +66,16 @@ internal suspend fun openContinueWatchingShortcut(
     } catch (_: Exception) {
         false
     }
-    if (libraryEmpty) {
-        navController.navigate(Routes.IMPORT) {
-            launchSingleTop = true
+    withContext(Dispatchers.Main.immediate) {
+        if (libraryEmpty) {
+            navController.navigate(Routes.IMPORT) {
+                launchSingleTop = true
+            }
+        } else if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+            navController.navigate(Routes.HOME) {
+                launchSingleTop = true
+            }
         }
-    } else if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
-        navController.navigate(Routes.HOME) {
-            launchSingleTop = true
-        }
+        Toast.makeText(context, R.string.shortcut_continue_empty, Toast.LENGTH_SHORT).show()
     }
-    Toast.makeText(context, R.string.shortcut_continue_empty, Toast.LENGTH_SHORT).show()
 }

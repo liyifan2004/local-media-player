@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、waitUntil、onAllNodesWithText/onAllNodesWithContentDescription、hasText/hasClickAction、performClick、assertIsDisplayed）、CompositionLocalProvider、OneFrameTheme、AppNavHost、PendingDeepLink、PendingExternalMedia、AppShortcut、Routes、LocalThumbnailStore、LocalPlaybackEngine、LocalAppSettingsRepository、ImportRoute、ImportViewModel、MediaPermissions、R.string（home_title、folder_back、player_back、components_back、search_title、import_title 与导入权限文案）与 JourneyHarness/ImportedJourneyMedia
-[OUTPUT]: 导出 SystemJourneyTest（目录深链返回首页、播放器深链返回首页、搜索快捷方式返回首页、空库继续观看快捷方式进入导入页、无效深链停留首页、外部分享音频临时文件进入播放器并返回、无媒体权限导入页引导与暂不授权返回，7 个端到端旅程仪器测试）
+[INPUT]: 依赖 Compose UI Test（createAndroidComposeRule、ComponentActivity、waitUntil、onAllNodesWithText/onAllNodesWithContentDescription、onAllNodes、SemanticsMatcher、hasText/hasClickAction/isHeading、performClick、assertIsDisplayed）、CompositionLocalProvider、OneFrameTheme、AppNavHost、PendingDeepLink、PendingExternalMedia、AppShortcut、Routes、LocalThumbnailStore、LocalPlaybackEngine、LocalAppSettingsRepository、ImportRoute、ImportViewModel、MediaPermissions、R.string（home_title、folder_back、player_back、components_back、search_title、import_title 与导入权限文案）与 JourneyHarness/ImportedJourneyMedia
+[OUTPUT]: 导出 SystemJourneyTest（目录深链返回首页、播放器深链返回首页、搜索快捷方式返回首页、空库继续观看快捷方式进入导入页（以导入页标题 heading 唯一识别）、无效深链停留首页、外部分享音频临时文件进入播放器并返回、无媒体权限导入页引导与暂不授权返回，7 个端到端旅程仪器测试）
 [POS]: androidTest/flow 的系统入口旅程测试。用内存 Room + 真实 ExoPlayer + 生产 AppNavHost 验证深链、快捷方式与外部分享三类系统入口的导航与返回栈，并验证未授权导入引导。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,9 +10,11 @@ package com.liyifan.oneframe.flow
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -138,10 +140,11 @@ class SystemJourneyTest {
             onShortcutHandled = { handled.set(true) },
         )
 
+        val importTitle = context.getString(R.string.import_title)
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            handled.get() && hasNodeWithText(context.getString(R.string.import_title))
+            handled.get() && hasNode(hasText(importTitle) and isHeading())
         }
-        composeRule.onNodeWithText(context.getString(R.string.import_title)).assertIsDisplayed()
+        composeRule.onNode(hasText(importTitle) and isHeading()).assertIsDisplayed()
     }
 
     @Test
@@ -255,6 +258,9 @@ class SystemJourneyTest {
 
     private fun hasNodeWithText(text: String): Boolean =
         composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun hasNode(matcher: SemanticsMatcher): Boolean =
+        composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
     private fun hasNodeWithContentDescription(description: String): Boolean =
         composeRule.onAllNodesWithContentDescription(description)
