@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest、android.app（NotificationChannel、NotificationManager、PendingIntent）、android.content（BroadcastReceiver、Context、Intent）、android.content.pm.PackageManager、android.os.Build、androidx.core.app.NotificationCompat、androidx.core.content.ContextCompat、MainActivity、util.AppLog、util.withAppLocale、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、launch）、R.drawable.ic_notification_oneframe 与 R.string.update_notification_* 中英资源、同包 UpdateManager/UpdateScheduler/UpdateUiState
-[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID/ACTION_INSTALL_READY_UPDATE、纯规则类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldShowDownloadFailureNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync、dismiss、refreshLocalization）、UpdateNotificationActionReceiver（取消下载、重试下载与关闭广播动作）
-[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过（权限检查异常按不可发送处理）；安装动作经不可变 PendingIntent.getActivity 直开 MainActivity 并携带 ACTION_INSTALL_READY_UPDATE 由宿主调用 UpdateManager.startInstall，避开 Android 12+ 通知蹦床限制；取消下载、重试下载与关闭动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，接收器立即 goAsync 并在 IO 协程执行动作与 finally finish，避免冷进程在 onReceive 主线程首次解析偏好；分别触发 UpdateManager.cancelWaitingDownload（并取消 WorkManager 任务）、UpdateManager.retryDownload 与 dismissDownloadFailureNotification，渠道名称/描述、通知标题/正文/动作文案均经 withAppLocale 按当前应用语言本地化构建，渠道同名已存在时仍按本地化新值更新，refreshLocalization 重置同步状态并在应用语言切换后重发当前通知，渠道创建与通知发送异常记录 AppLog 不崩溃。
+[OUTPUT]: 导出通知常量 UPDATE_NOTIFICATION_ID/UPDATE_NOTIFICATION_CHANNEL_ID/ACTION_INSTALL_READY_UPDATE/UPDATE_ACTION_EXTRA_VERSION、纯规则类型 UpdateNotificationKind（含 FAILED）/UpdateNotificationAction（含 RETRY_DOWNLOAD）/UpdateNotificationSpec 与函数 updateNotificationProgressPercent、resolveUpdateNotification、shouldShowDownloadFailureNotification、shouldPostUpdateNotification、cancelUpdateNotification，以及内部类 UpdateNotificationController（sync、dismiss、refreshLocalization）、UpdateNotificationActionReceiver（取消下载、重试下载与关闭广播动作）
+[POS]: update 包的更新下载通知层。UpdateManager 在 IO 作用域收集状态流并调用 UpdateNotificationController.sync，把下载中、等待 Wi-Fi、下载失败/超时、就绪映射为 ongoing 进度通知、非 ongoing 失败重试通知或就绪安装通知并在取消/离线/无通知态清理残留；Android 13+ 未授权、通知总开关关闭或渠道被关闭时安全跳过（权限检查异常按不可发送处理）；安装动作经不可变 PendingIntent.getActivity 直开 MainActivity 并携带 ACTION_INSTALL_READY_UPDATE 由宿主调用 UpdateManager.startInstall，避开 Android 12+ 通知蹦床限制；取消下载、重试下载与关闭动作经显式不可变 PendingIntent 广播到导出关闭的 UpdateNotificationActionReceiver，取消动作附 UPDATE_ACTION_EXTRA_VERSION 携带目标版本；接收器立即 goAsync 并在 IO 协程执行动作与 finally finish，避免冷进程在 onReceive 主线程首次解析偏好；取消动作调用 UpdateManager.cancelWaitingDownloadFromNotification 等待初始化后写入取消记录（并取消 WorkManager 任务），重试与关闭动作分别触发 UpdateManager.retryDownload 与 dismissDownloadFailureNotification，渠道名称/描述、通知标题/正文/动作文案均经 withAppLocale 按当前应用语言本地化构建，渠道同名已存在时仍按本地化新值更新，refreshLocalization 重置同步状态并在应用语言切换后重发当前通知，渠道创建与通知发送异常记录 AppLog 不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,8 @@ internal const val UPDATE_ACTION_RETRY_DOWNLOAD: String =
     "com.liyifan.oneframe.update.action.RETRY_DOWNLOAD"
 internal const val UPDATE_ACTION_DISMISS: String =
     "com.liyifan.oneframe.update.action.DISMISS"
+internal const val UPDATE_ACTION_EXTRA_VERSION: String =
+    "com.liyifan.oneframe.update.extra.VERSION_NAME"
 
 enum class UpdateNotificationKind {
     DOWNLOADING,
@@ -330,7 +332,7 @@ internal class UpdateNotificationController(context: Context) {
             UpdateNotificationAction.CANCEL_DOWNLOAD -> builder.addAction(
                 0,
                 localizedContext.getString(R.string.update_notification_cancel_download),
-                actionIntent(REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD),
+                actionIntent(REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD, spec.versionName),
             )
             UpdateNotificationAction.INSTALL -> builder.addAction(
                 0,
@@ -382,13 +384,18 @@ internal class UpdateNotificationController(context: Context) {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun actionIntent(requestCode: Int, action: String): PendingIntent =
-        PendingIntent.getBroadcast(
-            appContext,
-            requestCode,
-            Intent(appContext, UpdateNotificationActionReceiver::class.java).setAction(action),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    private fun actionIntent(
+        requestCode: Int,
+        action: String,
+        versionName: String? = null,
+    ): PendingIntent = PendingIntent.getBroadcast(
+        appContext,
+        requestCode,
+        Intent(appContext, UpdateNotificationActionReceiver::class.java).setAction(action).apply {
+            if (versionName != null) putExtra(UPDATE_ACTION_EXTRA_VERSION, versionName)
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     companion object {
         private const val TAG = "UpdateNotification"
@@ -412,13 +419,15 @@ class UpdateNotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         if (action !in UPDATE_NOTIFICATION_ACTIONS) return
+        val cancelledVersion = intent?.getStringExtra(UPDATE_ACTION_EXTRA_VERSION)
         val appContext = context.applicationContext
         val pendingResult = goAsync()
         updateNotificationActionScope.launch {
             try {
                 when (action) {
                     UPDATE_ACTION_CANCEL_DOWNLOAD -> {
-                        UpdateManager.getInstance(appContext).cancelWaitingDownload()
+                        UpdateManager.getInstance(appContext)
+                            .cancelWaitingDownloadFromNotification(cancelledVersion)
                         UpdateScheduler.cancelDownload(appContext)
                         cancelUpdateNotification(appContext)
                     }

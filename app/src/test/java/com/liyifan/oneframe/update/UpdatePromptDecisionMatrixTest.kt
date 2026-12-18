@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 update（shouldShowPrompt、resolveSkippedVersionForCheck、shouldNotifyAvailable、shouldApplyOfflineMode、shouldWaitForWifiOnRetry、UpdateRetryNetworkAction、resolveUpdateRetryNetworkAction、resolveGlobalUpdateBanner、UpdateGlobalBannerKind、UpdateUiState、UpdateErrorKind、withUpdateError、withoutUpdateError、shouldSkipDownloadForCancelledVersion）
-[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、就绪+错误优先横幅、重试下载 Wi-Fi 等待判定与无网络/计费/不计费重试动作矩阵、离线模式同步条件、新版本覆盖忽略、就绪/可用忽略判定、安装权限与取消自动下载入口判定、取消自动下载后自动检查按版本跳过与手动检查解除规则）
-[POS]: update 层更新提示与全局提示条纯决策的 JVM 单元测试矩阵，锁定忽略版本、稍后、播放页暂缓、等待 Wi-Fi、下载中、错误与就绪挂起的优先级，以及取消自动下载后的版本跳过与手动解除规则。
+[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、就绪+错误优先横幅、重试下载 Wi-Fi 等待判定与无网络/计费/不计费重试动作矩阵、离线模式同步条件、新版本覆盖忽略、就绪/可用忽略判定、安装权限与取消自动下载入口判定、取消自动下载后自动检查按版本跳过与手动检查解除规则及其全版本/手动状态矩阵）
+[POS]: update 层更新提示与全局提示条纯决策的 JVM 单元测试矩阵，锁定忽略版本、稍后、播放页暂缓、等待 Wi-Fi、下载中、错误与就绪挂起的优先级，以及取消自动下载版本（含重启后持久化恢复）被自动检查跳过、仅手动检查或新版本解除的规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -330,5 +330,27 @@ class UpdatePromptDecisionMatrixTest {
                 manual = false,
             ),
         )
+    }
+
+    @Test
+    fun cancelled_version_skip_matrix_covers_restart_auto_check_and_newer_release() {
+        val latestVersions = listOf(null, "1.2.0", "1.3.0")
+        val cancelledVersions = listOf(null, "1.2.0", "1.3.0")
+        for (latest in latestVersions) {
+            for (cancelled in cancelledVersions) {
+                for (manual in listOf(false, true)) {
+                    val expected = !manual && latest != null && latest == cancelled
+                    assertEquals(
+                        "latest=$latest cancelled=$cancelled manual=$manual",
+                        expected,
+                        shouldSkipDownloadForCancelledVersion(
+                            latestVersion = latest,
+                            cancelledVersion = cancelled,
+                            manual = manual,
+                        ),
+                    )
+                }
+            }
+        }
     }
 }

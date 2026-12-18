@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 update（UpdateNotificationSpec、UpdateNotificationKind、UpdateNotificationAction、resolveUpdateNotification、updateNotificationProgressPercent、shouldPostUpdateNotification、UpdateErrorKind、UpdateUiState）与 update/UpdateManager.kt、update/UpdateNotification.kt、AndroidManifest.xml 与 strings_update 中英资源
 [OUTPUT]: 导出 UpdateNotificationTest（下载中已知进度/未知总长、等待 Wi-Fi、就绪/缺安装权限、失败/超时保留非 ongoing 重试与关闭通知、离线/取消/已忽略清理、进度百分比边界、通知权限准入与 Android 13+ 权限引导矩阵、失败通知动作与安全权限源码门禁、安装动作 PendingIntent.getActivity 直开 MainActivity 与宿主消费 ACTION_INSTALL_READY_UPDATE 源码门禁、UpdateManager 状态流接线与广播接收器源码门禁、中英通知文案键完备、清单私有接收器声明断言）
-[POS]: test/update 的更新下载通知纯规则与结构门禁测试。锁定状态到通知展示映射、Android 13+ 通知权限与渠道开关准入、安装动作避开通知蹦床直开 Activity、取消/重试/关闭不可变广播、状态流同步接线与中英资源完备。
+[POS]: test/update 的更新下载通知纯规则与结构门禁测试，并锁定取消下载动作携带目标版本、接收器在 IO 协程等待初始化后调用 cancelWaitingDownloadFromNotification。锁定状态到通知展示映射、Android 13+ 通知权限与渠道开关准入、安装动作避开通知蹦床直开 Activity、取消/重试/关闭不可变广播、状态流同步接线与中英资源完备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -386,8 +386,11 @@ class UpdateNotificationTest {
                 main.contains("container?.updateManager?.startInstall()"),
         )
         assertTrue(
-            "取消下载广播动作必须保留",
-            notification.contains("actionIntent(REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD)") &&
+            "取消下载广播动作必须保留并携带目标版本供冷进程写入取消记录",
+            notification.contains(
+                "actionIntent(REQUEST_CANCEL, UPDATE_ACTION_CANCEL_DOWNLOAD, spec.versionName)",
+            ) &&
+                notification.contains("putExtra(UPDATE_ACTION_EXTRA_VERSION, versionName)") &&
                 notification.contains("PendingIntent.getBroadcast("),
         )
         assertTrue("更新通知使用独立低重要性渠道", notification.contains("NotificationManager.IMPORTANCE_LOW"))
@@ -396,8 +399,10 @@ class UpdateNotificationTest {
         assertTrue("就绪安装通知必须可自动消失", notification.contains("setAutoCancel(!spec.ongoing)"))
         val receiver = notification.substringAfter("class UpdateNotificationActionReceiver")
         assertTrue(
-            "通知取消动作必须调用 cancelWaitingDownload 并取消排队任务",
-            receiver.contains("UpdateManager.getInstance(appContext).cancelWaitingDownload()") &&
+            "通知取消动作必须读取目标版本并在 IO 协程等待初始化后取消，同时取消排队任务",
+            receiver.contains("val cancelledVersion = intent?.getStringExtra(UPDATE_ACTION_EXTRA_VERSION)") &&
+                receiver.contains("UpdateManager.getInstance(appContext)") &&
+                receiver.contains("cancelWaitingDownloadFromNotification(cancelledVersion)") &&
                 receiver.contains("UpdateScheduler.cancelDownload(appContext)") &&
                 receiver.contains("cancelUpdateNotification(appContext)"),
         )
