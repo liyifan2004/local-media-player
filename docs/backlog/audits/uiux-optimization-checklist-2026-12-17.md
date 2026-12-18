@@ -56,7 +56,7 @@
 
 ## 目录与快速筛选（R2A-03）
 
-> 本清单当前 657 条（2026-12-19 收口后：已修复 645 / 部分修复 2 / 未修复 9 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
+> 本清单当前 657 条（2026-12-19 收口后：已修复 647 / 部分修复 2 / 未修复 7 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
 
 ### 按域锚点（01–11）
 
@@ -1447,7 +1447,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：540 行单函数同时负责 AndroidView 配置（视频/字幕样式）、手势层、音频布局、控制层显隐、常驻标题进度条、HUD、结束/错误遮罩与锁定层；任何局部状态变化都重组整块大函数并重建多个 lambda。
 - 优化建议：按层拆分子 composable（PlayerSurface、PlayerChrome、PersistentChrome、PlayerOverlaysHost）并让各层只读取所需状态，降低重组范围。
 - 技能依据：compose-performance（最小重组范围）、compose-component-design
-- 状态：部分修复（v0.9.33 复核：PlayerScreenLayout 主函数仍近千行）
+- 状态：部分修复（v0.9.61：视频表面层、常驻标题进度条、浮层宿主、控制层装配、音频层、键盘动作拆为 6 个文件，PlayerScreenLayout.kt 2013→1094 行；主编排函数仍约 940 行，焦点与副作用块待进一步抽出）
 
 ## [CP-96] 首次组合中同步读 SharedPreferences/磁盘数据
 - 优先级：P3
@@ -5911,7 +5911,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：新增任一设置项都要同时改 `SettingsRoute`、私有 `SettingsScreen` 参数列表、`AnimatedContent` 内容与二级页面；参数顺序或漏传导致编译错误或行为错位，也几乎无法为单个页面写 Compose 预览与测试。
 - 优化建议：引入 `SettingsActions`/`SettingsScreenState` 数据类聚合回调与只读状态；按 `SettingsPage` 拆成独立子 Composable（外观/播放/手势/字幕/屏幕/媒体库/高级/更新/关于），父级只负责路由与顶栏。
 - 技能依据：`kotlin-api-design`（按拥有者与调用者收敛接口、最小公开抽象）；honest-engineering 职责边界；`compose-component-design`（小组件与状态提升）。
-- 状态：未修复（v0.9.33 复核：SettingsScreen 仍 1564 行且参数 45+）
+- 状态：已修复（v0.9.61：SettingsScreen.kt 1602→682 行，按 SettingsPage 拆出 12 个文件，48 个回调/状态参数聚合为 SettingsScreenState 与 SettingsActions，父级只保留路由、顶栏与页面切换）
 
 ## [ENG-03] 拆分 781 行的 UpdateManager 单体
 - 优先级：P2
@@ -5938,7 +5938,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：这些文件距 800 行仅一步之遥，内部同时混合多个可独立抽离的子功能（例如 FolderControls 的菜单/筛选/选择栏/删除弹窗、MediaRepository 的导入/搜索/进度/隐藏/组织/失效扫描）；继续加功能会直接越过阈值。
 - 优化建议：在越过 800 行前按子域预拆（如 `FolderSelectionBar.kt`、`MediaPathResolver.kt`、`PlayerHud.kt`），并给 `MediaRepository` 增加功能委托类（仓库已有 `MediaTagRepository`/`MediaBackupRepository` 先例）。
 - 技能依据：honest-engineering 超大文件阈值；`simplify-changes`（识别可收敛的职责边界）。
-- 状态：未修复（v0.9.33 复核：6 个核心 UI/仓库文件已超 800–1200 行）
+- 状态：已修复（v0.9.61：PlayerScreenEffects、PlayerControls、FolderControls、FolderViewModel、HomeComponents、MediaRepository 六个文件按子域拆出 15 个新文件，拆分后各文件均低于 800 行）
 
 ## [ENG-06] L2 文档膨胀为万字长行，失去局部地图作用
 - 优先级：P2

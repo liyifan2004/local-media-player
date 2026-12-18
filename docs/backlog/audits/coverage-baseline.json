@@ -1,9 +1,9 @@
 {
   "groups": {
     "android": {
-      "covered": 9474,
-      "line_percent": 20.15,
-      "missed": 37546
+      "covered": 9503,
+      "line_percent": 20.06,
+      "missed": 37862
     },
     "domain": {
       "covered": 4609,
@@ -18,9 +18,9 @@
       "missed": 89
     },
     "com/liyifan/oneframe/data": {
-      "covered": 1393,
-      "line_percent": 52.27,
-      "missed": 1272
+      "covered": 1444,
+      "line_percent": 53.09,
+      "missed": 1276
     },
     "com/liyifan/oneframe/domain": {
       "covered": 4609,
@@ -28,9 +28,9 @@
       "missed": 82
     },
     "com/liyifan/oneframe/playback": {
-      "covered": 194,
-      "line_percent": 16.05,
-      "missed": 1015
+      "covered": 195,
+      "line_percent": 16.1,
+      "missed": 1016
     },
     "com/liyifan/oneframe/recording": {
       "covered": 178,
@@ -54,18 +54,18 @@
     },
     "com/liyifan/oneframe/ui/components": {
       "covered": 261,
-      "line_percent": 8.32,
-      "missed": 2877
+      "line_percent": 8.29,
+      "missed": 2889
     },
     "com/liyifan/oneframe/ui/favorites": {
       "covered": 392,
-      "line_percent": 28.97,
-      "missed": 961
+      "line_percent": 29.02,
+      "missed": 959
     },
     "com/liyifan/oneframe/ui/folder": {
-      "covered": 1050,
-      "line_percent": 22.46,
-      "missed": 3624
+      "covered": 1077,
+      "line_percent": 22.91,
+      "missed": 3625
     },
     "com/liyifan/oneframe/ui/hidden": {
       "covered": 28,
@@ -84,8 +84,8 @@
     },
     "com/liyifan/oneframe/ui/importflow": {
       "covered": 215,
-      "line_percent": 11.04,
-      "missed": 1732
+      "line_percent": 11.05,
+      "missed": 1730
     },
     "com/liyifan/oneframe/ui/navigation": {
       "covered": 48,
@@ -93,19 +93,19 @@
       "missed": 525
     },
     "com/liyifan/oneframe/ui/player": {
-      "covered": 2351,
-      "line_percent": 17.54,
-      "missed": 11053
+      "covered": 2301,
+      "line_percent": 16.96,
+      "missed": 11268
     },
     "com/liyifan/oneframe/ui/search": {
       "covered": 510,
-      "line_percent": 35.61,
-      "missed": 922
+      "line_percent": 35.66,
+      "missed": 920
     },
     "com/liyifan/oneframe/ui/settings": {
       "covered": 323,
-      "line_percent": 7.97,
-      "missed": 3728
+      "line_percent": 7.8,
+      "missed": 3817
     },
     "com/liyifan/oneframe/ui/tags": {
       "covered": 217,
@@ -140,8 +140,8 @@
   },
   "tolerance": 0.05,
   "total": {
-    "covered": 14083,
-    "line_percent": 27.23,
-    "missed": 37628
+    "covered": 14112,
+    "line_percent": 27.11,
+    "missed": 37944
   }
 }

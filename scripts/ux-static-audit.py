@@ -41,7 +41,7 @@ LONG_STRING_THRESHOLD = 120
 ALLOWLISTS: dict[str, dict[str, str]] = {
     "separator_literals": {
         "player/PlayerExternalSubtitle.kt": "兼容旧版持久化标签「中文 · 文件名」的分隔符解析，不拼装新界面文案",
-        "player/PlayerScreenEffects.kt": "轨道标签内部拼接分隔符（语言名 + 文件名/轨道描述），显示文案由资源与轨道策略约束",
+        "player/PlayerTrackEffects.kt": "轨道标签内部拼接分隔符（语言名 + 文件名/轨道描述），显示文案由资源与轨道策略约束",
         "about/AboutScreen.kt": "开源许可列表项目符号「•」，非文案拼接分隔符",
     },
     "horizontal_scroll": {

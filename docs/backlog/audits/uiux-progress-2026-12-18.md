@@ -1,6 +1,6 @@
 # 一格 OneFrame · UI/UX 清单处理进度（2026-12-18）
 
-> 代码基准：v0.9.60 · 第三十八轮五路独立验收全部通过
+> 代码基准：v0.9.61 · 第三十八轮五路独立验收全部通过
 
 ## 一、原清单 657 项状态（docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md）
 
@@ -43,6 +43,7 @@
 - v0.9.34：第十七轮验收修复（暂停恢复通知门禁、通知安装 PendingIntent、网络历史写盘 IO、搜索直达导入、输入框高度稳定与内置返回释放焦点、更新/备份中性文案、离线关闭入口、扫描进度、文件夹移除撤销、主题大字号单列、FilterToggleChip 勾选、侧栏配色、页面焦点校验、设置滚动保持、contentType）。
 - v0.9.35：残余清单批次（设置搜索、关于许可全文与焦点、隐藏撤销、Room v6 索引、五页系统栏后滚动、进度比例统一、工程快项）；残余清单从 83 项降至约 71 项。
 - 阻塞记录：ENG-40（覆盖率统计）需从 Maven Central 下载 org.jacoco.agent，当前环境该仓库 TLS 证书不匹配无法下载，未接入 Jacoco；待网络可用时处理。
+- v0.9.61：ENG-02 / ENG-05 / CP-94 拆分——设置页 1602→682 行并聚合状态与动作；六个大文件按子域拆出 15 个新文件；播放页布局 2013→1094 行并拆出 6 个分层文件（主编排仍约 940 行，待继续）。拆分后 ui/player 与 ui/settings 行覆盖率因行边界变化略降（17.54%→16.96%、7.97%→7.80%），已按重构后的映射重建覆盖率基线；单测 2608 条、仪器测试 110/110、lint/detekt/ktlint/三道门禁通过。
 - v0.9.60：AND-19/AND-20 返回处理迁移——targetSdk 升至 36；引入 androidx.navigationevent 1.2.0，新增 ui.components.AppNavigationBackHandler（NavigationBackHandler + rememberNavigationEventState + backGestureProgress），目录/设置/收藏/搜索/导入/播放六页迁出 PredictiveBackHandler，MainActivity 提供 LocalNavigationEventDispatcherOwner；播放页返回手势进行中按进度预览淡出控制层（仅绘制阶段读取）；
 - v0.9.59：第三十七轮复验（设计/UX/无障碍/Compose·TV 四路 NO_BASE_*_ISSUES，平台 1 条 P1 已修复）；第三十八轮复验五路同时 NO_BASE_*_ISSUES。（设计/UX/无障碍/Compose·TV 四路 NO_BASE_*_ISSUES，平台 1 条 P1 已修复）→ Media3 1.11.1 把会话 URI 从 `androidx.media3.session.MediaSessionImpl://<id>` 改为 `androidx://media3.session/<id>`，原校验按旧 scheme 硬编码会拒绝全部通知/锁屏媒体动作；改为校验 scheme + authority + 首段随机会话 id，并新增「URI 形态与 Media3 版本绑定」门禁；单测 2608 条、仪器测试 110/110、lint/detekt/ktlint/三道门禁/覆盖率棘轮通过。
 - v0.9.58：ENG-40 覆盖率门禁——接入 Kover 0.9.11（排除 Android 生成类与 Room/Compose 生成代码），scripts/coverage-ratchet.py 按包与总量对基线做棘轮校验并区分 domain 与 Android 层，CI 单入口执行；基线总量 27.23%、domain 98.25%、Android 层 20.15%。
