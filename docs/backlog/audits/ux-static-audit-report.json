@@ -2,8 +2,8 @@
   "schema": 1,
   "source": "scripts/ux-static-audit.py",
   "metrics": {
-    "ui_kotlin_files": 210,
-    "ui_lines_of_code": 65362,
+    "ui_kotlin_files": 215,
+    "ui_lines_of_code": 67857,
     "empty_state_calls": 31,
     "empty_state_actions_without_primary_button": 0,
     "empty_state_forwarded_actions": 1,
@@ -20,10 +20,10 @@
     "horizontal_scroll_usages": 1,
     "disallowed_horizontal_scroll": 0,
     "lazy_row_usages": 2,
-    "live_region_declarations": 56,
-    "heading_declarations": 64,
+    "live_region_declarations": 57,
+    "heading_declarations": 66,
     "bare_dp_literals_outside_theme": 0,
-    "allowlisted_separator_files": 4,
+    "allowlisted_separator_files": 3,
     "allowlisted_horizontal_scroll_files": 1,
     "allowlisted_raw_snackbar_files": 1
   },
@@ -224,7 +224,6 @@
     "separator_literals": {
       "player/PlayerExternalSubtitle.kt": "兼容旧版持久化标签「中文 · 文件名」的分隔符解析，不拼装新界面文案",
       "player/PlayerScreenEffects.kt": "轨道标签内部拼接分隔符（语言名 + 文件名/轨道描述），显示文案由资源与轨道策略约束",
-      "theme/DesignSystemPreviews.kt": "静态 @Preview 样张示例文案，不进入生产界面",
       "about/AboutScreen.kt": "开源许可列表项目符号「•」，非文案拼接分隔符"
     },
     "horizontal_scroll": {

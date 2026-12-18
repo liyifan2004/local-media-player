@@ -42,7 +42,6 @@ ALLOWLISTS: dict[str, dict[str, str]] = {
     "separator_literals": {
         "player/PlayerExternalSubtitle.kt": "兼容旧版持久化标签「中文 · 文件名」的分隔符解析，不拼装新界面文案",
         "player/PlayerScreenEffects.kt": "轨道标签内部拼接分隔符（语言名 + 文件名/轨道描述），显示文案由资源与轨道策略约束",
-        "theme/DesignSystemPreviews.kt": "静态 @Preview 样张示例文案，不进入生产界面",
         "about/AboutScreen.kt": "开源许可列表项目符号「•」，非文案拼接分隔符",
     },
     "horizontal_scroll": {
@@ -51,6 +50,12 @@ ALLOWLISTS: dict[str, dict[str, str]] = {
     "raw_snackbar_host": {
         "components/AppSnackbarHost.kt": "AppSnackbarHost 唯一允许直接调用 Material3 SnackbarHost/Snackbar 的主题化宿主实现",
     },
+}
+
+# @Preview 样张画廊：示例文案不进入生产界面，不计入硬编码可见文案与分隔符。
+PREVIEW_GALLERIES = {
+    "theme/DesignSystemPreviews.kt",
+    "theme/FormFactorPreviews.kt",
 }
 
 # 预算中约束的计数指标（全部来自本脚本可复现扫描）。
@@ -343,14 +348,14 @@ def scan_ui() -> dict:
         # 3) 硬编码分隔符与可见文案字面量（DesignSystemPreviews 为静态样张，不计可见文案）。
         for line_number, line in enumerate(stripped.splitlines(), 1):
             for literal in string_literals(line):
-                if is_allowed("separator_literals", relative):
+                if is_allowed("separator_literals", relative) or relative in PREVIEW_GALLERIES:
                     continue
                 if any(token in literal for token in SEPARATOR_TOKENS):
                     metrics["hardcoded_separator_literals"] += 1
                     findings["hardcoded_separator_literals"].append(
                         finding(relative, line_number, line)
                     )
-            if relative != "theme/DesignSystemPreviews.kt":
+            if relative not in PREVIEW_GALLERIES:
                 for regex in (long_copy_re, text_arg_re):
                     for match in regex.finditer(line):
                         literal = match.group(1)

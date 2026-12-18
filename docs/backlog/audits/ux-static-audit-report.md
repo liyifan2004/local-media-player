@@ -7,8 +7,8 @@
 
 | 指标 | 当前值 | 说明 |
 |---|---:|---|
-| `ui_kotlin_files` | 210 | UI Kotlin 文件数 |
-| `ui_lines_of_code` | 65362 | UI Kotlin 代码行数（含注释） |
+| `ui_kotlin_files` | 215 | UI Kotlin 文件数 |
+| `ui_lines_of_code` | 67857 | UI Kotlin 代码行数（含注释） |
 | `empty_state_calls` | 31 | `EmptyState(` 调用点数量 |
 | `empty_state_actions_without_primary_button` | 0 | `action = { ... }` 内未使用 `AppPrimaryButton` 的空态数 |
 | `empty_state_forwarded_actions` | 1 | 包装器转发 `action = action` 的空态数 |
@@ -22,8 +22,8 @@
 | `sub_48dp_literal_sizes` | 0 | 尺寸字面量小于 48dp（触控基线）数量 |
 | `bare_icon_button_calls` | 0 | 裸 Material3 `IconButton(` 数量（应改用 `AppFocusIconButton`） |
 | `clickable_calls_without_role` | 0 | `.clickable(` 调用块缺少 `role =` 的数量 |
-| `live_region_declarations` | 56 | `liveRegion =` 语义声明数量 |
-| `heading_declarations` | 64 | `heading()` 语义声明数量 |
+| `live_region_declarations` | 57 | `liveRegion =` 语义声明数量 |
+| `heading_declarations` | 66 | `heading()` 语义声明数量 |
 | `horizontal_scroll_usages` | 1 | `horizontalScroll(` 总次数 |
 | `disallowed_horizontal_scroll` | 0 | 白名单外横向滚动次数 |
 | `lazy_row_usages` | 2 | `LazyRow(` 次数（首页轨道列表允许） |
@@ -43,7 +43,6 @@
 
 - `ui/player/PlayerExternalSubtitle.kt`：兼容旧版持久化标签「中文 · 文件名」的分隔符解析，不拼装新界面文案
 - `ui/player/PlayerScreenEffects.kt`：轨道标签内部拼接分隔符（语言名 + 文件名/轨道描述），显示文案由资源与轨道策略约束
-- `ui/theme/DesignSystemPreviews.kt`：静态 @Preview 样张示例文案，不进入生产界面
 - `ui/about/AboutScreen.kt`：开源许可列表项目符号「•」，非文案拼接分隔符
 
 ### `horizontal_scroll`
