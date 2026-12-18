@@ -7,9 +7,11 @@
 
 package com.liyifan.oneframe.domain
 
+import com.liyifan.oneframe.testing.DomainStringsTestRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class FolderTreeSearchPolicyTest {
@@ -37,7 +39,11 @@ class FolderTreeSearchPolicyTest {
         candidate("root.mp4", ""),
     )
 
-    private val root: ImportFolderTreeNode = MediaFolderTree.build(samples)
+    @get:Rule
+    val domainStringsRule = DomainStringsTestRule()
+
+    // 延迟到用例内构建：规则注入中文领域文案后根名才是资源值。
+    private val root: ImportFolderTreeNode by lazy { MediaFolderTree.build(samples) }
 
     private fun List<FolderTreeSearchRow>.triples(): List<Triple<String, Int, Boolean>> =
         map { Triple(it.node.path, it.depth, it.matched) }
@@ -185,7 +191,7 @@ class FolderTreeSearchPolicyTest {
 
     @Test
     fun root_name_match_returns_only_root() {
-        val rows = FolderTreeSearchPolicy.visibleRows(root, "内部")
+        val rows = FolderTreeSearchPolicy.visibleRows(root, MediaFolderTree.STORAGE_ROOT_NAME)
 
         assertEquals(
             listOf(Triple("", 0, true)),
