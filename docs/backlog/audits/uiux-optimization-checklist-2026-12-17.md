@@ -6160,7 +6160,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：近两年的安全修复、Compose 稳定性与性能改进、Media3 缺陷修复均未获得；targetSdk 35 落后于当前平台要求，未来升级跨越多个大版本时迁移成本集中爆发。虽有 `.github/dependabot.yml`，但依赖更新未落到仓库。
 - 优化建议：建立季度升级窗口，先升 Compose BOM/Kotlin/AGP，再评估 Room 2.7+/Media3 最新稳定与 targetSdk 36；每次升级单独提交并跑全量单测、仪器测试与主题截图；把依赖更新纳入待办跟踪而非仅靠 Dependabot 静默 PR。
 - 技能依据：`gradle-run`（版本化验证）；testing-setup（升级后的测试回归策略）；honest-engineering 依赖卫生。
-- 状态：部分修复（v0.9.50 AGP 8.7.3→8.9.1、compileSdk 35→36；Kotlin/Compose BOM/Media3 等依赖刷新需 Maven Central 产物，当前环境该仓库不可达，未做）
+- 状态：部分修复（v0.9.50 AGP 8.7.3→8.9.1、compileSdk 35→36；v0.9.56 刷新为 Gradle 8.14.9、AGP 8.13.2、Kotlin 2.4.21、KSP 2.3.16、Compose BOM 2026.06.00（Compose 1.11.3 / Material3 1.4.0）、Room 2.8.5、Media3 1.11.1、Navigation 2.9.8、Lifecycle 2.10.0、Activity 1.13.1、Work 2.12.0、Window 1.5.1、core-ktx 1.18.0，全量测试与 lint 通过。剩余：Compose 1.12+、Navigation 2.10+、Lifecycle 2.11+ 需要 AGP 9.1 与 compileSdk 37，SDK 仓库暂无 android-37 平台；targetSdk 仍为 35）
 
 ## [ENG-37] 测试依赖缺失导致 ViewModel/协程难以单测
 - 优先级：P1

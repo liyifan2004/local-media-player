@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation（含 background、navigationBarsPadding、height、selectableGroup、WindowInsets）、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog、HomeNavigationBarItem、HomeNavigationRail；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）、ui.focus、ui.components（AppTopBar、AppFocusIconButton、AppDropdownMenu、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
+[INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation（含 background、navigationBarsPadding、height、selectableGroup、WindowInsets）、lifecycle-runtime-compose、ui.platform.LocalContext/LocalResources、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog、HomeNavigationBarItem、HomeNavigationRail；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）、ui.focus、ui.components（AppTopBar、AppFocusIconButton、AppDropdownMenu、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
 [OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位、scanProgress 扫描进度、folderDialogFallbackFocusRequester 参数）与 internal resolveImportedTargetFolder 纯规则；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
 [POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗（合并确认媒体数汇总 FolderSummary.mediaCount 以包含隐藏条目，旋转后触发 requester 丢失时回退到顶栏导入按钮持久锚点）、网络媒体底部弹层（关闭归还触发按钮焦点，onPlay 回传完整 NetworkMediaEntry 经 playbackFor 保留保存标题/媒体类型并仅缺失回退推导）与 Snackbar；导入结果保留 sourcePaths（含空字符串内部存储根路径）直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录，目标解析经 resolveImportedTargetFolder 纯规则；扫描与清空最近消息先消费再展示，新消息展示前先 dismiss 当前 Snackbar 并取消旧展示协程避免排队错配，可撤销消息提供「撤销」动作并按 HomeMessage.undoAction 分派清空最近播放撤销或按 undoFolderId 定向调用 undoRemovedFolder(folderId)，缺权限消息提供「去设置」动作并经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity(suppressPause = false) 打开系统设置（单向启动不抑制后台暂停）；HomeRoute 在 RESUMED 期间监听后台导入任务终态并以一次性消息提示完成或失败；HomeRoute 将 rescanState.scanProgress 透传为 HomeScreen 的 scanProgress 并仅传给正在扫描的文件夹卡；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度与 LocalDensity.current.fontScale 经 ScreenLayoutPolicy.gridColumns 计算（大字号降列），顶栏搜索与手机溢出更多图标按钮提供 tooltip 悬停/焦点提示，顶栏在所有宽度常驻 accent「导入文件夹」图标，宽屏同时常驻网络媒体图标，手机溢出菜单只收网络媒体入口避免重复，宽屏（≥840dp）Hero 经 shouldUseWideHeroLayout 限制到 AppLayout.bannerMaxWidth 并按 16:9 比例显示居中；手机底部导航栏以 surface 底色 + navigationBarsPadding 承接安全区并带 1dp borderSubtle 顶部分隔线，自定义 Row 以 heightIn(min = Spacing.s64) 保持 64dp 最小高度并随大字号自然撑高、selectableGroup 分组，四项复用 HomeNavigationBarItem（非 Material3，经 selectable(indication = focusIndication) 绘制焦点环与 16% accent + 12% onAccent 按压覆盖层且无 ripple），使用 home_nav_* 短标签（labelSmall，常规单行不换行、字体倍率 ≥1.3× 经 navigationLabelMaxLines/navigationLabelSoftWrap 允许两行不裁切）与 AppIconSize.s22 图标，选中项共用 accent 胶囊指示器、onAccent 图标与 textPrimary 文字，未选项 textSecondary；加载态经 HomeSkeletonPlaceholder 传入按 ScreenLayoutPolicy.gridColumns 计算的列数，占位卡片与 FolderTile 同构避免加载完成跳动；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存并在关闭后归还触发控件焦点，最近清空与文件夹弹窗均接入持久焦点 requester；更多操作菜单关闭后焦点归还触发按钮，Scaffold 显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后（展开宽度 Rail 自行消费 start 安全区，内容区不重复叠加 start 安全区），支持 Loading/Error/Ready 三态、错误重试（错误态使用 EmptyState 默认中性图标样式）、错误态与空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页按状态 key 变化（loading/error/empty/区块）请求初始焦点（按 HomeLibraryPolicy.visibleSections 首个可见区块定位，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，以 onFocusChanged 实际焦点状态判定并按需重试、失败 moveFocus(Next) 回退，仅聚焦成功才写入 lastRequestedKey 使失败后同 key 仍可补焦且成功后同一 key 只请求一次，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回不覆盖焦点记忆且页面无焦点时回落请求初始焦点），空态提供导入与播放网络媒体入口；侧栏 HomeNavigationRail 与底部 Row 均声明 selectableGroup，导航项分别由 HomeNavigationRailItem/HomeNavigationBarItem 经共享 MutableInteractionSource + rememberAppFocusIndicationForShape(shapes.small, drawPressOverlay = true) 的 selectable(role = Role.Tab) 绘制焦点环、按压覆盖层与选中语义，列表 contentPadding 叠加 Scaffold 横向安全区、onAccent 图标经共享 requestFocusVerified 。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -69,6 +69,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
@@ -148,6 +149,7 @@ fun HomeRoute(
     var showClearRecentDialog by rememberSaveable { mutableStateOf(false) }
     var showNetworkMediaDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarScope = rememberCoroutineScope()
     val importNoticeScope = rememberCoroutineScope()
     val latestUiState by rememberUpdatedState(uiState)
@@ -278,7 +280,7 @@ fun HomeRoute(
         onPlay = { entry ->
             val playback = NetworkMediaHistoryPolicy.playbackFor(
                 entry,
-                fallbackTitle = context.getString(R.string.media_fallback_network),
+                fallbackTitle = resources.getString(R.string.media_fallback_network),
             )
             ExternalMediaHandoff.set(
                 ExternalMediaRequest(

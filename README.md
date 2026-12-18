@@ -119,15 +119,15 @@ Android / Android TV 本地音视频播放器。中文名「一格」，英文�
 
 | 层 | 选择 | 理由 |
 |---|---|---|
-| 语言 | Kotlin 2.0.21（JDK 17） | 官方首选，空安全，协程原生支持 |
-| UI | Jetpack Compose + Material 3（BOM 2024.12.01） | 声明式自绘控制层/手势/主题切换 |
-| 播放内核 | Media3 ExoPlayer 1.5.1 + media3-ui | 支持自定义 `AudioProcessor` 增益处理器与 `PlayerView` 渲染 |
-| 本地存储 | Room 2.6.1（文件夹/条目/进度）+ SharedPreferences（设置） | 媒体库 Flow 刷新；设置单文件轻量持久化 |
+| 语言 | Kotlin 2.4.21（JDK 17） | 官方首选，空安全，协程原生支持 |
+| UI | Jetpack Compose + Material 3（BOM 2026.06.00） | 声明式自绘控制层/手势/主题切换 |
+| 播放内核 | Media3 ExoPlayer 1.11.1 + media3-ui | 支持自定义 `AudioProcessor` 增益处理器与 `PlayerView` 渲染 |
+| 本地存储 | Room 2.8.5（文件夹/条目/进度）+ SharedPreferences（设置） | 媒体库 Flow 刷新；设置单文件轻量持久化 |
 | 后台播放 | 自定义前台 Service + 媒体通知 + `PARTIAL_WAKE_LOCK` | 息屏/后台继续播放，无需额外 MediaSession 依赖 |
 | 缩略图 | MediaMetadataRetriever + LruCache + cacheDir | 无第三方图片库，缓存可控 |
-| 自动更新 | GitHub Releases 重定向端点 + WorkManager 2.9.1 + FileProvider 系统安装器 | 公开仓库无 token 检查；Wi‑Fi 约束静默下载；无需自建更新服务器 |
-| 导航 | Navigation Compose 2.8.5 | 首页/设置/导入/目录/播放器五屏 + 转场 |
-| 构建 | AGP 8.9.1 + Gradle 8.11.1（Wrapper） | compileSdk 36 / targetSdk 35，minSdk 26 |
+| 自动更新 | GitHub Releases 重定向端点 + WorkManager 2.12.0 + FileProvider 系统安装器 | 公开仓库无 token 检查；Wi‑Fi 约束静默下载；无需自建更新服务器 |
+| 导航 | Navigation Compose 2.9.8 | 首页/设置/导入/目录/播放器五屏 + 转场 |
+| 构建 | AGP 8.13.2 + Gradle 8.14.9（Wrapper） | compileSdk 36 / targetSdk 35，minSdk 26 |
 | 架构 | 单 Activity + AppContainer 手动 DI + MVVM + 纯 Kotlin domain 规则 | 业务规则全部可单元测试，TDD 驱动 |
 
 选型细节见 [CLAUDE.md](CLAUDE.md)，架构见 [docs/architecture.md](docs/architecture.md)。

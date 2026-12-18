@@ -171,7 +171,8 @@ class FoldablePosturePolicyTest {
         val catalog = catalogFile?.readText(Charsets.UTF_8).orEmpty()
         assertTrue(
             "版本目录必须声明 androidx.window 依赖",
-            catalog.contains("androidx.window") && catalog.contains("window = \"1.3.0\""),
+            catalog.contains("androidx.window") &&
+                Regex("""^window = "[0-9][^"]*"""", RegexOption.MULTILINE).containsMatchIn(catalog),
         )
         val appGradleFile = listOf(
             File(workingDir, "app/build.gradle.kts"),

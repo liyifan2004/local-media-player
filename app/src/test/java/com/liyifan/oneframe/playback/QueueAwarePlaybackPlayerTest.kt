@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、Media3 Player/Player.Commands、test/testing.FakePlayerBackend、主源码 playback（QueueAwarePlaybackPlayer、PlaybackQueueCommands、PlaybackQueueCommandHandler、buildQueueAwarePlayerCommands）
-[OUTPUT]: 导出 QueueAwarePlaybackPlayerTest（availableCommands/isCommandAvailable 按处理器可切性增删并保留基础命令、hasNext/hasNextMediaItem/hasNextWindow/hasPreviousMediaItem 转发、next 与 seekToNext 系列、seekToPrevious 系列全部转发队列桥且不调用委托人 seek/next、buildQueueAwarePlayerCommands 纯增删边界，5 个用例）
+[OUTPUT]: 导出 QueueAwarePlaybackPlayerTest（availableCommands/isCommandAvailable 按处理器可切性增删并保留基础命令、hasNextMediaItem/hasPreviousMediaItem 转发、seekToNext/seekToNextMediaItem 与 seekToPrevious/seekToPreviousMediaItem 全部转发队列桥且不调用委托人 seek、buildQueueAwarePlayerCommands 纯增删边界，5 个用例）
 [POS]: test/playback 的 MediaSession 播放器适配器纯 JVM 单测。用 Proxy Player 替身验证队列命令桥只驱动播放队列、不触碰 ExoPlayer 单条目时间线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -93,23 +93,17 @@ class QueueAwarePlaybackPlayerTest {
         val backend = FakePlayerBackend()
         val player = QueueAwarePlaybackPlayer(backend.player)
 
-        assertFalse(player.hasNext())
         assertFalse(player.hasNextMediaItem())
-        assertFalse(player.hasNextWindow())
         assertFalse(player.hasPreviousMediaItem())
 
         val handler = FakeQueueHandler(nextAvailable = true, previousAvailable = false)
         PlaybackQueueCommands.register(handler)
-        assertTrue(player.hasNext())
         assertTrue(player.hasNextMediaItem())
-        assertTrue(player.hasNextWindow())
         assertFalse(player.hasPreviousMediaItem())
 
         handler.nextAvailable = false
         handler.previousAvailable = true
-        assertFalse(player.hasNext())
         assertFalse(player.hasNextMediaItem())
-        assertFalse(player.hasNextWindow())
         assertTrue(player.hasPreviousMediaItem())
         assertFalse(backend.invocations.any { name -> name.startsWith("hasNext") || name.startsWith("hasPrevious") })
     }
@@ -121,32 +115,25 @@ class QueueAwarePlaybackPlayerTest {
         val handler = FakeQueueHandler(nextAvailable = true, previousAvailable = true)
         PlaybackQueueCommands.register(handler)
 
-        player.next()
         player.seekToNext()
         player.seekToNextMediaItem()
-        player.seekToNextWindow()
-        assertEquals(4, handler.nextCalls)
+        assertEquals(2, handler.nextCalls)
 
         player.seekToPrevious()
         player.seekToPreviousMediaItem()
-        player.seekToPreviousWindow()
-        assertEquals(3, handler.previousCalls)
+        assertEquals(2, handler.previousCalls)
 
         handler.nextAvailable = false
         handler.previousAvailable = false
-        player.next()
         player.seekToPrevious()
-        assertEquals(5, handler.nextCalls)
-        assertEquals(4, handler.previousCalls)
+        assertEquals(2, handler.nextCalls)
+        assertEquals(3, handler.previousCalls)
 
         val forbidden = setOf(
-            "next",
             "seekToNext",
             "seekToNextMediaItem",
-            "seekToNextWindow",
             "seekToPrevious",
             "seekToPreviousMediaItem",
-            "seekToPreviousWindow",
             "seekTo",
         )
         assertTrue(
@@ -160,13 +147,10 @@ class QueueAwarePlaybackPlayerTest {
         val backend = FakePlayerBackend()
         val player = QueueAwarePlaybackPlayer(backend.player)
 
-        player.next()
         player.seekToNext()
         player.seekToNextMediaItem()
-        player.seekToNextWindow()
         player.seekToPrevious()
         player.seekToPreviousMediaItem()
-        player.seekToPreviousWindow()
 
         assertTrue(backend.invocations.isEmpty())
     }
@@ -178,9 +162,7 @@ class QueueAwarePlaybackPlayerTest {
         val handler = FakeQueueHandler(nextAvailable = true, previousAvailable = true)
         PlaybackQueueCommands.register(handler)
 
-        player.hasNext()
         player.hasNextMediaItem()
-        player.hasNextWindow()
         player.hasPreviousMediaItem()
         assertTrue(
             "队列可用性判定不得回退到委托时间线：${backend.invocations}",
