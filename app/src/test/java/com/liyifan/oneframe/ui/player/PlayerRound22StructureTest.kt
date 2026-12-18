@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.formatPlaybackSpeed 与测试源码同包纯规则；读取 ui/player、ui/MediaFormat.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerRound22StructureTest（顶栏相邻图标按钮 8dp 间距、播放器设置画面比例下拉选择器、底栏倍速取整一致性、无痕徽标纳入顶栏焦点观察容器、底栏按可用宽度拆行、RTL 快进快退图标镜像与手势 HUD 镜像的纯规则与结构门禁）
-[POS]: test/ui/player 的第二十二轮验收结构门禁。经词法遮蔽锁定间距、选择器、焦点容器、宽度判决与 RTL 镜像接线，纯规则验证倍速格式化。
+[OUTPUT]: 导出 PlayerRound22StructureTest（顶栏相邻图标按钮 8dp 间距、播放器设置画面比例下拉选择器选中态 accent 与「已选中」语义、底栏倍速取整一致性、无痕徽标纳入顶栏焦点观察容器、底栏按可用宽度拆行、RTL 步进按钮/手势 HUD/seekTo HUD 快进快退镜像的纯规则与结构门禁）
+[POS]: test/ui/player 的第二十二轮验收结构门禁。经词法遮蔽锁定间距、选择器选中语义、焦点容器、宽度判决与 RTL 镜像接线，纯规则验证倍速格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -78,6 +78,13 @@ class PlayerRound22StructureTest {
                 row.contains("onSelect(index)") &&
                 row.contains("AppIcons.Check") &&
                 row.contains("rotationZ"),
+        )
+        assertTrue(
+            "当前项必须与共享排序菜单一致：accent 着色、Check 以「已选中」描述暴露选中语义",
+            row.contains("val selected = index == selectedIndex") &&
+                row.contains("color = if (selected) appColors.accent else appColors.textPrimary") &&
+                row.contains("contentDescription = stringResource(R.string.components_filter_selected)") &&
+                row.contains("tint = appColors.accent"),
         )
         assertFalse(
             "画面比例行不得再以循环切换作为点击行为",
@@ -193,6 +200,16 @@ class PlayerRound22StructureTest {
             gesture.contains("mirrorInRtl = true") &&
                 gesture.contains("AppIcons.FastForward") &&
                 gesture.contains("AppIcons.FastRewind"),
+        )
+        val actions = source("ui/player/PlayerScreenActions.kt")
+        val seekTo = actions
+            .substringAfter("val seekTo: (Long, Long) -> Unit")
+            .substringBefore("val stepFrame:")
+        assertTrue(
+            "中心控制组步进、遥控媒体键与方向键触发的快退/快进 HUD 必须标记 mirrorInRtl 供 RTL 镜像",
+            seekTo.contains("AppIcons.FastRewind") &&
+                seekTo.contains("AppIcons.FastForward") &&
+                seekTo.contains("mirrorInRtl = true"),
         )
     }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/home/HomeComponents.kt
-[OUTPUT]: 导出 FolderTileOverlayStructureTest（首页文件夹卡更多按钮为整卡同级叠加节点、关闭归还焦点、根文件夹隐藏重命名、标题两行最小高度、宽屏 Hero 限宽比例与首焦/补焦不随输入模式翻转重跑 6 个用例）
-[POS]: test/ui/home 的首页文件夹卡与 Hero 无障碍与布局门禁。防止更多操作按钮再次嵌套进整卡 AppClickableSurface 导致读屏无法独立聚焦，锁定根文件夹不可重命名、同行卡片标题等高预留、≥840dp Hero 限宽 16:9 与输入模式翻转不重跑首焦/补焦。
+[OUTPUT]: 导出 FolderTileOverlayStructureTest（首页文件夹卡更多按钮为整卡同级叠加节点、关闭归还焦点、根文件夹隐藏重命名、标题两行最小高度、宽屏 Hero 限宽并以 BoxWithConstraints 显式定高与首焦/补焦不随输入模式翻转重跑 6 个用例）
+[POS]: test/ui/home 的首页文件夹卡与 Hero 无障碍与布局门禁。防止更多操作按钮再次嵌套进整卡 AppClickableSurface 导致读屏无法独立聚焦，锁定根文件夹不可重命名、同行卡片标题等高预留、≥840dp Hero 限宽并经 BoxWithConstraints 取大定高且去除 heightIn+aspectRatio 组合与输入模式翻转不重跑首焦/补焦。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -96,9 +96,17 @@ class FolderTileOverlayStructureTest {
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/home/HomeComponents.kt" }
             .readText(Charsets.UTF_8)
         assertTrue(
-            "ContinueHeroCard 宽屏必须限制到 bannerMaxWidth 并使用宽屏比例",
-            homeComponents.contains("widthIn(max = AppLayout.bannerMaxWidth)") &&
-                homeComponents.contains("aspectRatio(WIDE_HERO_ASPECT_RATIO)"),
+            "ContinueHeroCard 宽屏必须限制到 bannerMaxWidth 并以可用宽度与最小高度取大显式定高",
+            homeComponents.contains("BoxWithConstraints(modifier = heroContainerModifier)") &&
+                homeComponents.contains("widthIn(max = AppLayout.bannerMaxWidth)") &&
+                homeComponents.contains("maxWidth / WIDE_HERO_ASPECT_RATIO") &&
+                homeComponents.contains("wideHeroMinHeight(fontScale)") &&
+                homeComponents.contains(".height(heroHeight)"),
+        )
+        assertTrue(
+            "宽屏 Hero 不得再用 heightIn 与 aspectRatio 组合，避免仅宽度受限时忽略最小高度",
+            !homeComponents.contains("aspectRatio(WIDE_HERO_ASPECT_RATIO)") &&
+                !homeComponents.contains("heightIn(min = wideHeroMinHeight(fontScale))"),
         )
         val homeScreen = KotlinSourceScanner.kotlinSources(mainJavaDir)
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/home/HomeScreen.kt" }

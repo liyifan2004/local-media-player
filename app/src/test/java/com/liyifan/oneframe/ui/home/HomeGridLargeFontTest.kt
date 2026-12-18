@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；读取 ui/home/HomeComponents.kt 与 ui/home/HomeScreen.kt；依赖 domain.ScreenLayoutPolicy 与同包 folderTileFooterMaxLines
-[OUTPUT]: 导出 HomeGridLargeFontTest（gridColumns 随字体倍率放大最小瓦片宽度并在 ≥1.3× 允许单列、360dp 2.0× 可读性依据、folderTileFooterMaxLines 阈值纯规则、wideHeroMinHeight 与 heroProgressStacksVertically 纯规则、Hero 内容列 fillMaxHeight 纵向撑满与大字号进度上下两行源码门禁、FolderTile 页脚两行与等高预留及 HomeScreen 字体倍率接线源码门禁，6 个用例）
-[POS]: test/ui/home 的首页大字号网格与页脚计数门禁。锁定 360dp 2.0× 下文件夹网格降为单列且页脚计数允许两行完整可读，常规字号保持单行省略、同行卡片等高、16:9 封面与无描边；同时锁定 Hero 内容列 fillMaxHeight 纵向撑满、宽屏大字号最小高度抬高与进度信息上下两行不截断。
+[OUTPUT]: 导出 HomeGridLargeFontTest（gridColumns 随字体倍率放大最小瓦片宽度并在 ≥1.3× 允许单列、360dp 2.0× 可读性依据、folderTileFooterMaxLines 阈值纯规则、wideHeroMinHeight 与 heroProgressStacksVertically 纯规则、Hero 内容列 fillMaxHeight 纵向撑满、宽屏 BoxWithConstraints 显式定高与大字号进度上下两行源码门禁、FolderTile 页脚两行与等高预留及 HomeScreen 字体倍率接线源码门禁，6 个用例）
+[POS]: test/ui/home 的首页大字号网格与页脚计数门禁。锁定 360dp 2.0× 下文件夹网格降为单列且页脚计数允许两行完整可读，常规字号保持单行省略、同行卡片等高、16:9 封面与无描边；同时锁定 Hero 内容列 fillMaxHeight 纵向撑满、宽屏在 BoxWithConstraints 按可用宽与字体最小高度取大显式定高且 2.0× 下不被 aspectRatio 裁切按钮、进度信息上下两行不截断。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -162,11 +162,18 @@ class HomeGridLargeFontTest {
                 hero.contains("verticalArrangement = Arrangement.SpaceBetween"),
         )
         assertTrue(
-            "宽屏 Hero 必须以字体倍率抬高最小高度并保留 16:9 比例与 bannerMaxWidth 限宽",
+            "宽屏 Hero 必须在 BoxWithConstraints 取可用宽并按 16:9 与字体最小高度取大显式定高",
             hero.contains("val fontScale = LocalDensity.current.fontScale") &&
-                hero.contains("heightIn(min = wideHeroMinHeight(fontScale))") &&
-                hero.contains("widthIn(max = AppLayout.bannerMaxWidth)") &&
-                hero.contains("aspectRatio(WIDE_HERO_ASPECT_RATIO)"),
+                hero.contains("BoxWithConstraints(modifier = heroContainerModifier)") &&
+                hero.contains("maxWidth / WIDE_HERO_ASPECT_RATIO") &&
+                hero.contains("wideHeroMinHeight(fontScale)") &&
+                hero.contains(".height(heroHeight)") &&
+                hero.contains("widthIn(max = AppLayout.bannerMaxWidth)"),
+        )
+        assertTrue(
+            "宽屏 Hero 不得保留 heightIn 与 aspectRatio 组合导致 2.0× 字号仍被固定为 16:9 高度",
+            !hero.contains("aspectRatio(WIDE_HERO_ASPECT_RATIO)") &&
+                !hero.contains("heightIn(min = wideHeroMinHeight(fontScale))"),
         )
         assertTrue(
             "Hero 进度行必须按字体倍率切换上下两行",
