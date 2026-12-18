@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 ScreenWidthClass（COMPACT <600 / MEDIUM 600–840 / EXPANDED ≥840dp）与 ScreenLayoutPolicy（widthClass、themeGridColumns(widthDp, fontScale)、THEME_GRID_LARGE_FONT_SCALE、contentMaxWidthDp、recentCardWidthDp、横竖屏判断、扣除页面水平内边距与列间距的自适应网格列数、音频封面尺寸）
-[POS]: domain 层的横竖屏布局规则。首页/目录网格按宽度计算列数，播放器按横竖屏切换音频封面与控件布局。
+[OUTPUT]: 导出 ScreenWidthClass（COMPACT <600 / MEDIUM 600–840 / EXPANDED ≥840dp）与 ScreenLayoutPolicy（widthClass、themeGridColumns(widthDp, fontScale)、THEME_GRID_LARGE_FONT_SCALE、gridColumns(widthDp, minTileWidthDp, horizontalPaddingDp, spacingDp, fontScale)、GRID_LARGE_FONT_SCALE、contentMaxWidthDp、recentCardWidthDp、横竖屏判断、音频封面尺寸）
+[POS]: domain 层的横竖屏布局规则。首页/目录网格按宽度与字体倍率计算列数，播放器按横竖屏切换音频封面与控件布局。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -56,22 +56,30 @@ object ScreenLayoutPolicy {
     /** 网格列间间距（12dp），与 AppSpacing.cardGap 保持一致。 */
     const val GRID_SPACING_DP: Float = 12f
 
+    /** 网格允许降为单列的字体倍率阈值（与超大字体 1.3× 一致）。 */
+    const val GRID_LARGE_FONT_SCALE: Float = 1.3f
+
     /**
-     * 自适应网格列数：先扣除页面左右内边距，再按「列宽 + 列间距」计算可容纳列数，
-     * 保证每列实际可用宽度不低于 minTileWidthDp；窄屏最少两列。
+     * 自适应网格列数：先扣除页面左右内边距，再按「列宽 + 列间距」计算可容纳列数。
+     * minTileWidthDp 按字体倍率（≥1×）放大，保证每列可用宽度不低于随字号放大的瓦片宽度；
+     * 常规字号窄屏最少两列，字体倍率 ≥ GRID_LARGE_FONT_SCALE 时允许降为单列。
      */
     fun gridColumns(
         widthDp: Float,
         minTileWidthDp: Float,
         horizontalPaddingDp: Float = GRID_HORIZONTAL_PADDING_DP,
         spacingDp: Float = GRID_SPACING_DP,
+        fontScale: Float = 1f,
     ): Int {
-        if (minTileWidthDp <= 0f) return 2
+        val safeFontScale = fontScale.coerceAtLeast(1f)
+        val minColumns = if (safeFontScale >= GRID_LARGE_FONT_SCALE) 1 else 2
+        if (minTileWidthDp <= 0f) return minColumns
         val availableWidthDp = widthDp - horizontalPaddingDp
-        if (availableWidthDp <= 0f) return 2
+        if (availableWidthDp <= 0f) return minColumns
         val safeSpacing = spacingDp.coerceAtLeast(0f)
-        val columns = floor((availableWidthDp + safeSpacing) / (minTileWidthDp + safeSpacing)).toInt()
-        return columns.coerceAtLeast(2)
+        val scaledMinTileWidthDp = minTileWidthDp * safeFontScale
+        val columns = floor((availableWidthDp + safeSpacing) / (scaledMinTileWidthDp + safeSpacing)).toInt()
+        return columns.coerceAtLeast(minColumns)
     }
 
     fun audioArtworkSizeDp(widthDp: Float, heightDp: Float): Int {
