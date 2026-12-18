@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库与 java.io.File；不依赖 Android 或 JUnit
 [OUTPUT]: 导出 KotlinSourceScanner（resolveMainJavaDir、kotlinSources、relativePath、stripComments、maskNonCode、callBlocks、trailingLambdaBlocks、lineOf、hasNonEmptyContentDescription、hasSemanticsContentDescription、hasTopLevelNamedArgument、playerScreenLayoutSource）与 CallBlock
-[POS]: test/testing 的统一源码扫描基础设施。供 DesignSystemGateTest、AccessibilityGateTest 与扫描器自测复用；按词法识别字符串/字符字面量与嵌套块注释，避免正则跨字符串括号或注释误判。playerScreenLayoutSource 按固定顺序拼接 PlayerScreenLayout 与其拆分出的视频表面、常驻标题、浮层宿主、控制层、音频层与键盘动作文件，供播放页结构门禁读取同一套拆分后源码。
+[POS]: test/testing 的统一源码扫描基础设施。供 DesignSystemGateTest、AccessibilityGateTest 与扫描器自测复用；按词法识别字符串/字符字面量与嵌套块注释，避免正则跨字符串括号或注释误判。playerScreenLayoutSource 按固定顺序拼接播放页焦点/反馈/键盘事件/错误状态/文案/折叠控制状态文件与 PlayerScreenLayout 及其拆分出的视频表面、常驻标题、浮层宿主、控制层、音频层与键盘动作文件，供播放页结构门禁读取同一套拆分后源码。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,12 @@ data class CallBlock(val start: Int, val text: String)
 
 object KotlinSourceScanner {
     private val PLAYER_SCREEN_LAYOUT_SOURCES: List<String> = listOf(
+        "player/PlayerScreenFocusEffects.kt",
+        "player/PlayerScreenFeedbackEffects.kt",
+        "player/PlayerScreenKeyEventModifier.kt",
+        "player/PlayerScreenErrorState.kt",
+        "player/PlayerScreenChromeLabels.kt",
+        "player/PlayerScreenTabletopControls.kt",
         "player/PlayerScreenLayout.kt",
         "player/PlayerVideoSurfaceLayer.kt",
         "player/PlayerPersistentChrome.kt",

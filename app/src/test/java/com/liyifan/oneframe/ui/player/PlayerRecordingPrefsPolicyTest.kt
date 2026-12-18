@@ -155,9 +155,7 @@ class PlayerRecordingPrefsPolicyTest {
         val screen = KotlinSourceScanner.maskNonCode(
             File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerScreen.kt").readText(Charsets.UTF_8),
         )
-        val layout = KotlinSourceScanner.maskNonCode(
-            File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerScreenLayout.kt").readText(Charsets.UTF_8),
-        )
+        val layout = KotlinSourceScanner.playerScreenLayoutSource(mainJavaDir)
         assertTrue(
             "PlayerScreen 创建实例子焦点归还器并同时传入录制控制器与布局主播放键",
             screen.contains("val recordingDialogReturnFocusRequester = remember { FocusRequester() }") &&
