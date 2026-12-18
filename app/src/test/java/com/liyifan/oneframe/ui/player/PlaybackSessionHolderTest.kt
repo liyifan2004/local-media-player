@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（Dispatchers）、kotlinx.coroutines.test（UnconfinedTestDispatcher）、domain（SleepTimerOption、SleepTimerState）、playback.PlaybackSessionLifecycle、主源码同包 PlaybackSessionHolder/StoredSleepTimer/SleepTimerStorage 与 testing.MainDispatcherRule
-[OUTPUT]: 导出 PlaybackSessionHolderTest（多 owner 共享唯一协调器实例与状态、最后一个释放清理持久化与任务、keepSession 保留会话供系统回收后台页面后复用、有活跃 owner 时服务会话结束广播保留定时、无活跃 owner 时才清理、用户退出显式清理、新会话不恢复旧记录）
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（Dispatchers）、kotlinx.coroutines.test（UnconfinedTestDispatcher）、domain（SleepTimerOption、SleepTimerState）、playback（PlaybackSessionLifecycle、PlaybackQueueCommands、PlaybackQueueCommandHandler）、主源码同包 PlaybackSessionHolder/StoredSleepTimer/SleepTimerStorage 与 testing.MainDispatcherRule
+[OUTPUT]: 导出 PlaybackSessionHolderTest（保留队列处理器至显式释放或会话结束广播清理、多 owner 共享唯一协调器实例与状态、最后一个释放清理持久化与任务、keepSession 保留会话供系统回收后台页面后复用、有活跃 owner 时服务会话结束广播保留定时、无活跃 owner 时才清理、用户退出显式清理、新会话不恢复旧记录）
 [POS]: test/ui/player 共享睡眠定时会话持有器单元测试。确认多播放页 ViewModel 共用同一 StateFlow 与唯一任务，服务销毁仅在无活跃持有者时清理，退出路径显式清理持久化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.playback.PlaybackQueueCommandHandler
+import com.liyifan.oneframe.playback.PlaybackQueueCommands
 import com.liyifan.oneframe.playback.PlaybackSessionLifecycle
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import kotlinx.coroutines.Dispatchers
@@ -49,14 +51,49 @@ class PlaybackSessionHolderTest {
         }
     }
 
+    private class FakeQueueHandler : PlaybackQueueCommandHandler {
+        override fun canGoNext(): Boolean = true
+
+        override fun canGoPrevious(): Boolean = false
+
+        override fun goNext(): Boolean = true
+
+        override fun goPrevious(): Boolean = false
+    }
+
     @Before
     fun resetBefore() {
         PlaybackSessionHolder.resetForTest()
+        PlaybackQueueCommands.clearForTest()
     }
 
     @After
     fun resetAfter() {
         PlaybackSessionHolder.resetForTest()
+        PlaybackQueueCommands.clearForTest()
+    }
+
+    @Test
+    fun retained_queue_handler_stays_registered_until_release_or_session_started_cleanup() {
+        val handler = FakeQueueHandler()
+        PlaybackQueueCommands.register(handler)
+        PlaybackSessionHolder.retainQueueHandler(handler)
+        assertTrue(PlaybackQueueCommands.canGoNext())
+
+        PlaybackSessionHolder.releaseRetainedQueueHandler(handler)
+        assertFalse(
+            "前台恢复时注销保留的旧处理器，避免与新 ViewModel 重复注册",
+            PlaybackQueueCommands.canGoNext(),
+        )
+
+        val second = FakeQueueHandler()
+        PlaybackQueueCommands.register(second)
+        PlaybackSessionHolder.retainQueueHandler(second)
+        PlaybackSessionLifecycle.notifySessionStopped()
+        assertFalse(
+            "会话结束广播后清理保留的队列处理器",
+            PlaybackQueueCommands.canGoNext(),
+        )
     }
 
     @Test

@@ -416,7 +416,7 @@
     <string name="player_settings_timer_hint">Set a sleep timer</string>
     <string name="player_settings_tracks_hint">Choose audio tracks, subtitles and lyrics</string>
     <string name="player_settings_queue_hint">View the queue and play order</string>
-    <string name="player_settings_resize_hint">Switch fit, crop or stretch</string>
+    <string name="player_settings_resize_hint">Choose fit, crop or stretch</string>
     <string name="player_settings_brightness_hint">Adjust brightness; you can also swipe up or down on the left side of the video</string>
     <string name="player_settings_open_directory_hint">Open the folder that contains this media</string>
     <string name="player_settings_ab_hint">Set points A and B for loop playback</string>

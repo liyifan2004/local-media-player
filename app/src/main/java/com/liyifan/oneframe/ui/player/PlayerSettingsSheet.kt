@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、布局、IntrinsicSize、clip）、Material3（ButtonDefaults、Icon、MaterialTheme、Text、HorizontalDivider）、runtime（Composable、getValue、mutableStateOf、remember、setValue、saveable.rememberSaveable）、ui.res.stringResource、ui.semantics（heading、onClick、semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppTextButton、AppTooltip、rememberTelevisionDevice）、ui.settings.SettingsCard、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors、tabular）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
-[OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）、PlayerSettingsRow、共享分区标题 PlayerSheetSectionTitle、PLAYER_TOOL_GRID_COLUMNS 与纯规则 playerToolGridRows/playerToolGridRowsByGroup
-[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppTextButton 无边框 tonal 工具按钮（surfaceElevated 底色、textPrimary 内容色、48dp 高度），删除私有卡片与描边按钮分叉；媒体工具区按功能成组（逐帧上一帧/下一帧、保存画面/录制屏幕、分享时间点/分享文件成对，外链单独成组）经 playerToolGridRowsByGroup 与 playerToolGridRows 切成每行 2 列等宽网格（IntrinsicSize.Max + weight(1f) + fillMaxHeight），末行不足以等宽 Spacer 占位保持列宽一致，320dp 窄屏与 200% 字号下标签自动换行由 heightIn 撑高不截断；工具芯片保留可见文字名称、onClickLabel、录制 stateDescription 与 AppTooltip；普通设置入口行图标统一用 textSecondary，accent 仅留给激活/选中态；标题与各分区标签带 heading 语义并经共享 PlayerSheetSectionTitle 统一字号；画面比例行仅视频媒体显示（经 shouldShowPlayerResizeSetting），音频媒体隐藏该行与分隔线；底部安全区由宿主 ModalBottomSheet 的 appSheetWindowInsets 统一提供，内容不再叠加 navigationBarsPadding；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行与设置入口行点击经 rememberAppFocusIndicationForShape 按 small 形状推导焦点环，以 onClickLabel(player_settings_media_info_toggle) 与 stateDescription 表达展开/收起操作和状态，媒体信息展开状态经 rememberSaveable 旋转保留；设置值文案（定时倒计时、亮度百分比、倍速与尺寸数值）统一使用 tabular() 等宽数字、限宽权重并可换行两行避免挤压标题，中英文宽度稳定。
+[INPUT]: 依赖 Compose foundation（clickable、布局、IntrinsicSize、clip）、Material3（ButtonDefaults、Icon、MaterialTheme、Text、HorizontalDivider）、runtime（Composable、getValue、mutableStateOf、remember、setValue、saveable.rememberSaveable）、ui.res.stringResource、ui.semantics（heading、onClick、semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppTextButton、AppTooltip、rememberTelevisionDevice）、ui.focus（FocusRequester、focusRequester）、ui.settings.SettingsCard、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors、tabular）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
+[OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取；画面比例经 resizeIndex 与 onSelectResize 驱动下拉选择）、PlayerSettingsRow、共享分区标题 PlayerSheetSectionTitle、PLAYER_TOOL_GRID_COLUMNS 与纯规则 playerToolGridRows/playerToolGridRowsByGroup
+[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppTextButton 无边框 tonal 工具按钮（surfaceElevated 底色、textPrimary 内容色、48dp 高度），删除私有卡片与描边按钮分叉；媒体工具区按功能成组（逐帧上一帧/下一帧、保存画面/录制屏幕、分享时间点/分享文件成对，外链单独成组）经 playerToolGridRowsByGroup 与 playerToolGridRows 切成每行 2 列等宽网格（IntrinsicSize.Max + weight(1f) + fillMaxHeight），末行不足以等宽 Spacer 占位保持列宽一致，320dp 窄屏与 200% 字号下标签自动换行由 heightIn 撑高不截断；工具芯片保留可见文字名称、onClickLabel、录制 stateDescription 与 AppTooltip；普通设置入口行图标统一用 textSecondary，accent 仅留给激活/选中态；标题与各分区标签带 heading 语义并经共享 PlayerSheetSectionTitle 统一字号；画面比例行仅视频媒体显示（经 shouldShowPlayerResizeSetting），音频媒体隐藏该行与分隔线；视频时该行为同页下拉选择器：点击行展开 AppDropdownMenu 列出适应屏幕/铺满裁剪/拉伸填充并用 Check 标记当前项，行尾箭头旋转为下拉语义，关闭后经 returnFocusRequester 归还触发焦点，显示当前值并通过 onSelectResize 直接选择下标；底部安全区由宿主 ModalBottomSheet 的 appSheetWindowInsets 统一提供，内容不再叠加 navigationBarsPadding；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行与设置入口行点击经 rememberAppFocusIndicationForShape 按 small 形状推导焦点环，以 onClickLabel(player_settings_media_info_toggle) 与 stateDescription 表达展开/收起操作和状态，媒体信息展开状态经 rememberSaveable 旋转保留；设置值文案（定时倒计时、亮度百分比、倍速与尺寸数值）统一使用 tabular() 等宽数字、限宽权重并可换行两行避免挤压标题，中英文宽度稳定。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +58,8 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
@@ -94,13 +99,13 @@ fun PlayerSettingsSheetContent(
     isVideo: Boolean,
     positionMs: Long,
     durationMs: Long,
-    resizeLabel: String,
     brightnessValue: Float,
     timerLabel: String?,
     abRepeatEnabled: Boolean,
     abRepeatState: AbRepeatState,
     techInfo: PlayerTechInfoState = PlayerTechInfoState(),
-    onCycleResize: () -> Unit = {},
+    resizeIndex: Int = 0,
+    onSelectResize: (Int) -> Unit = {},
     onBrightnessClick: () -> Unit = {},
     onTimerClick: () -> Unit = {},
     onTracksClick: () -> Unit = {},
@@ -151,12 +156,9 @@ fun PlayerSettingsSheetContent(
         )
         PlayerSettingsCard {
             if (shouldShowPlayerResizeSetting(isVideo)) {
-                PlayerSettingsRow(
-                    icon = AppIcons.AspectRatio,
-                    title = stringResource(R.string.player_settings_resize),
-                    value = resizeLabel,
-                    hint = stringResource(R.string.player_settings_resize_hint),
-                    onClick = onCycleResize,
+                PlayerResizeSettingsRow(
+                    currentIndex = resizeIndex,
+                    onSelect = onSelectResize,
                 )
                 SettingsDivider()
             }
@@ -472,6 +474,106 @@ private fun PlayerSettingsCard(content: @Composable () -> Unit) {
 @Composable
 private fun SettingsDivider() {
     HorizontalDivider(color = appColors.borderSubtle)
+}
+
+@Composable
+private fun PlayerResizeSettingsRow(
+    currentIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val triggerFocusRequester = remember { FocusRequester() }
+    val rowShape = MaterialTheme.shapes.small
+    val rowInteractionSource = remember { MutableInteractionSource() }
+    val rowFocusIndication = rememberAppFocusIndicationForShape(rowShape)
+    val title = stringResource(R.string.player_settings_resize)
+    val hint = stringResource(R.string.player_settings_resize_hint)
+    val options = PlayerResizeModes.map { stringResource(it.second) }
+    val selectedIndex = currentIndex.coerceIn(0, options.lastIndex)
+    val currentLabel = options[selectedIndex]
+    Box(modifier = Modifier.fillMaxWidth()) {
+        AppTooltip(label = title, description = hint) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = AppList.rowMinHeight)
+                    .focusRequester(triggerFocusRequester)
+                    .clip(rowShape)
+                    .clickable(
+                        interactionSource = rowInteractionSource,
+                        indication = rowFocusIndication,
+                        role = Role.Button,
+                        onClickLabel = title,
+                        onClick = { menuExpanded = true },
+                    )
+                    .padding(vertical = Spacing.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = AppIcons.AspectRatio,
+                    contentDescription = null,
+                    tint = appColors.textSecondary,
+                    modifier = Modifier.size(AppIconSize.s20),
+                )
+                Spacer(Modifier.width(AppSpacing.inlineGap))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = currentLabel,
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = appColors.textTertiary,
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(0.45f, fill = false),
+                )
+                Spacer(Modifier.width(Spacing.s4))
+                Icon(
+                    imageVector = AppIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = appColors.textTertiary,
+                    modifier = Modifier
+                        .size(AppIconSize.s18)
+                        .graphicsLayer { rotationZ = if (menuExpanded) -90f else 90f },
+                )
+            }
+        }
+        AppDropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            returnFocusRequester = triggerFocusRequester,
+        ) {
+            options.forEachIndexed { index, label ->
+                AppDropdownMenuItem(
+                    text = {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = appColors.textPrimary,
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onSelect(index)
+                    },
+                    leadingIcon = {
+                        if (index == selectedIndex) {
+                            Icon(
+                                imageVector = AppIcons.Check,
+                                contentDescription = null,
+                                tint = appColors.textSecondary,
+                                modifier = Modifier.size(AppIconSize.s18),
+                            )
+                        }
+                    },
+                )
+            }
+        }
+    }
 }
 
 @Composable

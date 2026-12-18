@@ -1,12 +1,13 @@
 /*
-[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 formatDuration、formatFileSize、formatPlaybackSpeed
+[INPUT]: 依赖 Kotlin 标准库与 java.util.Locale；依赖 domain.PlaybackSpeedPolicy 提供倍速取整与显示格式
+[OUTPUT]: 导出 formatDuration、formatFileSize、formatPlaybackSpeed（委托 PlaybackSpeedPolicy.format，与弹层/HUD 倍速文案一致）
 [POS]: ui 层的纯展示格式化工具，被首页、导入、目录浏览和播放器界面共享。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui
 
+import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import java.util.Locale
 
 fun formatDuration(durationMs: Long): String {
@@ -44,11 +45,4 @@ fun formatFileSize(sizeBytes: Long): String {
     }
 }
 
-fun formatPlaybackSpeed(speed: Float): String {
-    val rounded = (speed * 100f).toInt() / 100f
-    return if (rounded == rounded.toInt().toFloat()) {
-        "${rounded.toInt()}x"
-    } else {
-        "${rounded}x"
-    }
-}
+fun formatPlaybackSpeed(speed: Float): String = PlaybackSpeedPolicy.format(speed)

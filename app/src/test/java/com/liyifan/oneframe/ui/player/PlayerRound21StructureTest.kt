@@ -61,26 +61,42 @@ class PlayerRound21StructureTest {
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "布局维护按媒体重置的 removingCurrentMedia 状态并传入弹窗",
-            layout.contains("var removingCurrentMedia by remember(item.id, item.uri) { mutableStateOf(false) }") &&
+            "布局由 ViewModel 移除状态派生进行中与失败提示并传入弹窗",
+            layout.contains("mediaRemovalState: PlayerMediaRemovalState") &&
+                layout.contains("val removingCurrentMedia = mediaRemovalState.removingMediaId == item.id") &&
+                layout.contains("mediaRemovalState.failedMediaId == item.id") &&
                 layout.contains("removing = removingCurrentMedia") &&
                 layout.contains("if (!removingCurrentMedia) {"),
         )
-        val confirmBlock = layout.substringAfter("onConfirm = {")
+        val dialogBlock = layout.substringAfter("val removeCurrentMediaAction = onRemoveCurrentMedia")
+        val confirmBlock = dialogBlock.substringAfter("onConfirm = {")
             .substringBefore("onDismiss = {")
+        val dismissBlock = dialogBlock.substringAfter("onDismiss = {")
+            .substringBefore("returnFocusRequester")
         assertTrue(
-            "确认回调置位进行中，结果返回后恢复状态并保留失败提示",
-            confirmBlock.contains("removingCurrentMedia = true") &&
-                confirmBlock.contains("removingCurrentMedia = false") &&
-                confirmBlock.contains("removeCurrentMediaFailed = true"),
+            "确认回调经 ViewModel 发起移除不再维护本地进行中状态，关闭弹窗清除失败提示",
+            confirmBlock.contains("removeCurrentMediaAction()") &&
+                !confirmBlock.contains("removingCurrentMedia = true") &&
+                dismissBlock.contains("onClearMediaRemovalFailure()"),
+        )
+        val screen = source("ui/player/PlayerScreen.kt")
+        assertTrue(
+            "播放页收集 ViewModel 移除状态并在成功后退出播放页，旋转重建不重复发请求",
+            screen.contains("viewModel.mediaRemovalState.collectAsStateWithLifecycle()") &&
+                screen.contains("mediaRemovalState.removedMediaId == item.id") &&
+                screen.contains("viewModel.removeCurrentMediaFromLibrary()") &&
+                screen.contains("actions.onBack()"),
         )
         val viewModel = source("ui/player/PlayerViewModel.kt")
         assertTrue(
-            "ViewModel 对同一媒体在途移除去重并在结束时释放",
-            viewModel.contains("removalInFlightMediaIds") &&
+            "ViewModel 以 StateFlow 暴露移除状态并对同一媒体在途去重、等待结果回调一次",
+            viewModel.contains("data class PlayerMediaRemovalState(") &&
+                viewModel.contains("val mediaRemovalState: StateFlow<PlayerMediaRemovalState>") &&
+                viewModel.contains("removalInFlightMediaIds") &&
                 viewModel.contains("removalInFlightMediaIds.add(mediaId)") &&
                 viewModel.contains("removalInFlightMediaIds.remove(mediaId)") &&
-                viewModel.contains("if (!started) return"),
+                viewModel.contains("removalInFlightCallbacks") &&
+                viewModel.contains("if (!shouldStart) return"),
         )
         val zh = strings("values")
         val en = strings("values-en")
@@ -163,9 +179,10 @@ class PlayerRound21StructureTest {
     fun playback_service_stop_keeps_shared_session_while_player_viewmodel_owner_active() {
         val holder = source("ui/player/PlaybackSessionHolder.kt")
         assertTrue(
-            "播放服务销毁广播仅在 activeOwners 为空时清理共享会话",
+            "播放服务销毁广播仅在 activeOwners 为空时清理共享会话，仍有持有者时仅注销保留的旧队列处理器",
             holder.contains("PlaybackSessionLifecycle.addListener { clearSleepTimerSessionIfNoActiveOwners() }") &&
-                holder.contains("if (activeOwners.isNotEmpty()) return"),
+                holder.contains("if (activeOwners.isNotEmpty()) {") &&
+                holder.contains("releasedQueueHandler = retainedQueueHandler"),
         )
         assertTrue(
             "用户退出路径仍保留显式无条件清空入口",

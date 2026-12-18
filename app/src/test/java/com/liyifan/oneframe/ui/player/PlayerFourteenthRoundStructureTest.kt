@@ -267,7 +267,7 @@ class PlayerFourteenthRoundStructureTest {
 
         val controls = source("ui/player/PlayerControls.kt")
         val utilityButtons = controls.substringAfter("val utilityButtons")
-            .substringBefore("Column(\n        modifier = modifier")
+            .substringBefore("BoxWithConstraints(")
         assertTrue(
             "底栏音量/倍速/锁定按钮间距改用 AppSpacing.controlGap",
             !utilityButtons.contains("Spacing.s4") &&
