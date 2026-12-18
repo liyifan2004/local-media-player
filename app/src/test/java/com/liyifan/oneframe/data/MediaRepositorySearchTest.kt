@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines.runBlocking、data.MediaRepository 与 test/testing 的 FakeImportedFolderDao/FakeMediaItemDao/makeMediaItem
-[OUTPUT]: 导出 MediaRepositorySearchTest（FTS 优先单次搜索、隐藏过滤、多词 AND、排序、FTS 抛错回退 LIKE、FTS 不适用查询回退 LIKE 与两条路径结果一致测试）
+[OUTPUT]: 导出 MediaRepositorySearchTest（FTS 优先单次搜索、隐藏过滤、多词 AND、排序、FTS 抛错回退 LIKE、FTS 零命中回退 LIKE 保留非词首子串语义、FTS 不适用查询回退 LIKE 与两条路径结果一致测试）
 [POS]: test/data 的搜索数据层单测。锁定 MediaRepository.searchItems 在 FTS4 MATCH 主路径与 LIKE 回退路径之间的切换边界与一致结果，防止回退路径破坏既有子串搜索语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -98,6 +98,17 @@ class MediaRepositorySearchTest {
         assertEquals(baseline.map { it.id }, fallback.map { it.id })
         assertEquals(1, mediaDao.ftsSearchCalls)
         assertEquals(2, mediaDao.likeSearchCalls)
+    }
+
+    @Test
+    fun searchItems_falls_back_to_like_when_fts_returns_empty_to_keep_substring_semantics() = runBlocking {
+        val mediaDao = FakeMediaItemDao(items())
+        val repository = repositoryWith(mediaDao)
+
+        val midWord = repository.searchItems("lpha")
+        assertEquals(listOf(2L, 1L), midWord.map { it.id })
+        assertEquals(1, mediaDao.ftsSearchCalls)
+        assertEquals(1, mediaDao.likeSearchCalls)
     }
 
     @Test

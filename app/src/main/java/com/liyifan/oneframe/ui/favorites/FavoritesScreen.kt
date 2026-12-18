@@ -419,7 +419,8 @@ private fun FavoritesScreen(
             }
         }
     }
-    PredictiveBackHandler(enabled = selectionMode) {
+    PredictiveBackHandler(enabled = selectionMode) { backFlow ->
+        backFlow.collect { }
         exitSelection()
     }
     LifecycleResumeEffect(Unit) {

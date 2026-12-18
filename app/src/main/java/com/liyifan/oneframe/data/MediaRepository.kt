@@ -286,10 +286,13 @@ class MediaRepository(
         if (matchExpression != null) {
             val ftsIds = searchIdsByFtsOrNull(matchExpression)
             if (ftsIds != null) {
-                if (ftsIds.isEmpty()) return emptyList()
-                return getItemsByIds(ftsIds).filter { item ->
-                    MediaSearchPolicy.matchesQuery(item.title, item.fileName, query)
+                if (ftsIds.isNotEmpty()) {
+                    return getItemsByIds(ftsIds).filter { item ->
+                        MediaSearchPolicy.matchesQuery(item.title, item.fileName, query)
+                    }
                 }
+                // FTS 只做词首前缀匹配；零命中时回退 LIKE，保留既有非词首子串语义（如 lpha 命中 Alpha）。
+                return searchItemsByLike(tokens)
             }
         }
         return searchItemsByLike(tokens)
