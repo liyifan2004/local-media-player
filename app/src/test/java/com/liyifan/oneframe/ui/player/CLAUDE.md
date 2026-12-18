@@ -2,6 +2,7 @@ module: test/ui/player/
 level: L2
 parent: ../CLAUDE.md
 members:
+  PlayerKeyboardShortcutsTest.kt: 桌面键盘快捷键与悬停/指针门禁（快捷键映射与修饰键/KeyUp 透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、音量/亮度步进与静音切换纯规则、PlayerScreenLayout onPreviewKeyEvent 接线与输入模式门控、AppTooltip 鼠标 hoverable 悬停与 TooltipBox 长按保留、interactivePointerIcon 手型指针与图标按钮 tooltip 接线，6 个用例）
   SharedSessionTestHygieneTest.kt: 测试卫生门禁（构造 PlayerViewModel 或直接 acquireSleepTimer 的测试必须在 @After 中调用 PlaybackSessionHolder.resetForTest() 释放共享会话，防止 IO 恢复协程在主调度器重置后回流污染后续测试，1 个用例）
   PlayerSubtitleAutoMatchWiringTest.kt: 同目录同名字幕/歌词自动匹配结构门禁（扫描器 IO 线程、MediaStore RELATIVE_PATH/DISPLAY_NAME 前缀过滤、取消重抛及共享目录规范化与 API ≤ 29 平台能力门禁、播放页经 getFolderById sourcePath+item.parentPath 合成存储根相对目录并只传目录、字幕自动匹配尊重关闭标记与偏好并复用 attachExternalSubtitle forceSelect=false 且引擎已附加同字幕时跳过 HUD、歌词自动匹配经去重键与 rememberSaveable 展示记录不重复弹 HUD、领域规则不引用 Android 资源，5 个用例）
   PlayerResidualCleanupTest.kt: 播放器残余清单项结构门禁（TopBarOverlay/PlayerBottomControls 删除死参数与 @Suppress UNUSED_PARAMETER、PlayerTopBarOverlay/PlayerBottomControls/PlayerBottomControlsLive 的 modifier 位于可选参数首位、ui/player 反馈/动效延迟全部引用 domain.InteractionTiming 且无裸数字 delay，3 个用例）

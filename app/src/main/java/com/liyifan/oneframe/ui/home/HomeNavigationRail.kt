@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、selectable、selectableGroup、InteractionSource/MutableInteractionSource、布局、shape.CircleShape、clip、verticalScroll、rememberScrollState）、Material3（Icon、MaterialTheme、Text）、ui.graphics.vector.ImageVector、ui.graphics.Color、ui.text.style.TextOverflow、ui.text.style.TextAlign、ui.semantics.Role、ui.platform.LocalDensity、ui.res.stringResource、domain.FontScaleOption、R.string（home_nav_library、home_nav_search、home_nav_history、home_nav_favorites、home_nav_settings）、ui.theme（appColors、AppComponentTokens、AppIcons、AppIconSize、Spacing、rememberAppFocusIndicationForShape）
+[INPUT]: 依赖 Compose foundation（background、selectable、selectableGroup、InteractionSource/MutableInteractionSource、布局、shape.CircleShape、clip、verticalScroll、rememberScrollState）、Material3（Icon、MaterialTheme、Text）、ui.graphics.vector.ImageVector、ui.graphics.Color、ui.text.style.TextOverflow、ui.text.style.TextAlign、ui.semantics.Role、ui.platform.LocalDensity、ui.res.stringResource、domain.FontScaleOption、R.string（home_nav_library、home_nav_search、home_nav_history、home_nav_favorites、home_nav_settings）、ui.components.interactivePointerIcon、ui.theme（appColors、AppComponentTokens、AppIcons、AppIconSize、Spacing、rememberAppFocusIndicationForShape、tvFocusScale）
 [OUTPUT]: 导出 internal HomeNavigationRail、HomeNavigationBarItem、HomeNavigationRailItem 可组合函数与 internal 纯规则 shouldWrapNavigationLabel、navigationLabelMaxLines、navigationLabelSoftWrap（字体倍率 ≥ FontScaleOption.XLARGE.scale 即 1.3× 时标签允许两行，常规字号单行不换行）
-[POS]: ui/home 的导航容器与自定义导航项唯一实现。HomeNavigationRail 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下与起始安全区并以 surface 底色、80dp 宽、selectableGroup 渲染五个目的地；HomeNavigationBarItem 与 HomeNavigationRailItem 是非 Material3 导航项，经共享 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.small, drawPressOverlay = true) 的 selectable(role = Role.Tab) 统一绘制焦点环、16% accent + 12% onAccent 按压覆盖层与选中语义，不叠加 Material3 ripple；两项保留 64dp/56dp 最小高度、48dp 触达、accent 胶囊指示器（onAccent 图标、textPrimary 选中文字）与 textSecondary 未选项、AppIconSize.s22 图标及 home_nav_* 短标签（labelSmall，居中对齐、fillMaxWidth 加 4dp 水平内边距避免长标签贴边，常规单行不换行、≥1.3× 字体倍率允许两行省略）；标签换行阈值纯规则由两个导航项共用；手机宽度不显示侧栏，点击回调由 HomeScreen 透传。
+[POS]: ui/home 的导航容器与自定义导航项唯一实现。HomeNavigationRail 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下与起始安全区并以 surface 底色、80dp 宽、selectableGroup 渲染五个目的地；HomeNavigationBarItem 与 HomeNavigationRailItem 是非 Material3 导航项，经共享 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.small, drawPressOverlay = true) 的 selectable(role = Role.Tab) 统一绘制焦点环、16% accent + 12% onAccent 按压覆盖层与选中语义，不叠加 Material3 ripple；两项保留 64dp/56dp 最小高度、48dp 触达、accent 胶囊指示器（onAccent 图标、textPrimary 选中文字）与 textSecondary 未选项、AppIconSize.s22 图标及 home_nav_* 短标签（labelSmall，居中对齐、fillMaxWidth 加 4dp 水平内边距避免长标签贴边，常规单行不换行、≥1.3× 字体倍率允许两行省略）；两项外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并经 interactivePointerIcon 显示桌面手型指针；标签换行阈值纯规则由两个导航项共用；手机宽度不显示侧栏，点击回调由 HomeScreen 透传。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,8 +47,10 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
+import com.liyifan.oneframe.ui.theme.tvFocusScale
 
 /** 字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×）时导航标签允许两行，避免 200% 字号裁切。 */
 internal fun shouldWrapNavigationLabel(fontScale: Float): Boolean =
@@ -125,10 +127,13 @@ internal fun HomeNavigationBarItem(
         shape = MaterialTheme.shapes.small,
         drawPressOverlay = true,
     )
+    val focusScale = Modifier.tvFocusScale(interactionSource)
     Column(
         modifier = modifier
             .heightIn(min = Spacing.s64)
             .widthIn(min = AppComponentTokens.TouchTarget)
+            .then(focusScale)
+            .interactivePointerIcon()
             .clip(MaterialTheme.shapes.small)
             .selectable(
                 selected = selected,
@@ -164,10 +169,13 @@ internal fun HomeNavigationRailItem(
         shape = MaterialTheme.shapes.small,
         drawPressOverlay = true,
     )
+    val focusScale = Modifier.tvFocusScale(interactionSource)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Spacing.s56)
+            .then(focusScale)
+            .interactivePointerIcon()
             .clip(MaterialTheme.shapes.small)
             .selectable(
                 selected = selected,

@@ -16,6 +16,7 @@ members:
   DynamicShortcutPolicy.kt: 动态快捷方式条目选择、标题清洗、HISTORY_FETCH_LIMIT 历史映射上限与深链生成
   ExternalFilePolicy.kt: 外部打开/分享 URI 校验（content:// 要求非空 authority；file:// 仅接受 /sdcard/、/storage/、/mnt/sdcard/ 共享存储根下的绝对路径并拒绝 authority、查询/片段与 .、.. 路径段含编码穿越）、selectIncomingUris 上限截断与丢弃计数、标题回退与媒体类型推断
   FileNameEllipsisPolicy.kt: 长文件名码点安全中间省略
+  FoldablePosturePolicy.kt: 折叠屏姿态分区纯规则（FoldDisplayState FLAT/HALF_OPENED、FoldDisplayOrientation HORIZONTAL/VERTICAL、FoldDisplayFeature 与 FoldTabletopPartition；resolveTabletopPartition(features, windowHeightPx) 仅在 HALF_OPENED 且水平铰链时返回 avoidHinge=true 与夹取后的铰链带上下边界及上下分区高度，零厚度折痕仍分区，边缘/整窗覆盖/非法窗口高度回退 avoidHinge=false）
   FolderAliasPolicy.kt: 文件夹显示名规范化与校验（displayName 支持本地化回退名、isRootFolder 判定空路径根文件夹）
   FolderListMetaPolicy.kt: 目录列表元信息格式化（日期/大小/回退/百分比，进度元信息使用「未播放」「已播放 N%」）
   FolderRescanPolicy.kt: 单文件夹重新扫描计划与失效条目筛选规则（buildPlan、staleMediaIds/ExistingMediaIdentity）

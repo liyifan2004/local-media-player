@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、clickable、layout）、material3（Icon、Text、MaterialTheme）、ui.platform.LocalDensity、ui.components（MediaThumbnail、LocalThumbnailStore、rememberTelevisionOverscanHorizontal/Vertical）、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView、resolvePortraitAudioContentBudget 与 ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、Spacing、appColors）、R.string.player_open_directory
-[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按宽度与最大 256dp 请求封面尺寸后交剩余高度预算收缩封面与限制歌词行数，内容列在加权区垂直居中使顶部与控制组上方留白均衡；横屏左侧封面按 resolveLandscapeAudioContentBudget 计入标题/目录与字体倍率的剩余高度预算收缩封面并限制歌词行数，右侧中心控制组容器同样保留 contentHorizontal 加 TV 过扫描水平内边距；AudioArtwork 无可用缩略图时显示柔和 surfaceElevated 底与 accentContainer 圆形 tonal 徽章大音符图标；导出 portraitArtworkRequestDp、portraitArtworkMedallionSizeDp 与 LandscapeAudioContentBudget/resolveLandscapeAudioContentBudget 纯规则）
-[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；封面使用 extraLarge 圆角无描边，标题竖屏 headlineSmall 横屏 titleLarge，目录行取 textSecondary 颜色，元数据间距紧凑）。PlayerScreen 在非视频媒体时调用它；竖屏在加权 BoxWithConstraints 内容区按宽度减边距与 256dp 上限确定封面请求尺寸，再经 resolvePortraitAudioContentBudget 约束封面尺寸与歌词行数，内容列在加权区内垂直居中使封面/信息区与顶部、控制组之间留白均衡；中心控制组与底部控制栏固定在加权区之外，中心控制组经 fillMaxWidth Box(contentAlignment = Center) 与 AppPlayerLayout.contentHorizontal + tvOverscanHorizontal 水平内边距水平居中且保留窄屏 24dp 安全边距，保证小屏大字号下控制栏始终可达；横屏左侧展示封面与标题信息、右侧居中控制组（左右两侧均保留 contentHorizontal + tvOverscanHorizontal 水平内边距）、底部进度栏横跨全宽，左侧封面高度预算经 resolveLandscapeAudioContentBudget 计入两行标题、目录行 48dp 触达与字体倍率并优先收缩封面与歌词行数（最多两行），避免大字体与歌词溢出挤压控件；封面缩略图可用时复用 MediaThumbnail 淡入真实封面，不可用或仍在读取时以柔和 tonal 徽章占位避免大空方框；目录行在提供 onOpenDirectory 时是可点击的 48dp 宽高按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
+[INPUT]: 依赖 Compose foundation（background、clickable、layout）、material3（Icon、Text、MaterialTheme）、ui.platform.LocalDensity、ui.components（MediaThumbnail、LocalThumbnailStore、rememberTelevisionOverscanHorizontal/Vertical）、同包 rememberPlayerFoldPosture/PlayerFoldPosture、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView、resolvePortraitAudioContentBudget 与 ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、Spacing、appColors）、R.string.player_open_directory
+[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局、横屏左封面布局与折叠屏 tabletop 上下分区布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 TabletopAudioLayout 在 HALF_OPENED 水平铰链（tabletop）时按 PlayerFoldPosture 顶部封面信息区与底部控制区上下分区并避开铰链带，顶部内容复用预算收缩封面与歌词行数；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按宽度与最大 256dp 请求封面尺寸后交剩余高度预算收缩封面与限制歌词行数，内容列在加权区垂直居中使顶部与控制组上方留白均衡；横屏左侧封面按 resolveLandscapeAudioContentBudget 计入标题/目录与字体倍率的剩余高度预算收缩封面并限制歌词行数，右侧中心控制组容器同样保留 contentHorizontal 加 TV 过扫描水平内边距；AudioArtwork 无可用缩略图时显示柔和 surfaceElevated 底与 accentContainer 圆形 tonal 徽章大音符图标；导出 portraitArtworkRequestDp、portraitArtworkMedallionSizeDp 与 LandscapeAudioContentBudget/resolveLandscapeAudioContentBudget 纯规则）
+[POS]: ui/player 的音频页布局（读取 WindowLayoutInfo 折叠姿态，tabletop 半折态将封面信息与控制区分置上下并避让铰链，其余姿态保持既有横竖屏布局；顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；封面使用 extraLarge 圆角无描边，标题竖屏 headlineSmall 横屏 titleLarge，目录行取 textSecondary 颜色，元数据间距紧凑）。PlayerScreen 在非视频媒体时调用它；竖屏在加权 BoxWithConstraints 内容区按宽度减边距与 256dp 上限确定封面请求尺寸，再经 resolvePortraitAudioContentBudget 约束封面尺寸与歌词行数，内容列在加权区内垂直居中使封面/信息区与顶部、控制组之间留白均衡；中心控制组与底部控制栏固定在加权区之外，中心控制组经 fillMaxWidth Box(contentAlignment = Center) 与 AppPlayerLayout.contentHorizontal + tvOverscanHorizontal 水平内边距水平居中且保留窄屏 24dp 安全边距，保证小屏大字号下控制栏始终可达；横屏左侧展示封面与标题信息、右侧居中控制组（左右两侧均保留 contentHorizontal + tvOverscanHorizontal 水平内边距）、底部进度栏横跨全宽，左侧封面高度预算经 resolveLandscapeAudioContentBudget 计入两行标题、目录行 48dp 触达与字体倍率并优先收缩封面与歌词行数（最多两行），避免大字体与歌词溢出挤压控件；封面缩略图可用时复用 MediaThumbnail 淡入真实封面，不可用或仍在读取时以柔和 tonal 徽章占位避免大空方框；目录行在提供 onOpenDirectory 时是可点击的 48dp 宽高按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -163,7 +163,23 @@ fun AudioPlayerLayout(
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val hasDirectory = item.displayDirectory().isNotEmpty()
-    if (isLandscape) {
+    val foldPosture = rememberPlayerFoldPosture()
+    if (foldPosture.isTabletop) {
+        TabletopAudioLayout(
+            item = item,
+            artworkSizeDp = artworkSizeDp,
+            fontScale = fontScale,
+            controlsShown = controlsShown,
+            centerControls = centerControls,
+            bottomControls = bottomControls,
+            lyricsLines = lyricsLines,
+            lyricsPositionProvider = lyricsPositionProvider,
+            onOpenDirectory = onOpenDirectory,
+            tvOverscanHorizontal = tvOverscanHorizontal,
+            tvOverscanVertical = tvOverscanVertical,
+            foldPosture = foldPosture,
+        )
+    } else if (isLandscape) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -244,6 +260,102 @@ fun AudioPlayerLayout(
             tvOverscanHorizontal = tvOverscanHorizontal,
             tvOverscanVertical = tvOverscanVertical,
         )
+    }
+}
+
+@Composable
+private fun TabletopAudioLayout(
+    item: MediaItemEntity,
+    artworkSizeDp: Int,
+    fontScale: Float,
+    controlsShown: Boolean,
+    centerControls: @Composable () -> Unit,
+    bottomControls: @Composable () -> Unit,
+    lyricsLines: List<LrcLine>,
+    lyricsPositionProvider: () -> Long,
+    onOpenDirectory: (() -> Unit)?,
+    tvOverscanHorizontal: Dp,
+    tvOverscanVertical: Dp,
+    foldPosture: PlayerFoldPosture,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(foldPosture.topPaneHeight)
+                .windowInsetsPadding(appTopSafeInsets())
+                .clipToBounds(),
+            contentAlignment = Alignment.Center,
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal,
+                        end = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal,
+                        top = AppPlayerLayout.topClearance + tvOverscanVertical,
+                    ),
+            ) {
+                val contentBudget = resolvePortraitAudioContentBudget(
+                    artworkSizeDp = portraitArtworkRequestDp(
+                        availableWidthDp = maxWidth.value,
+                        horizontalInsetDp = 0f,
+                        baseArtworkSizeDp = artworkSizeDp,
+                    ),
+                    fontScale = fontScale,
+                    availableHeightDp = maxHeight.value,
+                    hasLyrics = lyricsLines.isNotEmpty(),
+                )
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    AudioArtwork(
+                        item = item,
+                        artworkSizeDp = contentBudget.artworkSizeDp,
+                        isLandscape = false,
+                        onOpenDirectory = onOpenDirectory,
+                    )
+                    if (lyricsLines.isNotEmpty()) {
+                        Spacer(Modifier.height(Spacing.s12))
+                        AudioLyricsView(
+                            lines = lyricsLines,
+                            positionMs = lyricsPositionProvider,
+                            maxLines = contentBudget.lyricsMaxLines,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+        if (foldPosture.hingeBottom > foldPosture.hingeTop) {
+            Spacer(Modifier.height(foldPosture.hingeBottom - foldPosture.hingeTop))
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (controlsShown) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    centerControls()
+                }
+                bottomControls()
+            }
+        }
     }
 }
 

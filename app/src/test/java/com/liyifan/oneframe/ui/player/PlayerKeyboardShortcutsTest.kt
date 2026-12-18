@@ -1,0 +1,325 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、主源码 ui.player 的 PlayerKeyboardShortcut 与映射/步进/静音纯规则、Compose ui.input.key.Key
+[OUTPUT]: 导出 PlayerKeyboardShortcutsTest（硬件键盘快捷键映射与修饰键透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、音量/亮度步进与静音切换纯规则，以及 PlayerScreenLayout 接线、AppTooltip 鼠标悬停、interactivePointerIcon 手型指针与图标按钮 tooltip 源码门禁）
+[POS]: test/ui/player 的桌面输入纯规则与源码门禁。锁定快捷键只在 TV/键盘且非模态下经 onPreviewKeyEvent 消费、不抢占控制按钮的 D-pad/Enter 语义，并锁定悬停提示与指针类型接线。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.ui.input.key.Key
+import com.liyifan.oneframe.domain.VolumeGainPolicy
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlayerKeyboardShortcutsTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun codeOf(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+
+    @Test
+    fun maps_playback_keys_and_passes_system_or_key_up_events() {
+        assertEquals(
+            PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+            resolvePlayerKeyboardShortcut(Key.Spacebar),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+            resolvePlayerKeyboardShortcut(Key.Enter),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+            resolvePlayerKeyboardShortcut(Key.NumPadEnter),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+            resolvePlayerKeyboardShortcut(Key.DirectionCenter),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.SEEK_BACKWARD,
+            resolvePlayerKeyboardShortcut(Key.DirectionLeft),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.SEEK_FORWARD,
+            resolvePlayerKeyboardShortcut(Key.DirectionRight),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.VOLUME_UP,
+            resolvePlayerKeyboardShortcut(Key.DirectionUp),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.VOLUME_DOWN,
+            resolvePlayerKeyboardShortcut(Key.DirectionDown),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.BRIGHTNESS_UP,
+            resolvePlayerKeyboardShortcut(Key.DirectionUp, isShiftPressed = true),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.BRIGHTNESS_DOWN,
+            resolvePlayerKeyboardShortcut(Key.DirectionDown, isShiftPressed = true),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.TOGGLE_FULLSCREEN,
+            resolvePlayerKeyboardShortcut(Key.F),
+        )
+        assertEquals(
+            PlayerKeyboardShortcut.TOGGLE_MUTE,
+            resolvePlayerKeyboardShortcut(Key.M),
+        )
+        assertNull(
+            "KeyUp 必须透传",
+            resolvePlayerKeyboardShortcut(Key.Spacebar, isKeyDown = false),
+        )
+        assertNull(
+            "Shift+Space 不抢占文本/选择语义",
+            resolvePlayerKeyboardShortcut(Key.Spacebar, isShiftPressed = true),
+        )
+        assertNull(
+            "Shift+F/M 必须透传",
+            resolvePlayerKeyboardShortcut(Key.F, isShiftPressed = true),
+        )
+        assertNull(
+            "Shift+M 必须透传",
+            resolvePlayerKeyboardShortcut(Key.M, isShiftPressed = true),
+        )
+        assertNull(
+            "Ctrl 快捷键必须透传",
+            resolvePlayerKeyboardShortcut(Key.F, isCtrlPressed = true),
+        )
+        assertNull(
+            "Alt 快捷键必须透传",
+            resolvePlayerKeyboardShortcut(Key.M, isAltPressed = true),
+        )
+        assertNull(
+            "Meta 快捷键必须透传",
+            resolvePlayerKeyboardShortcut(Key.Spacebar, isMetaPressed = true),
+        )
+        assertNull(
+            "未映射字母键必须透传",
+            resolvePlayerKeyboardShortcut(Key.A),
+        )
+    }
+
+    @Test
+    fun gating_avoids_dpad_focus_navigation_and_hidden_controls_conflicts() {
+        assertTrue(
+            "根节点持焦时空格/Enter 切换播放",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+                rootHasFocus = true,
+                controlsVisible = true,
+                isVideo = true,
+            ),
+        )
+        assertFalse(
+            "焦点在控制按钮时不得抢占 Enter/Space 激活",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+                rootHasFocus = false,
+                controlsVisible = true,
+                isVideo = true,
+            ),
+        )
+        assertFalse(
+            "控制层可见且焦点在按钮时左右键保留 D-pad 焦点导航",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.SEEK_FORWARD,
+                rootHasFocus = false,
+                controlsVisible = true,
+                isVideo = true,
+            ),
+        )
+        assertTrue(
+            "根节点持焦时左右键快进快退",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.SEEK_FORWARD,
+                rootHasFocus = true,
+                controlsVisible = true,
+                isVideo = true,
+            ),
+        )
+        assertTrue(
+            "控制层隐藏时左右键快进快退保持既有行为",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.SEEK_BACKWARD,
+                rootHasFocus = false,
+                controlsVisible = false,
+                isVideo = true,
+            ),
+        )
+        assertFalse(
+            "上下键仅在根节点持焦时调节音量避免抢占 D-pad 焦点移动",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.VOLUME_UP,
+                rootHasFocus = false,
+                controlsVisible = true,
+                isVideo = true,
+            ),
+        )
+        assertTrue(
+            "根节点持焦时上下键调节音量",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.VOLUME_DOWN,
+                rootHasFocus = true,
+                controlsVisible = true,
+                isVideo = true,
+            ),
+        )
+        assertTrue(
+            "Shift+上下键在根节点持焦时调节亮度",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.BRIGHTNESS_UP,
+                rootHasFocus = true,
+                controlsVisible = true,
+                isVideo = true,
+            ),
+        )
+        assertTrue(
+            "视频页 F 切换全屏",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.TOGGLE_FULLSCREEN,
+                rootHasFocus = false,
+                controlsVisible = true,
+                isVideo = true,
+            ),
+        )
+        assertFalse(
+            "音频页 F 不触发全屏旋转",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.TOGGLE_FULLSCREEN,
+                rootHasFocus = false,
+                controlsVisible = true,
+                isVideo = false,
+            ),
+        )
+        assertTrue(
+            "M 静音字母键在任意焦点下可用",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.TOGGLE_MUTE,
+                rootHasFocus = false,
+                controlsVisible = true,
+                isVideo = false,
+            ),
+        )
+    }
+
+    @Test
+    fun volume_brightness_and_mute_math_stay_in_range() {
+        assertEquals(0.55f, adjustKeyboardVolume(0.5f, increase = true), 0.0001f)
+        assertEquals(0.45f, adjustKeyboardVolume(0.5f, increase = false), 0.0001f)
+        assertEquals(VolumeGainPolicy.MAX_LEVEL, adjustKeyboardVolume(2.99f, increase = true), 0.0001f)
+        assertEquals(VolumeGainPolicy.MIN_LEVEL, adjustKeyboardVolume(0.01f, increase = false), 0.0001f)
+        assertEquals(0.55f, adjustKeyboardBrightness(0.5f, increase = true), 0.0001f)
+        assertEquals(0.45f, adjustKeyboardBrightness(0.5f, increase = false), 0.0001f)
+        assertEquals(1f, adjustKeyboardBrightness(0.99f, increase = true), 0.0001f)
+        assertEquals(0.01f, adjustKeyboardBrightness(0.02f, increase = false), 0.0001f)
+        assertEquals(0f, resolveMuteToggleVolume(0.8f, 0.6f), 0.0001f)
+        assertEquals(0.6f, resolveMuteToggleVolume(0f, 0.6f), 0.0001f)
+        assertEquals(
+            VolumeGainPolicy.DEFAULT_LEVEL,
+            resolveMuteToggleVolume(0f, 0f),
+            0.0001f,
+        )
+    }
+
+    @Test
+    fun player_screen_consumes_shortcuts_in_preview_key_and_is_gated_by_input_mode() {
+        val layout = codeOf("ui/player/PlayerScreenLayout.kt")
+        assertTrue(
+            "快捷键仅在 TV/键盘输入且可交互时启用",
+            layout.contains("val canHandlePlayerKeyboardShortcuts = keyboardOrTelevisionInput && canRevealControlsByKey"),
+        )
+        assertTrue(
+            "快捷键必须经根 onPreviewKeyEvent 消费并在模态期间关闭",
+            layout.contains(".onPreviewKeyEvent {") &&
+                layout.contains("canHandlePlayerKeyboardShortcuts &&") &&
+                layout.contains("!modalVisible"),
+        )
+        assertTrue(
+            "布局必须调用纯映射与消费准入规则并读取键盘修饰键",
+            layout.contains("resolvePlayerKeyboardShortcut(") &&
+                layout.contains("shouldHandlePlayerKeyboardShortcut(") &&
+                layout.contains("event.isShiftPressed") &&
+                layout.contains("event.isCtrlPressed") &&
+                layout.contains("event.isAltPressed") &&
+                layout.contains("event.isMetaPressed"),
+        )
+        assertTrue(
+            "快捷键动作接线覆盖播放暂停、快进快退、音量、亮度、全屏与静音",
+            layout.contains("actions.togglePlayPause()") &&
+                layout.contains("actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs)") &&
+                layout.contains("actions.seekTo(player.currentPosition + seekStepMs, seekStepMs)") &&
+                layout.contains("actions.onVolumeLevelChange(target)") &&
+                layout.contains("actions.onVolumeCommit(target)") &&
+                layout.contains("actions.onBrightnessChange(target)") &&
+                layout.contains("actions.toggleFullscreenOrientation(isLandscape)") &&
+                layout.contains("PlayerKeyboardShortcut.TOGGLE_MUTE"),
+        )
+    }
+
+    @Test
+    fun app_tooltip_shows_on_mouse_hover_without_changing_touch_long_press() {
+        val tooltip = codeOf("ui/components/AppTooltip.kt")
+        assertTrue(
+            "AppTooltip 必须经 hoverable 收集鼠标悬停态并保留焦点态",
+            tooltip.contains("val hoverInteractionSource = remember { MutableInteractionSource() }") &&
+                tooltip.contains("hoverInteractionSource.collectIsHoveredAsState()") &&
+                tooltip.contains(".hoverable(hoverInteractionSource)") &&
+                tooltip.contains("LaunchedEffect(focused, hovered)") &&
+                tooltip.contains("if (focused || hovered) tooltipState.show() else tooltipState.dismiss()"),
+        )
+        assertTrue(
+            "AppTooltip 必须保留 Material3 TooltipBox/PlainTooltip 长按能力",
+            tooltip.contains("TooltipBox(") &&
+                tooltip.contains("PlainTooltip("),
+        )
+        val search = codeOf("ui/search/SearchScreen.kt")
+        val folder = codeOf("ui/folder/FolderScreen.kt")
+        val home = codeOf("ui/home/HomeScreen.kt")
+        assertTrue(
+            "搜索清除、目录视图切换/搜索与首页搜索/更多图标按钮必须提供 tooltip 标签",
+            search.contains("tooltip = stringResource(R.string.search_clear_query)") &&
+                folder.contains("tooltip = folderSearchLabel") &&
+                folder.contains("tooltip = viewModeLabel") &&
+                home.contains("tooltip = stringResource(R.string.home_search_media)") &&
+                home.contains("tooltip = stringResource(R.string.home_more_actions)"),
+        )
+    }
+
+    @Test
+    fun interactive_controls_declare_hand_pointer_icon() {
+        val inputFocus = codeOf("ui/components/InputDeviceFocus.kt")
+        assertTrue(
+            "输入设备辅助必须提供桌面手型指针修饰",
+            inputFocus.contains("fun Modifier.interactivePointerIcon(): Modifier") &&
+                inputFocus.contains("pointerHoverIcon(PointerIcon.Hand)"),
+        )
+        listOf(
+            "ui/components/AppClickableSurface.kt",
+            "ui/components/AppFocusIconButton.kt",
+            "ui/components/AppButtons.kt",
+            "ui/components/AppTextButton.kt",
+            "ui/components/MediaListRow.kt",
+            "ui/folder/FolderMediaItems.kt",
+            "ui/folder/FolderMediaGridTile.kt",
+            "ui/home/HomeNavigationRail.kt",
+            "ui/home/HomeRails.kt",
+        ).forEach { path ->
+            val code = codeOf(path)
+            assertTrue(
+                "$path 必须调用 interactivePointerIcon() 设置桌面手型光标",
+                code.contains(".interactivePointerIcon()"),
+            )
+        }
+    }
+}

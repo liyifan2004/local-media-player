@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、FlowRow、heightIn、布局）、Material3.MaterialTheme、runtime.remember、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar）、ui.theme（AppSpacing、Spacing、AppComponentTokens、AppList、AppIconSize、MediaOverlayTokens、appColors、rememberAppFocusIndicationForShape）
-[OUTPUT]: 导出 MediaListRow 共享平铺媒体行（112×63 无描边缩略图、行内边距、时长角标、续播进度条、标题高亮与尾部装饰、副标题/元数据/进度/状态徽标/标签插槽、尾部操作插槽、可访问名称与 onClickLabel、共享形状焦点环、48dp 最小行高、紧凑堆叠）
-[POS]: ui/components 的四页共享平铺媒体行。搜索、收藏、历史与隐藏页统一经由它渲染无描边缩略图、8dp 行内边距、48dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape 按 small 圆角对齐的共享焦点环与标题两行省略；progressFraction 大于 0 时在缩略图底部叠加 MediaOverlayTokens.ProgressTrack 进度条；stackActions 为 true 时尾部操作右对齐移至正文下方；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
+[INPUT]: 依赖 Compose foundation（clickable、interaction.MutableInteractionSource、FlowRow、heightIn、布局）、Material3.MaterialTheme、runtime.remember、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar）、ui.theme（AppSpacing、Spacing、AppComponentTokens、AppList、AppIconSize、MediaOverlayTokens、appColors、rememberAppFocusIndicationForShape、tvFocusScale）与同包 InputDeviceFocus.interactivePointerIcon
+[OUTPUT]: 导出 MediaListRow 共享平铺媒体行（112×63 无描边缩略图、行内边距、时长角标、续播进度条、标题高亮与尾部装饰、副标题/元数据/进度/状态徽标/标签插槽、尾部操作插槽、可访问名称与 onClickLabel、共享形状焦点环、TV/键盘焦点缩放、桌面手型指针、48dp 最小行高、紧凑堆叠）
+[POS]: ui/components 的四页共享平铺媒体行。搜索、收藏、历史与隐藏页统一经由它渲染无描边缩略图、8dp 行内边距、48dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape 按 small 圆角对齐的共享焦点环与标题两行省略；点击主体外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并以 interactivePointerIcon 显示桌面手型指针；progressFraction 大于 0 时在缩略图底部叠加 MediaOverlayTokens.ProgressTrack 进度条；stackActions 为 true 时尾部操作右对齐移至正文下方；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,7 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
+import com.liyifan.oneframe.ui.theme.tvFocusScale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -133,6 +134,7 @@ private fun MediaListRowMain(
     val shape = MaterialTheme.shapes.small
     val interactionSource = remember { MutableInteractionSource() }
     val focusIndication = rememberAppFocusIndicationForShape(shape)
+    val focusScale = Modifier.tvFocusScale(interactionSource)
     val interactionModifier = if (onClick != null) {
         Modifier
             .clip(shape)
@@ -147,7 +149,9 @@ private fun MediaListRowMain(
         Modifier.clip(shape)
     }
     Row(
-        modifier = modifier
+        modifier = focusScale
+            .then(modifier)
+            .interactivePointerIcon()
             .heightIn(min = AppComponentTokens.TouchTarget)
             .then(interactionModifier)
             .semantics(mergeDescendants = onClick != null) {

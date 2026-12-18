@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.view.Gravity、android.view.WindowManager、android.view.accessibility.AccessibilityManager、Compose animation、foundation（focusable、layout、offset、BoxWithConstraints、FlowRow）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、State、getValue、mutableStateOf、remember、rememberSaveable、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalDensity、LocalLayoutDirection、LocalView、HapticFeedback、Dp、IntOffset）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、lifecycle（Lifecycle、LifecycleEventObserver、LocalLifecycleOwner）、ui.input.key Key、ui.input.pointer（PointerEventPass、pointerInput）、ui.semantics（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、invisibleToUser、liveRegion、onClick、paneTitle、role、semantics、stateDescription）、AndroidView、ui.window（Dialog、DialogProperties、DialogWindowProvider）；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView、SubtitleView）、data、domain、ui.components（含 rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、MotionEasing、Spacing、appColors）、R.string.player_*、kotlinx.coroutines（Dispatchers、delay、withContext）与同包播放器组件（PlayerPlaybackPolicies 的模态焦点/手势提示/Snackbar 与竖屏中心控制组底部偏移纯规则）
+[INPUT]: 依赖 android.content.Context、android.view.Gravity、android.view.WindowManager、android.view.accessibility.AccessibilityManager、Compose animation、foundation（focusable、layout、offset、BoxWithConstraints、FlowRow）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、State、getValue、mutableStateOf、remember、rememberSaveable、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalDensity、LocalLayoutDirection、LocalView、HapticFeedback、Dp、IntOffset）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、lifecycle（Lifecycle、LifecycleEventObserver、LocalLifecycleOwner）、ui.input.key（Key、isAltPressed/isCtrlPressed/isMetaPressed/isShiftPressed）、ui.input.pointer（PointerEventPass、pointerInput）、ui.semantics（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、invisibleToUser、liveRegion、onClick、paneTitle、role、semantics、stateDescription）、AndroidView、ui.window（Dialog、DialogProperties、DialogWindowProvider）；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView、SubtitleView）、data、domain、ui.components（含 rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、MotionEasing、Spacing、appColors）、R.string.player_*、kotlinx.coroutines（Dispatchers、delay、withContext）与同包播放器组件（PlayerPlaybackPolicies 的模态焦点/手势提示/Snackbar 与竖屏中心控制组底部偏移纯规则、PlayerKeyboardShortcuts 桌面快捷键纯规则、PlayerFoldLayout 折叠屏姿态读取）
 [OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关、onReenterExternalUrl、onRemoveCurrentMedia、mediaRemovalState、onClearMediaRemovalFailure、tagDialogVisible、tagDialogReturnFocusRequester、recordingDialogReturnFocusRequester、persistentChrome 与外部传入的 SnackbarHostState 参数）与 internal GestureHintItem/gestureHintItems 纯规则与私有 PlayerVideoSurface/VideoSurfaceLayer/VideoControlsScrim/SubtitleCueSemanticsHost/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost/BufferingOverlay/BufferingOverlayHost/SubtitleSafeAreaController/SheetFeedbackOverlay/SheetHudDialog
-[POS]: ui/player 的播放页视觉主体。根布局使用 BoxWithConstraints 获取约束替代 onSizeChanged 回写宽高状态并以当前媒体标题（「正在播放：标题」，标题空回退文件名与未命名文案）声明 paneTitle；视频常驻标题叠层收为两行（标题单行省略 + 相对路径单行省略，不重复文件名行）；PiP 小窗下不渲染 EndedOverlay、ErrorOverlay 遮罩与 Snackbar，保留正常全屏行为；视频由 controlsShown（controlsVisible + 可交互条件）驱动控制层显隐，音频控件常显（!isVideo || controlsVisible）且隐藏态唤出层仅视频挂载并带 contentDescription；底栏 speed/volumeLevel 经 provider lambda 下沉到 PlayerBottomControlsLive 叶子工具按钮读取，布局顶层不读取高频音量与倍速数值；视频底部控制层与常驻进度条保留 navigationBarsPadding 并叠加 displayCutout 横向上安全区避让刘海/开孔；底栏实测高度写入非快照 BottomControlsHeightHolder 并在竖屏中心控制组的 offset lambda 布局期读取，经 portraitCenterControlsBottomPaddingDp 驱动底部偏移（含定时/A-B 行与大字号拆行），底栏未测量时回退固定预留，避免快照回写触发额外布局；控制层显隐与遮罩 tween 统一声明 MotionEasing.EmphasizedDecelerate 进入 / EmphasizedAccelerate 退出；输入设备判定统一复用 ui.components.rememberTelevisionOrKeyboardInput；SubtitleSafeAreaController 以非快照字段承接底部控制层布局高度并在布局回调直接刷新 SubtitleView 底部安全区比例，避免首帧状态回写跳动，比例经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测控制层高度与弹层可见性计算；SubtitleCueSemanticsHost 独立监听 Player.onCues 并镜像字幕到 polite liveRegion，避免字幕高频状态驱动整页重组；HUD 经 PlayerHudOverlay 在子组合读取 ui.hud 状态，缓冲遮罩经 BufferingOverlayHost 局部读取；底部弹层打开时 SheetFeedbackOverlay 仅以非聚焦浮层 Dialog 在弹层之上展示 HUD，Snackbar 由弹层宿主在同一弹层窗口渲染（主窗口 AppSnackbarHost 在弹层可见时隐藏，避免双层窗口焦点与重复宿主）；ErrorOverlay 经 AnimatedVisibility 以 MotionDuration.Entrance 淡入并与 EndedOverlay 一致；视频控制层遮罩使用 MediaOverlayTokens.ControlOverlayDim，常驻标题使用 OverlayTextPrimary/OverlayTextSecondary；手势提示项经 gestureHintItems 按开启的横滑/双击/长按开关与媒体类型动态映射资源片段，再以分隔符拼接为可访问描述，并以顶栏 gestureHint 插槽排在标题下方，不覆盖中央控制区；错误弹层对内部媒体传入打开所在目录与经确认弹窗的从媒体库移除回调（外部媒体不提供移除），RemoveCurrentMediaDialog 经 rememberSaveable 按 itemId+uri 重置并经 returnFocusRequester 归还移除按钮焦点，进行中与失败提示由 ViewModel mediaRemovalState 派生（removingMediaId/failedMediaId 匹配当前 mediaId），进行中禁用确认与取消并显示「正在移除…」，旋转重建后仍显示进行中；主播放键 FocusRequestTarget 复用调用方传入的 recordingDialogReturnFocusRequester 使录屏弹窗关闭归还可见焦点；网络错误遮罩的修改链接按钮经 LocalReenterExternalUrlTriggerFocusRequester 挂载触发焦点请求器；顶栏设置、底部速度/音量/定时/A-B 触发节点与主播放键均使用 FocusRequestTarget（onFocusChanged 记录实际 FocusState.hasFocus），弹层打开记录对应类型与触发目标并按 activeSheet 更新 lastOpenSheet，仅同类型弹层从可见关闭时按对应类型消费并归还触发焦点（触屏关闭同样消费），标签弹层（tagDialogVisible）打开期间同时阻塞主播放键自动聚焦与退焦归还，关闭后才恢复设置触发或主播放键归还，设置触发节点同时绑定标签弹层 returnFocusRequester；失败回退主播放键，切集 closeAllSheets/条目变化清空 trigger，普通控制层显隐不抢焦点；TV/键盘主播放键焦点由 PlayerPrimaryFocusTracker 决策：首次进入（rememberSaveable 标记）聚焦一次，终态/错误遮罩关闭、控制层重新显隐、切集及页面恢复（ON_RESUME 代际或组合重建且曾请求过）时经 requestFocusWithRetry 以实际焦点状态判定并请求主播放键（失败由 FocusManager.moveFocus(Next)/clearFocus 兜底并记录 AppLog），请求成功标记 controlsHaveFocus，弹层可见时不请求以保留触发焦点归还；根节点在控制层可见且自身持焦时确认键切换播放暂停；触摸探索开启时自动显示控制层；终态/错误/锁定遮罩激活时底层内容经 clearAndSetSemantics(invisibleToUser) 模态隔离，终态/错误遮罩同时关闭根节点 focusable、音频目录行回调与录制指示条（底层无隐藏焦点目标），锁定时额外拦截底层指针事件；顶栏按 controlsShown 隐藏；无痕徽标经 incognitoBadgePlacement 归入顶栏流、视频常驻标题流（控制在隐藏时位于标题与路径之后）或顶部独立兜底位；视频控制层隐藏时挂载带 contentDescription 的「显示播放控制」语义点击层；REC 指示条与手势提示条使用 MediaOverlayTokens 固定遮罩底与 OverlayTextPrimary 文本且提供 48dp 最小触达，手势提示条以 FlowRow 逐项排布短句、行首 OverlayTextSecondary 圆点并附 OverlayTextSecondary 关闭图标，REC 指示条语义仅补充停止动作；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；拖动帧预览经 rememberSeekFramePreview 仅在视频（enabled = isVideo）时创建加载器与预加载；手势提示仅在真触屏、非 TV/键盘且非触摸探索并至少开启一项手势时首次展示并写已读偏好（偏好读写经 Dispatchers.IO 异步），提示条经 clearAndSetSemantics 提供「关闭手势提示」点击动作与 liveRegion；截图结果与队列撤销 Snackbar 分流处理（截图优先并抢占队列提示，队列撤销每个事件只展示一次）；弹层焦点归还等待与手势提示停留分别引用 InteractionTiming.SheetFocusReturnDelayMs 与 GestureHintDurationMs；liveAnnouncement 节点、锁定浮层与表面重建逻辑保持一致。
+[POS]: ui/player 的播放页视觉主体。在 TV/键盘输入且非模态时经根 onPreviewKeyEvent 消费硬件快捷键（空格/Enter 播放暂停、←/→ 步进快退快进、↑/↓ 音量、Shift+↑/↓ 亮度、F 全屏、M 静音；方向与确认键仅在根节点持焦或控制层隐藏时生效以不冲突 D-pad 焦点导航）；读取 WindowLayoutInfo 折叠姿态，HALF_OPENED 水平铰链（tabletop）时视频画面独占铰链上方区域、中心控制组与底部控制栏落入铰链下方并避开铰链带，缓冲指示居中于顶区，非 tabletop 行为不变；根布局使用 BoxWithConstraints 获取约束替代 onSizeChanged 回写宽高状态并以当前媒体标题（「正在播放：标题」，标题空回退文件名与未命名文案）声明 paneTitle；视频常驻标题叠层收为两行（标题单行省略 + 相对路径单行省略，不重复文件名行）；PiP 小窗下不渲染 EndedOverlay、ErrorOverlay 遮罩与 Snackbar，保留正常全屏行为；视频由 controlsShown（controlsVisible + 可交互条件）驱动控制层显隐，音频控件常显（!isVideo || controlsVisible）且隐藏态唤出层仅视频挂载并带 contentDescription；底栏 speed/volumeLevel 经 provider lambda 下沉到 PlayerBottomControlsLive 叶子工具按钮读取，布局顶层不读取高频音量与倍速数值；视频底部控制层与常驻进度条保留 navigationBarsPadding 并叠加 displayCutout 横向上安全区避让刘海/开孔；底栏实测高度写入非快照 BottomControlsHeightHolder 并在竖屏中心控制组的 offset lambda 布局期读取，经 portraitCenterControlsBottomPaddingDp 驱动底部偏移（含定时/A-B 行与大字号拆行），底栏未测量时回退固定预留，避免快照回写触发额外布局；控制层显隐与遮罩 tween 统一声明 MotionEasing.EmphasizedDecelerate 进入 / EmphasizedAccelerate 退出；输入设备判定统一复用 ui.components.rememberTelevisionOrKeyboardInput；SubtitleSafeAreaController 以非快照字段承接底部控制层布局高度并在布局回调直接刷新 SubtitleView 底部安全区比例，避免首帧状态回写跳动，比例经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测控制层高度与弹层可见性计算；SubtitleCueSemanticsHost 独立监听 Player.onCues 并镜像字幕到 polite liveRegion，避免字幕高频状态驱动整页重组；HUD 经 PlayerHudOverlay 在子组合读取 ui.hud 状态，缓冲遮罩经 BufferingOverlayHost 局部读取；底部弹层打开时 SheetFeedbackOverlay 仅以非聚焦浮层 Dialog 在弹层之上展示 HUD，Snackbar 由弹层宿主在同一弹层窗口渲染（主窗口 AppSnackbarHost 在弹层可见时隐藏，避免双层窗口焦点与重复宿主）；ErrorOverlay 经 AnimatedVisibility 以 MotionDuration.Entrance 淡入并与 EndedOverlay 一致；视频控制层遮罩使用 MediaOverlayTokens.ControlOverlayDim，常驻标题使用 OverlayTextPrimary/OverlayTextSecondary；手势提示项经 gestureHintItems 按开启的横滑/双击/长按开关与媒体类型动态映射资源片段，再以分隔符拼接为可访问描述，并以顶栏 gestureHint 插槽排在标题下方，不覆盖中央控制区；错误弹层对内部媒体传入打开所在目录与经确认弹窗的从媒体库移除回调（外部媒体不提供移除），RemoveCurrentMediaDialog 经 rememberSaveable 按 itemId+uri 重置并经 returnFocusRequester 归还移除按钮焦点，进行中与失败提示由 ViewModel mediaRemovalState 派生（removingMediaId/failedMediaId 匹配当前 mediaId），进行中禁用确认与取消并显示「正在移除…」，旋转重建后仍显示进行中；主播放键 FocusRequestTarget 复用调用方传入的 recordingDialogReturnFocusRequester 使录屏弹窗关闭归还可见焦点；网络错误遮罩的修改链接按钮经 LocalReenterExternalUrlTriggerFocusRequester 挂载触发焦点请求器；顶栏设置、底部速度/音量/定时/A-B 触发节点与主播放键均使用 FocusRequestTarget（onFocusChanged 记录实际 FocusState.hasFocus），弹层打开记录对应类型与触发目标并按 activeSheet 更新 lastOpenSheet，仅同类型弹层从可见关闭时按对应类型消费并归还触发焦点（触屏关闭同样消费），标签弹层（tagDialogVisible）打开期间同时阻塞主播放键自动聚焦与退焦归还，关闭后才恢复设置触发或主播放键归还，设置触发节点同时绑定标签弹层 returnFocusRequester；失败回退主播放键，切集 closeAllSheets/条目变化清空 trigger，普通控制层显隐不抢焦点；TV/键盘主播放键焦点由 PlayerPrimaryFocusTracker 决策：首次进入（rememberSaveable 标记）聚焦一次，终态/错误遮罩关闭、控制层重新显隐、切集及页面恢复（ON_RESUME 代际或组合重建且曾请求过）时经 requestFocusWithRetry 以实际焦点状态判定并请求主播放键（失败由 FocusManager.moveFocus(Next)/clearFocus 兜底并记录 AppLog），请求成功标记 controlsHaveFocus，弹层可见时不请求以保留触发焦点归还；根节点在控制层可见且自身持焦时确认键切换播放暂停；触摸探索开启时自动显示控制层；终态/错误/锁定遮罩激活时底层内容经 clearAndSetSemantics(invisibleToUser) 模态隔离，终态/错误遮罩同时关闭根节点 focusable、音频目录行回调与录制指示条（底层无隐藏焦点目标），锁定时额外拦截底层指针事件；顶栏按 controlsShown 隐藏；无痕徽标经 incognitoBadgePlacement 归入顶栏流、视频常驻标题流（控制在隐藏时位于标题与路径之后）或顶部独立兜底位；视频控制层隐藏时挂载带 contentDescription 的「显示播放控制」语义点击层；REC 指示条与手势提示条使用 MediaOverlayTokens 固定遮罩底与 OverlayTextPrimary 文本且提供 48dp 最小触达，手势提示条以 FlowRow 逐项排布短句、行首 OverlayTextSecondary 圆点并附 OverlayTextSecondary 关闭图标，REC 指示条语义仅补充停止动作；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；拖动帧预览经 rememberSeekFramePreview 仅在视频（enabled = isVideo）时创建加载器与预加载；手势提示仅在真触屏、非 TV/键盘且非触摸探索并至少开启一项手势时首次展示并写已读偏好（偏好读写经 Dispatchers.IO 异步），提示条经 clearAndSetSemantics 提供「关闭手势提示」点击动作与 liveRegion；截图结果与队列撤销 Snackbar 分流处理（截图优先并抢占队列提示，队列撤销每个事件只展示一次）；弹层焦点归还等待与手势提示停留分别引用 InteractionTiming.SheetFocusReturnDelayMs 与 GestureHintDurationMs；liveAnnouncement 节点、锁定浮层与表面重建逻辑保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -56,6 +56,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.State
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +71,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -123,6 +128,7 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SubtitleEdgeType
+import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppSpinner
@@ -268,6 +274,8 @@ internal fun PlayerScreenLayout(
         !ui.isEnded &&
         ui.playbackErrorCategory == null &&
         !isInPip
+    val canHandlePlayerKeyboardShortcuts = keyboardOrTelevisionInput && canRevealControlsByKey
+    val lastNonZeroVolume = remember { mutableFloatStateOf(VolumeGainPolicy.DEFAULT_LEVEL) }
     val canHandleRemoteMediaKeys = !ui.isControlsLocked &&
         ui.playbackErrorCategory == null &&
         !isInPip
@@ -297,6 +305,7 @@ internal fun PlayerScreenLayout(
         configuration.screenWidthDp.toFloat(),
         configuration.screenHeightDp.toFloat(),
     )
+    val foldPosture = rememberPlayerFoldPosture()
     val artworkSizeDp = ScreenLayoutPolicy.audioArtworkSizeDp(
         configuration.screenWidthDp.toFloat(),
         configuration.screenHeightDp.toFloat(),
@@ -768,6 +777,82 @@ internal fun PlayerScreenLayout(
                         actions.touchControls()
                         true
                     }
+                    event.type == KeyEventType.KeyDown &&
+                        canHandlePlayerKeyboardShortcuts &&
+                        !modalVisible -> {
+                        val shortcut = resolvePlayerKeyboardShortcut(
+                            key = event.key,
+                            isShiftPressed = event.isShiftPressed,
+                            isCtrlPressed = event.isCtrlPressed,
+                            isAltPressed = event.isAltPressed,
+                            isMetaPressed = event.isMetaPressed,
+                        )
+                        if (shortcut != null && shouldHandlePlayerKeyboardShortcut(
+                                shortcut = shortcut,
+                                rootHasFocus = rootHasFocus,
+                                controlsVisible = ui.controlsVisible,
+                                isVideo = isVideo,
+                            )
+                        ) {
+                            when (shortcut) {
+                                PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE -> {
+                                    actions.togglePlayPause()
+                                    actions.touchControls()
+                                }
+                                PlayerKeyboardShortcut.SEEK_BACKWARD -> {
+                                    actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs)
+                                    actions.touchControls()
+                                }
+                                PlayerKeyboardShortcut.SEEK_FORWARD -> {
+                                    actions.seekTo(player.currentPosition + seekStepMs, seekStepMs)
+                                    actions.touchControls()
+                                }
+                                PlayerKeyboardShortcut.VOLUME_UP,
+                                PlayerKeyboardShortcut.VOLUME_DOWN -> {
+                                    val current = ui.volumeLevel
+                                    if (current > 0f) lastNonZeroVolume.floatValue = current
+                                    val target = adjustKeyboardVolume(
+                                        currentLevel = current,
+                                        increase = shortcut == PlayerKeyboardShortcut.VOLUME_UP,
+                                    )
+                                    actions.onVolumeLevelChange(target)
+                                    actions.onVolumeCommit(target)
+                                }
+                                PlayerKeyboardShortcut.BRIGHTNESS_UP,
+                                PlayerKeyboardShortcut.BRIGHTNESS_DOWN -> {
+                                    val target = adjustKeyboardBrightness(
+                                        currentBrightness = ui.brightnessValue,
+                                        increase = shortcut == PlayerKeyboardShortcut.BRIGHTNESS_UP,
+                                    )
+                                    actions.onBrightnessChange(target)
+                                    actions.showHud(
+                                        PlayerHud(
+                                            icon = AppIcons.WbSunny,
+                                            text = formatBrightnessPercent(target),
+                                            levelFraction = target,
+                                        ),
+                                    )
+                                    actions.touchControls()
+                                }
+                                PlayerKeyboardShortcut.TOGGLE_FULLSCREEN -> {
+                                    actions.toggleFullscreenOrientation(isLandscape)
+                                }
+                                PlayerKeyboardShortcut.TOGGLE_MUTE -> {
+                                    val current = ui.volumeLevel
+                                    if (current > 0f) lastNonZeroVolume.floatValue = current
+                                    val target = resolveMuteToggleVolume(
+                                        currentLevel = current,
+                                        lastNonZeroLevel = lastNonZeroVolume.floatValue,
+                                    )
+                                    actions.onVolumeLevelChange(target)
+                                    actions.onVolumeCommit(target)
+                                }
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
                     else -> false
                 }
             }
@@ -805,8 +890,13 @@ internal fun PlayerScreenLayout(
                 ),
         ) {
         if (isVideo) {
-            val rootAspectRatio = if (this@box.maxWidth.value > 0f && this@box.maxHeight.value > 0f) {
-                this@box.maxWidth.value / this@box.maxHeight.value
+            val videoViewportHeight = if (foldPosture.isTabletop) {
+                foldPosture.topPaneHeight
+            } else {
+                this@box.maxHeight
+            }
+            val rootAspectRatio = if (this@box.maxWidth.value > 0f && videoViewportHeight.value > 0f) {
+                this@box.maxWidth.value / videoViewportHeight.value
             } else {
                 null
             }
@@ -816,13 +906,14 @@ internal fun PlayerScreenLayout(
                 resizeMode = PlayerResizeModes[ui.resizeIndex].first,
                 subtitleStyle = subtitleStyle,
                 viewAspectRatio = rootAspectRatio,
-                viewHeight = this@box.maxHeight,
+                viewHeight = videoViewportHeight,
                 subtitleSafeArea = subtitleSafeArea,
                 controlsVisible = videoControlsVisible,
                 sheetVisible = modalVisible,
                 videoAspectRatio = videoAspectRatio,
                 surfaceHost = surfaceHost,
                 onPlayerViewAvailable = onPlayerViewAvailable,
+                topPaneHeight = if (foldPosture.isTabletop) foldPosture.topPaneHeight else null,
             )
         }
 
@@ -891,6 +982,7 @@ internal fun PlayerScreenLayout(
             ui = ui,
             isVideo = isVideo,
             isInPip = isInPip,
+            tabletopTopPaneHeight = if (foldPosture.isTabletop) foldPosture.topPaneHeight else null,
         )
 
         AnimatedVisibility(
@@ -952,7 +1044,7 @@ internal fun PlayerScreenLayout(
         if (isVideo) {
             AnimatedVisibility(
                 visible = centerControlsVisible,
-                modifier = if (isLandscape) {
+                modifier = if (isLandscape && !foldPosture.isTabletop) {
                     Modifier.align(Alignment.Center)
                 } else {
                     Modifier
@@ -962,11 +1054,21 @@ internal fun PlayerScreenLayout(
                             val measuredBottomBarHeightDp = with(screenDensity) {
                                 bottomControlsHeight.heightPx.toDp().value
                             }
-                            val bottomPaddingDp = portraitCenterControlsBottomPaddingDp(
+                            val baseBottomPaddingDp = portraitCenterControlsBottomPaddingDp(
                                 measuredBottomBarHeightDp = measuredBottomBarHeightDp,
                                 fallbackDp = AppPlayerLayout.bottomReserved.value,
                                 minGapDp = Spacing.s16.value,
                             )
+                            val bottomPaddingDp = if (foldPosture.isTabletop) {
+                                minOf(
+                                    baseBottomPaddingDp,
+                                    (foldPosture.bottomPaneHeight.value -
+                                        AppPlayerLayout.primaryButtonSize.value -
+                                        Spacing.s8.value).coerceAtLeast(Spacing.s8.value),
+                                )
+                            } else {
+                                baseBottomPaddingDp
+                            }
                             IntOffset(
                                 x = 0,
                                 y = -with(screenDensity) { bottomPaddingDp.dp.roundToPx() },
@@ -1267,6 +1369,7 @@ private fun BoxScope.VideoSurfaceLayer(
     videoAspectRatio: Float?,
     surfaceHost: PlayerSurfaceHost,
     onPlayerViewAvailable: (PlayerView?) -> Unit,
+    topPaneHeight: Dp? = null,
 ) {
     val density = LocalDensity.current
     val viewHeightPx = with(density) { viewHeight.toPx() }
@@ -1282,15 +1385,24 @@ private fun BoxScope.VideoSurfaceLayer(
             viewHeightPx = viewHeightPx,
         )
     }
-    PlayerVideoSurface(
-        player = player,
-        shouldKeepScreenOn = shouldKeepScreenOn,
-        resizeMode = resizeMode,
-        subtitleStyle = subtitleStyle,
-        subtitleSafeArea = subtitleSafeArea,
-        surfaceHost = surfaceHost,
-        onPlayerViewAvailable = onPlayerViewAvailable,
-    )
+    val surfaceBoxModifier = if (topPaneHeight != null) {
+        Modifier
+            .fillMaxWidth()
+            .height(topPaneHeight)
+    } else {
+        Modifier.matchParentSize()
+    }
+    Box(modifier = surfaceBoxModifier) {
+        PlayerVideoSurface(
+            player = player,
+            shouldKeepScreenOn = shouldKeepScreenOn,
+            resizeMode = resizeMode,
+            subtitleStyle = subtitleStyle,
+            subtitleSafeArea = subtitleSafeArea,
+            surfaceHost = surfaceHost,
+            onPlayerViewAvailable = onPlayerViewAvailable,
+        )
+    }
     VideoControlsScrim(visible = controlsVisible)
 }
 
@@ -1318,9 +1430,10 @@ private fun BoxScope.BufferingOverlayHost(
     ui: PlayerScreenState,
     isVideo: Boolean,
     isInPip: Boolean,
+    tabletopTopPaneHeight: Dp? = null,
 ) {
     if (isInPip || ui.isEnded || ui.playbackErrorCategory != null || !ui.isBuffering) return
-    BufferingOverlay(isVideo = isVideo)
+    BufferingOverlay(isVideo = isVideo, tabletopTopPaneHeight = tabletopTopPaneHeight)
 }
 
 @Composable
@@ -1362,11 +1475,23 @@ private fun BoxScope.PersistentChromeHost(
 }
 
 @Composable
-private fun BoxScope.BufferingOverlay(isVideo: Boolean) {
+private fun BoxScope.BufferingOverlay(
+    isVideo: Boolean,
+    tabletopTopPaneHeight: Dp? = null,
+) {
     val bufferingLabel = stringResource(R.string.player_buffering)
+    val placementModifier = if (tabletopTopPaneHeight != null) {
+        Modifier
+            .align(Alignment.TopCenter)
+            .padding(
+                top = ((tabletopTopPaneHeight - AppPlayerLayout.bufferingIndicatorSize) / 2f)
+                    .coerceAtLeast(Spacing.none),
+            )
+    } else {
+        Modifier.align(Alignment.Center)
+    }
     AppSpinner(
-        modifier = Modifier
-            .align(Alignment.Center)
+        modifier = placementModifier
             .semantics {
                 contentDescription = bufferingLabel
                 liveRegion = LiveRegionMode.Polite

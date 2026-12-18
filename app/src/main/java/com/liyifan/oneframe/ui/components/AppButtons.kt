@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize），foundation（BorderStroke、clickable、interaction.MutableInteractionSource）、布局与 semantics（Role.Button、stateDescription、liveRegion）、runtime（Composable、remember）、ui.res.stringResource 与 R.string.components_processing；依赖 ui.theme（Spacing、AppComponentTokens、AppFocusDefaults、appColors、rememberAppFocusIndication）
+[INPUT]: 依赖 Compose Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize），foundation（BorderStroke、clickable、interaction.MutableInteractionSource）、布局与 semantics（Role.Button、stateDescription、liveRegion）、runtime（Composable、remember）、ui.res.stringResource 与 R.string.components_processing；依赖 ui.theme（Spacing、AppComponentTokens、AppFocusDefaults、appColors、rememberAppFocusIndication、tvFocusScale）与同包 InputDeviceFocus.interactivePointerIcon
 [OUTPUT]: 导出 AppPrimaryButton（实色强调主按钮，支持加载态、前置图标与「正在处理」无障碍播报）与 AppSecondaryButton（描边次按钮，支持 destructive 危险语义变体）
-[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一最小高度 48dp（heightIn(min = height)，大字号随内容撑高不裁切文字，垂直内边距 8dp、内容居中对齐）、shapes.small 10dp 圆角与禁用/加载态配色，并显式声明 Role.Button 供 TalkBack 与辅助技术识别；加载中保持强调色底与 onAccent 的 AppSpinner Small 指示器以保证对比度，指示器经 clearAndSetSemantics 清空自身进度语义只由按钮 stateDescription 播报。两者以非点击 Material3 Surface 容器 + foundation clickable 叠加共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点描边与 16% accent + 12% onAccent 按压覆盖层且不叠加 Material3 ripple，焦点环圆角经 AppFocusDefaults.cornerRadiusFor 由同一 shape 推导。
+[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一最小高度 48dp（heightIn(min = height)，大字号随内容撑高不裁切文字，垂直内边距 8dp、内容居中对齐）、shapes.small 10dp 圆角与禁用/加载态配色，并显式声明 Role.Button 供 TalkBack 与辅助技术识别；加载中保持强调色底与 onAccent 的 AppSpinner Small 指示器以保证对比度，指示器经 clearAndSetSemantics 清空自身进度语义只由按钮 stateDescription 播报。两者以非点击 Material3 Surface 容器 + foundation clickable 叠加共享 AppFocusIndication（drawPressOverlay = true）统一绘制焦点描边与 16% accent + 12% onAccent 按压覆盖层且不叠加 Material3 ripple，焦点环圆角经 AppFocusDefaults.cornerRadiusFor 由同一 shape 推导；外层经 tvFocusScale 在 TV/键盘输入下按实际焦点态放大 1.05×（触屏保持 1.0）并经 interactivePointerIcon 显示桌面手型指针。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,6 +44,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.theme.tvFocusScale
 
 @Composable
 fun AppPrimaryButton(
@@ -64,8 +65,11 @@ fun AppPrimaryButton(
         cornerRadius = AppFocusDefaults.cornerRadiusFor(shape, MaterialTheme.shapes),
         drawPressOverlay = true,
     )
+    val focusScale = Modifier.tvFocusScale(interactionSource)
     Surface(
-        modifier = modifier
+        modifier = focusScale
+            .then(modifier)
+            .interactivePointerIcon()
             .minimumInteractiveComponentSize()
             .clickable(
                 interactionSource = interactionSource,
@@ -135,6 +139,7 @@ fun AppSecondaryButton(
         cornerRadius = AppFocusDefaults.cornerRadiusFor(shape, MaterialTheme.shapes),
         drawPressOverlay = true,
     )
+    val focusScale = Modifier.tvFocusScale(interactionSource)
     val contentColor = when {
         !enabled -> appColors.textTertiary
         destructive -> appColors.error
@@ -142,7 +147,9 @@ fun AppSecondaryButton(
     }
     val borderColor = if (destructive && enabled) appColors.error else appColors.controlBorder
     Surface(
-        modifier = modifier
+        modifier = focusScale
+            .then(modifier)
+            .interactivePointerIcon()
             .minimumInteractiveComponentSize()
             .clickable(
                 interactionSource = interactionSource,

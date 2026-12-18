@@ -2,6 +2,7 @@ module: test/domain/
 level: L2
 parent: ../../../../../../../../CLAUDE.md
 members:
+  FoldablePosturePolicyTest.kt: 折叠屏 tabletop 分区纯规则与接线门禁（非折叠/平坦/竖直返回不避让、半折水平返回上下分区与铰链带边界、零厚度折痕分区、越界/反向边界夹取、边缘铰链回退与首个匹配 feature 生效；WindowInfoTracker/FoldingFeature 读取、播放页与音频页 tabletop 分支接线及 androidx.window 1.3.0 依赖声明门禁，5 个用例）
   AbRepeatPolicyTest.kt: A-B 循环片段规则测试：空状态与清除、A 点 0 与正位置、A 点负位置与超出已知时长、未知时长允许设置、重设 A 清空 B、B 点缺 A 拒绝、最小间隔 1 秒与早于 A 拒绝、已知时长越界与未知时长允许、替换既有 B 点、到达 B 触发与 B 前不触发、仅单点或倒序范围不激活、格式占位回退（13 个用例）
   AppVersionTest.kt: 版本标签规范化、语义版本比较、多位数字段与非法输入回退测试（7 个用例）
   PlayerLaunchRoutePolicyTest.kt: 挂件/磁贴回退路由测试（正 mediaId 深链优先、null/负外部 id 回退受支持 URI、非法/缺失 URI 回首页、深链与 DynamicShortcutPolicy 契约、媒体 id 字符串仅解析正 id 5 个用例）
