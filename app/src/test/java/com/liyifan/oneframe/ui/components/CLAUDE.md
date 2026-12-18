@@ -14,4 +14,5 @@ members:
   ComponentRound11GateTest.kt: 组件交互与无障碍源码门禁（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppAlertDialog 默认 24dp extraLarge 形状与 appColors 语义色 token 及显式覆盖透传、AppSnackbarHost 合并 liveRegion 与 AppTextButton 操作、ChoiceChip 禁用色、HighlightedText 无内联字重、输入模式不重跑首焦且 LaunchedEffect 仅 isReady/key 为键、TV 判定仅按 UI 模式/Leanback/电视特性不误判无触屏桌面、MediaStatusIndicators 已有标签添加入口使用 AppIcons.Add、TV 弹层过扫描与设置图标卡禁用/等高/图标尺寸，10 个用例）
   InitialScreenFocusPolicyTest.kt: 首焦请求准入纯 JVM 测试（未就绪/触屏不请求、同 key 只请求一次、状态 key 变化重新请求，3 个用例）
   MediaRowStackPolicyTest.kt: 共享媒体行紧凑阈值纯 JVM 测试（307/308/309dp 与 1.29/1.3/1.31× 边界切换、宽行普通字号不堆叠，3 个用例）
+  ComponentRound14GateTest.kt: 第十四轮组件源码门禁（AppDropdownMenu 焦点兜底改用弹窗内容区自身 LocalFocusManager 不逃向父窗、AppClickableSurface/AppCardClickableContainer onClickLabel 语义写入、TagFilterChip 计数 tabular() 等宽、AppTextButton 默认禁用内容色 appColors.textTertiary 且保留显式 colors 覆盖、PlayerSeekBar 以 onSizeChanged 宽度持有器替代 BoxWithConstraints 并保留气泡夹取/RTL/语义，5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

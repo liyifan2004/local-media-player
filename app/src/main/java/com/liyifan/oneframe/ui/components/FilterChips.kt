@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose foundation（layout、LocalIndication、toggleable）、Material3（Icon/MaterialTheme/Text、LocalContentColor）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppComponentTokens、AppIcons、AppIconSize、Spacing、appColors、rememberAppFocusIndicationForShape）、同包 AppDropdownMenu 与 ChoiceChip（appChipColors/appChipContainer）
-[OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，enabled 参数与禁用态、toggleable Role.Switch、经 appChipColors/appChipContainer 与 ChoiceChip 同视觉与 48dp 触达）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数、FocusRequester 归还、48dp 触达）
+[INPUT]: 依赖 Compose foundation（layout、LocalIndication、toggleable）、Material3（Icon/MaterialTheme/Text、LocalContentColor）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppComponentTokens、AppIcons、AppIconSize、Spacing、appColors、rememberAppFocusIndicationForShape、tabular）、同包 AppDropdownMenu 与 ChoiceChip（appChipColors/appChipContainer）
+[OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，enabled 参数与禁用态、toggleable Role.Switch、经 appChipColors/appChipContainer 与 ChoiceChip 同视觉与 48dp 触达）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数且计数使用 tabular() 等宽数字、FocusRequester 归还、48dp 触达）
 [POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页/队列弹层复用；开关芯片视觉完全委托 ChoiceChip 的 appChipColors 与 appChipContainer，保留 toggleable 语义与焦点环；只持有菜单展开与焦点请求等局部 UI 状态，不持有业务状态；文案取自 strings_components 的 components_filter_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,7 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
+import com.liyifan.oneframe.ui.theme.tabular
 
 /** 开关型筛选芯片：容器与配色委托 ChoiceChip 的 appChipColors/appChipContainer，语义为 Role.Switch，支持 enabled 禁用态。 */
 @Composable
@@ -191,7 +192,7 @@ private fun TagFilterMenuOption(
                     Spacer(Modifier.width(Spacing.s8))
                     Text(
                         text = trailingText,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
                         color = appColors.textTertiary,
                     )
                 }
