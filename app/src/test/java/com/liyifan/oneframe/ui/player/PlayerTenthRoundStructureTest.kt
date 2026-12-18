@@ -103,7 +103,7 @@ class PlayerTenthRoundStructureTest {
         assertTrue(
             "requestFocusWithRetry 必须以实际焦点状态判定、重试并记录 AppLog",
             stateViews.contains("var focused = isFocused()") &&
-                stateViews.contains("delay(80L)") &&
+                stateViews.contains("delay(InteractionTiming.FocusRetryDelayMs)") &&
                 stateViews.contains("AppLog.w(tag,"),
         )
         assertTrue(

@@ -309,7 +309,6 @@ class ThemeAuditScreenshotTest {
                                     onSpeedClick = {},
                                     onVolumeClick = {},
                                     onTimerClick = {},
-                                    onBrightnessClick = {},
                                     onLockClick = {},
                                     darkOverlay = false,
                                 )
@@ -318,13 +317,9 @@ class ThemeAuditScreenshotTest {
                         Box(modifier = Modifier.align(Alignment.TopCenter)) {
                             TopBarOverlay(
                                 item = item,
-                                hasActiveTimer = false,
                                 withScrim = false,
                                 showTitle = true,
                                 onBack = {},
-                                onTimerClick = {},
-                                onCycleResize = {},
-                                onOpenDirectory = {},
                             )
                         }
                     }

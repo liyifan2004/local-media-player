@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 InteractionTiming（PressRepeatDelayMs 350、PressRepeatIntervalMs 150、HudVisibleMs 1100、ControlsAutoHideMs 5000、LockAutoHideMs 3000）
-[POS]: domain 层的交互停留与重复时序纯常量真相源。PlayerControlMath 的步长键长按延迟/间隔引用本对象；播放器 HUD 停留、控制层自动收起与锁层隐藏时长后续迁移到此，不引入 Android 依赖。
+[OUTPUT]: 导出 InteractionTiming（PressRepeatDelayMs 350、PressRepeatIntervalMs 150、HudVisibleMs 1100、ControlsAutoHideMs 5000、LockAutoHideMs 3000、SheetFocusReturnDelayMs 240、GestureHintDurationMs 4000、SheetInitialFocusRetryDelayMs 120、TrackSwitchConfirmDelayMs 1200、FocusRetryDelayMs 80、SeekPreviewDebounceMs 12、ProgressSnapshotIntervalMs 200、SheetDismissPollIntervalMs 16）
+[POS]: domain 层的交互停留、重试与轮询时序纯常量真相源。PlayerControlMath 的步长键长按延迟/间隔、播放器 HUD 停留、控制层收起、锁层隐藏、弹层焦点重试/归还、手势提示停留、轨道切换确认回滚、播放器焦点重试、帧预览防抖、进度快照与弹层退场轮询统一引用本对象，不引入 Android 依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,4 +22,28 @@ object InteractionTiming {
 
     /** 锁定浮层自动隐藏时长（毫秒）。 */
     const val LockAutoHideMs: Long = 3_000L
+
+    /** 弹层关闭后归还触发焦点的等待时长（毫秒），确保弹层窗口完全退场。 */
+    const val SheetFocusReturnDelayMs: Long = 240L
+
+    /** 首次手势提示自动消失前停留时长（毫秒）。 */
+    const val GestureHintDurationMs: Long = 4_000L
+
+    /** 弹层打开后首次焦点定位失败时的重试等待时长（毫秒）。 */
+    const val SheetInitialFocusRetryDelayMs: Long = 120L
+
+    /** 音轨/字幕切换乐观选中等待确认时长（毫秒），超时未确认回滚。 */
+    const val TrackSwitchConfirmDelayMs: Long = 1_200L
+
+    /** 播放器焦点请求首次失败后的重试等待时长（毫秒）。 */
+    const val FocusRetryDelayMs: Long = 80L
+
+    /** 进度条拖动帧预览按最新位置加载前的防抖时长（毫秒）。 */
+    const val SeekPreviewDebounceMs: Long = 12L
+
+    /** 播放进度快照与节流落盘的轮询间隔（毫秒）。 */
+    const val ProgressSnapshotIntervalMs: Long = 200L
+
+    /** 等待旧弹层退场时轮询可见状态的间隔（毫秒）。 */
+    const val SheetDismissPollIntervalMs: Long = 16L
 }

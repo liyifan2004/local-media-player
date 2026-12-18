@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、Column、fillMaxWidth、heightIn、padding、windowInsetsPadding、offset）、Material3（ButtonDefaults、MaterialTheme、Text）、runtime（Composable、key、remember、mutableStateOf、getValue、setValue）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppClickableSurface、AppTextButton、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal）、ui.theme（AppComponentTokens、Spacing、appColors、MotionDuration、MotionEasing、MediaOverlayTokens）、ui.semantics.stateDescription、R.string.player_incognito_*、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、isExternalMediaId
-[OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier、downFocusRequester、onSettingsClick、settingsTriggerModifier 与 gestureHint 顶栏下方插槽）、IncognitoBadgeHost（可点「无痕播放中」徽标与关闭确认对话框）与 PlayerHudOverlay（直接读取 PlayerScreenState 的 hud/hudVisible/hudRevision，仅在子组合内重组）可组合函数（BoxScope 扩展）
+[INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、Column、fillMaxWidth、heightIn、padding、windowInsetsPadding、offset）、Material3（ButtonDefaults、MaterialTheme、Text）、runtime（Composable、key、remember、mutableStateOf、getValue、setValue）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppClickableSurface、AppTextButton、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal）、ui.theme（AppComponentTokens、Spacing、appColors、MotionDuration、MotionEasing、MediaOverlayTokens）、ui.semantics.stateDescription、R.string.player_incognito_*、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions
+[OUTPUT]: 导出 PlayerTopBarOverlay（modifier 为首个可选参数，支持 downFocusRequester、onSettingsClick、settingsTriggerModifier 与 gestureHint 顶栏下方插槽）、IncognitoBadgeHost（可点「无痕播放中」徽标与关闭确认对话框）与 PlayerHudOverlay（直接读取 PlayerScreenState 的 hud/hudVisible/hudRevision，仅在子组合内重组）可组合函数（BoxScope 扩展）
 [POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；顶栏按 controlsVisible 与 hasPlaybackError/isEnded 对音视频统一淡入淡出，锁定/PiP/终态/错误隐藏；无痕徽标由 IncognitoBadgeHost 渲染并纳入顶栏布局流（竖屏位于标题块之后、横屏位于操作行下方），视频徽标使用 MediaOverlayTokens.IncognitoBadgeScrim 与 OverlayTextPrimary，控制层隐藏时常驻标题复用同一组合纳入其标题与路径之后，其余场景由 PlayerScreenLayout 置于顶部独立兜底位，点按弹出确认对话框（标题 heading 语义，关闭后经 returnFocusRequester 归还徽标焦点）确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；gestureHint 插槽在顶栏标题下方按流排布手势首次提示，不覆盖中央控制区；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组；顶栏与 HUD 显隐 tween 声明 MotionEasing.EmphasizedDecelerate 进入 / EmphasizedAccelerate 退出；无痕关闭确认弹窗为非破坏性操作，按钮经 AppTextButton 与 ButtonDefaults.textButtonColors 规范配色（确认 textPrimary、保留 textSecondary，禁用统一 textTertiary），文案继承主题字重；error 仅保留给真正破坏性确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -62,18 +62,18 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 internal fun BoxScope.PlayerTopBarOverlay(
     item: MediaItemEntity,
     isVideo: Boolean,
-    downFocusRequester: FocusRequester? = null,
     controlsVisible: Boolean,
     hasPlaybackError: Boolean,
     incognitoActive: Boolean,
     isInPip: Boolean,
     actions: PlayerScreenActions,
+    modifier: Modifier = Modifier,
+    downFocusRequester: FocusRequester? = null,
     isEnded: Boolean = false,
     onSettingsClick: () -> Unit = actions.openSettingsSheet,
     settingsTriggerModifier: Modifier = Modifier,
     isLocked: Boolean = false,
     isLandscape: Boolean = true,
-    modifier: Modifier = Modifier,
     gestureHint: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -96,20 +96,13 @@ internal fun BoxScope.PlayerTopBarOverlay(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(modifier = Modifier.fillMaxWidth().then(modifier)) {
-                val showDirectory = !isExternalMediaId(item.id)
                 TopBarOverlay(
                     item = item,
+                    onBack = actions.onBack,
                     withScrim = isVideo,
                     showTitle = isVideo,
-                    onBack = actions.onBack,
-                    onOpenDirectory = {
-                        if (showDirectory) {
-                            actions.onOpenDirectory(item.folderId, item.parentPath)
-                        }
-                    },
                     showPipButton = isVideo && !televisionUi && supportsPictureInPicture,
                     onPipClick = actions.enterPip,
-                    showDirectory = showDirectory,
                     showFullscreenButton = isVideo && !televisionUi,
                     onFullscreenClick = { actions.toggleFullscreenOrientation(isLandscape) },
                     isLandscape = isLandscape,

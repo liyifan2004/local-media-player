@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.ActivityManager、android.content（ComponentCallbacks2、Context、res.Configuration）、android.net.Uri、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.util.LruCache、java.io.File；依赖 Compose runtime（Composable、DisposableEffect、LaunchedEffect、getValue/setValue、mutableStateOf、remember）、ui.graphics.ImageBitmap/asImageBitmap、kotlinx.coroutines 与 domain.SeekPreviewPolicy
+[INPUT]: 依赖 android.app.ActivityManager、android.content（ComponentCallbacks2、Context、res.Configuration）、android.net.Uri、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.util.LruCache、java.io.File；依赖 Compose runtime（Composable、DisposableEffect、LaunchedEffect、getValue/setValue、mutableStateOf、remember）、ui.graphics.ImageBitmap/asImageBitmap、kotlinx.coroutines 与 domain（InteractionTiming、SeekPreviewPolicy）
 [OUTPUT]: 导出 rememberSeekFramePreview(context, uri, positionMs: () -> Long, active, durationMs, enabled) 与内部 SeekPreviewDiskCache（seek_previews 目录统计/清理、64MB 与 2048 文件上限最旧文件淘汰）
-[POS]: ui/player 的进度条拖动帧预览器。enabled 为 false（音频媒体）时不创建 SeekFramePreviewLoader、不触发 requestTimelinePreload 且不读写帧缓存；启用时内存缓存为 8MB 字节预算 LruCache（sizeOf=byteCount），磁盘加载使用 RGB_565；低内存设备（isLowRamDevice 或 memoryClass<128MB）跳过时间轴预加载改为拖动按需抽取单帧；注册 ComponentCallbacks2 在 running-low 及以上或 onLowMemory 时清空内存缓存并在 release 时注销；释放 retriever 仍经 IO 作用域互斥等待在途抽取结束；磁盘缓存读取刷新最近访问时间并在每 16 次写入后裁剪最旧文件。
+[POS]: ui/player 的进度条拖动帧预览器。enabled 为 false（音频媒体）时不创建 SeekFramePreviewLoader、不触发 requestTimelinePreload 且不读写帧缓存；启用时内存缓存为 8MB 字节预算 LruCache（sizeOf=byteCount），磁盘加载使用 RGB_565；低内存设备（isLowRamDevice 或 memoryClass<128MB）跳过时间轴预加载改为拖动按需抽取单帧；拖动抽帧前防抖引用 InteractionTiming.SeekPreviewDebounceMs；注册 ComponentCallbacks2 在 running-low 及以上或 onLowMemory 时清空内存缓存并在 release 时注销；释放 retriever 仍经 IO 作用域互斥等待在途抽取结束；磁盘缓存读取刷新最近访问时间并在每 16 次写入后裁剪最旧文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.liyifan.oneframe.domain.InteractionTiming
 import com.liyifan.oneframe.domain.SeekPreviewPolicy
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
@@ -46,7 +47,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-private const val SEEK_PREVIEW_DEBOUNCE_MS = 12L
 private const val PREVIEW_MEMORY_BUDGET_BYTES: Int = 8 * 1024 * 1024
 private const val LOW_RAM_MEMORY_CLASS_MB: Int = 128
 
@@ -217,7 +217,7 @@ internal fun rememberSeekFramePreview(
             loader.nearestCached(targetPositionMs)?.let { cached ->
                 preview = cached.asImageBitmap()
             }
-            delay(SEEK_PREVIEW_DEBOUNCE_MS)
+            delay(InteractionTiming.SeekPreviewDebounceMs)
             val bitmap = loader.load(targetPositionMs)
             if (bitmap != null) {
                 preview = bitmap.asImageBitmap()

@@ -1,13 +1,16 @@
 /*
-[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、background、padding、height、fillMaxWidth、fillMaxSize、Arrangement），依赖同包 OneFrameTheme、appColors、AppLayout、AppSpacing、Spacing、AppIconSize、AppIcons 与 domain.AppThemeId；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppCardContainer、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、PlayerSeekBar、SkeletonPlaceholder）
-[OUTPUT]: 导出九套主题、1.4 倍/2.0 倍大字号、组件状态（加载/危险按钮/卡片/芯片）、RTL、确认对话框与播放器进度条拖动气泡预览（共 15 个 @Preview），供 Android Studio 与 android preview render 无设备出图
-[POS]: ui/theme 的 Compose 视觉预览样本。只组合已有组件与令牌，不含业务状态，不改动真实页面；组件状态与对话框预览用于评审加载、危险操作、错误输入与弹层焦点态。
+[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、background、indication、interaction（FocusInteraction、MutableInteractionSource）、shape.CircleShape、clip、padding、size、height、fillMaxWidth、fillMaxSize、Arrangement），Material3（BottomSheetDefaults、Icon、MaterialTheme、Surface、Text），runtime（CompositionLocalProvider、LaunchedEffect、remember），依赖同包 OneFrameTheme、appColors、LocalAppColors、withHighContrast、AppFocusIndication、AppLayout、AppPlayerLayout、AppSpacing、Spacing、MediaOverlayTokens、AppIconSize、AppIcons 与 domain.AppThemeId；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppCardContainer、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、PlayerSeekBar、SkeletonPlaceholder）
+[OUTPUT]: 导出九套主题、1.4 倍/2.0 倍大字号、组件状态（加载/危险按钮/卡片/芯片）、RTL、确认对话框、播放器进度条拖动气泡、底部弹层样张、播放器控制层焦点态（触屏与 TV/键盘焦点环）与高对比度文字预览（共 18 个 @Preview），供 Android Studio 与 android preview render 无设备出图
+[POS]: ui/theme 的 Compose 视觉预览样本。只组合已有组件与令牌，不含业务状态，不改动真实页面；组件状态、确认对话框、底部弹层样张、播放器焦点态与高对比度预览用于评审加载、危险操作、错误输入、弹层布局、焦点环与高对比模式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +20,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
@@ -352,4 +366,215 @@ fun DesignSystemPreviewPlayerSeekBar() {
             }
         }
     }
+}
+
+@Composable
+private fun SheetPreviewContent(themeId: AppThemeId) {
+    OneFrameTheme(themeId = themeId, followSystemTheme = false, fontScale = 1f) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(appColors.background),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MediaOverlayTokens.ControlOverlayDim),
+            )
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = appColors.surface,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = AppSpacing.sheetHorizontal, vertical = Spacing.s8),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.sheetOptionGap),
+                ) {
+                    BottomSheetDefaults.DragHandle(color = appColors.controlBorder)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
+                    ) {
+                        SectionHeader(title = "播放速度")
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                            ChoiceChip(text = "0.75x", selected = false, onClick = {})
+                            ChoiceChip(text = "1.0x", selected = true, onClick = {})
+                            ChoiceChip(text = "1.25x", selected = false, onClick = {})
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End),
+                        ) {
+                            AppTextButton(onClick = {}) {
+                                Text(text = "恢复 1x", color = appColors.textPrimary)
+                            }
+                            AppPrimaryButton(text = "完成", onClick = {})
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Modal Bottom Sheet", group = "overlays", widthDp = 360, heightDp = 640, showBackground = true)
+@Composable
+fun DesignSystemPreviewModalBottomSheet() {
+    SheetPreviewContent(AppThemeId.ZINC_LIGHT)
+}
+
+@Composable
+private fun FocusedPlayerControl(
+    icon: ImageVector,
+    contentDescription: String,
+    size: Dp,
+    focusCornerRadius: Dp,
+    enhancedForTv: Boolean,
+) {
+    val colors = appColors
+    val interactionSource = remember { MutableInteractionSource() }
+    val indication = remember(colors.accent, colors.onAccent, focusCornerRadius, enhancedForTv) {
+        AppFocusIndication(
+            accentColor = colors.accent,
+            onAccentColor = colors.onAccent,
+            cornerRadius = focusCornerRadius,
+            drawPressOverlay = false,
+            enhancedForTv = enhancedForTv,
+        )
+    }
+    LaunchedEffect(interactionSource) {
+        interactionSource.emit(FocusInteraction.Focus())
+    }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(MediaOverlayTokens.BadgeScrim)
+            .indication(interactionSource = interactionSource, indication = indication),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = MediaOverlayTokens.OverlayTextPrimary,
+            modifier = Modifier.size(AppIconSize.s24),
+        )
+    }
+}
+
+@Composable
+private fun PlayerFocusPreviewContent(themeId: AppThemeId) {
+    OneFrameTheme(themeId = themeId, followSystemTheme = false, fontScale = 1f) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MediaOverlayTokens.StateViewScrimDense)
+                .padding(AppLayout.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.sectionGap, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "播放器控制层焦点态",
+                style = MaterialTheme.typography.titleMedium,
+                color = MediaOverlayTokens.OverlayTextPrimary,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FocusedPlayerControl(
+                    icon = AppIcons.FastRewind,
+                    contentDescription = "快退",
+                    size = AppPlayerLayout.stepButtonSize,
+                    focusCornerRadius = AppPlayerLayout.stepButtonCornerRadius,
+                    enhancedForTv = false,
+                )
+                FocusedPlayerControl(
+                    icon = AppIcons.PlayArrow,
+                    contentDescription = "播放",
+                    size = AppPlayerLayout.primaryButtonSize,
+                    focusCornerRadius = AppPlayerLayout.primaryButtonCornerRadius,
+                    enhancedForTv = true,
+                )
+                FocusedPlayerControl(
+                    icon = AppIcons.FastForward,
+                    contentDescription = "快进",
+                    size = AppPlayerLayout.stepButtonSize,
+                    focusCornerRadius = AppPlayerLayout.stepButtonCornerRadius,
+                    enhancedForTv = false,
+                )
+            }
+            Text(
+                text = "TV / 键盘焦点环 + 触屏焦点环",
+                style = MaterialTheme.typography.bodySmall,
+                color = MediaOverlayTokens.OverlayTextSecondary,
+            )
+        }
+    }
+}
+
+@Preview(name = "Player Controls Focus", group = "overlays", widthDp = 360, heightDp = 260, showBackground = true)
+@Composable
+fun DesignSystemPreviewPlayerControlsFocus() {
+    PlayerFocusPreviewContent(AppThemeId.ZINC_DARK)
+}
+
+@Composable
+private fun HighContrastPreviewContent() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, followSystemTheme = false, fontScale = 1f) {
+        val highContrastColors = appColors.withHighContrast(enabled = true)
+        CompositionLocalProvider(LocalAppColors provides highContrastColors) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(appColors.background)
+                    .padding(AppLayout.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
+            ) {
+                SectionHeader(title = "高对比度文字")
+                Text(
+                    text = "次级文字并入主文字，边框与描边提升到可感知对比度。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = appColors.textSecondary,
+                )
+                AppCardContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap)) {
+                        Text(
+                            text = "高对比度卡片",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = appColors.textPrimary,
+                        )
+                        Text(
+                            text = "辅助说明文字在高对比模式下保持清晰可辨。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.textSecondary,
+                        )
+                    }
+                }
+                AppOutlinedTextField(
+                    value = "invalid",
+                    onValueChange = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    isError = true,
+                    label = "媒体地址",
+                    errorMessage = "仅支持 HTTPS 链接",
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                    AppPrimaryButton(text = "主要操作", onClick = {})
+                    AppSecondaryButton(text = "次要操作", onClick = {})
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "High Contrast Text", group = "accessibility", widthDp = 360, heightDp = 640, showBackground = true)
+@Composable
+fun DesignSystemPreviewHighContrastText() {
+    HighContrastPreviewContent()
 }

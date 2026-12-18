@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量（统一引用设计 token）、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack 的源码扫描门禁）
-[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸或继续散落 tween 数字与 CubicBezierEasing 曲线。
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量（统一引用设计 token）、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览必须覆盖底部弹层样张/播放器控制层焦点态/高对比度并保持 @Preview 声明格式的源码扫描门禁）
+[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸或继续散落 tween 数字与 CubicBezierEasing 曲线，并锁定预览画廊覆盖弹层、播放器焦点与高对比模式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -165,6 +165,46 @@ class DesignSystemGateTest {
     @Test
     fun main_source_directory_is_scanned() {
         assertTrue("主源码目录应包含 ui/theme/Motion.kt", kotlinSources().any { relativePath(it) == "ui/theme/Motion.kt" })
+    }
+
+    @Test
+    fun design_system_previews_cover_sheet_player_focus_and_high_contrast() {
+        val previewsFile = kotlinSources().first { relativePath(it) == "ui/theme/DesignSystemPreviews.kt" }
+        val source = KotlinSourceScanner.stripComments(previewsFile.readText(Charsets.UTF_8))
+        val previewArgs = Regex("""@Preview\((.*?)\)""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(source)
+            .map { it.groupValues[1] }
+            .toList()
+        assertTrue("设计系统预览数量应不少于 18 个", previewArgs.size >= 18)
+        previewArgs.forEach { args ->
+            assertTrue(
+                "每个 @Preview 必须声明 name/group/widthDp/heightDp/showBackground：$args",
+                args.contains("name = ") &&
+                    args.contains("group = ") &&
+                    args.contains("widthDp = ") &&
+                    args.contains("heightDp = ") &&
+                    args.contains("showBackground = true"),
+            )
+        }
+        assertTrue(
+            "必须提供底部弹层样张预览并复用主题圆角与拖拽条",
+            source.contains("DesignSystemPreviewModalBottomSheet") &&
+                source.contains("BottomSheetDefaults.DragHandle") &&
+                source.contains("MaterialTheme.shapes.extraLarge"),
+        )
+        assertTrue(
+            "必须提供播放器控制层焦点态预览并触发真实焦点环交互",
+            source.contains("DesignSystemPreviewPlayerControlsFocus") &&
+                source.contains("FocusInteraction.Focus()") &&
+                source.contains("AppFocusIndication(") &&
+                source.contains("enhancedForTv = true"),
+        )
+        assertTrue(
+            "必须提供高对比度文字模式预览",
+            source.contains("DesignSystemPreviewHighContrastText") &&
+                source.contains("withHighContrast(enabled = true)") &&
+                source.contains("LocalAppColors provides highContrastColors"),
+        )
     }
 
     @Test

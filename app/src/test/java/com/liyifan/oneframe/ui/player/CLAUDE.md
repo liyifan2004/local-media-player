@@ -2,6 +2,7 @@ module: test/ui/player/
 level: L2
 parent: ../CLAUDE.md
 members:
+  PlayerResidualCleanupTest.kt: 播放器残余清单项结构门禁（TopBarOverlay/PlayerBottomControls 删除死参数与 @Suppress UNUSED_PARAMETER、PlayerTopBarOverlay/PlayerBottomControls/PlayerBottomControlsLive 的 modifier 位于可选参数首位、ui/player 反馈/动效延迟全部引用 domain.InteractionTiming 且无裸数字 delay，3 个用例）
   PlayerRound19StructureTest.kt: 第十九轮验收结构门禁与纯规则（标签弹层先关设置再开与 pendingTagOpen/tagDialogVisible 焦点按序归还、步进按钮自适应胶囊不裁剪、倍速作用域芯片大字号窄宽单列与 ChoiceChip 三行、底栏定时/A-B 状态行 weight 限行且 A-B 不压缩、音频中心控制组 304dp 紧凑阈值与五键可操作、itemId+uri 媒体键换 URI 重置、轨道恢复键 itemId+uri+playRequestId 与完成后再写入、同一媒体重播保留外挂字幕与轨道覆盖、错误页/系统返回 markUserExit 清理共享会话、API 26 浅色主题深色导航 scrim 图标配色与 PlaybackService 有效会话忽略未授权启动，11 个用例）
   PlayerPreferenceStoreLazyTest.kt: 播放器三套 SharedPreferences 存储结构门禁（DeferredSharedPreferences 经 lazy 获取、三套适配器构造期只建惰性代理且无急切 getSharedPreferences、warmUp 经 Dispatchers.IO 覆盖三套偏好文件并记录失败日志，2 个用例）
   PlayerAutoAdvanceControllerTest.kt: 后台自动连播实时状态链式推进、自动连播关闭/定时停止显示结束态、单曲循环重播准备、末项停止 5 个用例

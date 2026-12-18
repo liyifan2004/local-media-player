@@ -501,7 +501,6 @@ class PlayerSheetsTest {
                     withScrim = false,
                     showTitle = true,
                     onBack = {},
-                    onOpenDirectory = {},
                     showSettingsButton = true,
                 )
             }
@@ -533,7 +532,6 @@ class PlayerSheetsTest {
                     withScrim = false,
                     showTitle = true,
                     onBack = {},
-                    onOpenDirectory = {},
                     showFullscreenButton = true,
                     showSettingsButton = true,
                     isLandscape = true,
