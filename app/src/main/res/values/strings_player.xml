@@ -27,6 +27,7 @@
     <string name="player_long_press_speed_banner">%1$s 倍速播放中 · 松手恢复</string>
     <string name="player_hud_restore_speed">恢复 %1$s 倍速</string>
     <string name="player_hud_volume">音量 %1$s</string>
+    <string name="player_hud_muted">已静音</string>
     <string name="player_hud_speed">倍速 %1$s</string>
     <string name="player_hud_resize">画面 · %1$s</string>
     <string name="player_resize_fit">适应屏幕</string>

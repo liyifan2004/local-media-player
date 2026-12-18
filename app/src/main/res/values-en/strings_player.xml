@@ -27,6 +27,7 @@
     <string name="player_long_press_speed_banner">%1$s playback speed · release to resume</string>
     <string name="player_hud_restore_speed">Back to %1$s speed</string>
     <string name="player_hud_volume">Volume %1$s</string>
+    <string name="player_hud_muted">Muted</string>
     <string name="player_hud_speed">Speed %1$s</string>
     <string name="player_hud_resize">Display · %1$s</string>
     <string name="player_resize_fit">Fit to screen</string>

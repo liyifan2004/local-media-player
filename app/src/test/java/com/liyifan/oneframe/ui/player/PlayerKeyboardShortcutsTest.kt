@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、主源码 ui.player 的 PlayerKeyboardShortcut 与映射/步进/静音纯规则、Compose ui.input.key.Key
-[OUTPUT]: 导出 PlayerKeyboardShortcutsTest（硬件键盘快捷键映射与修饰键透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、音量/亮度步进与静音切换纯规则，以及 PlayerScreenLayout 接线、AppTooltip 鼠标悬停、interactivePointerIcon 手型指针与图标按钮 tooltip 源码门禁）
+[OUTPUT]: 导出 PlayerKeyboardShortcutsTest（硬件键盘快捷键映射与修饰键透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、隐藏控制层非电视硬件键盘快捷键先于唤出分支消费纯规则、音量/亮度步进与静音切换纯规则，以及 PlayerScreenLayout 接线、音量/静音 HUD 与 touchControls 反馈、AppTooltip 鼠标悬停、interactivePointerIcon 手型指针与图标按钮 tooltip 源码门禁）
 [POS]: test/ui/player 的桌面输入纯规则与源码门禁。锁定快捷键只在 TV/键盘且非模态下经 onPreviewKeyEvent 消费、不抢占控制按钮的 D-pad/Enter 语义，并锁定悬停提示与指针类型接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -214,6 +214,133 @@ class PlayerKeyboardShortcutsTest {
     }
 
     @Test
+    fun hidden_controls_hardware_keyboard_shortcuts_preempt_reveal_without_breaking_dpad() {
+        assertTrue(
+            "非电视硬件键盘隐藏控制层下空格先切换播放",
+            shouldPreemptControlReveal(
+                PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+                Key.Spacebar,
+                controlsVisible = false,
+                isTelevision = false,
+            ),
+        )
+        assertTrue(
+            "非电视硬件键盘隐藏控制层下 Enter 先切换播放",
+            shouldPreemptControlReveal(
+                PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+                Key.Enter,
+                controlsVisible = false,
+                isTelevision = false,
+            ),
+        )
+        assertTrue(
+            "非电视硬件键盘隐藏控制层下上下键先调音量/亮度",
+            shouldPreemptControlReveal(
+                PlayerKeyboardShortcut.VOLUME_UP,
+                Key.DirectionUp,
+                controlsVisible = false,
+                isTelevision = false,
+            ) &&
+                shouldPreemptControlReveal(
+                    PlayerKeyboardShortcut.VOLUME_DOWN,
+                    Key.DirectionDown,
+                    controlsVisible = false,
+                    isTelevision = false,
+                ) &&
+                shouldPreemptControlReveal(
+                    PlayerKeyboardShortcut.BRIGHTNESS_UP,
+                    Key.DirectionUp,
+                    controlsVisible = false,
+                    isTelevision = false,
+                ) &&
+                shouldPreemptControlReveal(
+                    PlayerKeyboardShortcut.BRIGHTNESS_DOWN,
+                    Key.DirectionDown,
+                    controlsVisible = false,
+                    isTelevision = false,
+                ),
+        )
+        assertFalse(
+            "DirectionCenter 仍交给唤出分支",
+            shouldPreemptControlReveal(
+                PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+                Key.DirectionCenter,
+                controlsVisible = false,
+                isTelevision = false,
+            ),
+        )
+        assertFalse(
+            "电视遥控器保留唤出优先",
+            shouldPreemptControlReveal(
+                PlayerKeyboardShortcut.VOLUME_UP,
+                Key.DirectionUp,
+                controlsVisible = false,
+                isTelevision = true,
+            ),
+        )
+        assertFalse(
+            "控制层可见时不抢占",
+            shouldPreemptControlReveal(
+                PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+                Key.Spacebar,
+                controlsVisible = true,
+                isTelevision = false,
+            ),
+        )
+        assertFalse(
+            "F 非唤出冲突键不走抢占分支",
+            shouldPreemptControlReveal(
+                PlayerKeyboardShortcut.TOGGLE_FULLSCREEN,
+                Key.F,
+                controlsVisible = false,
+                isTelevision = false,
+            ),
+        )
+        assertFalse(
+            "M 非唤出冲突键不走抢占分支",
+            shouldPreemptControlReveal(
+                PlayerKeyboardShortcut.TOGGLE_MUTE,
+                Key.M,
+                controlsVisible = false,
+                isTelevision = false,
+            ),
+        )
+        assertFalse(
+            "无快捷键映射不抢占",
+            shouldPreemptControlReveal(
+                shortcut = null,
+                key = Key.Spacebar,
+                controlsVisible = false,
+                isTelevision = false,
+            ),
+        )
+        assertTrue(
+            "控制层隐藏时根节点无焦点也可播放暂停",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE,
+                rootHasFocus = false,
+                controlsVisible = false,
+                isVideo = true,
+            ),
+        )
+        assertTrue(
+            "控制层隐藏时上下键调节音量与亮度",
+            shouldHandlePlayerKeyboardShortcut(
+                PlayerKeyboardShortcut.VOLUME_UP,
+                rootHasFocus = false,
+                controlsVisible = false,
+                isVideo = true,
+            ) &&
+                shouldHandlePlayerKeyboardShortcut(
+                    PlayerKeyboardShortcut.BRIGHTNESS_DOWN,
+                    rootHasFocus = false,
+                    controlsVisible = false,
+                    isVideo = true,
+                ),
+        )
+    }
+
+    @Test
     fun volume_brightness_and_mute_math_stay_in_range() {
         assertEquals(0.55f, adjustKeyboardVolume(0.5f, increase = true), 0.0001f)
         assertEquals(0.45f, adjustKeyboardVolume(0.5f, increase = false), 0.0001f)
@@ -264,6 +391,34 @@ class PlayerKeyboardShortcutsTest {
                 layout.contains("actions.onBrightnessChange(target)") &&
                 layout.contains("actions.toggleFullscreenOrientation(isLandscape)") &&
                 layout.contains("PlayerKeyboardShortcut.TOGGLE_MUTE"),
+        )
+        val preemptIndex = layout.indexOf("shouldPreemptControlReveal(")
+        val revealIndex = layout.indexOf("isControlRevealKey()")
+        assertTrue(
+            "隐藏控制层非电视硬件键盘快捷键必须经纯规则先于唤出分支消费",
+            layout.contains("val televisionUi = rememberTelevisionDevice()") &&
+                preemptIndex >= 0 &&
+                revealIndex > preemptIndex &&
+                layout.contains("shouldHandlePlayerKeyboardShortcut(") &&
+                layout.contains("isTelevision = televisionUi"),
+        )
+        val handlerStart = layout.indexOf("val handlePlayerKeyboardShortcut")
+        val handlerEnd = layout.indexOf("BoxWithConstraints(", handlerStart)
+        val handler = if (handlerStart >= 0 && handlerEnd > handlerStart) {
+            layout.substring(handlerStart, handlerEnd)
+        } else {
+            ""
+        }
+        assertTrue(
+            "键盘音量与静音必须复用 PlayerHud 显示百分比或静音文案并刷新控制层隐藏计时",
+            handler.contains("PlayerKeyboardShortcut.VOLUME_UP,") &&
+                handler.contains("PlayerKeyboardShortcut.TOGGLE_MUTE") &&
+                handler.contains("PlayerHud(") &&
+                handler.contains("AppIcons.VolumeUp") &&
+                handler.contains("R.string.player_hud_volume") &&
+                handler.contains("R.string.player_hud_muted") &&
+                handler.contains("VolumeGainPolicy.percentLabel(target)") &&
+                Regex("actions\\.touchControls\\(\\)").findAll(handler).count() >= 6,
         )
     }
 

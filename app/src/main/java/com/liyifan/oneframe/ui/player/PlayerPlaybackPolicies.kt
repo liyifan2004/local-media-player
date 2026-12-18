@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、IncognitoPolicy、PlaybackResumePolicy）与同包 PlayerLoadError、PlayerMediaSharePolicy
-[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation、MediaAssociationRestoreTracker、isMediaAssociationPickStillCurrent、PlayerPrimaryFocusReason 与 PlayerPrimaryFocusTracker、PlayerLoadErrorPrimaryAction 与 playerLoadErrorPrimaryAction、resolveExternalMediaMissingLoadError、IncognitoBadgePlacement 与 incognitoBadgePlacement、PlayerSnackbarDecision 与 decidePlayerSnackbar、isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator、isPlayerRootFocusable、isPlayerGestureHintAllowed 与 shouldShowGestureHint、shouldHideHudOnPlaybackEnded、PlayerLeaveReason 与 shouldStopPlaybackWhenLeavingPlayer、shouldReleasePlaybackSessionOnCleared、resolveRestoredPlaybackStartPositionMs、resolveLiveResumeRewindMs、shouldShowPlayerResizeSetting、shouldStackBottomControls、bottomBarUsableWidthDp、seekIconScaleX、shouldStackSpeedScopeChips、playerTrackRestoreKey、isEngineMediaSameAsItem 与 shouldClearPlaybackForNextItem、PlayerCenterControlsLayout 与 resolvePlayerCenterControlsLayout、portraitCenterControlsBottomPaddingDp、PortraitAudioContentBudget 与 resolvePortraitAudioContentBudget、PlayerBackAction 与 resolvePlayerBackAction、resolvePlayerMediaTitle 与 playerUtilityButtonDescription
-[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，后台已准备媒体仅在引擎仍持有同 itemId+URI 且非 IDLE/错误时复用，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，MediaAssociationRestoreTracker 仅在恢复完成后置位以支持取消后重试，isMediaAssociationPickStillCurrent 校验选择发起时快照的 itemId+URI+代际仍为当前媒体，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用；PlayerPrimaryFocusTracker 按初次进入、遮罩关闭、控制层唤出、切集与页面恢复判定是否把焦点请求到主播放键；playerLoadErrorPrimaryAction 为媒体加载失败页选择主操作（缺失媒体直接返回媒体库，本地外部文件缺失返回，网络外部媒体重输链接，其余重试），resolveExternalMediaMissingLoadError 按最近外部媒体 URI 区分本地外部文件与网络直链缺失；incognitoBadgePlacement 决定无痕徽标位于顶栏布局流、常驻标题布局流或顶部独立兜底位；decidePlayerSnackbar 为截图与队列撤销 Snackbar 分流并保证截图优先；isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator 与 isPlayerRootFocusable 关闭终态/错误遮罩下的底层焦点入口；isPlayerGestureHintAllowed 与 shouldShowGestureHint 仅在真触屏且至少一项手势开启时首次展示并写入已读偏好；shouldHideHudOnPlaybackEnded 在定时播完停止时保留 HUD；shouldStopPlaybackWhenLeavingPlayer 判定打开所在目录等销毁播放页的离开是否先落盘并停止播放；shouldReleasePlaybackSessionOnCleared 判定 ViewModel 清理时是否释放后台播放与共享睡眠定时（系统回收未 finish 的后台 Activity 不视为退出）；resolveRestoredPlaybackStartPositionMs 让内部媒体进程恢复以数据库最新进度为准、外部媒体沿用快照位置；resolveLiveResumeRewindMs 每次计算起点实时读取设置仓库续播回退并回退构造值；shouldShowPlayerResizeSetting 仅视频显示画面比例；shouldStackBottomControls 在大字号或可用宽度不足 360dp 时拆分底栏时间与工具行，bottomBarUsableWidthDp 扣除左右水平内边距计算实际内容宽度；seekIconScaleX 在 RTL 返回 -1 供快进/快退图标镜像；shouldStackSpeedScopeChips 在大字号或窄宽时把倍速作用域芯片改为单列；playerTrackRestoreKey 以 itemId+uri+playRequestId 构成轨道偏好恢复键；isEngineMediaSameAsItem 与 shouldClearPlaybackForNextItem 判定同一引擎媒体重播不清理外挂字幕与轨道覆盖；PlayerCenterControlsLayout 与 resolvePlayerCenterControlsLayout 按可用宽度是否小于 304dp 在常规与紧凑按钮尺寸/间距间切换；portraitCenterControlsBottomPaddingDp 由底栏实测高度加最小间距与固定预留取较大值；resolvePortraitAudioContentBudget 按竖屏加权区剩余高度与字体倍率收缩音频封面并优先减少歌词行数；resolvePlayerBackAction 统一播放页返回优先级（锁定解锁→收起控制层→退出）。
+[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、TabletopCenterControlsPlacement 与 resolveTabletopCenterControlsPlacement、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation、MediaAssociationRestoreTracker、isMediaAssociationPickStillCurrent、PlayerPrimaryFocusReason 与 PlayerPrimaryFocusTracker、PlayerLoadErrorPrimaryAction 与 playerLoadErrorPrimaryAction、resolveExternalMediaMissingLoadError、IncognitoBadgePlacement 与 incognitoBadgePlacement、PlayerSnackbarDecision 与 decidePlayerSnackbar、isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator、isPlayerRootFocusable、isPlayerGestureHintAllowed 与 shouldShowGestureHint、shouldHideHudOnPlaybackEnded、PlayerLeaveReason 与 shouldStopPlaybackWhenLeavingPlayer、shouldReleasePlaybackSessionOnCleared、resolveRestoredPlaybackStartPositionMs、resolveLiveResumeRewindMs、shouldShowPlayerResizeSetting、shouldStackBottomControls、bottomBarUsableWidthDp、seekIconScaleX、shouldStackSpeedScopeChips、playerTrackRestoreKey、isEngineMediaSameAsItem 与 shouldClearPlaybackForNextItem、PlayerCenterControlsLayout 与 resolvePlayerCenterControlsLayout、portraitCenterControlsBottomPaddingDp、PortraitAudioContentBudget 与 resolvePortraitAudioContentBudget、PlayerBackAction 与 resolvePlayerBackAction、resolvePlayerMediaTitle 与 playerUtilityButtonDescription
+[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区，tabletop 分区下以 controlsOverlapVideo=false 排除下方分区控制栏对顶区字幕的遮挡；resolveTabletopCenterControlsPlacement 将实测底栏高度纳入折叠屏下区中心控制组夹取并保留净距，下区过矮时隐藏中心控制组；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，后台已准备媒体仅在引擎仍持有同 itemId+URI 且非 IDLE/错误时复用，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，MediaAssociationRestoreTracker 仅在恢复完成后置位以支持取消后重试，isMediaAssociationPickStillCurrent 校验选择发起时快照的 itemId+URI+代际仍为当前媒体，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用；PlayerPrimaryFocusTracker 按初次进入、遮罩关闭、控制层唤出、切集与页面恢复判定是否把焦点请求到主播放键；playerLoadErrorPrimaryAction 为媒体加载失败页选择主操作（缺失媒体直接返回媒体库，本地外部文件缺失返回，网络外部媒体重输链接，其余重试），resolveExternalMediaMissingLoadError 按最近外部媒体 URI 区分本地外部文件与网络直链缺失；incognitoBadgePlacement 决定无痕徽标位于顶栏布局流、常驻标题布局流或顶部独立兜底位；decidePlayerSnackbar 为截图与队列撤销 Snackbar 分流并保证截图优先；isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator 与 isPlayerRootFocusable 关闭终态/错误遮罩下的底层焦点入口；isPlayerGestureHintAllowed 与 shouldShowGestureHint 仅在真触屏且至少一项手势开启时首次展示并写入已读偏好；shouldHideHudOnPlaybackEnded 在定时播完停止时保留 HUD；shouldStopPlaybackWhenLeavingPlayer 判定打开所在目录等销毁播放页的离开是否先落盘并停止播放；shouldReleasePlaybackSessionOnCleared 判定 ViewModel 清理时是否释放后台播放与共享睡眠定时（系统回收未 finish 的后台 Activity 不视为退出）；resolveRestoredPlaybackStartPositionMs 让内部媒体进程恢复以数据库最新进度为准、外部媒体沿用快照位置；resolveLiveResumeRewindMs 每次计算起点实时读取设置仓库续播回退并回退构造值；shouldShowPlayerResizeSetting 仅视频显示画面比例；shouldStackBottomControls 在大字号或可用宽度不足 360dp 时拆分底栏时间与工具行，bottomBarUsableWidthDp 扣除左右水平内边距计算实际内容宽度；seekIconScaleX 在 RTL 返回 -1 供快进/快退图标镜像；shouldStackSpeedScopeChips 在大字号或窄宽时把倍速作用域芯片改为单列；playerTrackRestoreKey 以 itemId+uri+playRequestId 构成轨道偏好恢复键；isEngineMediaSameAsItem 与 shouldClearPlaybackForNextItem 判定同一引擎媒体重播不清理外挂字幕与轨道覆盖；PlayerCenterControlsLayout 与 resolvePlayerCenterControlsLayout 按可用宽度是否小于 304dp 在常规与紧凑按钮尺寸/间距间切换；portraitCenterControlsBottomPaddingDp 由底栏实测高度加最小间距与固定预留取较大值；resolvePortraitAudioContentBudget 按竖屏加权区剩余高度与字体倍率收缩音频封面并优先减少歌词行数；resolvePlayerBackAction 统一播放页返回优先级（锁定解锁→收起控制层→退出）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -57,12 +57,15 @@ internal object SubtitleSafeAreaPolicy {
         resizeMode: Int,
         videoAspectRatio: Float?,
         viewAspectRatio: Float?,
+        controlsOverlapVideo: Boolean = true,
     ): Float {
         val base = positionFraction.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
         val rect = visibleVideoRect(resizeMode, videoAspectRatio, viewAspectRatio)
         val videoRelative = rect.bottomInsetFraction + base * rect.heightFraction
-        val clearance = if (controlsVisible || sheetVisible) {
-            val measured = controlsHeightFraction.takeIf { it.isFinite() && it > 0f }
+        val controlsClearance = controlsVisible && controlsOverlapVideo
+        val clearance = if (controlsClearance || sheetVisible) {
+            val measured = controlsHeightFraction
+                .takeIf { controlsOverlapVideo && it.isFinite() && it > 0f }
             (measured ?: DEFAULT_CONTROLS_CLEARANCE_FRACTION)
                 .coerceIn(0f, MAX_CONTROLS_CLEARANCE_FRACTION)
         } else {
@@ -70,6 +73,40 @@ internal object SubtitleSafeAreaPolicy {
         }
         return (videoRelative + clearance).coerceIn(0f, MAX_BOTTOM_PADDING_FRACTION)
     }
+}
+
+/** 折叠屏 tabletop 下区中心控制组的可见性与底部偏移结果。 */
+internal data class TabletopCenterControlsPlacement(
+    val visible: Boolean,
+    val bottomPaddingDp: Float,
+)
+
+/**
+ * 折叠屏 tabletop 下区中心控制组布局：底栏实测高度（未测量时用预留值）加净距的下界与
+ * 不越过铰链下方分区顶边的上界夹取底部偏移；底栏增高或下区过矮导致无法同时保留净距时隐藏中心控制组。
+ */
+internal fun resolveTabletopCenterControlsPlacement(
+    bottomPaneHeightDp: Float,
+    measuredBottomBarHeightDp: Float?,
+    fallbackBottomBarHeightDp: Float,
+    controlsHeightDp: Float,
+    minGapDp: Float,
+): TabletopCenterControlsPlacement {
+    val pane = bottomPaneHeightDp.takeIf { it.isFinite() }?.coerceAtLeast(0f) ?: 0f
+    val fallback = fallbackBottomBarHeightDp.takeIf { it.isFinite() }?.coerceAtLeast(0f) ?: 0f
+    val controls = controlsHeightDp.takeIf { it.isFinite() && it > 0f } ?: 0f
+    val gap = minGapDp.takeIf { it.isFinite() }?.coerceAtLeast(0f) ?: 0f
+    val measured = measuredBottomBarHeightDp?.takeIf { it.isFinite() && it > 0f }
+    val minPadding = if (measured != null) measured + gap else fallback
+    val maxPadding = pane - controls - gap
+    if (pane <= 0f || maxPadding < minPadding) {
+        return TabletopCenterControlsPlacement(visible = false, bottomPaddingDp = 0f)
+    }
+    val desired = maxOf(fallback, minPadding)
+    return TabletopCenterControlsPlacement(
+        visible = true,
+        bottomPaddingDp = desired.coerceIn(minPadding, maxPadding),
+    )
 }
 
 /** 控制层隐藏时方向键快进/快退增量（毫秒）；非方向键返回 null。 */
