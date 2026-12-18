@@ -79,6 +79,12 @@
     <string name="search_empty_library_title">Media library is empty</string>
     <string name="search_empty_library_description">Import a system folder first, then search its videos and audio here.</string>
     <string name="search_empty_library_action">Import folder</string>
+    <string name="search_hidden_empty_title">Media are hidden</string>
+    <plurals name="search_hidden_empty_description">
+        <item quantity="one">%1$d media item is hidden. Restore it in Settings &gt; Library &gt; Hidden media.</item>
+        <item quantity="other">%1$d media items are hidden. Restore them in Settings &gt; Library &gt; Hidden media.</item>
+    </plurals>
+    <string name="search_hidden_empty_open_hidden">Open hidden media</string>
     <string name="search_favorite_add_format">Add %1$s to favorites</string>
     <string name="search_favorite_remove_format">Remove %1$s from favorites</string>
     <string name="search_hide_media_format">Hide %1$s</string>

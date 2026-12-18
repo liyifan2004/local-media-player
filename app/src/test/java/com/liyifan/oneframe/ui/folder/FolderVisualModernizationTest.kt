@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt、ui/folder/FolderMediaGridTile.kt 与 ui/folder/FolderScreen.kt
-[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组、多按钮空态等宽全宽按钮与顶栏复数计数副标题，4 个用例）
-[POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定共享排序菜单与视图切换收进顶栏下方胶囊分组工具栏。
+[OUTPUT]: 导出 FolderVisualModernizationTest（子文件夹卡与媒体网格卡描边收敛与圆角统一、目录顶栏排序/视图胶囊工具栏分组与相邻按钮间距、多按钮空态等宽全宽按钮与顶栏复数计数副标题、目录动态顶栏高度写入 AppTopBarObstruction 并重置，6 个用例）
+[POS]: test/ui/folder 的目录页视觉现代化源码门禁。锁定网格卡去常态描边改底色分层、圆角统一为 16dp，并锁定共享排序菜单与视图切换收进顶栏下方胶囊分组工具栏且保持 8dp 间距、目录搜索/多选操作栏实测高度写入 AppTopBarObstruction 供更新横幅避让。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -161,12 +161,43 @@ class FolderVisualModernizationTest {
                 toolbarBlock.contains("AppIcons.GridView"),
         )
         assertTrue(
+            "排序与视图切换相邻 48dp 图标按钮必须保留 AppSpacing.controlGap 间距",
+            Regex("""Row\([\s\S]{0,200}?horizontalArrangement = Arrangement\.spacedBy\(AppSpacing\.controlGap\)[\s\S]{0,400}?AppSortMenu\(""")
+                .containsMatchIn(toolbarBlock),
+        )
+        assertTrue(
             "工具栏行必须使用 SpaceBetween 对齐排序视图分组与进入多选按钮",
             toolbarRegion.contains("horizontalArrangement = Arrangement.SpaceBetween"),
         )
         assertTrue(
             "进入多选按钮保持 48dp 触达",
             toolbarBlock.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+        )
+    }
+
+    @Test
+    fun folder_top_bar_obstruction_reports_measured_dynamic_height_and_resets() {
+        val screen = codeOf("ui/folder/FolderScreen.kt")
+        assertTrue(
+            "目录页必须测量搜索块与多选操作栏真实高度并写入 AppTopBarObstruction.extraHeightDp",
+            screen.contains("import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction") &&
+                Regex("""onGloballyPositioned \{ coordinates ->""").findAll(screen).count() >= 2 &&
+                screen.contains("coordinates.size.height.toDp().value") &&
+                screen.contains("AppTopBarObstruction.extraHeightDp = topBarExtraHeightDp") &&
+                screen.contains("AppTopBarObstruction.extraHeightDp = 0f"),
+        )
+        assertTrue(
+            "多选操作栏追加高度需扣除固定第二操作行基线，搜索展开时上报搜索块高度",
+            screen.contains("selectionActionBarHeightDp - standardFolderActionRowHeightDp") &&
+                screen.contains("searchExpanded && folder != null -> searchBlockHeightDp") &&
+                screen.contains("uiState.selectionMode ->") &&
+                screen.contains("DisposableEffect(Unit)"),
+        )
+        val obstruction = codeOf("ui/navigation/AppTopBarObstruction.kt")
+        assertTrue(
+            "AppTopBarObstruction 必须提供默认 0f 的可变状态供更新横幅消费",
+            obstruction.contains("object AppTopBarObstruction") &&
+                obstruction.contains("var extraHeightDp by mutableStateOf(0f)"),
         )
     }
 }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/folder/FolderMediaItems.kt 与 FolderMediaGridTile.kt
-[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录列表行与网格卡短信息块合并、收藏星标固定槽位与操作顺序、相邻操作按钮间距 >= AppSpacing.controlGap 源码门禁，3 个用例）
+[OUTPUT]: 导出 FolderMetaAndActionGateTest（目录列表行与网格卡短信息块合并、收藏星标固定槽位与操作顺序、相邻操作按钮间距 >= AppSpacing.controlGap、行尾图标色与列表行/缩略图 shapes.small 圆角统一源码门禁，4 个用例）
 [POS]: test/ui/folder 的目录条目设计原则回归门禁。锁定类型/状态/排序依据合入同一 FlowRow 短信息块，以及网格卡与列表行操作区固定显示收藏星标与更多按钮且位置不随收藏状态变化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -143,6 +143,44 @@ class FolderMetaAndActionGateTest {
         assertTrue(
             "网格卡仍保留 48dp 触达组件调用",
             grid.contains("FavoriteToggleButton(") && grid.contains("MediaMoreActionsButton("),
+        )
+    }
+
+    @Test
+    fun row_trailing_icon_tints_and_media_row_shape_match_shared_rows() {
+        val menu = codeOf("ui/folder/FolderMediaItemMenu.kt")
+        val moreStart = menu.indexOf("internal fun MediaMoreActionsButton(")
+        val favoriteStart = menu.indexOf("internal fun FavoriteToggleButton(", moreStart)
+        assertTrue("应找到 MediaMoreActionsButton", moreStart >= 0 && favoriteStart > moreStart)
+        val moreBlock = menu.substring(moreStart, favoriteStart)
+        val favoriteBlock = menu.substring(favoriteStart)
+        assertTrue(
+            "目录行尾更多按钮常态必须使用 textTertiary，与收藏星标未选态及搜索/收藏/历史行尾一致",
+            moreBlock.contains("tint = appColors.textTertiary") &&
+                !moreBlock.contains("tint = appColors.textSecondary"),
+        )
+        assertTrue(
+            "收藏星标未选态保持 textTertiary、已收藏使用 accent",
+            favoriteBlock.contains("tint = if (isFavorite) appColors.accent else appColors.textTertiary"),
+        )
+        val items = codeOf("ui/folder/FolderMediaItems.kt")
+        val mediaRowStart = items.indexOf("internal fun MediaListRow(")
+        val mediaRowEnd = items.indexOf("private fun RowScope.MediaListRowBody(", mediaRowStart)
+        assertTrue("应找到 MediaListRow", mediaRowStart >= 0 && mediaRowEnd > mediaRowStart)
+        val mediaRow = items.substring(mediaRowStart, mediaRowEnd)
+        val bodyBlock = items.substring(mediaRowEnd)
+        assertTrue(
+            "目录媒体列表行与共享 MediaListRow 一致使用 shapes.small 圆角",
+            mediaRow.contains("val shape = MaterialTheme.shapes.small") &&
+                !mediaRow.contains("MaterialTheme.shapes.medium") &&
+                bodyBlock.contains(".clip(MaterialTheme.shapes.small)") &&
+                bodyBlock.contains("shape = MaterialTheme.shapes.small") &&
+                !bodyBlock.contains("MaterialTheme.shapes.medium"),
+        )
+        val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
+        assertTrue(
+            "网格卡继续保持 shapes.large 16dp 圆角",
+            grid.contains("val shape = MaterialTheme.shapes.large"),
         )
     }
 

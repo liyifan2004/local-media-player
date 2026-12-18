@@ -372,7 +372,6 @@ internal fun FolderTagDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.folder_tag_close),
-                            style = MaterialTheme.typography.labelLarge,
                             color = appColors.accent,
                         )
                     }

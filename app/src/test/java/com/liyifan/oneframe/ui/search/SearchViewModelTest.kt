@@ -688,6 +688,31 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun hidden_count_tracks_hidden_results_for_hidden_empty_state() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        assertEquals(0, viewModel.uiState.value.hiddenCount)
+        viewModel.onHistorySelect("alpha")
+        runCurrent()
+        val first = viewModel.uiState.value.phase
+            .let { it as SearchPhase.Results }
+            .items.first { item -> item.item.id == 1L }
+            .item
+        viewModel.hideResult(first)
+        advanceUntilIdle()
+        assertEquals(
+            "隐藏搜索结果后 hiddenCount 同步更新供空库隐藏说明",
+            1,
+            viewModel.uiState.value.hiddenCount,
+        )
+        viewModel.consumeMessage()
+        viewModel.undoHide(1L)
+        advanceUntilIdle()
+        assertEquals(0, viewModel.uiState.value.hiddenCount)
+    }
+
+    @Test
     fun visible_search_playback_ids_follow_visible_result_order() {
         val results = SearchPhase.Results(
             items = listOf(

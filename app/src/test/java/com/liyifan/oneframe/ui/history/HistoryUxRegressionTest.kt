@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryMediaItemRow.kt、HistoryRowMenu.kt 与 strings_history 中英资源
-[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点（已播完 accent、重置 error）、日期分组标题 titleMedium 与 heading 语义、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、历史复用共享撤销 Snackbar 组件且无私有展示循环、错误态采用 EmptyState 默认中性样式与筛选 Column 分组独立 FlowRow 换行源码门禁，7 个用例）
+[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、标记为已播完与重置进度均经确认弹窗且归还焦点（已播完 accent、重置 error）、日期分组标题 titleMedium 与 heading 语义及大字号条数下移独占一行、全部历史被隐藏空态与跳转隐藏媒体页、清空文本按钮移除显式 labelLarge 覆盖、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、历史复用共享撤销 Snackbar 组件且无私有展示循环、错误态采用 EmptyState 默认中性样式与筛选 Column 分组独立 FlowRow 换行源码门禁，9 个用例）
 [POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见；历史行提取至 HistoryMediaItemRow.kt 后仍保留行内星标与重置确认焦点归还；日期分组标题与区块标题层级一致；错误态采用 EmptyState 默认中性样式，筛选标签与状态经 Column 分组且 FlowRow 互不嵌套。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -95,12 +95,72 @@ class HistoryUxRegressionTest {
     fun history_date_header_uses_section_level_title_with_heading_semantics() {
         val header = source("ui/history/HistoryDateHeader.kt")
         assertTrue(
-            "日期分组标题与区块标题层级一致，使用 titleMedium 并保留 heading 语义与单行省略",
+            "日期分组标题与区块标题层级一致，使用 titleMedium 并保留 heading 语义、日期允许两行省略",
             header.contains("style = MaterialTheme.typography.titleMedium") &&
                 !header.contains("style = MaterialTheme.typography.titleSmall") &&
                 header.contains("heading()") &&
-                header.contains("maxLines = 1") &&
+                header.contains("maxLines = HISTORY_DATE_HEADER_MAX_LABEL_LINES") &&
+                header.contains("HISTORY_DATE_HEADER_MAX_LABEL_LINES = 2") &&
                 header.contains("TextOverflow.Ellipsis"),
+        )
+        assertTrue(
+            "字体倍率 ≥1.3× 时条数经 Column 下移独占一行并允许两行省略，320dp 2.0× 中文完整日期可读",
+            header.contains("fun shouldStackHistoryDateHeaderCount(fontScale: Float): Boolean") &&
+                header.contains("fontScale >= HISTORY_DATE_HEADER_STACK_FONT_SCALE") &&
+                header.contains("HISTORY_DATE_HEADER_STACK_FONT_SCALE = 1.3f") &&
+                header.contains("if (stackCount) {") &&
+                header.contains("Column(") &&
+                header.contains("HISTORY_DATE_HEADER_MAX_COUNT_LINES = 2") &&
+                header.contains("shouldStackHistoryDateHeaderCount(LocalDensity.current.fontScale)"),
+        )
+        assertTrue("1.0× 与 1.29× 保持同行", !shouldStackHistoryDateHeaderCount(1.0f) && !shouldStackHistoryDateHeaderCount(1.29f))
+        assertTrue("1.3× 与 2.0× 下移独占一行", shouldStackHistoryDateHeaderCount(1.3f) && shouldStackHistoryDateHeaderCount(2.0f))
+    }
+
+    @Test
+    fun history_hidden_empty_state_opens_hidden_media_and_has_copy() {
+        val screen = source("ui/history/HistoryScreen.kt")
+        assertTrue(
+            "全部历史对应媒体被隐藏时展示隐藏说明与前往隐藏媒体主按钮",
+            screen.contains("state.hiddenCount") &&
+                screen.contains("R.string.history_hidden_empty_title") &&
+                screen.contains("R.plurals.history_hidden_empty_description") &&
+                screen.contains("R.string.history_hidden_empty_open_hidden") &&
+                screen.contains("onClick = onOpenHidden"),
+        )
+        val nav = source("ui/navigation/AppNavHost.kt")
+        assertTrue(
+            "AppNavHost 为历史路由注入隐藏媒体页跳转",
+            nav.contains("HistoryRoute(") &&
+                nav.contains("onOpenHidden = { navController.navigate(Routes.HIDDEN) }"),
+        )
+        listOf("values" to "values/strings_history.xml", "values-en" to "values-en/strings_history.xml")
+            .forEach { (locale, path) ->
+                val xml = resource(path)
+                listOf(
+                    "history_hidden_empty_title",
+                    "history_hidden_empty_description",
+                    "history_hidden_empty_open_hidden",
+                ).forEach { key ->
+                    assertTrue("$locale 缺少 $key", xml.contains("\"$key\""))
+                }
+            }
+        val zh = resource("values/strings_history.xml")
+        val en = resource("values-en/strings_history.xml")
+        assertTrue("中文说明隐藏媒体恢复路径", zh.contains("隐藏的媒体"))
+        assertTrue("英文说明隐藏媒体恢复路径", en.contains("Hidden media"))
+    }
+
+    @Test
+    fun history_clear_text_button_removes_explicit_label_large_override() {
+        val exportAction = source("ui/history/HistoryExportAction.kt")
+        val clearStart = exportAction.indexOf("internal fun HistoryTopBarActions(")
+        assertTrue("应找到 HistoryTopBarActions", clearStart >= 0)
+        val clearButton = exportAction.substring(clearStart, exportAction.indexOf("AppFocusIconButton(", clearStart))
+        assertTrue(
+            "清空文本按钮不再显式覆盖 labelLarge，交由 AppTextButton 统一文字样式",
+            clearButton.contains("R.string.history_clear_action") &&
+                !clearButton.contains("MaterialTheme.typography.labelLarge"),
         )
     }
 

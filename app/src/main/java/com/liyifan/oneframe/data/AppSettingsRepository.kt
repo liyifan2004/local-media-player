@@ -472,7 +472,7 @@ class AppSettingsRepository(context: Context) {
         _settings.value = next
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "AppSettingsRepository"
         const val KEY_SPEED_SCOPE = "speed_scope"
         const val KEY_REMEMBERED_SPEED = "remembered_speed"

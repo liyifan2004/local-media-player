@@ -654,6 +654,19 @@ class HistoryViewModelTest {
     }
 
     @Test
+    fun ready_state_exposes_hidden_count_and_tracks_hide_entry() = withFixture { fixture ->
+        val viewModel = fixture.viewModel
+        val ready = viewModel.awaitReady { state -> state.hiddenCount == 1 }
+        assertEquals(
+            "全库隐藏媒体数进入 Ready 供全隐藏空态区分",
+            1,
+            ready.hiddenCount,
+        )
+        viewModel.hideEntry(ready.entries.first())
+        viewModel.awaitReady { state -> state.hiddenCount == 2 }
+    }
+
+    @Test
     fun folder_stream_failure_maps_to_error_and_retry_resubscribes() {
         val toggle = FailureToggle(fail = true)
         withFixture(folderFailure = toggle) { fixture ->

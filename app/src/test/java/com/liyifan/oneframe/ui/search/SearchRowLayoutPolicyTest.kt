@@ -217,6 +217,51 @@ class SearchRowLayoutPolicyTest {
     }
 
     @Test
+    fun search_hidden_empty_state_opens_hidden_media_instead_of_claiming_empty_library() {
+        val screenRaw = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/search/SearchScreen.kt" }
+            .readText(Charsets.UTF_8)
+        val screen = KotlinSourceScanner.maskNonCode(screenRaw)
+        assertTrue(
+            "搜索页两处空库分支在 hiddenCount > 0 时展示隐藏说明与前往隐藏媒体主按钮",
+            screen.contains("uiState.libraryEmpty && uiState.hiddenCount > 0") &&
+                screen.contains("libraryEmpty && hiddenCount > 0") &&
+                Regex("""R\.string\.search_hidden_empty_title""").findAll(screen).count() >= 2 &&
+                Regex("""R\.plurals\.search_hidden_empty_description""").findAll(screen).count() >= 2 &&
+                Regex("""R\.string\.search_hidden_empty_open_hidden""").findAll(screen).count() >= 2 &&
+                Regex("""onClick = onOpenHidden""").findAll(screen).count() >= 2,
+        )
+        assertTrue(
+            "SearchRoute 与 SearchScreen 接收并透传 onOpenHidden",
+            screenRaw.contains("onOpenHidden: () -> Unit") &&
+                screenRaw.contains("onOpenHidden = onOpenHidden"),
+        )
+        val navRaw = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/navigation/AppNavHost.kt" }
+            .readText(Charsets.UTF_8)
+        assertTrue(
+            "AppNavHost 为搜索路由注入隐藏媒体页跳转",
+            navRaw.contains("onOpenHidden = { navController.navigate(Routes.HIDDEN) }"),
+        )
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_search.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_search.xml").readText(Charsets.UTF_8)
+        listOf(
+            "search_hidden_empty_title",
+            "search_hidden_empty_description",
+            "search_hidden_empty_open_hidden",
+        ).forEach { key ->
+            assertTrue("中文缺少 $key", zh.contains("\"$key\""))
+            assertTrue("英文缺少 $key", en.contains("\"$key\""))
+        }
+        assertTrue("中文说明隐藏媒体恢复路径", zh.contains("隐藏的媒体"))
+        assertTrue("英文说明隐藏媒体恢复路径", en.contains("Hidden media"))
+    }
+
+    @Test
     fun search_empty_state_actions_follow_primary_and_secondary_button_rule() {
         val screen = codeOf("ui/search/SearchScreen.kt")
         val emptyStart = screen.indexOf("private fun EmptySearchResults(")

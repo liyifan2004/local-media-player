@@ -169,6 +169,21 @@ class FavoritesUxRegressionTest {
     }
 
     @Test
+    fun clear_all_confirm_text_button_removes_explicit_label_large_override() {
+        val screen = source("ui/favorites/FavoritesScreen.kt")
+        val confirmStart = screen.indexOf("confirmButton = {")
+        val dismissStart = screen.indexOf("dismissButton = {", confirmStart)
+        assertTrue("应找到清除全部确认弹窗按钮区", confirmStart >= 0 && dismissStart > confirmStart)
+        val confirmBlock = screen.substring(confirmStart, dismissStart)
+        assertTrue(
+            "确认文本按钮保留 error 色且不再显式覆盖 labelLarge，交由 AppTextButton 统一文字样式",
+            confirmBlock.contains("favorites_clear_all_confirm") &&
+                confirmBlock.contains("color = appColors.error") &&
+                !confirmBlock.contains("MaterialTheme.typography.labelLarge"),
+        )
+    }
+
+    @Test
     fun favorites_error_state_uses_neutral_empty_state_style() {
         val screen = source("ui/favorites/FavoritesScreen.kt")
         assertTrue(

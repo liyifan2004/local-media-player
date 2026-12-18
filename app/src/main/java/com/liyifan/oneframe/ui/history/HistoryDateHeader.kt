@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose foundation.layout（Row、Spacer、fillMaxWidth、padding、width）、material3（MaterialTheme、Text）、ui.Modifier、semantics（heading、paneTitle、semantics）、text.style.TextOverflow、ui.res.stringResource 与 R.string 的 history_date_header_* 字符串资源；依赖 domain.HistoryDateLabel（结构化日期标题）与 java.util.Locale；依赖 ui.theme（appColors、AppSpacing、tabular）
-[OUTPUT]: 导出 HistoryDateHeader 可组合函数（日期分组标题：标签文本 + 复数条数说明，保留 heading 语义）与 formatHistoryDateLabel 纯格式化函数（把 HistoryDateLabel 按调用方传入的中英文案与格式串渲染）
-[POS]: ui/history 的播放历史日期分组标题行。HistoryScreen 的 HistoryList 在每个日期组条目之前插入该组件，并用资源文案经 formatHistoryDateLabel 生成日期标签；标签采用 titleMedium textPrimary、单行省略，复数条数 bodySmall 等宽 textTertiary，与 SectionHeader titleMedium 层级一致。
+[INPUT]: 依赖 Compose foundation.layout（Column、Row、Spacer、fillMaxWidth、padding、width）、material3（MaterialTheme、Text）、platform.LocalDensity、ui.Modifier、semantics（heading、semantics）、text.style.TextOverflow、ui.res.pluralStringResource 与 R.string/R.plurals 的 history_date_header_* 字符串资源；依赖 domain.HistoryDateLabel（结构化日期标题）与 java.util.Locale；依赖 ui.theme（appColors、AppSpacing、tabular）
+[OUTPUT]: 导出 HistoryDateHeader 可组合函数（日期分组标题：标签文本 + 复数条数说明，保留 heading 语义，字体倍率 ≥1.3× 时条数下移独占一行且日期允许两行省略）与 formatHistoryDateLabel 纯格式化函数（把 HistoryDateLabel 按调用方传入的中英文案与格式串渲染）与 internal shouldStackHistoryDateHeaderCount(fontScale) 纯规则
+[POS]: ui/history 的播放历史日期分组标题行。HistoryScreen 的 HistoryList 在每个日期组条目之前插入该组件，并用资源文案经 formatHistoryDateLabel 生成日期标签；标签采用 titleMedium textPrimary、最多两行省略，复数条数 bodySmall 等宽 textTertiary，与 SectionHeader titleMedium 层级一致；字体倍率 ≥1.3× 时条数下移到日期下方独占整行避免 320dp 2.0× 中文完整日期被截断。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.history
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.semantics
@@ -27,6 +29,14 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import java.util.Locale
+
+internal const val HISTORY_DATE_HEADER_MAX_LABEL_LINES = 2
+internal const val HISTORY_DATE_HEADER_MAX_COUNT_LINES = 2
+private const val HISTORY_DATE_HEADER_STACK_FONT_SCALE = 1.3f
+
+/** 字体倍率达到大字号档位（1.3×）时把条数下移到日期下方独占一行，保证 320dp 2.0× 中文日期完整可读。 */
+internal fun shouldStackHistoryDateHeaderCount(fontScale: Float): Boolean =
+    fontScale >= HISTORY_DATE_HEADER_STACK_FONT_SCALE
 
 /** 把结构化日期标题按调用方提供的文案与格式串渲染；格式串占位符须与对应语言资源一致。 */
 internal fun formatHistoryDateLabel(
@@ -66,29 +76,57 @@ internal fun HistoryDateHeader(
         count,
         count,
     )
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {
-                heading()
-            }
-            .padding(vertical = AppSpacing.tightGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = appColors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(AppSpacing.inlineGap))
-        Text(
-            text = countText,
-            style = MaterialTheme.typography.bodySmall.tabular(),
-            color = appColors.textTertiary,
-            maxLines = 1,
-        )
+    val stackCount = shouldStackHistoryDateHeaderCount(LocalDensity.current.fontScale)
+    if (stackCount) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    heading()
+                }
+                .padding(vertical = AppSpacing.tightGap),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                color = appColors.textPrimary,
+                maxLines = HISTORY_DATE_HEADER_MAX_LABEL_LINES,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = countText,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = appColors.textTertiary,
+                maxLines = HISTORY_DATE_HEADER_MAX_COUNT_LINES,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = AppSpacing.tightGap),
+            )
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    heading()
+                }
+                .padding(vertical = AppSpacing.tightGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                color = appColors.textPrimary,
+                maxLines = HISTORY_DATE_HEADER_MAX_LABEL_LINES,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(AppSpacing.inlineGap))
+            Text(
+                text = countText,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = appColors.textTertiary,
+                maxLines = 1,
+            )
+        }
     }
 }

@@ -203,6 +203,12 @@
     <string name="folder_empty_title">No media files here</string>
     <string name="folder_empty_description_root">This folder has no playable video or audio. The files may have been moved. Go back to rescan or re-import.</string>
     <string name="folder_empty_description_nested">This folder and its subfolders have no playable media files.</string>
+    <string name="folder_hidden_empty_title">Media are hidden</string>
+    <plurals name="folder_hidden_empty_description">
+        <item quantity="one">%1$d media item is hidden. Restore it in Settings &gt; Library &gt; Hidden media.</item>
+        <item quantity="other">%1$d media items are hidden. Restore them in Settings &gt; Library &gt; Hidden media.</item>
+    </plurals>
+    <string name="folder_hidden_empty_open_hidden">Open hidden media</string>
     <string name="folder_alias_error_empty">Display name cannot be empty</string>
     <string name="folder_alias_error_too_long">Display name cannot exceed %1$d characters</string>
     <string name="folder_alias_error_invalid">Display name cannot contain control characters or slashes</string>

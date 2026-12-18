@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、SavedStateHandle、viewmodel.initializer、viewModelFactory、createSavedStateHandle、kotlinx.coroutines（Job、CancellationException、CoroutineDispatcher、Dispatchers、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、flowOn、map、distinctUntilChanged、stateIn、update、collect）、R.string 的 history_message_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats、MediaTagPair、TagSummary）；依赖同包 HistoryMessage（含 LocalizedInfo / LocalizedUndoable）、HistoryUndoSlot、historyRemovalUndoable、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage、historyStats、effectiveHistoryTagId、filterHistoryRecords
-[OUTPUT]: 导出 HistoryViewModel（可选 SavedStateHandle 持久化筛选类型与标签 id）、HistoryUiState（Loading / Error / Ready，Ready 含 entries、allEntryCount、stats、filter、selectedTagId、tags）与 HistoryEntry（含结构化 isRootLocation）；HistoryViewModel 暴露 uiState、messages、setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（成功发收藏/取消收藏反馈消息）、markWatched、resetProgress、removeEntry、undoRemove、hideEntry、undoHide、undoLastAction、clearHistory；保留纯文本常量 REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE 供兼容
+[OUTPUT]: 导出 HistoryViewModel（可选 SavedStateHandle 持久化筛选类型与标签 id）、HistoryUiState（Loading / Error / Ready，Ready 含 entries、allEntryCount、stats、filter、selectedTagId、tags、hiddenCount）与 HistoryEntry（含结构化 isRootLocation）；HistoryViewModel 暴露 uiState、messages、setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（成功发收藏/取消收藏反馈消息）、markWatched、resetProgress、removeEntry、undoRemove、hideEntry、undoHide、undoLastAction、clearHistory；保留纯文本常量 REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE 供兼容
 [POS]: ui/history 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，将历史条目、索引与统计派生到 historyBase（仅在历史或文件夹流变化时重算并去重缓存）并对 historyBase/uiState 派生链应用 flowOn(computationDispatcher)，再与筛选选项及标签上下文合并输出筛选结果，标签流变化不再重建历史列表与统计，标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动（retryLoad 重启全部收集），并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，筛选类型与标签 id 经 SavedStateHandle 持久化并在进程重建后恢复，标签删除时自动把 selectedTagId 回落 null；提供 setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（同媒体防重复提交，写库成功发资源化收藏/取消收藏成功消息，失败发失败消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 单飞防重复并捕获异常，成功后清 lastPlayedAt 并重置筛选、标签筛选与撤销快照，失败发清空失败资源消息且保留原状态；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、按媒体 id 写入 HistoryUndoSlot 并发出携带目标 undoMediaId 的资源化可撤销消息；undoRemove(mediaId) 只恢复指定媒体原时间戳并移除对应快照；hideEntry 经 repository.setHidden(mediaId, true) 隐藏条目、按媒体 id 保存隐藏快照并发出携带目标 undoMediaId 的资源化「撤销」消息；undoHide(mediaId) 只写回指定媒体的 isHidden=false 并提示恢复结果；undoLastAction(mediaId) 按目标媒体 id 分派隐藏或移除撤销，null 时回退最近快照；历史数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；消息文案由 HistoryRoute 按当前语言资源解析。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -79,6 +79,8 @@ sealed interface HistoryUiState {
         val selectedTagId: Long? = null,
         /** 可供筛选的标签摘要列表，来自 repository.tags.observeSummaries，按名称自然序。 */
         val tags: List<TagSummary> = emptyList(),
+        /** 全库隐藏媒体总数，供空历史态区分「没有播放记录」与「记录对应媒体全部被隐藏」。 */
+        val hiddenCount: Int = 0,
     ) : HistoryUiState
 }
 
@@ -207,12 +209,24 @@ class HistoryViewModel(
             initialValue = HistoryLoad.Loading,
         )
 
+    private val hiddenCount: StateFlow<Int> = repository.observeHiddenCount()
+        .catch { error ->
+            AppLog.failure("HistoryViewModel", "observeHiddenCount", error)
+            emit(0)
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = 0,
+        )
+
     val uiState: StateFlow<HistoryUiState> =
         combine(
             historyBase,
             filterOptions,
             tagContext,
-        ) { load, options, tagContextValue ->
+            hiddenCount,
+        ) { load, options, tagContextValue, hiddenCountValue ->
             when (load) {
                 HistoryLoad.Loading -> HistoryUiState.Loading
                 HistoryLoad.Error -> HistoryUiState.Error
@@ -232,6 +246,7 @@ class HistoryViewModel(
                         filter = options.filter,
                         selectedTagId = effectiveTagId,
                         tags = tagContextValue.tags,
+                        hiddenCount = hiddenCountValue,
                     )
                 }
             }

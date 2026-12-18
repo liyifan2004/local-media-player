@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状、heightIn、interaction.MutableInteractionSource）、Material3（Icon/Text）、图标（FolderOpen/ChevronRight）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource/pluralStringResource 与 R.string/plurals 的 folder_* 资源；依赖 ui.platform.LocalDensity、ui.components（AppClickableSurface、DurationBadge、HighlightedText、MediaRowStackPolicy、MediaTagChips、MediaThumbnail、PlaybackProgressBar、WatchStatusBadge）、ui.theme（含 tabular 与 rememberAppFocusIndicationForShape）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy、MediaWatchStatusPolicy）、同包 FolderMediaActionsMenu/SelectionMarker/MediaMoreActionsButton/FavoriteToggleButton
 [OUTPUT]: 导出内部 SubfolderGridTile、SubfolderListRow、MediaListRow（含可选 sortField 与 stackActions 参数）、shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy）；文件内私有 MediaListRowBody、subfolderMetaText、folderListMetaText、mediaMetaText；导出 internal MediaMetaText（可选 sortMetaText）
-[POS]: ui/folder 的条目视觉层（网格媒体卡在 FolderMediaGridTile.kt，操作菜单与按钮原子在 FolderMediaItemMenu.kt）。子文件夹网格卡无描边、surface 底色与 shapes.large 16dp 圆角，图标置于 surfaceElevated 圆角瓦片，标题 titleMedium 按两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦，禁用时仅切换 textTertiary 文本色而不叠加手写透明度），计数文本大字号（字体倍率 ≥1.3）经 shouldWrapSubfolderMetaText 允许两行并按 bodySmall 两行行高预留 minHeight 保持同行等高，列表行带 Role.Button 与打开文件夹 onClickLabel，主点击目标经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环；媒体列表行 combinedClickable 声明 Role.Button 并同样经共享焦点环绘制聚焦态，非多选态的操作行固定显示收藏星标按钮（FavoriteToggleButton 随 isFavorite 切换实心/描边，位于整行 combinedClickable 之外的同级节点，可访问名称带媒体标题）与 48dp 更多操作按钮，相邻操作间距 AppSpacing.controlGap 8dp，二者位置不随收藏状态改变，行主体尾部固定预留两个 48dp 操作位；长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的触发 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；列表行与缩略图统一 shapes.medium 圆角，列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、标签芯片仅作展示不嵌套可点击节点，标题经 HighlightedText 高亮并允许两行；类型与仅非名称排序时经 folderListMetaText 生成的排序依据合入 MediaMetaText 单个单行等宽文本（folder_list_meta_combined_format 连接，不可拆分换行），该文本与观看状态徽标、标签芯片共用同一个 FlowRow 短信息块，FlowRow 只负责徽标与标签换行，名称排序不重复显示相对路径；列表行紧凑标志由列表容器经 shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy，低于 308dp 或字体倍率 ≥1.3）计算传入，行内不逐行使用 BoxWithConstraints；递归搜索命中子目录媒体时在标题下展示其相对目录路径。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[POS]: ui/folder 的条目视觉层（网格媒体卡在 FolderMediaGridTile.kt，操作菜单与按钮原子在 FolderMediaItemMenu.kt）。子文件夹网格卡无描边、surface 底色与 shapes.large 16dp 圆角，图标置于 surfaceElevated 圆角瓦片，标题 titleMedium 按两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦，禁用时仅切换 textTertiary 文本色而不叠加手写透明度），计数文本大字号（字体倍率 ≥1.3）经 shouldWrapSubfolderMetaText 允许两行并按 bodySmall 两行行高预留 minHeight 保持同行等高，列表行带 Role.Button 与打开文件夹 onClickLabel，主点击目标经独立 MutableInteractionSource 与 rememberAppFocusIndicationForShape(shapes.medium) 接入共享焦点环；媒体列表行 combinedClickable 声明 Role.Button 并同样经共享焦点环绘制聚焦态，非多选态的操作行固定显示收藏星标按钮（FavoriteToggleButton 随 isFavorite 切换实心/描边，位于整行 combinedClickable 之外的同级节点，可访问名称带媒体标题）与 48dp 更多操作按钮，相邻操作间距 AppSpacing.controlGap 8dp，二者位置不随收藏状态改变，行主体尾部固定预留两个 48dp 操作位；长按与按钮菜单经共享 FolderMediaActionsMenu 统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点，重命名回调、编辑标签回调与移除确认回调透出实际挂载的触发 requester 供弹层关闭归还，隐藏动作经 onHide 直接触发；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；列表行与缩略图统一 shapes.small 圆角（与共享 MediaListRow/搜索/收藏/历史一致，网格卡保持 shapes.large），列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、标签芯片仅作展示不嵌套可点击节点，标题经 HighlightedText 高亮并允许两行；类型与仅非名称排序时经 folderListMetaText 生成的排序依据合入 MediaMetaText 单个单行等宽文本（folder_list_meta_combined_format 连接，不可拆分换行），该文本与观看状态徽标、标签芯片共用同一个 FlowRow 短信息块，FlowRow 只负责徽标与标签换行，名称排序不重复显示相对路径；列表行紧凑标志由列表容器经 shouldStackFolderMediaRowActions（委托 MediaRowStackPolicy，低于 308dp 或字体倍率 ≥1.3）计算传入，行内不逐行使用 BoxWithConstraints；递归搜索命中子目录媒体时在标题下展示其相对目录路径。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -253,7 +253,7 @@ internal fun MediaListRow(
         durationMs = item.durationMs,
         lastPlayedAt = item.lastPlayedAt,
     )
-    val shape = MaterialTheme.shapes.medium
+    val shape = MaterialTheme.shapes.small
     val interactionSource = remember { MutableInteractionSource() }
     val focusIndication = rememberAppFocusIndicationForShape(
         shape = shape,
@@ -449,13 +449,13 @@ private fun RowScope.MediaListRowBody(
         modifier = Modifier
             .width(AppList.mediaThumbWidth)
             .height(AppList.mediaThumbHeight)
-            .clip(MaterialTheme.shapes.medium),
+            .clip(MaterialTheme.shapes.small),
     ) {
         MediaThumbnail(
             uri = item.uri,
             mediaType = item.mediaType,
             modifier = Modifier.matchParentSize(),
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.small,
             iconSize = AppIconSize.s24,
             showBorder = false,
         )

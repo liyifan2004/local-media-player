@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、多选操作栏 FlowRow 换行无横向滚动、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、目录复用共享排序/播放队列/撤销提示组件与无私有副本、播放队列菜单在加载中/失败/不存在/folder 为空时隐藏且空目录保留导入入口、标记已播完与未播放常态进度确认使用 accent 而移除保留 error 的源码门禁）
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、展开分组标题独占一行且收藏开关独立成行、默认折叠单行筛选入口与 rememberSaveable 展开状态、activeFolderFilterCount 纯规则、多选操作栏 FlowRow 换行无横向滚动与总时长 48dp 居中容器、空目录全隐藏态隐藏说明与前往隐藏媒体入口及 AppNavHost 接线、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、目录复用共享排序/播放队列/撤销提示组件与无私有副本、播放队列菜单在加载中/失败/不存在/folder 为空时隐藏且空目录保留导入入口、标记已播完与未播放常态进度确认使用 accent 而移除保留 error 的源码门禁）
 [POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定筛选默认折叠为单行紧凑入口且展开状态可保存、展开后每组以 Column 纵排组标题与 FlowRow 芯片、相邻可点控件间距 8dp、收藏开关独立成行、PlaybackFilter/MediaTypeFilter 分组语义可区分，多选操作栏在加权区域内 FlowRow 换行且不存在窄条横向滚动，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案、队列主操作按状态显隐及多选标记已播完与未播放一致地经确认弹窗（默认聚焦取消、liveRegion、非危险确认色）二次确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -114,6 +114,45 @@ class FolderControlsStructureTest {
                 bar.contains("contentDescription = selectionCountDescription") &&
                 bar.contains("liveRegion = LiveRegionMode.Polite"),
         )
+        assertTrue(
+            "总时长文本必须置于 48dp 最小高度居中容器与 48dp 按钮顶行对齐",
+            Regex("""if \(summary\.totalDurationMs > 0L\) \{\s*Box\(\s*modifier = Modifier\.heightIn\(min = AppComponentTokens\.TouchTarget\),\s*contentAlignment = Alignment\.CenterVertically,\s*\)\s*\{\s*Text\(""")
+                .containsMatchIn(bar),
+        )
+    }
+
+    @Test
+    fun empty_directory_hidden_state_links_to_hidden_media_in_both_locales() {
+        val screen = codeOf("ui/folder/FolderScreen.kt")
+        assertTrue(
+            "空目录 hiddenCount 大于 0 时展示隐藏说明与前往隐藏媒体主按钮",
+            screen.contains("uiState.hiddenCount") &&
+                screen.contains("R.string.folder_hidden_empty_title") &&
+                screen.contains("R.plurals.folder_hidden_empty_description") &&
+                screen.contains("R.string.folder_hidden_empty_open_hidden") &&
+                screen.contains("onClick = onOpenHidden"),
+        )
+        val nav = codeOf("ui/navigation/AppNavHost.kt")
+        assertTrue(
+            "AppNavHost 为目录路由注入隐藏媒体页跳转",
+            nav.contains("onOpenHidden = { navController.navigate(Routes.HIDDEN) }"),
+        )
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_folder.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_folder.xml").readText(Charsets.UTF_8)
+        listOf(
+            "folder_hidden_empty_title",
+            "folder_hidden_empty_description",
+            "folder_hidden_empty_open_hidden",
+        ).forEach { key ->
+            assertTrue("中文缺少 $key", zh.contains("\"$key\""))
+            assertTrue("英文缺少 $key", en.contains("\"$key\""))
+        }
+        assertTrue("中文说明隐藏媒体恢复路径", zh.contains("隐藏的媒体"))
+        assertTrue("英文说明隐藏媒体恢复路径", en.contains("Hidden media"))
     }
 
     @Test

@@ -184,7 +184,6 @@ internal fun RenameMediaDialog(
                     ) {
                         Text(
                             text = useDefaultText,
-                            style = MaterialTheme.typography.labelLarge,
                             color = if (state.busy) appColors.textTertiary else appColors.accent,
                         )
                     }

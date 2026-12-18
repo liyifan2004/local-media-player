@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、border、heightIn、布局）、Material3（HorizontalDivider、Icon、MaterialTheme、Text）、runtime.Composable、ui.focus（FocusRequester/focusRequester）、ui.res.stringResource 与 R.string.folder_* 资源、ui.semantics.selected、图标 AppIcons（Check/DeleteOutline/MoreVert/Star/StarBorder/VisibilityOff）、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton）、ui.theme（appColors（含 borderSubtle 色）、AppIconSize、AppComponentTokens、Spacing）、data.MediaItemEntity
 [OUTPUT]: 导出 internal FolderMediaActionsMenu（含可选 onHide/onRequestRemove 直出隐藏与移除菜单项，onEditTags 与 onRequestRemove 均接收菜单关闭归还的触发 FocusRequester）、SelectionMarker（未选底色取 surfaceHigh）、MediaMoreActionsButton 与 FavoriteToggleButton
-[POS]: ui/folder 的媒体条目操作原子层。FolderMediaGridTile 与 FolderMediaItems 的 MediaListRow 共用 FolderMediaActionsMenu 呈现重命名标题/编辑标签/收藏切换/隐藏/进入多选/移除菜单（统一 AppDropdownMenuItem、48dp 触达与关闭后归还触发节点，编辑标签与移除动作把归还 requester 透传给标签弹层与确认弹窗），危险项移除置菜单末尾并以 borderSubtle 发丝分隔线与上方分区隔离；并复用选中标记、更多操作按钮与收藏星标按钮；不持有业务状态。
+[POS]: ui/folder 的媒体条目操作原子层。FolderMediaGridTile 与 FolderMediaItems 的 MediaListRow 共用 FolderMediaActionsMenu 呈现重命名标题/编辑标签/收藏切换/隐藏/进入多选/移除菜单（统一 AppDropdownMenuItem、48dp 触达与关闭后归还触发节点，编辑标签与移除动作把归还 requester 透传给标签弹层与确认弹窗），危险项移除置菜单末尾并以 borderSubtle 发丝分隔线与上方分区隔离；并复用选中标记、更多操作按钮（常态 textTertiary 与收藏星标未选态同深浅）与收藏星标按钮（已收藏 accent、未收藏 textTertiary）；不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -198,7 +198,7 @@ internal fun MediaMoreActionsButton(
         Icon(
             imageVector = AppIcons.MoreVert,
             contentDescription = description,
-            tint = appColors.textSecondary,
+            tint = appColors.textTertiary,
         )
     }
 }

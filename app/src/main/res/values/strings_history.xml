@@ -27,6 +27,12 @@
     <string name="history_empty_title">还没有播放记录</string>
     <string name="history_empty_description">播放过的视频和音频会按最近播放时间显示在这里。</string>
     <string name="history_back_to_library">返回媒体库</string>
+    <string name="history_hidden_empty_title">播放记录已被隐藏</string>
+    <plurals name="history_hidden_empty_description">
+        <item quantity="one">当前有 %1$d 条播放记录对应的媒体处于隐藏状态，可在「设置 &gt; 媒体库 &gt; 隐藏的媒体」中恢复显示。</item>
+        <item quantity="other">当前有 %1$d 条播放记录对应的媒体处于隐藏状态，可在「设置 &gt; 媒体库 &gt; 隐藏的媒体」中恢复显示。</item>
+    </plurals>
+    <string name="history_hidden_empty_open_hidden">前往隐藏的媒体</string>
     <string name="history_filtered_empty_title">当前筛选下没有记录</string>
     <string name="history_filtered_empty_description">没有符合「%1$s」的播放历史。</string>
     <string name="history_filtered_empty_by_tag">没有带有「%1$s」标签的播放历史。</string>

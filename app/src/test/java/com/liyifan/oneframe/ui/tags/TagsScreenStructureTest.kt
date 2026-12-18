@@ -100,6 +100,13 @@ class TagsScreenStructureTest {
             deleteBlock.contains("tint = if (enabled) appColors.textSecondary else appColors.textTertiary") &&
                 !deleteBlock.contains("appColors.error"),
         )
+        val rowStartIndex = rowCode.indexOf("Row(")
+        assertTrue(
+            "标签行编辑与删除相邻 48dp 图标按钮必须保留 AppSpacing.controlGap 8dp 间距",
+            rowStartIndex >= 0 &&
+                Regex("""Row\([\s\S]{0,400}?horizontalArrangement = Arrangement\.spacedBy\(AppSpacing\.controlGap\)""")
+                    .containsMatchIn(rowCode),
+        )
         val dialogStart = code.indexOf("private fun DeleteTagDialog(")
         assertTrue("找不到 DeleteTagDialog 函数块", dialogStart >= 0)
         val dialogCode = code.substring(dialogStart)

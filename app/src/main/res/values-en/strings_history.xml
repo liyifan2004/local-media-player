@@ -27,6 +27,12 @@
     <string name="history_empty_title">No playback history yet</string>
     <string name="history_empty_description">Videos and audio you have played appear here, ordered by most recent playback.</string>
     <string name="history_back_to_library">Back to media library</string>
+    <string name="history_hidden_empty_title">Playback history is hidden</string>
+    <plurals name="history_hidden_empty_description">
+        <item quantity="one">%1$d playback history item is hidden. Restore it in Settings &gt; Library &gt; Hidden media.</item>
+        <item quantity="other">%1$d playback history items are hidden. Restore them in Settings &gt; Library &gt; Hidden media.</item>
+    </plurals>
+    <string name="history_hidden_empty_open_hidden">Open hidden media</string>
     <string name="history_filtered_empty_title">No records match this filter</string>
     <string name="history_filtered_empty_description">No playback history matches “%1$s”.</string>
     <string name="history_filtered_empty_by_tag">No playback history has the tag “%1$s”.</string>

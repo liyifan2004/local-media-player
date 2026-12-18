@@ -899,6 +899,24 @@ class FolderViewModelTest {
     }
 
     @Test
+    fun hidden_count_tracks_hidden_media_for_hidden_empty_state() = withFixture { fixture ->
+        val initial = fixture.viewModel.awaitUi {
+            it.folder != null && !it.isLoading && it.hiddenCount == 1
+        }
+        assertEquals(
+            "初始隐藏条目计入 hiddenCount 供空目录区分全部媒体被隐藏",
+            1,
+            initial.hiddenCount,
+        )
+        fixture.viewModel.hideMedia(2L)
+        val afterHide = fixture.viewModel.awaitUi { it.hiddenCount == 2 }
+        assertEquals(2, afterHide.hiddenCount)
+        fixture.viewModel.undoLastHide()
+        val afterUndo = fixture.viewModel.awaitUi { it.hiddenCount == 1 }
+        assertEquals(1, afterUndo.hiddenCount)
+    }
+
+    @Test
     fun folder_empty_and_header_helpers_keep_title_count_and_list_consistent() = withFixture { fixture ->
         val state = fixture.viewModel.awaitUi { it.folder != null && !it.isLoading }
         assertEquals("Movies", folderDirectoryTitle("Movies", ""))
