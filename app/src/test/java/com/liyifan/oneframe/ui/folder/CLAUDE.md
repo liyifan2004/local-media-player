@@ -18,7 +18,7 @@ members:
   FolderScrollPolicyTest.kt: 目录滚动恢复纯规则与源码门禁（仅 scrollKey 变化时滚动、配置重建由 LazyState Saver 恢复、snapshotFlow 持续写回，2 个用例）
   FolderRowLayoutPolicyTest.kt: 目录媒体列表行紧凑阈值委托共享 MediaRowStackPolicy 的纯规则与源码门禁（2 个用例）
   FolderTagDialogStructureTest.kt: 标签弹层单一 LazyColumn、无嵌套滚动/限高与保留 IME/焦点恢复、预设芯片复用 ChoiceChip enabled 与已选媒体副标题及媒体计数等宽数字门禁（3 个用例）
-  FolderControlsStructureTest.kt: 目录筛选 FlowRow 换行与 8dp 间距、顶栏布局结构门禁与标记已播完确认弹窗门禁（PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar、MarkWatchedConfirmDialog 危险确认/默认聚焦取消/liveRegion 与 FolderScreen 二次确认接线，5 个用例）
+  FolderControlsStructureTest.kt: 目录筛选 FlowRow 换行与 8dp 间距、顶栏布局结构门禁、根路径返回描述与空态通用返回上一页文案门禁与标记已播完确认弹窗门禁（PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar、MarkWatchedConfirmDialog 危险确认/默认聚焦取消/liveRegion 与 FolderScreen 二次确认接线，6 个用例）
   FolderGridTileHeightTest.kt: 子文件夹网格卡标题按 titleSmall 两行行高预留最小高度使同行卡片等高与禁用态无手写透明度门禁（2 个用例）
   FolderSearchStatePolicyTest.kt: 仅目录路径实际变化时收起搜索的纯规则、searchExpanded/上次路径 rememberSaveable、输入模式翻转不重跑首焦/补焦与仅聚焦成功才记录 lastRequestedKey 源码门禁（4 个用例）
   FolderSortStateDescriptionTest.kt: 目录排序按钮当前排序字段与方向 stateDescription 的中英资源与源码门禁（2 个用例）

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、SnackbarHostState、Text、Icon）、foundation LazyColumn/布局/键盘动作与选项、ui.focus（FocusRequester、focusRequester、focusRestorer、onFocusChanged）、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform（LocalContext、LocalDensity、LocalFocusManager、LocalSoftwareKeyboardController、LocalLayoutDirection）、ui.res.stringResource/pluralStringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTopBar、AppTextButton、AppFocusIconButton、AppOutlinedTextField、DelayedLoadingIndicator、EmptyState、MediaListRow、MediaRowStackPolicy、initialFocusGroup、AppPrimaryButton、AppSecondaryButton、AppSnackbarHost、shouldStartInitialScreenFocus、requestFocusBestEffort、moveFocusOrClear、releaseFocusOnBack）、ui.theme、domain（ScreenLayoutPolicy）
 [OUTPUT]: 导出 HiddenMediaRoute、internal HiddenMediaScreen（内部 HiddenMediaRow 经共享 MediaListRow 渲染，尾部为取消隐藏按钮）与 internal 纯函数 filterHiddenMediaItems（按标题/相对路径过滤隐藏媒体）
-[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，非空列表顶部固定 HiddenMediaSearchField（复用 AppOutlinedTextField 样式、清除按钮 48dp、IME 搜索动作、TV/键盘 Back 释放焦点、清除/TV 键盘提交回焦经 requestFocusBestEffort + moveFocusOrClear 兜底），按标题或相对路径大小写不敏感过滤并显示结果空态（EmptyState 播报与清除搜索动作，可滚动适配 200% 字号/窄屏，清除后 TV/键盘回焦搜索框），搜索词经 rememberSaveable 保留且 LazyListState 提升保持筛选前后内容态；错误态提供重试，取消隐藏按钮在操作中禁用，紧凑标志由页面容器经 MediaRowStackPolicy 计算传入，行经共享 MediaListRow 渲染无描边缩略图、标题、相对路径副标题与尾部取消隐藏按钮（紧凑时按钮移至正文下方），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留且标题带 heading 语义、关闭归还顶栏入口焦点，消息以 collectLatest 替换当前 Snackbar；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回设置操作（由设置页入口进入，回调实际返回设置页，文案与导航一致）；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮或搜索无结果时的清除按钮，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、以 onFocusChanged 实际焦点状态判定并仅成功才记录 lastRequestedKey 使失败后同 key 可补焦，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
+[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，非空列表顶部固定 HiddenMediaSearchField（复用 AppOutlinedTextField 样式、清除按钮 48dp、IME 搜索动作、TV/键盘 Back 释放焦点、清除/TV 键盘提交回焦经 requestFocusBestEffort + moveFocusOrClear 兜底），按标题或相对路径大小写不敏感过滤并显示结果空态（EmptyState 播报与清除搜索动作，可滚动适配 200% 字号/窄屏，清除后 TV/键盘回焦搜索框），搜索词经 rememberSaveable 保留且 LazyListState 提升保持筛选前后内容态；错误态提供重试，取消隐藏按钮在操作中禁用，紧凑标志由页面容器经 MediaRowStackPolicy 计算传入，行经共享 MediaListRow 渲染无描边缩略图、标题、相对路径副标题与尾部取消隐藏按钮（紧凑时按钮移至正文下方），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留且标题带 heading 语义、关闭归还顶栏入口焦点，消息以 collectLatest 替换当前 Snackbar；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供通用返回上一页操作（回调实际返回上一页，文案与导航一致）；错误态 EmptyState 图标容器引用 appColors.errorContainerColor；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮或搜索无结果时的清除按钮，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、以 onFocusChanged 实际焦点状态判定并仅成功才记录 lastRequestedKey 使失败后同 key 可补焦，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -362,7 +362,7 @@ internal fun HiddenMediaScreen(
                         title = stringResource(R.string.hidden_load_failed_title),
                         description = errorMessage.orEmpty(),
                         iconTint = appColors.error,
-                        iconContainer = MaterialTheme.colorScheme.errorContainer,
+                        iconContainer = appColors.errorContainerColor,
                         action = {
                             AppPrimaryButton(
                                 text = stringResource(R.string.hidden_retry),
@@ -390,7 +390,7 @@ internal fun HiddenMediaScreen(
                         description = stringResource(R.string.hidden_empty_description),
                         action = {
                             AppSecondaryButton(
-                                text = stringResource(R.string.hidden_back_to_settings),
+                                text = stringResource(R.string.hidden_back),
                                 onClick = onBack,
                                 modifier = Modifier.focusRequester(initialFocusRequester),
                             )

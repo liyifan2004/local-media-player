@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回优先关闭搜索的 importBackAction 纯规则 1 个用例、权限快照编解码与 rememberSaveable 恢复 2 个用例，以及权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项、受限横幅 FlowRow 布局、当前文件夹卡动效与形状焦点环、底部栏计数等宽数字源码门禁 8 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定权限快照编码可经 rememberSaveable 跨旋转/进程重建还原、PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项，以及受限横幅按钮下移换行、当前文件夹卡 Emphasized 动画与焦点环对齐形状、计数等宽数字。
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回优先关闭搜索的 importBackAction 纯规则 1 个用例、权限快照编解码与 rememberSaveable 恢复 2 个用例，以及权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项、受限横幅 FlowRow 布局、当前文件夹卡动效与形状焦点环、底部栏计数等宽数字、文件夹行选中背景缓动与导入跳过单复数文案源码门禁 16 个用例）
+[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定权限快照编码可经 rememberSaveable 跨旋转/进程重建还原、PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项，以及受限横幅按钮下移换行、当前文件夹卡与文件夹行 Emphasized 动画、焦点环对齐形状、计数等宽数字与导入跳过文案单复数区分。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -143,8 +143,10 @@ class ImportScreenSemanticsTest {
         )
     }
 
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+
     private val mainJavaDir: File by lazy {
-        KotlinSourceScanner.resolveMainJavaDir(File(System.getProperty("user.dir") ?: ".").absoluteFile)
+        KotlinSourceScanner.resolveMainJavaDir(workingDir)
     }
 
     private fun componentsCode(): String =
@@ -195,6 +197,49 @@ class ImportScreenSemanticsTest {
             body.contains("val cardShape = MaterialTheme.shapes.medium") &&
                 body.contains("rememberAppFocusIndicationForShape(") &&
                 body.contains("CompositionLocalProvider(LocalIndication provides focusIndication)"),
+        )
+    }
+
+    @Test
+    fun folder_row_background_animation_uses_emphasized_easing() {
+        val code = componentsCode()
+        val start = code.indexOf("internal fun FolderNodeRow(")
+        val end = code.indexOf("internal fun DirectMediaRow(", start)
+        assertTrue("应找到 FolderNodeRow", start >= 0 && end > start)
+        val body = code.substring(start, end)
+        assertTrue(
+            "文件夹行选中背景动画必须使用 MotionEasing.Emphasized",
+            body.contains("tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)"),
+        )
+        assertFalse(
+            "文件夹行背景动画不得省略 easing",
+            body.contains("tween(MotionDuration.Fast)"),
+        )
+    }
+
+    @Test
+    fun import_result_skipped_copy_distinguishes_single_and_multiple_files() {
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_import.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_import.xml").readText(Charsets.UTF_8)
+        assertTrue(
+            "中文单数 skipped 文案不得带「都」",
+            zh.contains("""<item quantity="one">%1$d 个媒体文件已在媒体库中</item>"""),
+        )
+        assertTrue(
+            "中文复数 skipped 文案保留「都」",
+            zh.contains("""<item quantity="other">%1$d 个媒体文件都已在媒体库中</item>"""),
+        )
+        assertTrue(
+            "英文单数 skipped 文案使用单数谓语",
+            en.contains("""<item quantity="one">%1$d media file is already in your media library</item>"""),
+        )
+        assertTrue(
+            "英文复数 skipped 文案使用复数谓语",
+            en.contains("""<item quantity="other">%1$d media files are already in your media library</item>"""),
         )
     }
 

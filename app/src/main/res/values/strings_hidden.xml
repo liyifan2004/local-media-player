@@ -32,5 +32,5 @@
     <string name="hidden_load_failed_title">加载隐藏媒体失败</string>
     <string name="hidden_load_failed">无法读取隐藏媒体列表，请重试。</string>
     <string name="hidden_retry">重试</string>
-    <string name="hidden_back_to_settings">返回设置</string>
+    <string name="hidden_back">返回上一页</string>
 </resources>

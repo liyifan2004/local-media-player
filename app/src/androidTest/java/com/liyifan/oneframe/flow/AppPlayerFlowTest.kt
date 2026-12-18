@@ -147,7 +147,7 @@ class AppPlayerFlowTest {
     @Test
     fun home_to_folder_to_player_play_pause_back_and_progress_persist() {
         val player = playbackEngine.player
-        val backToLibrary = context.getString(R.string.folder_back_to_library)
+        val backToPrevious = context.getString(R.string.folder_back)
         val homeTitle = context.getString(R.string.home_title)
         val pauseLabel = context.getString(R.string.player_pause)
         val playLabel = context.getString(R.string.player_play)
@@ -207,12 +207,12 @@ class AppPlayerFlowTest {
             onMain { player.currentMediaItem == null && !player.isPlaying }
         }
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            hasNodeWithContentDescription(backToLibrary)
+            hasNodeWithContentDescription(backToPrevious)
         }
         composeRule.onNodeWithText("测试音轨").assertIsDisplayed()
 
         // 返回首页：回到媒体库，文件夹仍在
-        composeRule.onNodeWithContentDescription(backToLibrary).performClick()
+        composeRule.onNodeWithContentDescription(backToPrevious).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             hasNodeWithText(homeTitle) && hasNodeWithText("E2E 音频文件夹")
         }

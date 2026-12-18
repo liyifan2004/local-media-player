@@ -3,7 +3,7 @@
     <string name="folder_selected_total_duration">Total duration %1$s</string>
     <string name="folder_exit_selection">Exit selection</string>
     <string name="folder_title_fallback">Folder</string>
-    <string name="folder_back_to_library">Back to library</string>
+    <string name="folder_back">Back</string>
     <string name="folder_back_to_parent">Back to parent folder</string>
     <string name="folder_close_search">Close search</string>
     <string name="folder_search_content_description">Search this folder</string>
@@ -194,9 +194,9 @@
     <string name="folder_playlist_import_dismiss_state_description">Close the dialog without playing the playlist</string>
     <string name="folder_undo">Undo</string>
     <string name="folder_not_found_title">Folder is no longer in the library</string>
-    <string name="folder_not_found_description">It may have been removed. Return to the library to import it again or choose another folder.</string>
+    <string name="folder_not_found_description">It may have been removed. Go back to import it again or choose another folder.</string>
     <string name="folder_empty_title">No media files here</string>
-    <string name="folder_empty_description_root">This folder has no playable video or audio. The files may have been moved. Go back to the library to rescan or re-import.</string>
+    <string name="folder_empty_description_root">This folder has no playable video or audio. The files may have been moved. Go back to rescan or re-import.</string>
     <string name="folder_empty_description_nested">This folder and its subfolders have no playable media files.</string>
     <string name="folder_alias_error_empty">Display name cannot be empty</string>
     <string name="folder_alias_error_too_long">Display name cannot exceed %1$d characters</string>

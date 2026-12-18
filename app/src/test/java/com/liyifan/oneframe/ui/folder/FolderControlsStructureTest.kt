@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、标记已播完确认弹窗与可访问性源码门禁）
-[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定窄屏筛选芯片行以 FlowRow 换行且相邻可点控件间距 8dp、PlaybackFilter/MediaTypeFilter 分组语义可区分，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行与 8dp 间距、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、根路径返回描述与空态通用返回上一页文案、标记已播完确认弹窗与可访问性源码门禁）
+[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定窄屏筛选芯片行以 FlowRow 换行且相邻可点控件间距 8dp、PlaybackFilter/MediaTypeFilter 分组语义可区分，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定目录根路径返回描述与不存在/根目录空态使用通用返回上一页文案及多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,41 @@ class FolderControlsStructureTest {
             index++
         }
         return source.substring(openBraceIndex)
+    }
+
+    @Test
+    fun folder_back_description_and_empty_states_use_previous_page_copy() {
+        val screen = codeOf("ui/folder/FolderScreen.kt")
+        assertTrue(
+            "目录页根路径返回描述与空态按钮必须引用通用返回上一页资源",
+            screen.contains("stringResource(R.string.folder_back)"),
+        )
+        assertFalse(
+            "目录页不得继续使用返回媒体库文案",
+            screen.contains("R.string.folder_back_to_library"),
+        )
+        val resDir = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        ).first { File(it, "values").isDirectory && File(it, "values-en").isDirectory }
+        val zh = File(resDir, "values/strings_folder.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_folder.xml").readText(Charsets.UTF_8)
+        assertTrue(
+            "中文通用返回文案必须为返回上一页",
+            zh.contains("""<string name="folder_back">返回上一页</string>"""),
+        )
+        assertTrue(
+            "英文通用返回文案必须为 Back",
+            en.contains("""<string name="folder_back">Back</string>"""),
+        )
+        assertTrue(
+            "目录不存在说明必须指向返回上一页",
+            zh.contains("返回上一页重新导入") && en.contains("Go back to import"),
+        )
+        assertTrue(
+            "根目录空态说明必须指向返回上一页",
+            zh.contains("返回上一页重新扫描") && en.contains("Go back to rescan"),
+        )
     }
 
     @Test

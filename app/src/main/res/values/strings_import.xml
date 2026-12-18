@@ -90,7 +90,7 @@
     </plurals>
 
     <plurals name="import_result_file_skipped">
-        <item quantity="one">%1$d 个媒体文件都已在媒体库中</item>
+        <item quantity="one">%1$d 个媒体文件已在媒体库中</item>
         <item quantity="other">%1$d 个媒体文件都已在媒体库中</item>
     </plurals>
 

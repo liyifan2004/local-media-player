@@ -3,7 +3,7 @@
     <string name="folder_selected_total_duration">总时长 %1$s</string>
     <string name="folder_exit_selection">退出多选</string>
     <string name="folder_title_fallback">文件夹</string>
-    <string name="folder_back_to_library">返回媒体库</string>
+    <string name="folder_back">返回上一页</string>
     <string name="folder_back_to_parent">返回上一级</string>
     <string name="folder_close_search">关闭搜索</string>
     <string name="folder_search_content_description">搜索当前文件夹</string>
@@ -194,9 +194,9 @@
     <string name="folder_playlist_import_dismiss_state_description">关闭弹窗，不播放播放列表</string>
     <string name="folder_undo">撤销</string>
     <string name="folder_not_found_title">文件夹已不在媒体库中</string>
-    <string name="folder_not_found_description">它可能已被移除，返回媒体库重新导入或选择其他文件夹。</string>
+    <string name="folder_not_found_description">它可能已被移除，请返回上一页重新导入或选择其他文件夹。</string>
     <string name="folder_empty_title">这里没有媒体文件</string>
-    <string name="folder_empty_description_root">这个文件夹中没有可播放的视频或音频，文件可能已被移走。可返回媒体库重新扫描或重新导入。</string>
+    <string name="folder_empty_description_root">这个文件夹中没有可播放的视频或音频，文件可能已被移走。可返回上一页重新扫描或重新导入。</string>
     <string name="folder_empty_description_nested">这个文件夹及其子文件夹中没有可播放的媒体文件。</string>
     <string name="folder_alias_error_empty">显示名称不能为空</string>
     <string name="folder_alias_error_too_long">显示名称不能超过 %1$d 个字</string>

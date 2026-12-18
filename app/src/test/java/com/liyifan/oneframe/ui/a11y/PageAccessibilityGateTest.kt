@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下 ui 页面源码与资源文件
-[OUTPUT]: 导出 PageAccessibilityGateTest（liveRegion 必须位于 Text 节点或带 mergeDescendants/contentDescription 的语义节点，允许组件内部 AppStatusMessage/HomeSkeletonPlaceholder 等实现；appSheetWindowInsets 仅底部安全区且各弹层同步引用；收藏/历史/首页/标签页使用 lastRequestedKey 重新聚焦；页面小字号不使用 SemiBold 覆盖；隐藏媒体空态使用「返回设置」准确文案）
-[POS]: test/ui/a11y 的页面级无障碍与设计源码门禁。经 KotlinSourceScanner 词法遮蔽后扫描，防止 liveRegion 挂在无文本未合并容器、弹层安全区回退、首焦点一次性消费与字重覆盖回退。
+[OUTPUT]: 导出 PageAccessibilityGateTest（liveRegion 必须位于 Text 节点或带 mergeDescendants/contentDescription 的语义节点，允许组件内部 AppStatusMessage/HomeSkeletonPlaceholder 等实现；appSheetWindowInsets 仅底部安全区且各弹层同步引用；收藏/历史/首页/标签页使用 lastRequestedKey 重新聚焦；页面小字号不使用 SemiBold 覆盖；隐藏媒体空态使用通用「返回上一页」文案）
+[POS]: test/ui/a11y 的页面级无障碍与设计源码门禁。经 KotlinSourceScanner 词法遮蔽后扫描，防止 liveRegion 挂在无文本未合并容器、弹层安全区回退、首焦点一次性消费、字重覆盖回退与隐藏媒体空态返回文案失真。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -172,16 +172,17 @@ class PageAccessibilityGateTest {
     }
 
     @Test
-    fun hidden_empty_state_copy_matches_back_to_settings_navigation() {
+    fun hidden_empty_state_back_label_is_generic_previous_page() {
         val screen = codeOf("ui/hidden/HiddenMediaScreen.kt")
-        assertTrue("隐藏媒体空态按钮必须引用返回设置资源", screen.contains("R.string.hidden_back_to_settings"))
+        assertTrue("隐藏媒体空态按钮必须引用通用返回资源", screen.contains("R.string.hidden_back)"))
+        assertFalse("隐藏媒体空态不得再写返回设置", screen.contains("R.string.hidden_back_to_settings"))
         assertFalse("隐藏媒体空态不得再写返回媒体库", screen.contains("R.string.hidden_back_to_library"))
         listOf(
-            "values/strings_hidden.xml" to "返回设置",
-            "values-en/strings_hidden.xml" to "Back to settings",
+            "values/strings_hidden.xml" to """<string name="hidden_back">返回上一页</string>""",
+            "values-en/strings_hidden.xml" to """<string name="hidden_back">Back</string>""",
         ).forEach { (relativePath, expected) ->
             val text = File(resDir(), relativePath).readText(Charsets.UTF_8)
-            assertTrue("$relativePath 应包含 hidden_back_to_settings = $expected", text.contains(expected))
+            assertTrue("$relativePath 应包含 $expected", text.contains(expected))
         }
     }
 }
