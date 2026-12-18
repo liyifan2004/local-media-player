@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components.SemanticProgressThrottle、clampSeekBubbleOffset、resolveSeekStepMs、seekStepLabelSeconds、clampSetProgressFraction、seekRelativeTargetPositionMs 与 ui.theme.AppComponentTokens
-[OUTPUT]: 导出 PlayerSeekBarSemanticsTest（TalkBack 语义进度 1 秒节流边界、拖动实时更新、松手恢复节流、气泡偏移夹取、步长解析与秒数文案、setProgress 分数夹取、相对跳转位置夹取与 PlayerSeekBar SetProgress/动态动作源码门禁 9 个用例）
-[POS]: test/ui/components 的进度条纯逻辑单测。锁定语义进度节流在非拖动时按 1 秒差值更新、拖动时实时更新、气泡在两端不溢出进度条，以及标准 SetProgress 语义与按键盘步长动态本地化文案的自定义动作。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components.SemanticProgressThrottle、clampSeekBubbleOffset、resolveSeekBubbleFraction、resolveSeekStepMs、seekStepLabelSeconds、clampSetProgressFraction、seekRelativeTargetPositionMs 与 ui.theme.AppComponentTokens
+[OUTPUT]: 导出 PlayerSeekBarSemanticsTest（TalkBack 语义进度 1 秒节流边界、拖动实时更新、松手恢复节流、气泡偏移夹取、RTL 气泡分数镜像与滑块位置一致、步长解析与秒数文案、setProgress 分数夹取、相对跳转位置夹取与 PlayerSeekBar SetProgress/动态动作/RTL 气泡接线源码门禁 11 个用例）
+[POS]: test/ui/components 的进度条纯逻辑单测。锁定语义进度节流在非拖动时按 1 秒差值更新、拖动时实时更新、气泡在两端不溢出进度条且 RTL 下跟随镜像后的滑块物理位置，以及标准 SetProgress 语义与按键盘步长动态本地化文案的自定义动作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -57,6 +57,39 @@ class PlayerSeekBarSemanticsTest {
             0f,
             clampSeekBubbleOffset(barWidthPx = 60f, bubbleWidthPx = 80f, fraction = 0.5f),
         )
+    }
+
+    @Test
+    fun bubble_fraction_mirrors_in_rtl() {
+        assertEquals(0.25f, resolveSeekBubbleFraction(0.25f, isRtl = false), 0f)
+        assertEquals(0.75f, resolveSeekBubbleFraction(0.25f, isRtl = true), 0f)
+        assertEquals(0.5f, resolveSeekBubbleFraction(0.5f, isRtl = true), 0f)
+        assertEquals(0f, resolveSeekBubbleFraction(1f, isRtl = true), 0f)
+        assertEquals(1f, resolveSeekBubbleFraction(0f, isRtl = true), 0f)
+    }
+
+    @Test
+    fun rtl_bubble_center_matches_thumb_position() {
+        val width = 400f
+        val bubbleWidth = 80f
+        listOf(0.25f, 0.5f, 0.75f).forEach { fraction ->
+            listOf(false, true).forEach { isRtl ->
+                val mirroredFraction = resolveSeekBubbleFraction(fraction, isRtl = isRtl)
+                val offset = clampSeekBubbleOffset(
+                    barWidthPx = width,
+                    bubbleWidthPx = bubbleWidth,
+                    fraction = mirroredFraction,
+                )
+                val bubbleCenter = offset + bubbleWidth / 2f
+                val thumbX = if (isRtl) width * (1f - fraction) else width * fraction
+                assertEquals(
+                    "RTL=$isRtl fraction=$fraction 时气泡中心必须与滑块 x 对齐",
+                    thumbX.toDouble(),
+                    bubbleCenter.toDouble(),
+                    0.001,
+                )
+            }
+        }
     }
 
     @Test
@@ -136,6 +169,21 @@ class PlayerSeekBarSemanticsTest {
             "不得重新使用硬编码 10 秒动作文案资源",
             code.contains("R.string.components_seek_back_10s") ||
                 code.contains("R.string.components_seek_forward_10s"),
+        )
+    }
+
+    @Test
+    fun seek_bubble_mirrors_fraction_before_clamping() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val file = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/components/PlayerSeekBar.kt" }
+        val code = KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+        assertTrue(
+            "拖动气泡必须把逻辑分数经 resolveSeekBubbleFraction 按布局方向镜像后再传入 clampSeekBubbleOffset",
+            code.contains("internal fun resolveSeekBubbleFraction(") &&
+                code.contains("): Float = if (isRtl) 1f - fraction else fraction") &&
+                code.contains("fraction = resolveSeekBubbleFraction(fraction, isRtl),"),
         )
     }
 }

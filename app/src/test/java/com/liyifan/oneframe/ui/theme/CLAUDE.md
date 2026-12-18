@@ -14,4 +14,5 @@ members:
   MediaOverlayTokensGateTest.kt: MediaOverlayTokens 孤立 token 与对比度源码门禁（Color.kt 声明的每个 token 在 Color.kt 外至少被引用一次、AbLoopHighlight 35% 纯白属性、次级文字/强调文字/次级图标与全部深色遮罩 alpha 顺序及最坏合成底对比度 ≥4.5:1 或 ≥3:1，2 个用例）
   ThemeHighContrastPolicyTest.kt: 高对比度主题读取测试（Secure/Global 开关纯规则、Theme 首帧安全默认 false、组合期经 Dispatchers.IO 读取后写回状态、ContentObserver 回调仅调度后台刷新不主线程查 Settings，2 个用例）
   PlayerLayoutTokensTest.kt: 播放器布局 token 纯 JVM 单测（横屏音频页 landscapeLyricsReserve 72dp、landscapeArtworkChromeReserve 64dp、landscapeArtworkMinSize 72dp 数值与关系断言，1 个用例）
+  PressFeedbackPolicyTest.kt: 按压反馈单一策略纯 JVM 测试（AppFocusDefaults 16% accent + 12% onAccent token、AppFocusIndication 默认 drawPressOverlay = true 且在 Press 时叠画两层圆角覆盖层、OneFrameTheme 经 LocalIndication 注入覆盖层且不引入 ripple，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

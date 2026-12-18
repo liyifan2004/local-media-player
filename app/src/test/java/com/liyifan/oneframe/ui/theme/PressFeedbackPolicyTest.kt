@@ -1,0 +1,56 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/theme/AppFocusIndication.kt 与 ui/theme/Theme.kt
+[OUTPUT]: 导出 PressFeedbackPolicyTest（按压覆盖层 token 16% accent + 12% onAccent、AppFocusIndication 默认启用覆盖层与主题 LocalIndication 注入门禁，2 个用例）
+[POS]: test/ui/theme 的按压反馈单一策略纯 JVM 单测。锁定全局唯一按压视觉为 AppFocusIndication 圆角覆盖层，防止主题改回 Material3 ripple 或关闭覆盖层导致组件观感分裂。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.theme
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PressFeedbackPolicyTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun codeOf(path: String): String {
+        val file = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+        return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun press_overlay_tokens_are_shared_and_layered() {
+        assertEquals(0.16f, AppFocusDefaults.PressAccentAlpha, 0f)
+        assertEquals(0.12f, AppFocusDefaults.PressOnAccentAlpha, 0f)
+        val indication = codeOf("ui/theme/AppFocusIndication.kt")
+        assertTrue(
+            "按压覆盖层必须依次叠加 12% onAccent 与 16% accent 圆角矩形",
+            indication.contains("drawRoundRect(\n            color = onAccent.copy(alpha = AppFocusDefaults.PressOnAccentAlpha),") &&
+                indication.contains("drawRoundRect(\n            color = accent.copy(alpha = AppFocusDefaults.PressAccentAlpha),"),
+        )
+    }
+
+    @Test
+    fun theme_and_indication_default_to_overlay_not_ripple() {
+        val indication = codeOf("ui/theme/AppFocusIndication.kt")
+        assertTrue(
+            "AppFocusIndication 默认 drawPressOverlay = true 且仅在收到 Press 时绘制覆盖层",
+            indication.contains("drawPressOverlay: Boolean = true") &&
+                indication.contains("if (drawPressOverlay && pressed)"),
+        )
+        val theme = codeOf("ui/theme/Theme.kt")
+        assertTrue(
+            "OneFrameTheme 向 LocalIndication 注入 drawPressOverlay = true 的 AppFocusIndication",
+            theme.contains("LocalIndication provides focusIndication") &&
+                theme.contains("drawPressOverlay = true"),
+        )
+        val ripplePattern = Regex("""(?i)\bripple\b|LocalRippleConfiguration|rememberRipple""")
+        assertFalse("Theme 不得引入 Material3 ripple 配置", ripplePattern.containsMatchIn(theme))
+    }
+}

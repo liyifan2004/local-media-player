@@ -107,9 +107,12 @@ class ComponentRound14GateTest {
             code.contains("ButtonDefaults.textButtonColors(),"),
         )
         assertTrue(
-            "显式 colors 参数覆盖必须继续透传给 TextButton",
+            "显式 colors 参数覆盖必须继续解析容器色与禁用内容色",
             code.contains("colors: ButtonColors = ButtonDefaults.textButtonColors(") &&
-                code.contains("colors = colors,"),
+                code.contains("colors.containerColor") &&
+                code.contains("colors.disabledContainerColor") &&
+                code.contains("colors.contentColor") &&
+                code.contains("colors.disabledContentColor"),
         )
     }
 
