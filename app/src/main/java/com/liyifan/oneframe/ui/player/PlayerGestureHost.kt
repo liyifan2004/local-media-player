@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime.Composable、LaunchedEffect 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、ui.platform（LocalContext、LocalLayoutDirection）、ui.unit.LayoutDirection、ui.theme.AppIcons（FastForward、FastRewind、PlayArrow、Pause、WbSunny、VolumeUp、VolumeX）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime、R.string.player_hud_* 资源、同包 PlayerControls.formatBrightnessPercent、PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud
 [OUTPUT]: 导出 PlayerGestureHost 可组合函数（接受 gestureHorizontalSeekEnabled/gestureDoubleTapSeekEnabled/gestureLongPressSpeedEnabled 三个开关与 hapticsEnabled 触觉开关，默认 true）
-[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关与触觉开关；把 PlayerGestureLayer 的单击（视频切换控制层显隐，音频控件常显只刷新交互计时）、双击步进/播放暂停（doubleTapEnabled 恒启用，关闭两侧 seek 时经 PlayerGesturePolicy 仅保留中央播放/暂停）、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消全部经 PlayerScreenState 意图方法写入；亮度手势结束经 actions.onBrightnessCommit 持久化，音量手势结束写设置；HUD 文案取自字符串资源，音量手势音量归零时 HUD 使用 AppIcons.VolumeX 与静音图标一致，横滑进度使用 player_hud_seek_time_format 模板；RTL 布局下镜像，横滑进度 HUD 标记 mirrorInRtl 使快进/快退图标在 RTL 水平翻转；触觉经 performPlayerHaptic 过滤；锁定期间经 PlayerLockPolicy 禁用手势层。
+[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关与触觉开关；把 PlayerGestureLayer 的单击（视频切换控制层显隐，音频控件常显只刷新交互计时）、双击步进/播放暂停（doubleTapEnabled 恒启用，关闭两侧 seek 时经 PlayerGesturePolicy 仅保留中央播放/暂停）、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消全部经 PlayerScreenState 意图方法写入；亮度手势结束经 actions.onBrightnessCommit 持久化，音量手势结束写设置；HUD 文案取自字符串资源，音量手势音量归零时与键盘/弹层一致使用 AppIcons.VolumeX 与 player_hud_muted 静音文案，非零使用 player_hud_volume 百分比，横滑进度使用 player_hud_seek_time_format 模板；RTL 布局下镜像，横滑进度 HUD 标记 mirrorInRtl 使快进/快退图标在 RTL 水平翻转；触觉经 performPlayerHaptic 过滤；锁定期间经 PlayerLockPolicy 禁用手势层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -195,17 +195,18 @@ internal fun PlayerGestureHost(
                     )
                 } else {
                     ui.beginVolumeAdjust()
+                    val muted = ui.volumeLevel <= 0f
                     actions.showHud(
                         PlayerHud(
-                            icon = if (ui.volumeLevel <= 0f) {
-                                AppIcons.VolumeX
+                            icon = if (muted) AppIcons.VolumeX else AppIcons.VolumeUp,
+                            text = if (muted) {
+                                context.getString(R.string.player_hud_muted)
                             } else {
-                                AppIcons.VolumeUp
+                                context.getString(
+                                    R.string.player_hud_volume,
+                                    VolumeGainPolicy.percentLabel(ui.volumeLevel),
+                                )
                             },
-                            text = context.getString(
-                                R.string.player_hud_volume,
-                                VolumeGainPolicy.percentLabel(ui.volumeLevel),
-                            ),
                             levelFraction = ui.volumeLevel / VolumeGainPolicy.MAX_LEVEL,
                         ),
                     )
@@ -230,13 +231,18 @@ internal fun PlayerGestureHost(
                     VerticalMode.VOLUME -> {
                         val newLevel = VolumeGainPolicy.adjustByDrag(ui.verticalStartVolumeLevel, dyFraction)
                         actions.applyVolumeLevel(newLevel)
+                        val muted = newLevel <= 0f
                         actions.showHud(
                             PlayerHud(
-                                icon = if (newLevel <= 0f) AppIcons.VolumeX else AppIcons.VolumeUp,
-                                text = context.getString(
-                                    R.string.player_hud_volume,
-                                    VolumeGainPolicy.percentLabel(newLevel),
-                                ),
+                                icon = if (muted) AppIcons.VolumeX else AppIcons.VolumeUp,
+                                text = if (muted) {
+                                    context.getString(R.string.player_hud_muted)
+                                } else {
+                                    context.getString(
+                                        R.string.player_hud_volume,
+                                        VolumeGainPolicy.percentLabel(newLevel),
+                                    )
+                                },
                                 levelFraction = newLevel / VolumeGainPolicy.MAX_LEVEL,
                             ),
                         )

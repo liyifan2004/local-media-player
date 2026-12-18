@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、主源码 ui.player 纯规则 SubtitleSafeAreaPolicy、resolveTabletopCenterControlsPlacement、resolveTabletopAudioContentBudget；读取 ui/player/PlayerScreenLayout.kt、PlayerAudioLayout.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerRound25StructureTest（tabletop 字幕安全区排除下区底栏、tabletop 中心控制组按实测底栏高度夹取与空间不足切换 compact 仅保留主播放键、tabletop 音频上区按两行标题/目录行/两段歌词实际高度预算且仅歌词块按剩余视口滚动、AppIcons.VolumeX 静音图标与 HUD 接线，以及中英静音 HUD 文案资源门禁）
-[POS]: test/ui/player 的第二十五轮验收结构门禁与纯规则。锁定折叠屏分区字幕/控制组布局、下区过矮保留紧凑主播放键、大字号音频上区仅歌词滚动不遮挡手势层与静音图标一致性。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、主源码 ui.player 纯规则 SubtitleSafeAreaPolicy、resolveTabletopCenterControlsPlacement、resolveTabletopAudioContentBudget、tabletopLyricsMinViewportHeightDp；读取 ui/player/PlayerScreenLayout.kt、PlayerAudioLayout.kt 与中英 strings_player.xml
+[OUTPUT]: 导出 PlayerRound25StructureTest（tabletop 字幕安全区排除下区底栏、tabletop 中心控制组按实测底栏高度夹取、紧凑主播放键仅在底栏与净距上方可容纳时显示否则隐藏、tabletop 音频上区按字体倍率预算并仅歌词块以 weight(1f) 实测剩余高度滚动及整块上区滚动兜底、AppIcons.VolumeX 静音图标与 HUD 静音文案接线，以及中英静音 HUD 文案资源门禁）
+[POS]: test/ui/player 的第二十五轮验收结构门禁与纯规则。锁定折叠屏分区字幕/控制组布局、下区过矮隐藏紧凑控制组、大字号音频上区仅歌词滚动不遮挡手势层与静音图标/文案一致性。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -170,10 +170,22 @@ class PlayerRound25StructureTest {
             minGapDp = 8f,
             compactControlsHeightDp = 48f,
         )
-        assertTrue("下区过矮时仍保留紧凑主播放键", compactShortPane.visible)
-        assertTrue(compactShortPane.compact)
-        assertEquals("仍放不下时把紧凑主播放键上移到下区顶边", 72f, compactShortPane.bottomPaddingDp, 0.0001f)
-        assertTrue(compactShortPane.bottomPaddingDp + 48f <= 120f)
+        assertFalse("下区高度不足底栏 + 净距 + 48dp 时隐藏中心控制组避免与底栏重叠", compactShortPane.visible)
+        assertFalse(compactShortPane.compact)
+        assertEquals(0f, compactShortPane.bottomPaddingDp, 0.0001f)
+
+        val compactExactFit = resolveTabletopCenterControlsPlacement(
+            bottomPaneHeightDp = 136f,
+            measuredBottomBarHeightDp = 80f,
+            fallbackBottomBarHeightDp = 148f,
+            controlsHeightDp = 72f,
+            minGapDp = 8f,
+            compactControlsHeightDp = 48f,
+        )
+        assertTrue("下区高度恰为底栏 + 净距 + 48dp 时保留紧凑主播放键", compactExactFit.visible && compactExactFit.compact)
+        assertEquals(88f, compactExactFit.bottomPaddingDp, 0.0001f)
+        assertTrue(compactExactFit.bottomPaddingDp >= 80f + 8f)
+        assertTrue(compactExactFit.bottomPaddingDp + 48f <= 136f)
 
         val compactShortPaneDefault = resolveTabletopCenterControlsPlacement(
             bottomPaneHeightDp = 120f,
@@ -182,8 +194,8 @@ class PlayerRound25StructureTest {
             controlsHeightDp = 72f,
             minGapDp = 8f,
         )
-        assertTrue(compactShortPaneDefault.visible && compactShortPaneDefault.compact)
-        assertEquals(72f, compactShortPaneDefault.bottomPaddingDp, 0.0001f)
+        assertFalse(compactShortPaneDefault.visible)
+        assertEquals(0f, compactShortPaneDefault.bottomPaddingDp, 0.0001f)
 
         val noLowerPane = resolveTabletopCenterControlsPlacement(
             bottomPaneHeightDp = 0f,
@@ -261,12 +273,18 @@ class PlayerRound25StructureTest {
         )
         assertEquals("仍保留当前歌词一行", 1, overflow.lyricsMaxLines)
         assertEquals(72, overflow.artworkSizeDp)
-        assertTrue("预算仍不足时交由歌词区垂直滚动兜底", overflow.needsScroll)
+        assertEquals("放不下时先把标题从两行收缩为一行", 1, overflow.titleMaxLines)
+        assertTrue("预算仍不足时交由歌词块按实测剩余高度滚动兜底", overflow.needsScroll)
+        assertFalse("歌词块仍能容纳一行当前歌词时不退回整块上区滚动", overflow.scrollWholeContent)
         assertEquals(
-            "预算不足时仅把扣除固定封面/标题/目录/间距后的剩余高度留给歌词视口",
-            16f,
+            "预算不足时把扣除固定封面/单行标题/目录/间距后的剩余高度留给歌词视口",
+            72f,
             overflow.lyricsViewportHeightDp,
             0.001f,
+        )
+        assertTrue(
+            "歌词滚动视口至少容纳一行当前歌词",
+            overflow.lyricsViewportHeightDp >= tabletopLyricsMinViewportHeightDp(2.0f),
         )
         assertTrue("空间充足时不启用歌词滚动视口", tall.lyricsViewportHeightDp == 0f)
 
@@ -311,12 +329,16 @@ class PlayerRound25StructureTest {
                 !tabletop.contains("resolvePortraitAudioContentBudget("),
         )
         assertTrue(
-            "预算不足时仅歌词块按剩余视口高度垂直滚动、封面与标题保持固定不拦截播放手势",
+            "预算不足时仅歌词块以实测剩余高度（weight）垂直滚动、封面与标题保持固定不拦截播放手势，仍不足时整块上区滚动",
             tabletop.contains("verticalScroll(lyricsScrollState)") &&
-                tabletop.contains("heightIn(max = contentBudget.lyricsViewportHeightDp.dp)") &&
+                tabletop.contains(".weight(1f)") &&
                 tabletop.contains("contentBudget.needsScroll") &&
+                tabletop.contains("contentBudget.scrollWholeContent") &&
+                tabletop.contains("verticalScroll(wholeScrollState)") &&
+                tabletop.contains("titleMaxLines = contentBudget.titleMaxLines") &&
                 tabletop.contains("contentBudget.lyricsMaxLines > 0") &&
                 tabletop.contains("maxLines = contentBudget.lyricsMaxLines") &&
+                !tabletop.contains("heightIn(max = contentBudget.lyricsViewportHeightDp.dp)") &&
                 !tabletop.contains("verticalScroll(scrollState)") &&
                 !tabletop.contains("heightIn(min = maxHeight)") &&
                 Regex("""Column\(\s*modifier = Modifier\.fillMaxSize\(\)""").containsMatchIn(tabletop),
@@ -363,9 +385,11 @@ class PlayerRound25StructureTest {
         )
         val gesture = source("ui/player/PlayerGestureHost.kt")
         assertTrue(
-            "音量手势 HUD 音量归零时同样切换 VolumeX",
-            gesture.contains("if (ui.volumeLevel <= 0f)") &&
-                gesture.contains("if (newLevel <= 0f) AppIcons.VolumeX else AppIcons.VolumeUp"),
+            "音量手势 HUD 音量归零时同样切换 VolumeX 与静音文案",
+            gesture.contains("val muted = ui.volumeLevel <= 0f") &&
+                gesture.contains("val muted = newLevel <= 0f") &&
+                gesture.contains("if (muted) AppIcons.VolumeX else AppIcons.VolumeUp") &&
+                gesture.contains("R.string.player_hud_muted"),
         )
         val actions = source("ui/player/PlayerScreenActions.kt")
         assertTrue(

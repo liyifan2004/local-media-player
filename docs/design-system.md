@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.34
+  version: 2.35
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -236,7 +236,7 @@ omitted: []
 - 顶栏图标按钮、主/次按钮、底部工具按钮、进度条热区、更多菜单按钮：48dp。
 - 面包屑每一级：48dp 高；选项芯片（`ChoiceChip`）：最小 48dp 宽高（短标签同样保证 48dp 触控热区）；定时选项行：最小高度 52dp。
 - 相邻热区保持 ≥ 8dp 间距；媒体卡片整卡可点。
-- 主播放/暂停按钮 72dp；快进/快退步长按钮 52dp；上一个/下一个 48dp。
+- 主播放/暂停按钮 72dp；半折态（tabletop）下区空间不足时的紧凑主播放键 48dp（`primaryOnly` 仅保留主播放键，位于底栏与净距上方且不重叠；下区连 48dp 也放不下时隐藏中心控制组）；快进/快退步长按钮 52dp（紧凑 48dp）；上一个/下一个 48dp。
 
 ## 5. 通用组件（`ui/components`）
 
@@ -308,20 +308,25 @@ omitted: []
 （* 全屏仅视频且手机紧凑宽度显示；画中画仅视频且设备支持 PiP 时显示；TV 隐藏全屏与画中画）
 中心控制组（可见控制层时叠加 30% 黑色遮罩）
 [上一个 48] [◀◀ 10秒 52] [播放/暂停 72 白圆] [▶▶ 10秒 52] [下一个 48]
+半折态（tabletop）下区空间不足时收缩为紧凑主播放键：
+[播放/暂停 48]（仅 `primaryOnly` 主播放键，位于底栏与净距上方；下区更矮时隐藏中心控制组）
 底栏（底部黑色遮罩 + 导航栏安全区）
 [定时停止 · mm:ss]（仅定时生效时）
 ━━━━━━●━━━━━━ 48dp 热区 · 已播强调 / 缓冲 / 底轨 · 拖动时间气泡
 00:14 / 02:00                             🔊 148%   ⚡ 1.5x
 ```
 - 播放/暂停采用乐观更新：点按后立即刷新图标，不等 200ms 进度轮询；并给轻触觉反馈。
-- 次级控制按钮为 `surfaceElevated` 实色圆底、无描边；视频覆盖层主播放为 72dp 82% 白圆 + `PlayIconInk` 图标。
+- 次级控制按钮为 `surfaceElevated` 实色圆底、无描边；视频覆盖层主播放为 72dp 82% 白圆 + `PlayIconInk` 图标；折叠屏 tabletop 下区空间不足时中心控制组切换 48dp 紧凑 `primaryOnly` 主播放键（按钮始终位于底栏上方，下区高度不足底栏 + 净距 + 48dp 时隐藏中心控制组），音频页 tabletop 复用同一判定且上区仅歌词块按实测剩余高度滚动（详见 §6.6）。
+- 音量归零/静音统一 HUD：图标切换为 Lucide `VolumeX`，文案显示「已静音 / Muted」（`player_hud_muted`），不再显示「音量 0%」；键盘音量与静音键、左右半屏音量手势、音量弹层与底部音量按钮保持一致，非零时显示「音量 N%」与 `VolumeUp`。
+- 键盘播停 HUD：空格/Enter 切换播放暂停时显示 `PlayArrow` +「开始播放」（`player_hud_playing`）或 `Pause` +「已暂停」（`player_hud_paused`），并刷新控制层计时。
 - 进度条靠近 0%/100% 各 1.2% 范围时磁吸到端点，起步与吸附端点触发轻触觉反馈。
 - 控制层显示且视频播放中 5 秒无操作后隐藏控制层与系统栏；拖动、手势、弹层、长按、暂停时不隐藏。
 - 视频页系统栏图标强制为白色（覆盖层为黑色）；离开播放器恢复当前主题明暗。
 
 ### 6.6 播放器（音频）
-- 背景为 `appColors.background`，浅色主题使用纸白/白底与墨色文字，深色主题使用深色底；72dp 主播放键经 `mediaPrimaryButtonColors(onMediaOverlay = false)` 使用 `accent` 底 + `onAccent` 图标（不再使用与浅底融为一体的纯白圆）。
+- 背景为 `appColors.background`，浅色主题使用纸白/白底与墨色文字，深色主题使用深色底；72dp 主播放键经 `mediaPrimaryButtonColors(onMediaOverlay = false)` 使用 `accent` 底 + `onAccent` 图标（不再使用与浅底融为一体的纯白圆）；折叠屏 tabletop 下区空间不足时切换 48dp 紧凑 `primaryOnly` 主播放键，紧凑主播放键仍放不下时隐藏中心控制组，不与底栏重叠。
 - 竖屏：封面自适应（请求尺寸上限 256dp，并受可用宽度与剩余高度预算约束收缩）+ 标题 `headlineSmall` + 目录 + 控制组 + 进度时间整体居中；横屏左侧封面信息、右侧控制组，封面按可用高度收缩。
+- 折叠屏 tabletop：上区封面、标题、目录与歌词按字体倍率预算布局，放不下时先收缩封面与标题行数；仍不足时仅歌词块以实测剩余高度（weight）垂直滚动且视口至少容纳一行当前歌词，连最小封面与一行歌词都放不下时退回整块上区滚动；下区复用与视频页一致的 tabletop placement/compact 判定并传入 `primaryOnly`。
 - 音频页控制始终可见；系统栏图标跟随当前主题明暗。
 
 ### 6.7 底部弹层
@@ -418,6 +423,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.35 | verified | 第二十七轮验收：同步半折态 48dp `primaryOnly` 紧凑主播放键（底栏与净距上方不重叠，空间不足隐藏中心控制组、音频 tabletop 复用同一 placement/compact 判定）、静音 HUD「已静音」文案与 `VolumeX` 图标（键盘/音量手势/弹层一致）、键盘播停 HUD、tabletop 音频歌词区按实测剩余高度（weight）滚动且视口至少容纳一行当前歌词并支持整块上区滚动兜底 |
 | 2.34 | verified | 第二十五轮验收：字幕绿色提亮为 `#FFC8E6C9`（对 `SubtitlePreviewBackground` `#5E5953` 约 5.16:1，白/黄/琥珀/绿四色均 ≥4.5:1、黑色描边 ≥3:1），`SettingsRound22GateTest` 与 `PaletteContrastTest` 收紧四色预览对比度门禁；多形态预览保真：首页文件夹网格复用 `ScreenLayoutPolicy.gridColumns` 真实列数并在 ≥600dp 接入 `HomeNavigationRail`，设置概览经共享 `SettingsOverviewPreviewContent` 复用真实 `settingsOverviewGroups`、摘要生成、`SettingsEntryRow` 与搜索框（首页明确为组件级样张）；文档同步 2.33 隐藏标签槽为 `appColors.hiddenLabelSlotColor`、通知小图标描边为 `@android:color/white` |
 | 2.33 | verified | 残余清单批次：固定透明度派生色收敛为 `Color.kt` token（主题迷你样张主/次线条、`scrimColors`、`disabledOverlayTint`、`emphasizedOverlayText`、`scrubThumbHalo`、`abLoopHighlight`），`DesignSystemGateTest` 禁止界面新增 `copy(alpha = …)`（仅 `AppFocusIndication` 动画白名单），`PaletteContrastTest` 锁定派生 token 取值，`AppOutlinedTextField` 隐藏标签槽改用 `appColors.hiddenLabelSlotColor`；通知/磁贴/小组件六个系统表面图标统一为 Lucide 24dp/2dp 圆角描边并同步 `AppIcons` 命名与路径来源头注释，`ThemeResourceConsistencyTest` 增加表面图标门禁；新增 `FormFactorPreviews.kt` Phone/Foldable/Tablet/Desktop 四档 16 个多形态预览覆盖首页文件夹卡、目录列表行、设置概览与播放控制层 |
 | 2.32 | verified | 第二十四轮验收：字幕预览改中灰暖调纯色底 `SubtitlePreviewBackground`（删渐变与 `SubtitlePreviewBackdropDim`）并登记 §2.1；设置概览高级设置摘要去语言前缀、用紧凑分隔符且三字段摘要恒允许两行；高级设置语言分组标题升 `titleMedium`/`textPrimary` 并去重「应用语言」；冷进程通知取消等待 `commit` 写盘后再 finish；挂件/磁贴后台播放通知权限待引导标记持久化并在消费或响应后清除 |
