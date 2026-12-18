@@ -17,7 +17,7 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "com.liyifan.oneframe"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.liyifan.oneframe"

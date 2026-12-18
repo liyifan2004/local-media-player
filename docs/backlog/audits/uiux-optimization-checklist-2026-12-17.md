@@ -1528,7 +1528,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：全应用十二屏均为单窗格整页跳转，项目使用 Navigation Compose 2.8.5 而非 Navigation 3 `SceneStrategy`；目录列表→播放器/详情、设置一级→二级、搜索→结果在展开宽度（≥840dp）下仍整屏替换，浪费平板/折叠屏/桌面横向空间。
 - 优化建议：评估 Navigation 3 与 `ListDetailSceneStrategy` / `SupportingPaneSceneStrategy`；优先把「目录媒体网格 + 媒体信息/操作」和「设置分类 + 设置详情」做成双窗格；详情处于列表-详情模式时隐藏返回箭头并关闭全屏沉浸；注意播放器等需要全屏媒体空间的详情默认保持单窗格。
 - 技能依据：`adaptive`（Step 4）
-- 状态：未修复（v0.9.33 复核：仍为单窗格导航，无大屏多窗格）
+- 状态：已修复（v0.9.50 展开宽度 ≥840dp 目录列表-详情双窗格：左栏子文件夹单选、右栏详情媒体，紧凑/中等宽度零改动）
 
 ## [AND-07] 播放器屏幕方向锁定与全屏旋转在大屏/折叠屏上的适配
 - 优先级：P2
@@ -1655,7 +1655,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：项目仍用 `androidx.activity.compose.BackHandler`（4 个页面共 5 处）且 compileSdk 35 低于 `navigation-event` 要求的 36；没有 `androidx.navigationevent` 依赖与 `NavigationBackHandler`，无法为手势返回提供连续进度与可中断动画，未来 SDK 36+ 默认启用预测式返回时行为与视觉仍是旧式。
 - 优化建议：升级 compileSdk/targetSdk 到 36+ 并引入 `androidx.navigationevent`；将 `BackHandler` 迁为 `NavigationBackHandler` + `rememberNavigationEventState`，在 `onBackCompleted` 内做条件分支；保留 `enableOnBackInvokedCallback=true`；`ComponentActivity` 自带 dispatcher，不要自建 owner，Dialog/ModalBottomSheet 使用自动 `ComponentDialog` owner，不要重复 `CompositionLocalProvider`。
 - 技能依据：`navigation-event`（Step 1–4、Checklist）
-- 状态：未修复（v0.9.33 复核：compileSdk/targetSdk 35，仍用 BackHandler）
+- 状态：部分修复（v0.9.50 compileSdk 升至 36；返回拦截仍用 PredictiveBackHandler 并消费返回进度，未迁移 NavigationEvent）
 
 ## [AND-20] 为返回手势补全预测式返回动画与进度反馈
 - 优先级：P2
@@ -6160,7 +6160,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：近两年的安全修复、Compose 稳定性与性能改进、Media3 缺陷修复均未获得；targetSdk 35 落后于当前平台要求，未来升级跨越多个大版本时迁移成本集中爆发。虽有 `.github/dependabot.yml`，但依赖更新未落到仓库。
 - 优化建议：建立季度升级窗口，先升 Compose BOM/Kotlin/AGP，再评估 Room 2.7+/Media3 最新稳定与 targetSdk 36；每次升级单独提交并跑全量单测、仪器测试与主题截图；把依赖更新纳入待办跟踪而非仅靠 Dependabot 静默 PR。
 - 技能依据：`gradle-run`（版本化验证）；testing-setup（升级后的测试回归策略）；honest-engineering 依赖卫生。
-- 状态：未修复（v0.9.33 复核：构建工具链与依赖仍停留在 2024 年末）
+- 状态：部分修复（v0.9.50 AGP 8.7.3→8.9.1、compileSdk 35→36；Kotlin/Compose BOM/Media3 等依赖刷新需 Maven Central 产物，当前环境该仓库不可达，未做）
 
 ## [ENG-37] 测试依赖缺失导致 ViewModel/协程难以单测
 - 优先级：P1
