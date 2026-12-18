@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；读取主源码 data/FrameCache.kt、data/ThumbnailStore.kt 与 ui/player/PlayerSeekPreview.kt
-[OUTPUT]: 导出 FrameCacheConvergenceGateTest（两套帧缓存共享内核接线门禁：不直接构造 MediaMetadataRetriever/LruCache、共享抽帧解码与 OOM 捕获、目录名与上限常量不变、SeekPreviewDiskCache 委托共享磁盘内核）
+[OUTPUT]: 导出 FrameCacheConvergenceGateTest（两套帧缓存共享内核接线门禁：不直接构造 MediaMetadataRetriever/LruCache、共享抽帧解码与 OOM 捕获、createRetriever 绑定失败先释放再抛出、目录名与上限常量不变、SeekPreviewDiskCache 委托共享磁盘内核）
 [POS]: test/data 的 ENG-10 共享帧提取/缓存源码门禁。锁定 ThumbnailStore 与 PlayerSeekPreview 只保留策略参数，基础设施唯一来源于 FrameCache。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -80,6 +80,17 @@ class FrameCacheConvergenceGateTest {
         assertTrue(
             "共享内核必须统一释放 MediaMetadataRetriever 并捕获释放异常",
             cache.contains("fun releaseSafely(") && cache.contains("retriever.release()"),
+        )
+        assertTrue(
+            "createRetriever 必须经 bindOrRelease 在 setDataSource 失败时先安全释放再抛出",
+            cache.contains("fun createRetriever(") &&
+                cache.contains("bindOrRelease(") &&
+                cache.contains("bind = { retriever -> retriever.setDataSource(context, uri) }") &&
+                cache.contains("release = { retriever -> releaseSafely(retriever) }") &&
+                cache.contains("catch (error: Throwable)") &&
+                cache.contains("release(resource)") &&
+                cache.contains("throw error") &&
+                !cache.contains("MediaMetadataRetriever().also { retriever -> retriever.setDataSource(context, uri) }"),
         )
         assertTrue(
             "共享内核必须保留 SHA-1 命名、RGB 采样与 JPEG 落盘入口",

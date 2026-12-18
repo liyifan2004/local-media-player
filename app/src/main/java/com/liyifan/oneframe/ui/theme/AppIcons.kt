@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.graphics（Color、SolidColor、StrokeCap、StrokeJoin）、androidx.compose.ui.graphics.vector（ImageVector、PathParser）与 androidx.compose.ui.unit.dp
-[OUTPUT]: 导出 AppIcons（68 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标）
+[OUTPUT]: 导出 AppIcons（69 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标）
 [POS]: ui/theme 的界面图标唯一来源。路径以 lucide-static v0.468.0 的 24×24 SVG 路径为基准（几何规约：24dp 视口、2dp 描边、Round 线帽与圆角连接；Star 为实心变体），少量图标为按同一规约手写的等价路径；属性名按界面语义以 UpperCamelCase 命名，部分沿用既有 Material 风格语义名（如 ArrowBack、PlayArrow、MoreVert），已发布名称固定不变，新增图标不得单独换风格。res/drawable 下的系统表面图标（ic_notification_oneframe、ic_tile_*、ic_widget_*）共用同一 24dp/2dp 圆角描边几何并由各自表面着色；界面通过 AppIcons.X 引用并接受主题 tint 着色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -83,6 +83,7 @@ object AppIcons {
     val ViewAgenda: ImageVector by lazy { lucide("ViewAgenda", listOf("M5,3 H19 A2,2 0 0 1 21,5 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 Z", "M21 9H3", "M21 15H3"), filled = false) }
     val VisibilityOff: ImageVector by lazy { lucide("VisibilityOff", listOf("M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49", "M14.084 14.158a3 3 0 0 1-4.242-4.242", "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143", "m2 2 20 20"), filled = false) }
     val VolumeUp: ImageVector by lazy { lucide("VolumeUp", listOf("M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", "M16 9a5 5 0 0 1 0 6", "M19.364 18.364a9 9 0 0 0 0-12.728"), filled = false) }
+    val VolumeX: ImageVector by lazy { lucide("VolumeX", listOf("M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", "M22 9l-6 6", "M16 9l6 6"), filled = false) }
     val WarningAmber: ImageVector by lazy { lucide("WarningAmber", listOf("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"), filled = false) }
     val WbSunny: ImageVector by lazy { lucide("WbSunny", listOf("M8,12 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"), filled = false) }
     val Fullscreen: ImageVector by lazy { lucide("Fullscreen", listOf("M8 3H5a2 2 0 0 0-2 2v3", "M21 8V5a2 2 0 0 0-2-2h-3", "M3 16v3a2 2 0 0 0 2 2h3", "M16 21h3a2 2 0 0 0 2-2v-3"), filled = false) }

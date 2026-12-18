@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、TemporaryFolder 与主源码 data.FrameDiskCache/MediaFrameExtractor；纯 JVM 临时目录测试
-[OUTPUT]: 导出 FrameCacheTest（SHA-1 文件名与预览目录/桶文件命名、flat/recursive 文件收集与用量统计、平铺/递归清理语义、按最旧时间与字节/文件数上限淘汰、自定义策略淘汰、最大宽度等比高度计算）
-[POS]: test/data 的共享帧缓存内核纯 JVM 单测。锁定 thumbnails 与 seek_previews 两种目录布局共用的命名、统计、清理与淘汰行为，不依赖 Android。
+[OUTPUT]: 导出 FrameCacheTest（SHA-1 文件名与预览目录/桶文件命名、flat/recursive 文件收集与用量统计、平铺/递归清理语义、按最旧时间与字节/文件数上限淘汰、自定义策略淘汰、最大宽度等比高度计算、bindOrRelease 绑定失败先释放再原样抛出且释放异常不掩盖原始错误）
+[POS]: test/data 的共享帧缓存内核纯 JVM 单测。锁定 thumbnails 与 seek_previews 两种目录布局共用的命名、统计、清理与淘汰行为，以及 retriever 绑定失败时的安全释放语义，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -227,5 +227,52 @@ class FrameCacheTest {
         assertEquals(360, MediaFrameExtractor.scaledHeightForMaxWidth(1280, 720, 640))
         assertEquals(853, MediaFrameExtractor.scaledHeightForMaxWidth(1080, 1440, 640))
         assertEquals(1, MediaFrameExtractor.scaledHeightForMaxWidth(1000, 1, 640))
+    }
+
+    @Test
+    fun bind_or_release_returns_bound_resource_without_releasing() {
+        var released = false
+        var bound = false
+        val resource = MediaFrameExtractor.bindOrRelease(
+            create = { "retriever" },
+            bind = { bound = true },
+            release = { released = true },
+        )
+        assertEquals("retriever", resource)
+        assertTrue(bound)
+        assertFalse("绑定成功不得提前释放", released)
+    }
+
+    @Test
+    fun bind_or_release_releases_resource_before_rethrowing_bind_failure() {
+        var released = false
+        val failure = IllegalStateException("setDataSource failed")
+        val thrown = runCatching {
+            MediaFrameExtractor.bindOrRelease(
+                create = { "retriever" },
+                bind = { throw failure },
+                release = { released = true },
+            )
+        }.exceptionOrNull()
+        assertTrue(released)
+        assertTrue("必须原样抛出 setDataSource 异常", thrown === failure)
+    }
+
+    @Test
+    fun bind_or_release_does_not_mask_original_failure_when_release_also_fails() {
+        var releaseAttempted = false
+        val failure = IllegalArgumentException("network uri")
+        val thrown = runCatching {
+            MediaFrameExtractor.bindOrRelease(
+                create = { "retriever" },
+                bind = { throw failure },
+                release = {
+                    releaseAttempted = true
+                    throw IllegalStateException("release failed")
+                },
+            )
+        }.exceptionOrNull()
+        assertTrue(releaseAttempted)
+        assertTrue("释放异常不得掩盖原始绑定异常", thrown === failure)
     }
 }

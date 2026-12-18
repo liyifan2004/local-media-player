@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose ui.input.key.Key 与 domain.VolumeGainPolicy
-[OUTPUT]: 导出 PlayerKeyboardShortcut 枚举、KEYBOARD_VOLUME_STEP / KEYBOARD_BRIGHTNESS_STEP 常量、resolvePlayerKeyboardShortcut、shouldHandlePlayerKeyboardShortcut、shouldPreemptControlReveal、adjustKeyboardVolume、adjustKeyboardBrightness 与 resolveMuteToggleVolume 纯规则
-[POS]: ui/player 的桌面硬件键盘快捷键纯规则唯一来源。空格/Enter 播放暂停、←/→ 快退快进、↑/↓ 音量、Shift+↑/↓ 亮度、F 全屏、M 静音；带 Ctrl/Alt/Meta 的系统快捷键一律透传，方向键仅在根节点持焦或控制层隐藏时消费以避免与 D-pad 焦点导航冲突，F/M 不涉及方向导航；shouldPreemptControlReveal 判定隐藏控制层时非电视硬件键盘的播放暂停/音量/亮度快捷键先于唤出分支消费，电视方向键与 DirectionCenter 保留唤出；PlayerScreenLayout 在 onPreviewKeyEvent 中仅于 TV/键盘输入且非模态时调用。
+[OUTPUT]: 导出 PlayerKeyboardShortcut 枚举、KEYBOARD_VOLUME_STEP / KEYBOARD_BRIGHTNESS_STEP 常量、resolvePlayerKeyboardShortcut、shouldHandlePlayerKeyboardShortcut、shouldPreemptControlReveal、isControlRevealKey、adjustKeyboardVolume、adjustKeyboardBrightness 与 resolveMuteToggleVolume 纯规则
+[POS]: ui/player 的桌面硬件键盘快捷键纯规则唯一来源。空格/Enter 播放暂停、←/→ 快退快进、↑/↓ 音量、Shift+↑/↓ 亮度、F 全屏、M 静音；带 Ctrl/Alt/Meta 的系统快捷键一律透传，方向键仅在根节点持焦或控制层隐藏时消费以避免与 D-pad 焦点导航冲突，F/M 不涉及方向导航；shouldPreemptControlReveal 判定隐藏控制层时非电视硬件键盘的播放暂停/音量/亮度快捷键先于唤出分支消费，电视方向键与 DirectionCenter 保留唤出，F/M 等非抢占键回落到常规快捷键分支；isControlRevealKey 判定控制层唤出按键集合；PlayerScreenLayout 在 onPreviewKeyEvent 中仅于 TV/键盘输入且非模态时调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -105,6 +105,20 @@ internal fun shouldPreemptControlReveal(
 
         else -> false
     }
+}
+
+/** 控制层隐藏时可按下的唤出按键：方向键、确认键与空格/Enter；F/M 等字母键不在唤出按键内。 */
+internal fun isControlRevealKey(key: Key): Boolean = when (key) {
+    Key.DirectionUp,
+    Key.DirectionDown,
+    Key.DirectionLeft,
+    Key.DirectionRight,
+    Key.DirectionCenter,
+    Key.Enter,
+    Key.NumPadEnter,
+    Key.Spacebar -> true
+
+    else -> false
 }
 
 internal fun adjustKeyboardVolume(currentLevel: Float, increase: Boolean): Float =

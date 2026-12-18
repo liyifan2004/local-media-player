@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角/交互源）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback/LocalDensity/LocalConfiguration/LocalContext、ui.graphics.Brush/Color、ui.geometry（CornerRadius、Offset、Size）、ui.semantics（Role、LiveRegionMode、contentDescription、heading、liveRegion、semantics）、ui.findActivity；依赖 domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 canApplyPlayerOrientation、PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionDevice/Overscan）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、playerAudioSeekBarColors、rememberAppFocusIndicationForShape、tabular）与 R.string.player_* 资源文案
-[OUTPUT]: 导出 TopBarOverlay（全屏按钮按紧凑手机/非 TV/非多窗口判定显示，仅保留真实使用的回调与显示参数；操作按钮行经 Row + AppSpacing.controlGap 保持 8dp 间距）、PlayerCenterControls、PlayerBottomControls（modifier 为首个可选参数，无兼容死参数）、internal PlayerBottomControlsLive（speed/volumeLevel 为 provider lambda，位置/缓冲/时长/定时由 lambda 延迟读取，支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill（按 mirrorInRtl 与 RTL 布局镜像快进/快退图标）、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；中心控制组经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮尺寸与 4dp 间距（五键基础总宽 256dp，大字号下仍全部可操作，横屏右栏同样生效）；步进按钮改为 widthIn(min=52dp)/紧凑 48dp 的自适应胶囊（高度与圆角保持 52/26 或紧凑 48/24，宽度随文字增长不裁剪「10秒」）；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊与长按倍速提示使用 MediaOverlayTokens 固定遮罩底（HUD 取 OverlayPillScrim、长按提示取 LockHintScrim）与 OverlayTextPrimary 文本，深色遮罩次级文字取 OverlayTextMuted、步长文字经 emphasizedOverlayText（OverlayTextEmphasized 86%）、锁入口与工具按钮着色取 OverlayIconSecondary，禁用图标经 disabledOverlayTint（OverlayTextMuted 64%）、渐变遮罩经 scrimColors、A-B 高亮经 abLoopHighlight（AbLoopHighlight 35%）；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；PlayerHudPill 与 LongPressSpeedBanner Surface 以 semantics(mergeDescendants = true) 合并后代并声明 polite liveRegion 确保播报；底栏经 BoxWithConstraints 实测宽度并扣除水平内边距后以 bottomBarUsableWidthDp 计算可用宽度，经 shouldStackBottomControls 在大字号或可用宽度不足 360dp 时把时间行与工具按钮行上下拆行，时间与工具文案单行不换行且按钮保持 48dp 最小触达；底栏定时/A-B 状态行按 stackControls 在上下两行与单行间切换，单行中定时子行 weight(1f, fill=false)+最多两行省略、A-B 徽标固定宽度不压缩；顶栏返回与操作图标统一 48dp 触达、24dp 图标且相邻操作按钮间距取 AppSpacing.controlGap，顶栏标题块收为两行（标题 titleMedium 单行省略 + 所在目录/相对路径 bodySmall 次级色单行省略，不再单列重复文件名）；顶栏全屏旋转动画以 State 传入参数并在图标 graphicsLayer lambda 内读取，避免每帧重组顶栏；中心控制组主播放键 72dp 配 32dp 图标、无描边，快进/快退步长按钮 52dp 圆形底与 26dp 焦点圆角（AppPlayerLayout.stepButtonSize/stepButtonCornerRadius），其余次级按钮 48dp 圆形底与 24dp/20dp 图标，间距取 AppSpacing.controlGap；底栏时间与时长统一 labelMedium 等宽数字并收紧间距，工具按钮图标统一 18dp；底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；底栏工具按钮经 playerUtilityButtonDescription 把功能标签与当前数值（如「播放音量 100%」「播放速度 1.0x」）合并为可访问名称，保留 onClickLabel、tooltip 与可见数值文本；底栏相邻可点工具按钮（音量/倍速/锁定）间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范；PlayerVolumeUtilityButton 与 PlayerSpeedUtilityButton 在各自叶子组合读取 volumeLevel/speed lambda，音量滑杆与倍速变化只重组对应叶子按钮；音量 >100% 软件增益仅以中性 textPrimary/OverlayTextPrimary 图标与正文提示，不使用 warning/琥珀色作为第二强调色；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；快退/快进步进按钮与手势 HUD 图标在 RTL 下经 seekIconScaleX 水平镜像（步进按钮读取 LocalLayoutDirection，HUD 由 PlayerHud.mirrorInRtl 驱动）；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls/PlayerBottomControlsLive 不保留 @Suppress UNUSED_PARAMETER 兼容参数，modifier 位于可选参数首位。
+[OUTPUT]: 导出 TopBarOverlay（全屏按钮按紧凑手机/非 TV/非多窗口判定显示，仅保留真实使用的回调与显示参数；操作按钮行经 Row + AppSpacing.controlGap 保持 8dp 间距）、PlayerCenterControls（支持 primaryOnly 仅渲染紧凑主播放键用于折叠屏半折态空间不足回退）与 PlayerBottomControls（modifier 为首个可选参数，无兼容死参数）、internal PlayerBottomControlsLive（speed/volumeLevel 为 provider lambda，位置/缓冲/时长/定时由 lambda 延迟读取，支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill（按 mirrorInRtl 与 RTL 布局镜像快进/快退图标）、LongPressSpeedBanner 与 formatBrightnessPercent
+[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；中心控制组经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮尺寸与 4dp 间距（五键基础总宽 256dp，大字号下仍全部可操作，横屏右栏同样生效）；步进按钮改为 widthIn(min=52dp)/紧凑 48dp 的自适应胶囊（高度与圆角保持 52/26 或紧凑 48/24，宽度随文字增长不裁剪「10秒」）；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊与长按倍速提示使用 MediaOverlayTokens 固定遮罩底（HUD 取 OverlayPillScrim、长按提示取 LockHintScrim）与 OverlayTextPrimary 文本，深色遮罩次级文字取 OverlayTextMuted、步长文字经 emphasizedOverlayText（OverlayTextEmphasized 86%）、锁入口与工具按钮着色取 OverlayIconSecondary，禁用图标经 disabledOverlayTint（OverlayTextMuted 64%）、渐变遮罩经 scrimColors、A-B 高亮经 abLoopHighlight（AbLoopHighlight 35%）；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；PlayerHudPill 与 LongPressSpeedBanner Surface 以 semantics(mergeDescendants = true) 合并后代并声明 polite liveRegion 确保播报；底栏经 BoxWithConstraints 实测宽度并扣除水平内边距后以 bottomBarUsableWidthDp 计算可用宽度，经 shouldStackBottomControls 在大字号或可用宽度不足 360dp 时把时间行与工具按钮行上下拆行，时间与工具文案单行不换行且按钮保持 48dp 最小触达；底栏定时/A-B 状态行按 stackControls 在上下两行与单行间切换，单行中定时子行 weight(1f, fill=false)+最多两行省略、A-B 徽标固定宽度不压缩；顶栏返回与操作图标统一 48dp 触达、24dp 图标且相邻操作按钮间距取 AppSpacing.controlGap，顶栏标题块收为两行（标题 titleMedium 单行省略 + 所在目录/相对路径 bodySmall 次级色单行省略，不再单列重复文件名）；顶栏全屏旋转动画以 State 传入参数并在图标 graphicsLayer lambda 内读取，避免每帧重组顶栏；中心控制组支持 primaryOnly 紧凑主播放键回退（折叠屏半折态空间不足时仅保留 48dp 主播放键），主播放键 72dp 配 32dp 图标、无描边，快进/快退步长按钮 52dp 圆形底与 26dp 焦点圆角（AppPlayerLayout.stepButtonSize/stepButtonCornerRadius），其余次级按钮 48dp 圆形底与 24dp/20dp 图标，间距取 AppSpacing.controlGap；底栏时间与时长统一 labelMedium 等宽数字并收紧间距，工具按钮图标统一 18dp；底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；底栏工具按钮经 playerUtilityButtonDescription 把功能标签与当前数值（如「播放音量 100%」「播放速度 1.0x」）合并为可访问名称，保留 onClickLabel、tooltip 与可见数值文本；底栏相邻可点工具按钮（音量/倍速/锁定）间距统一取 AppSpacing.controlGap 满足 ≥8dp 规范；PlayerVolumeUtilityButton 与 PlayerSpeedUtilityButton 在各自叶子组合读取 volumeLevel/speed lambda，音量滑杆与倍速变化只重组对应叶子按钮；音量归零时底栏音量工具按钮切换 VolumeX 静音图标，音量 >100% 软件增益仅以中性 textPrimary/OverlayTextPrimary 图标与正文提示，不使用 warning/琥珀色作为第二强调色；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；快退/快进步进按钮与手势 HUD 图标在 RTL 下经 seekIconScaleX 水平镜像（步进按钮读取 LocalLayoutDirection，HUD 由 PlayerHud.mirrorInRtl 驱动）；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls/PlayerBottomControlsLive 不保留 @Suppress UNUSED_PARAMETER 兼容参数，modifier 位于可选参数首位。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -507,6 +507,7 @@ fun PlayerCenterControls(
     transparentBackground: Boolean = false,
     modifier: Modifier = Modifier,
     primaryButtonModifier: Modifier = Modifier,
+    primaryOnly: Boolean = false,
 ) {
     val stepSeconds = stepMs / 1000L
     // 视频透明控制组为次级控制按钮加圆形深色底，亮画面上白图标与步长文字保持 WCAG AA 对比。
@@ -545,43 +546,18 @@ fun PlayerCenterControls(
         } else {
             AppPlayerLayout.stepButtonCornerRadius
         }
-        val primaryButtonSize = if (layout.compact) {
+        val primaryButtonSize = if (primaryOnly || layout.compact) {
             AppPlayerLayout.compactCenterPrimaryButtonSize
         } else {
             AppPlayerLayout.primaryButtonSize
         }
-        val primaryFocusCornerRadius = if (layout.compact) {
+        val primaryFocusCornerRadius = if (primaryOnly || layout.compact) {
             AppPlayerLayout.compactCenterPrimaryButtonCornerRadius
         } else {
             AppPlayerLayout.primaryButtonCornerRadius
         }
         val controlGap = layout.gapDp.dp
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(controlGap),
-        ) {
-            PlayerIconButton(
-                icon = AppIcons.SkipPrevious,
-                contentDescription = stringResource(R.string.player_previous),
-                onClick = onPrevious,
-                enabled = hasPrevious,
-                size = secondaryButtonSize,
-                background = buttonBackground,
-                tint = foreground,
-                tooltipDescription = stringResource(R.string.player_previous_hint),
-            )
-            SeekStepButton(
-                icon = AppIcons.FastRewind,
-                seconds = stepSeconds,
-                contentDescription = stringResource(R.string.player_rewind_seconds, stepSeconds.toInt()),
-                background = buttonBackground,
-                foreground = foreground,
-                onClick = onRewind,
-                tooltipDescription = stringResource(R.string.player_rewind_hint),
-                size = stepButtonSize,
-                minWidth = stepButtonMinWidth,
-                focusCornerRadius = stepFocusCornerRadius,
-            )
+        val playPauseButton: @Composable () -> Unit = {
             AppFocusIconButton(
                 onClick = onTogglePlayPause,
                 modifier = Modifier
@@ -604,28 +580,60 @@ fun PlayerCenterControls(
                     modifier = Modifier.size(AppIconSize.s32),
                 )
             }
-            SeekStepButton(
-                icon = AppIcons.FastForward,
-                seconds = stepSeconds,
-                contentDescription = stringResource(R.string.player_forward_seconds, stepSeconds.toInt()),
-                background = buttonBackground,
-                foreground = foreground,
-                onClick = onForward,
-                tooltipDescription = stringResource(R.string.player_forward_hint),
-                size = stepButtonSize,
-                minWidth = stepButtonMinWidth,
-                focusCornerRadius = stepFocusCornerRadius,
-            )
-            PlayerIconButton(
-                icon = AppIcons.SkipNext,
-                contentDescription = stringResource(R.string.player_next),
-                onClick = onNext,
-                enabled = hasNext,
-                size = secondaryButtonSize,
-                background = buttonBackground,
-                tint = foreground,
-                tooltipDescription = stringResource(R.string.player_next_hint),
-            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(controlGap),
+        ) {
+            if (!primaryOnly) {
+                PlayerIconButton(
+                    icon = AppIcons.SkipPrevious,
+                    contentDescription = stringResource(R.string.player_previous),
+                    onClick = onPrevious,
+                    enabled = hasPrevious,
+                    size = secondaryButtonSize,
+                    background = buttonBackground,
+                    tint = foreground,
+                    tooltipDescription = stringResource(R.string.player_previous_hint),
+                )
+                SeekStepButton(
+                    icon = AppIcons.FastRewind,
+                    seconds = stepSeconds,
+                    contentDescription = stringResource(R.string.player_rewind_seconds, stepSeconds.toInt()),
+                    background = buttonBackground,
+                    foreground = foreground,
+                    onClick = onRewind,
+                    tooltipDescription = stringResource(R.string.player_rewind_hint),
+                    size = stepButtonSize,
+                    minWidth = stepButtonMinWidth,
+                    focusCornerRadius = stepFocusCornerRadius,
+                )
+            }
+            playPauseButton()
+            if (!primaryOnly) {
+                SeekStepButton(
+                    icon = AppIcons.FastForward,
+                    seconds = stepSeconds,
+                    contentDescription = stringResource(R.string.player_forward_seconds, stepSeconds.toInt()),
+                    background = buttonBackground,
+                    foreground = foreground,
+                    onClick = onForward,
+                    tooltipDescription = stringResource(R.string.player_forward_hint),
+                    size = stepButtonSize,
+                    minWidth = stepButtonMinWidth,
+                    focusCornerRadius = stepFocusCornerRadius,
+                )
+                PlayerIconButton(
+                    icon = AppIcons.SkipNext,
+                    contentDescription = stringResource(R.string.player_next),
+                    onClick = onNext,
+                    enabled = hasNext,
+                    size = secondaryButtonSize,
+                    background = buttonBackground,
+                    tint = foreground,
+                    tooltipDescription = stringResource(R.string.player_next_hint),
+                )
+            }
         }
     }
 }
@@ -856,7 +864,7 @@ private fun PlayerVolumeUtilityButton(
 ) {
     val level = volumeLevel()
     PlayerUtilityButton(
-        icon = AppIcons.VolumeUp,
+        icon = if (level <= 0f) AppIcons.VolumeX else AppIcons.VolumeUp,
         label = VolumeGainPolicy.percentLabel(level),
         contentDescription = stringResource(R.string.player_playback_volume),
         active = level > 1f,

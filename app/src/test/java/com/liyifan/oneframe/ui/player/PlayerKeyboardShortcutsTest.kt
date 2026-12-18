@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、主源码 ui.player 的 PlayerKeyboardShortcut 与映射/步进/静音纯规则、Compose ui.input.key.Key
-[OUTPUT]: 导出 PlayerKeyboardShortcutsTest（硬件键盘快捷键映射与修饰键透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、隐藏控制层非电视硬件键盘快捷键先于唤出分支消费纯规则、音量/亮度步进与静音切换纯规则，以及 PlayerScreenLayout 接线、音量/静音 HUD 与 touchControls 反馈、AppTooltip 鼠标悬停、interactivePointerIcon 手型指针与图标按钮 tooltip 源码门禁）
+[OUTPUT]: 导出 PlayerKeyboardShortcutsTest（硬件键盘快捷键映射与修饰键透传、根焦点/控制层隐藏/D-pad 冲突准入矩阵、隐藏控制层非电视硬件键盘快捷键先于唤出分支消费且 F/M/DirectionCenter 回退不被吞纯规则、音量/亮度步进与静音切换纯规则，以及 PlayerScreenLayout 抢占分支条件/播放暂停与音量静音 HUD（含 VolumeX 静音图标）/touchControls 反馈、AppTooltip 鼠标悬停、interactivePointerIcon 手型指针与图标按钮 tooltip 源码门禁）
 [POS]: test/ui/player 的桌面输入纯规则与源码门禁。锁定快捷键只在 TV/键盘且非模态下经 onPreviewKeyEvent 消费、不抢占控制按钮的 D-pad/Enter 语义，并锁定悬停提示与指针类型接线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -341,6 +341,110 @@ class PlayerKeyboardShortcutsTest {
     }
 
     @Test
+    fun hidden_controls_fullscreen_mute_and_center_confirm_fall_through_to_later_branches() {
+        val fullscreen = resolvePlayerKeyboardShortcut(Key.F)
+        assertEquals(PlayerKeyboardShortcut.TOGGLE_FULLSCREEN, fullscreen)
+        assertFalse(
+            "F 不属于隐藏控制层抢占键，必须落回常规快捷键分支",
+            shouldPreemptControlReveal(
+                shortcut = fullscreen,
+                key = Key.F,
+                controlsVisible = false,
+                isTelevision = false,
+            ),
+        )
+        assertTrue(
+            "视频页隐藏控制层下 F 仍可切换全屏",
+            shouldHandlePlayerKeyboardShortcut(
+                shortcut = fullscreen!!,
+                rootHasFocus = false,
+                controlsVisible = false,
+                isVideo = true,
+            ),
+        )
+        assertTrue(
+            "控制层隐藏时 F 不在唤出按键集合，必须由常规快捷键分支消费",
+            !isControlRevealKey(Key.F),
+        )
+
+        val mute = resolvePlayerKeyboardShortcut(Key.M)
+        assertEquals(PlayerKeyboardShortcut.TOGGLE_MUTE, mute)
+        assertFalse(
+            "M 不属于隐藏控制层抢占键，必须落回常规快捷键分支",
+            shouldPreemptControlReveal(
+                shortcut = mute,
+                key = Key.M,
+                controlsVisible = false,
+                isTelevision = false,
+            ),
+        )
+        assertTrue(
+            "隐藏控制层下 M 仍可静音",
+            shouldHandlePlayerKeyboardShortcut(
+                shortcut = mute!!,
+                rootHasFocus = false,
+                controlsVisible = false,
+                isVideo = false,
+            ),
+        )
+        assertTrue("M 不在唤出按键集合", !isControlRevealKey(Key.M))
+
+        val center = resolvePlayerKeyboardShortcut(Key.DirectionCenter)
+        assertEquals(PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE, center)
+        assertFalse(
+            "DirectionCenter 不进入抢占分支，必须交给唤出分支",
+            shouldPreemptControlReveal(
+                shortcut = center,
+                key = Key.DirectionCenter,
+                controlsVisible = false,
+                isTelevision = false,
+            ),
+        )
+        assertTrue("DirectionCenter 必须属于控制层唤出按键", isControlRevealKey(Key.DirectionCenter))
+        assertTrue("空格仍属于控制层唤出按键集合", isControlRevealKey(Key.Spacebar))
+        assertTrue("Enter 仍属于控制层唤出按键集合", isControlRevealKey(Key.Enter))
+
+        val layout = codeOf("ui/player/PlayerScreenLayout.kt")
+        val previewBlock = layout.substringAfter(".onPreviewKeyEvent {")
+            .substringBefore(".focusRequester(rootFocusRequester)")
+        val preemptIndex = previewBlock.indexOf("shouldPreemptControlReveal(")
+        val arrowIndex = previewBlock.indexOf("-> {", preemptIndex)
+        assertTrue("必须存在经 shouldPreemptControlReveal 的隐藏控制层分支", preemptIndex >= 0 && arrowIndex > preemptIndex)
+        val branchStart = previewBlock.lastIndexOf("event.type == KeyEventType.KeyDown", preemptIndex)
+        val guard = previewBlock.substring(branchStart, arrowIndex)
+        assertTrue(
+            "抢占条件必须直接包含 shouldPreemptControlReveal 与 shortcut 非空判断，未命中时不得匹配该分支",
+            branchStart >= 0 &&
+                guard.contains("canHandlePlayerKeyboardShortcuts") &&
+                guard.contains("!televisionUi") &&
+                guard.contains("!ui.controlsVisible") &&
+                guard.contains("keyboardShortcut != null") &&
+                guard.contains("shouldPreemptControlReveal("),
+        )
+        val bodyEnd = previewBlock.indexOf("event.type == KeyEventType.KeyDown", arrowIndex)
+        val preemptBody = if (bodyEnd > arrowIndex) {
+            previewBlock.substring(arrowIndex, bodyEnd)
+        } else {
+            previewBlock.substring(arrowIndex)
+        }
+        assertFalse(
+            "抢占分支不得保留 else 返回 false 吞掉 F/M/DirectionCenter 后续分支",
+            preemptBody.contains("else") || preemptBody.contains("false"),
+        )
+        assertTrue(
+            "抢占分支命中后消费快捷键",
+            preemptBody.contains("handlePlayerKeyboardShortcut(keyboardShortcut)") &&
+                preemptBody.contains("true"),
+        )
+        assertTrue(
+            "抢占分支之后仍保留唤出分支与常规快捷键分支",
+            previewBlock.substring(arrowIndex).contains("isControlRevealKey(event.key)") &&
+                previewBlock.substringAfter("isControlRevealKey(event.key)")
+                    .contains("handlePlayerKeyboardShortcut(keyboardShortcut)"),
+        )
+    }
+
+    @Test
     fun volume_brightness_and_mute_math_stay_in_range() {
         assertEquals(0.55f, adjustKeyboardVolume(0.5f, increase = true), 0.0001f)
         assertEquals(0.45f, adjustKeyboardVolume(0.5f, increase = false), 0.0001f)
@@ -393,7 +497,7 @@ class PlayerKeyboardShortcutsTest {
                 layout.contains("PlayerKeyboardShortcut.TOGGLE_MUTE"),
         )
         val preemptIndex = layout.indexOf("shouldPreemptControlReveal(")
-        val revealIndex = layout.indexOf("isControlRevealKey()")
+        val revealIndex = layout.indexOf("isControlRevealKey(")
         assertTrue(
             "隐藏控制层非电视硬件键盘快捷键必须经纯规则先于唤出分支消费",
             layout.contains("val televisionUi = rememberTelevisionDevice()") &&
@@ -415,11 +519,21 @@ class PlayerKeyboardShortcutsTest {
                 handler.contains("PlayerKeyboardShortcut.TOGGLE_MUTE") &&
                 handler.contains("PlayerHud(") &&
                 handler.contains("AppIcons.VolumeUp") &&
+                handler.contains("AppIcons.VolumeX") &&
                 handler.contains("R.string.player_hud_volume") &&
                 (handler.contains("R.string.player_hud_muted") ||
                     (handler.contains("mutedHudLabel") && layout.contains("R.string.player_hud_muted"))) &&
                 handler.contains("VolumeGainPolicy.percentLabel(target)") &&
                 Regex("actions\\.touchControls\\(\\)").findAll(handler).count() >= 6,
+        )
+        assertTrue(
+            "键盘播放暂停必须复用 player_hud_playing/player_hud_paused 与 PlayArrow/Pause 图标弹出 HUD",
+            handler.contains("PlayerKeyboardShortcut.TOGGLE_PLAY_PAUSE") &&
+                handler.contains("R.string.player_hud_playing") &&
+                handler.contains("R.string.player_hud_paused") &&
+                handler.contains("AppIcons.PlayArrow") &&
+                handler.contains("AppIcons.Pause") &&
+                handler.contains("actions.showHud("),
         )
     }
 

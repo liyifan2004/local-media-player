@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、主源码 ui.player 纯规则 SubtitleSafeAreaPolicy、resolveTabletopCenterControlsPlacement、resolveTabletopAudioContentBudget；读取 ui/player/PlayerScreenLayout.kt、PlayerAudioLayout.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerRound25StructureTest（tabletop 字幕安全区排除下区底栏、tabletop 中心控制组按实测底栏高度夹取与过矮隐藏、tabletop 音频上区按两行标题/目录行/两段歌词实际高度预算与滚动兜底，以及对应布局接线与静音 HUD 文案资源门禁）
-[POS]: test/ui/player 的第二十五轮验收结构门禁与纯规则。锁定折叠屏分区字幕/控制组布局与大字号音频上区防裁切行为。
+[OUTPUT]: 导出 PlayerRound25StructureTest（tabletop 字幕安全区排除下区底栏、tabletop 中心控制组按实测底栏高度夹取与空间不足切换 compact 仅保留主播放键、tabletop 音频上区按两行标题/目录行/两段歌词实际高度预算且仅歌词块按剩余视口滚动、AppIcons.VolumeX 静音图标与 HUD 接线，以及中英静音 HUD 文案资源门禁）
+[POS]: test/ui/player 的第二十五轮验收结构门禁与纯规则。锁定折叠屏分区字幕/控制组布局、下区过矮保留紧凑主播放键、大字号音频上区仅歌词滚动不遮挡手势层与静音图标一致性。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,12 @@ class PlayerRound25StructureTest {
         val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
         assertTrue("找不到源码：$relativePath", file.isFile)
         return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    }
+
+    private fun sourceWithStrings(relativePath: String): String {
+        val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
+        assertTrue("找不到源码：$relativePath", file.isFile)
+        return KotlinSourceScanner.stripComments(file.readText(Charsets.UTF_8))
     }
 
     private fun resolveResDir(): File {
@@ -99,7 +105,7 @@ class PlayerRound25StructureTest {
     }
 
     @Test
-    fun tabletopCenterControlsPlacementReservesMeasuredBarHeightAndHidesWhenTooShort() {
+    fun tabletopCenterControlsPlacementReservesMeasuredBarHeightAndFallsBackToCompactPrimary() {
         val tall = resolveTabletopCenterControlsPlacement(
             bottomPaneHeightDp = 500f,
             measuredBottomBarHeightDp = 240f,
@@ -150,28 +156,58 @@ class PlayerRound25StructureTest {
             controlsHeightDp = 72f,
             minGapDp = 8f,
         )
-        assertFalse("底栏增高后下区过矮必须隐藏中心控制组而非压到底栏", hiddenByTallBar.visible)
-        assertEquals(0f, hiddenByTallBar.bottomPaddingDp, 0.0001f)
+        assertTrue("底栏增高后下区过矮仍保留紧凑主播放键，不整组隐藏", hiddenByTallBar.visible)
+        assertTrue("空间不足时切换紧凑主播放键模式", hiddenByTallBar.compact)
+        assertEquals("紧凑主播放键仍放在底栏与净距之上", 248f, hiddenByTallBar.bottomPaddingDp, 0.0001f)
+        assertTrue(hiddenByTallBar.bottomPaddingDp >= 240f + 8f)
+        assertTrue(hiddenByTallBar.bottomPaddingDp + 48f <= 300f)
 
-        val hiddenByShortPane = resolveTabletopCenterControlsPlacement(
+        val compactShortPane = resolveTabletopCenterControlsPlacement(
+            bottomPaneHeightDp = 120f,
+            measuredBottomBarHeightDp = 80f,
+            fallbackBottomBarHeightDp = 148f,
+            controlsHeightDp = 72f,
+            minGapDp = 8f,
+            compactControlsHeightDp = 48f,
+        )
+        assertTrue("下区过矮时仍保留紧凑主播放键", compactShortPane.visible)
+        assertTrue(compactShortPane.compact)
+        assertEquals("仍放不下时把紧凑主播放键上移到下区顶边", 72f, compactShortPane.bottomPaddingDp, 0.0001f)
+        assertTrue(compactShortPane.bottomPaddingDp + 48f <= 120f)
+
+        val compactShortPaneDefault = resolveTabletopCenterControlsPlacement(
             bottomPaneHeightDp = 120f,
             measuredBottomBarHeightDp = 80f,
             fallbackBottomBarHeightDp = 148f,
             controlsHeightDp = 72f,
             minGapDp = 8f,
         )
-        assertFalse("下区过矮时隐藏中心控制组", hiddenByShortPane.visible)
+        assertTrue(compactShortPaneDefault.visible && compactShortPaneDefault.compact)
+        assertEquals(72f, compactShortPaneDefault.bottomPaddingDp, 0.0001f)
+
+        val noLowerPane = resolveTabletopCenterControlsPlacement(
+            bottomPaneHeightDp = 0f,
+            measuredBottomBarHeightDp = 80f,
+            fallbackBottomBarHeightDp = 148f,
+            controlsHeightDp = 72f,
+            minGapDp = 8f,
+        )
+        assertFalse("下区高度非法为 0 时无可放置区域", noLowerPane.visible)
 
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "布局必须经纯规则将实测底栏高度纳入 tabletop 中心控制组夹取",
+            "布局必须经纯规则将实测底栏高度与紧凑主播放键高度纳入 tabletop 中心控制组夹取",
             layout.contains("val tabletopControlsPlacement: (Float) -> TabletopCenterControlsPlacement") &&
                 layout.contains("resolveTabletopCenterControlsPlacement(") &&
                 layout.contains("bottomPaneHeightDp = foldPosture.bottomPaneHeight.value") &&
                 layout.contains("measuredBottomBarHeightDp = measuredBottomBarHeightDp") &&
                 layout.contains("AppPlayerLayout.primaryButtonSize.value") &&
+                layout.contains("compactControlsHeightDp = AppPlayerLayout.compactCenterPrimaryButtonSize.value") &&
                 layout.contains("visible = centerControlsVisible && tabletopCenterControlsFit") &&
-                layout.contains("tabletopCenterControlsFit ="),
+                layout.contains("tabletopCenterControlsFit =") &&
+                layout.contains("var tabletopCenterControlsCompact by remember") &&
+                layout.contains("tabletopCenterControlsCompact =") &&
+                layout.contains("primaryOnly = foldPosture.isTabletop && tabletopCenterControlsCompact"),
         )
         val offsetIndex = layout.indexOf(".offset {")
         val placementIndex = layout.indexOf("tabletopControlsPlacement(measuredBottomBarHeightDp).bottomPaddingDp")
@@ -225,7 +261,15 @@ class PlayerRound25StructureTest {
         )
         assertEquals("仍保留当前歌词一行", 1, overflow.lyricsMaxLines)
         assertEquals(72, overflow.artworkSizeDp)
-        assertTrue("预算仍不足时交由垂直滚动兜底", overflow.needsScroll)
+        assertTrue("预算仍不足时交由歌词区垂直滚动兜底", overflow.needsScroll)
+        assertEquals(
+            "预算不足时仅把扣除固定封面/标题/目录/间距后的剩余高度留给歌词视口",
+            16f,
+            overflow.lyricsViewportHeightDp,
+            0.001f,
+        )
+        assertTrue("空间充足时不启用歌词滚动视口", tall.lyricsViewportHeightDp == 0f)
+        assertTrue("无歌词时不启用歌词滚动视口", noLyrics.lyricsViewportHeightDp == 0f)
 
         val noLyrics = resolveTabletopAudioContentBudget(
             artworkSizeDp = 196,
@@ -267,12 +311,15 @@ class PlayerRound25StructureTest {
                 !tabletop.contains("resolvePortraitAudioContentBudget("),
         )
         assertTrue(
-            "预算不足时上区内容可垂直滚动且 0 行歌词不渲染歌词块",
-            tabletop.contains("verticalScroll(scrollState)") &&
-                tabletop.contains("heightIn(min = maxHeight)") &&
+            "预算不足时仅歌词块按剩余视口高度垂直滚动、封面与标题保持固定不拦截播放手势",
+            tabletop.contains("verticalScroll(lyricsScrollState)") &&
+                tabletop.contains("heightIn(max = contentBudget.lyricsViewportHeightDp.dp)") &&
                 tabletop.contains("contentBudget.needsScroll") &&
                 tabletop.contains("contentBudget.lyricsMaxLines > 0") &&
-                tabletop.contains("maxLines = contentBudget.lyricsMaxLines"),
+                tabletop.contains("maxLines = contentBudget.lyricsMaxLines") &&
+                !tabletop.contains("verticalScroll(scrollState)") &&
+                !tabletop.contains("heightIn(min = maxHeight)") &&
+                Regex("""Column\(\s*modifier = Modifier\.fillMaxSize\(\)""").containsMatchIn(tabletop),
         )
         val portrait = layout.substringAfter("private fun PortraitAudioLayout")
             .substringBefore("private fun AudioArtwork")
@@ -287,6 +334,45 @@ class PlayerRound25StructureTest {
         assertTrue(
             "横屏音频路径继续使用既有横屏预算",
             audioAdapter.contains("resolveLandscapeAudioContentBudget("),
+        )
+    }
+
+    @Test
+    fun volumeX_mute_icon_uses_lucide_style_and_muted_huds_switch_to_it() {
+        val icons = sourceWithStrings("ui/theme/AppIcons.kt")
+        assertTrue(
+            "AppIcons 必须提供 Lucide VolumeX 描边静音图标（与 VolumeUp 同扬声器轮廓 + 叉号）",
+            icons.contains("val VolumeX: ImageVector by lazy { lucide(\"VolumeX\"") &&
+                icons.contains("M22 9l-6 6") &&
+                icons.contains("M16 9l6 6") &&
+                icons.contains("M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587"),
+        )
+        assertTrue(
+            "VolumeX 复用统一 24dp/2dp 圆角描边构造器",
+            icons.contains("defaultWidth = 24.dp") &&
+                icons.contains("defaultHeight = 24.dp") &&
+                icons.contains("strokeLineWidth = 2f") &&
+                icons.contains("StrokeCap.Round") &&
+                icons.contains("StrokeJoin.Round"),
+        )
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        assertTrue(
+            "键盘静音与音量归零 HUD 使用 VolumeX，未静音仍用 VolumeUp",
+            layout.contains("val muted = target <= 0f") &&
+                layout.contains("if (muted) AppIcons.VolumeX else AppIcons.VolumeUp"),
+        )
+        val gesture = source("ui/player/PlayerGestureHost.kt")
+        assertTrue(
+            "音量手势 HUD 音量归零时同样切换 VolumeX",
+            gesture.contains("if (ui.volumeLevel <= 0f)") &&
+                gesture.contains("if (newLevel <= 0f) AppIcons.VolumeX else AppIcons.VolumeUp"),
+        )
+        val actions = source("ui/player/PlayerScreenActions.kt")
+        assertTrue(
+            "音量变更 HUD 归零时显示静音图标与静音文案",
+            actions.contains("val muted = level <= 0f") &&
+                actions.contains("if (muted) AppIcons.VolumeX else AppIcons.VolumeUp") &&
+                actions.contains("R.string.player_hud_muted"),
         )
     }
 
