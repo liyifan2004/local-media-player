@@ -99,7 +99,7 @@ class SettingsRound18GateTest {
         )
         assertTrue(
             "单列大字号图标卡保持等高预览与不截断标签，多列同行继续等高",
-            section.contains("AppIconStylePreview(") &&
+            components.contains("AppIconStylePreview(") &&
                 card.contains("if (singleColumn)") &&
                 card.contains("Modifier.size(Spacing.s56)") &&
                 card.contains("minLines = 2") &&
