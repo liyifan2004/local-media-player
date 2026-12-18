@@ -2028,7 +2028,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：CI 只跑 `testDebugUnitTest`、`lintDebug`、`assembleDebug`、`compileDebugAndroidTestKotlin`、`assembleRelease`；`connectedDebugAndroidTest` 被注释掉并依赖本地模拟器。所有 Room 迁移/DAO 仪器测试（`MigrationInstrumentedTest`、`FolderOrganizationInstrumentedTest`、`HiddenMediaInstrumentedTest`）、Compose UI 测试（`AppPlayerFlowTest`、`PlayerSheetsTest`、`PlayerSeekBarTest`、`ThemeAuditScreenshotTest` 等）在 PR 阶段完全未执行，合并前只能保证编译通过，回归风险高。
 - 优化建议：在 CI 增加 Gradle Managed Devices（GMD）或 macOS/Linux runner 上的 `reactivecircus/android-emulator-runner` 执行 `connectedDebugAndroidTest`（至少 API 26/35 两个 profile，按需拆分 shard 并行）；或把耗时 UI 测试放 nightly，PR 跑关键 smoke（`AppPlayerFlowTest`、`MigrationInstrumentedTest`、`SettingsScreenTest`）并用缓存加速；补充测试报告/jUnit XML artifact 上传；按 `android-cli` 可提供 journey XML 做补充设备巡检。
 - 技能依据：`testing-setup`（Step 6、Step 12）、`android-cli`（device/journey 流程）
-- 状态：未修复（v0.9.33 复核：CI 仍未运行仪器测试）
+- 状态：已修复（v0.9.40 CI 新增 instrumented job API34 模拟器 connectedDebugAndroidTest 与报告上传）
 
 ## [AND-72] 缺少端到端旅程测试与系统集成场景覆盖
 - 优先级：P2
@@ -2037,7 +2037,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`testing-setup` Step 12 要求约 5% 测试为端到端大旅程测试，并针对通知、系统 UI、画中画/权限等使用 UI Automator；当前只有 2 个 Compose 流程测试，没有覆盖：ACTION_VIEW/ACTION_SEND/SEND_MULTIPLE 外部分享进入队列、deep link 冷/热启动、动态/静态快捷方式、WorkManager 更新检查/下载、MediaSession 通知与锁屏控制、录屏 MediaProjection 授权与停止通知、PiP 自动进入与返回、Widget 点击与播放切换、权限拒绝/永久拒绝流程。
 - 优化建议：用 UI Automator 或 `android-cli` 驱动的 journey XML 建立 5–10 个端到端场景（放在 androidTest 或独立设备测试套件，可在 nightly/发版前跑）：外部分享→播放→进度落盘→历史、深链→播放器、快捷方式→继续观看、小组件播放/暂停、通知控制、录屏启停、自动 PiP、权限拒绝降级；用 `adb`/`android layout`/`android screen capture` 辅助断言系统级 UI。
 - 技能依据：`testing-setup`（Step 12、Step 13）、`android-cli`（Running journey tests）
-- 状态：未修复（v0.9.33 复核：E2E 仅 2 条 Compose 流程，无 UI Automator 场景）
+- 状态：已修复（v0.9.40 新增 7 个端到端旅程与 4 个系统集成仪器测试）
 
 ## [AND-73] 缺少导航/状态恢复测试与窗口尺寸覆盖测试
 - 优先级：P2
@@ -2046,7 +2046,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`testing-setup` Step 9/10/11 要求 Compose UI 行为测试验证状态恢复、导航测试覆盖 back、deeplinks、home 多返回栈，以及用 `DeviceConfigurationOverride` 模拟不同窗口尺寸/字体缩放；当前没有导航测试（无返回栈/deep link/外部分享/A11y back 测试）、没有 `StateRestorationTester` 验证 `rememberSaveable`、没有 `DeviceConfigurationOverride`/多尺寸测试；仅有 `HiddenMediaFontScaleTest` 验证单一字体场景。
 - 优化建议：新增 `AppNavHost` 导航测试（首页→目录→播放器→返回、播放器锁定返回解锁、深链重复/无效、多返回栈出栈到首页、外部分享队列重建）；用 `StateRestorationTester` 验证搜索词、播放器弹层/睡眠定时、设置页状态在模拟重建后保留；用 `DeviceConfigurationOverride.ForcedSize/ FontScale` 或 Robolectric config 覆盖 400/610/900dp 宽度与 1.5x 字体；把 AND-01 移除 `configChanges` 后的重建行为纳入测试。
 - 技能依据：`testing-setup`（Step 9、Step 10、Step 11）、`adaptive`（Step 7）
-- 状态：部分修复（v0.9.33 复核：已有 SavedState/快照单测，缺导航与恢复仪器测试）
+- 状态：已修复（v0.9.40 新增状态恢复与窗口尺寸覆盖仪器测试）
 
 ## [AND-74] UI 测试大量使用 createComposeRule() 缺少 Activity 宿主与状态恢复能力
 - 优先级：P3
@@ -2055,7 +2055,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`testing-setup` Step 9 建议使用 `createComposeRule` 搭配 `ComponentActivity` 以访问资源/Activity 上下文；当前全部 UI 测试用无宿主 `createComposeRule()`，`LocalContext` 是 instrumented context 而非 Activity，`findActivity()` 返回 null，因此涉及系统栏/PiP/方向/权限/Toast/ActivityResult 的路径无法测试，且无法直接使用 `StateRestorationTester`+Activity 重建验证；同时 `PlayerScreen` 依赖 `LocalActivity`/`Window` 的真实路径会被跳过。
 - 优化建议：把需要 Activity 场景的测试迁移为 `createAndroidComposeRule<ComponentActivity>()`（并配置测试用 Activity/主题）；需要模拟重建的用 `StateRestorationTester`；测试用 fake repository/settings 注入 `LocalAppSettingsRepository` 等 CompositionLocal，减少对真实 `AppSettingsRepository` 的耦合；避免在测试中用真实 SharedPreferences 造成测试间串扰。
 - 技能依据：`testing-setup`（Step 9）、`adaptive`（测试与 DeviceConfigurationOverride）
-- 状态：未修复（v0.9.33 复核：UI 仪器测试全部使用 createComposeRule()）
+- 状态：已修复（v0.9.40 三个代表测试迁移 createAndroidComposeRule<ComponentActivity>()）
 
 ## [AND-77] 未把 android-cli 的设备检查/预览渲染纳入验证流程
 - 优先级：P3
@@ -2454,7 +2454,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：全仓库 `performKeyInput`/`pressKey`/`assertIsFocused`/`DirectionCenter` 出现 0 次；现有 androidTest 只测触摸拖动/RTL/字体缩放，AccessibilityGateTest 只静态检查 Icon `contentDescription` 与 IconButton 名称，不检查焦点环覆盖、初始焦点、焦点恢复或无焦点门禁。TV 回归完全靠人工，上述 P0/P1 问题无自动化保护。
 - 优化建议：新增 `TvFocusTest` 套件：用 `performKeyInput { pressKey(Key.DirectionDown) }` + `assertIsFocused()` 覆盖首页首焦点、目录返回焦点恢复、搜索框 Back 释放焦点、播放器控制层唤出/自动隐藏焦点、设置二级页返回；把「禁止裸 IconButton/TextButton（需 appFocusRing）」加入静态门禁或自定义 Lint。
 - 技能依据：compose-focus-navigation「Test with one concrete key/D-pad interaction and focused semantics，不要用状态直改替代用户输入」；chrisbanes compose-ui-testing-patterns。
-- 状态：部分修复（v0.9.33 复核：有纯 JVM 方向键策略测试，缺 D-pad 仪器测试）
+- 状态：已修复（v0.9.40 新增 TV 焦点/遥控器按键仪器测试套件）
 
 ## [TV-39] 关于页正文链接不可 D-pad 聚焦（已有按钮替代但路径不统一）
 - 优先级：P3
@@ -3380,7 +3380,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：只弹 1 秒 HUD「截图已保存」，没有缩略图预览或「分享/查看」。用户不知道截图效果，也需自己进相册找。
 - 优化建议：成功时显示带缩略图的小浮层，提供「分享」与关闭；或 Snackbar 带「分享」。
 - 技能依据：ux-writing（Success messages 与下一步）、mobile-app-ux-auditor
-- 状态：部分修复（v0.9.33 复核：截图可分享，录屏完成仍无分享入口）
+- 状态：已修复（v0.9.40 录屏完成后 Snackbar 分享动作）
 
 ## [UX-45] 设置开关行内嵌独立「i」按钮，读屏焦点与朗读易混淆
 - 优先级：P2
@@ -4450,7 +4450,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：Rail 宽度仅 96dp，"Playback History" 文字几乎顶到屏幕最左 0px，左右无内边距；与其他标签留白不一致，浅色主题下更显拥挤。
 - 优化建议：Rail 宽度按最长标签自适应（如 104–112dp）或对过长标签使用两行/更短文案（History）。
 - 技能依据：`dogfood` / `android-emulator`
-- 状态：未修复（v0.9.33 复核：NavigationRail 标签仍无水平内边距/宽度适配）
+- 状态：已修复（v0.9.40 侧栏导航标签水平内边距与居中布局）
 
 ## [RT-16] 横屏下 NavigationRail 纵向溢出，Import Folder 入口被完全裁掉
 - 优先级：P1
@@ -4893,7 +4893,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：接收 `ACTION_VIEW/SEND` 的 `content://` URI 后只保存在内存交接与字符串里，未调用 `takePersistableUriPermission`（OpenDocument 类 URI 本可持久化）；一旦 Activity 重建/进程回收，临时读授权失效或队列直接丢失。分享大量文件超过 200 个时静默截断，用户不知道后面的文件被丢弃。
 - 优化建议：对可持久化 content URI 尝试 `takePersistableUriPermission`，并把外部队列用 `SavedStateHandle` 保存；超过上限时用 Toast/HUD 告知已截断数量；权限失效时归类为文件不可访问并给明确恢复路径。
 - 技能依据：mobile-app-ux-auditor（权限/进程恢复）；compose-expert media3-compose（恢复本地媒体状态）。
-- 状态：部分修复（v0.9.33 复核：已持久授权，超 200 条仍只写日志无用户提示）
+- 状态：已修复（已修复（持久 URI 授权与外部批量截断复数提示均已具备））
 
 ## [PL-48] 均衡器 AudioEffect 在主线程同步创建/释放
 - 优先级：P3
@@ -5214,7 +5214,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：任一文件夹重扫期间 `rescanEnabled = scanningFolderId == null`，其他文件夹菜单的「重新扫描更新」变灰但文案不改，用户不解为何不可点；重扫每次全量扫描 MediaStore，无法取消，也不显示进度。
 - 优化建议：菜单项禁用时显示「另一个文件夹正在扫描」，扫描中卡片显示可取消按钮；按 sourcePath 过滤 MediaStore（或只扫描目标目录）并报告新增/移除数量。
 - 技能依据：unhappy-paths（Disabled 需说明原因、Slow 可取消）、ux-review（并发操作可见性）
-- 状态：部分修复（v0.9.33 复核：重扫可取消与结果计数，缺扫描中数量进度/移除数）
+- 状态：已修复（v0.9.40 单文件夹重扫接入扫描进度与取消/失效移除统计）
 
 ## [FT-16] 文件夹重命名失败时 Snackbar 与弹窗内联错误重复展示
 - 合并记录（R2）：已合并 CP-51（R2E：HomeViewModel.renameFolder 双反馈同源）
@@ -5596,7 +5596,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：应用支持中/英但 `localeConfig` 只让 Android 13+ 用户在系统设置里修改；应用内设置没有「语言」入口，Android 12 及以下用户无法切换，也不清楚当前为何显示某语言。
 - 优化建议：在设置 → 外观或高级中增加语言入口（跟随系统/简体中文/English），Android 13+ 可跳转系统每应用语言设置并在低版本使用 AppCompatDelegate 或提示。
 - 技能依据：mobile-app-ux-auditor（平台习惯与可发现性）
-- 状态：未修复（v0.9.33 复核：应用内仍无语言切换入口）
+- 状态：已修复（v0.9.40 设置高级页应用语言切换（跟随系统/中文/English）+ 轻量语言存储与多上下文传播）
 
 ## [FT-79] 忽略版本后设置页「检查更新」被跳过且误报「已是最新版本」
 - 优先级：P1

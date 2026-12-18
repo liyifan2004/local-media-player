@@ -2,15 +2,15 @@
   "schema": 1,
   "source": "scripts/ux-static-audit.py",
   "metrics": {
-    "ui_kotlin_files": 207,
-    "ui_lines_of_code": 64193,
-    "empty_state_calls": 29,
+    "ui_kotlin_files": 210,
+    "ui_lines_of_code": 65362,
+    "empty_state_calls": 31,
     "empty_state_actions_without_primary_button": 0,
     "empty_state_forwarded_actions": 1,
     "raw_snackbar_host_calls": 0,
     "raw_snackbar_component_calls": 0,
     "snackbar_host_uses": 17,
-    "show_snackbar_calls": 29,
+    "show_snackbar_calls": 30,
     "hardcoded_separator_literals": 0,
     "hardcoded_visible_copy_literals": 0,
     "long_string_resources_over_120_chars": 36,
@@ -21,7 +21,7 @@
     "disallowed_horizontal_scroll": 0,
     "lazy_row_usages": 2,
     "live_region_declarations": 56,
-    "heading_declarations": 63,
+    "heading_declarations": 64,
     "bare_dp_literals_outside_theme": 0,
     "allowlisted_separator_files": 4,
     "allowlisted_horizontal_scroll_files": 1,
@@ -45,14 +45,19 @@
       "file": "app/src/main/res/values-en/strings_settings.xml"
     },
     {
+      "name": "settings_help_system_body",
+      "length": 364,
+      "file": "app/src/main/res/values-en/strings_settings.xml"
+    },
+    {
+      "name": "settings_backup_confirm_message",
+      "length": 312,
+      "file": "app/src/main/res/values-en/strings_settings.xml"
+    },
+    {
       "name": "import_permission_description",
       "length": 286,
       "file": "app/src/main/res/values-en/strings_import.xml"
-    },
-    {
-      "name": "settings_help_system_body",
-      "length": 264,
-      "file": "app/src/main/res/values-en/strings_settings.xml"
     },
     {
       "name": "settings_help_history_favorites_body",
@@ -62,11 +67,6 @@
     {
       "name": "settings_help_playback_body",
       "length": 260,
-      "file": "app/src/main/res/values-en/strings_settings.xml"
-    },
-    {
-      "name": "settings_backup_confirm_message",
-      "length": 251,
       "file": "app/src/main/res/values-en/strings_settings.xml"
     },
     {
@@ -180,6 +180,11 @@
       "file": "app/src/main/res/values-en/strings_home.xml"
     },
     {
+      "name": "settings_search_keywords_advanced",
+      "length": 145,
+      "file": "app/src/main/res/values-en/strings_settings.xml"
+    },
+    {
       "name": "update_settings_install_permission_hint",
       "length": 145,
       "file": "app/src/main/res/values-en/strings_update.xml"
@@ -208,11 +213,6 @@
       "name": "import_no_media_limited_description",
       "length": 124,
       "file": "app/src/main/res/values-en/strings_import.xml"
-    },
-    {
-      "name": "settings_search_keywords_advanced",
-      "length": 122,
-      "file": "app/src/main/res/values-en/strings_settings.xml"
     },
     {
       "name": "search_no_results_description",

@@ -422,7 +422,7 @@ internal fun SelectionActionBar(
             if (summary.totalDurationMs > 0L) {
                 Box(
                     modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                    contentAlignment = Alignment.CenterVertically,
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = stringResource(

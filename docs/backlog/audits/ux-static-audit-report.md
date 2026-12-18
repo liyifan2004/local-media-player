@@ -7,15 +7,15 @@
 
 | 指标 | 当前值 | 说明 |
 |---|---:|---|
-| `ui_kotlin_files` | 207 | UI Kotlin 文件数 |
-| `ui_lines_of_code` | 64193 | UI Kotlin 代码行数（含注释） |
-| `empty_state_calls` | 29 | `EmptyState(` 调用点数量 |
+| `ui_kotlin_files` | 210 | UI Kotlin 文件数 |
+| `ui_lines_of_code` | 65362 | UI Kotlin 代码行数（含注释） |
+| `empty_state_calls` | 31 | `EmptyState(` 调用点数量 |
 | `empty_state_actions_without_primary_button` | 0 | `action = { ... }` 内未使用 `AppPrimaryButton` 的空态数 |
 | `empty_state_forwarded_actions` | 1 | 包装器转发 `action = action` 的空态数 |
 | `raw_snackbar_host_calls` | 0 | 统一宿主外直接使用 Material3 `SnackbarHost(` 次数 |
 | `raw_snackbar_component_calls` | 0 | 统一宿主外直接使用 Material3 `Snackbar(` 次数 |
 | `snackbar_host_uses` | 17 | `AppSnackbarHost` / `AppUndoSnackbarHost` 调用次数 |
-| `show_snackbar_calls` | 29 | `showSnackbar(` 调用次数 |
+| `show_snackbar_calls` | 30 | `showSnackbar(` 调用次数 |
 | `hardcoded_separator_literals` | 0 | 白名单外硬编码分隔符字面量（`·`、`|`、`•` 等） |
 | `hardcoded_visible_copy_literals` | 0 | 生产界面 `Text/text/title/label/description` 中文字面量 |
 | `long_string_resources_over_120_chars` | 36 | 单资源 key 各 locale 最长值超过 120 字符的数量 |
@@ -23,7 +23,7 @@
 | `bare_icon_button_calls` | 0 | 裸 Material3 `IconButton(` 数量（应改用 `AppFocusIconButton`） |
 | `clickable_calls_without_role` | 0 | `.clickable(` 调用块缺少 `role =` 的数量 |
 | `live_region_declarations` | 56 | `liveRegion =` 语义声明数量 |
-| `heading_declarations` | 63 | `heading()` 语义声明数量 |
+| `heading_declarations` | 64 | `heading()` 语义声明数量 |
 | `horizontal_scroll_usages` | 1 | `horizontalScroll(` 总次数 |
 | `disallowed_horizontal_scroll` | 0 | 白名单外横向滚动次数 |
 | `lazy_row_usages` | 2 | `LazyRow(` 次数（首页轨道列表允许） |

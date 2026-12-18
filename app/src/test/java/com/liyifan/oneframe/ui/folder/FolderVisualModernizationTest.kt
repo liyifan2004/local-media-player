@@ -197,7 +197,7 @@ class FolderVisualModernizationTest {
         assertTrue(
             "AppTopBarObstruction 必须提供默认 0f 的可变状态供更新横幅消费",
             obstruction.contains("object AppTopBarObstruction") &&
-                obstruction.contains("var extraHeightDp by mutableStateOf(0f)"),
+                Regex("""var extraHeightDp(?:: Float)? by mutableStateOf\(0f\)""").containsMatchIn(obstruction),
         )
     }
 }

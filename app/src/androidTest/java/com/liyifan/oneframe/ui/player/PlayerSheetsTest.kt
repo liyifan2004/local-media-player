@@ -213,7 +213,6 @@ class PlayerSheetsTest {
                     isVideo = true,
                     positionMs = 0L,
                     durationMs = 60_000L,
-                    resizeLabel = context.getString(R.string.player_resize_fit),
                     brightnessValue = 0.5f,
                     timerLabel = null,
                     abRepeatEnabled = false,
@@ -254,7 +253,6 @@ class PlayerSheetsTest {
                     isVideo = false,
                     positionMs = 0L,
                     durationMs = 60_000L,
-                    resizeLabel = context.getString(R.string.player_resize_fit),
                     brightnessValue = 0.5f,
                     timerLabel = null,
                     abRepeatEnabled = false,
@@ -308,7 +306,6 @@ class PlayerSheetsTest {
                     isVideo = true,
                     positionMs = 0L,
                     durationMs = 60_000L,
-                    resizeLabel = context.getString(R.string.player_resize_fit),
                     brightnessValue = 0.5f,
                     timerLabel = null,
                     abRepeatEnabled = false,
@@ -330,7 +327,6 @@ class PlayerSheetsTest {
                     isVideo = true,
                     positionMs = 10_000L,
                     durationMs = 60_000L,
-                    resizeLabel = context.getString(R.string.player_resize_fit),
                     brightnessValue = 0.5f,
                     timerLabel = null,
                     abRepeatEnabled = true,
@@ -355,12 +351,11 @@ class PlayerSheetsTest {
                     isVideo = true,
                     positionMs = 0L,
                     durationMs = 60_000L,
-                    resizeLabel = context.getString(R.string.player_resize_fit),
                     brightnessValue = 0.5f,
                     timerLabel = null,
                     abRepeatEnabled = false,
                     abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
-                    onCycleResize = { resizeClicks++ },
+                    onSelectResize = { resizeClicks++ },
                     onTagsClick = { tagClicks++ },
                     onOpenGlobalSettings = { globalClicks++ },
                 )
@@ -368,6 +363,8 @@ class PlayerSheetsTest {
         }
         composeRule.onNodeWithText(context.getString(R.string.player_settings_resize))
             .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText(context.getString(R.string.player_resize_zoom))
             .performClick()
         composeRule.onNodeWithText(context.getString(R.string.player_settings_tags))
             .assertIsDisplayed()

@@ -116,7 +116,7 @@ class FolderControlsStructureTest {
         )
         assertTrue(
             "总时长文本必须置于 48dp 最小高度居中容器与 48dp 按钮顶行对齐",
-            Regex("""if \(summary\.totalDurationMs > 0L\) \{\s*Box\(\s*modifier = Modifier\.heightIn\(min = AppComponentTokens\.TouchTarget\),\s*contentAlignment = Alignment\.CenterVertically,\s*\)\s*\{\s*Text\(""")
+            Regex("""if \(summary\.totalDurationMs > 0L\) \{\s*Box\(\s*modifier = Modifier\.heightIn\(min = AppComponentTokens\.TouchTarget\),\s*contentAlignment = Alignment\.Center,\s*\)\s*\{\s*Text\(""")
                 .containsMatchIn(bar),
         )
     }

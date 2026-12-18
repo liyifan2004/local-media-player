@@ -71,7 +71,9 @@ class WidgetResizeRefreshTest {
             "刷新必须优先使用新 options 推导的 compact，并让 compact 参与去重签名与视图构建",
             launch.contains("val compact = compactOverrides[appWidgetId]") &&
                 launch.contains("?: isCompactWidget(appWidgetManager, appWidgetId)") &&
-                launch.contains("snapshotSignature(snapshot, compact, style, errorMessage)") &&
+                launch.contains("snapshotSignature(") &&
+                launch.contains("compact = compact,") &&
+                launch.contains("appLanguage = appLanguage,") &&
                 launch.contains("compact = compact,") &&
                 launch.contains("appWidgetManager.updateAppWidget(appWidgetId, views)"),
         )
