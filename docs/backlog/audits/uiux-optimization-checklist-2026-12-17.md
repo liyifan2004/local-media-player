@@ -1820,7 +1820,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：未授予 POST_NOTIFICATIONS 时，从小组件/磁贴触发播放不会出现应用内说明；录屏通知缺失分支已统一归 FT-95。
 - 优化建议：仅在小组件/磁贴首次触发播放时展示通知权限说明并引导授权；录屏场景统一按 FT-95 处理。
 - 技能依据：`ux-writing`、官方 `glance-appwidget-updates-and-memory`、R2D/R3A 复核。
-- 状态：未修复（v0.9.33 复核：小组件/磁贴触发播放无通知权限引导）
+- 状态：已修复（v0.9.41 挂件/磁贴后台播放后回前台展示一次通知权限引导）
 
 ## [AND-46] 动态快捷方式与静态快捷方式图标使用自适应图标前景，显示可能留白/缺背景
 - 优先级：P3
@@ -5413,7 +5413,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：收藏条目多时取消收藏、隐藏、添加标签只能逐行操作；无法复用目录页已有的多选/批量打标签能力，整理收藏成本高。
 - 优化建议：支持长按进入多选，提供批量取消收藏/隐藏/打标签/导出所选；或提供「清除全部收藏」确认入口。
 - 技能依据：mobile-app-ux-auditor（批量效率）、happy-path 成本削减
-- 状态：部分修复（v0.9.33 复核：收藏页仍只有清除全部，无多选批量）
+- 状态：已修复（v0.9.41 收藏页多选批量取消收藏（可撤销）与播放所选）
 
 ## [FT-52] 标签新建输入框无 IME 提交、无实时校验
 - 优先级：P2
@@ -5748,7 +5748,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：播放本地视频/音乐时不会自动查找同目录同名 `.srt/.ass/.vtt`/`.lrc` 文件；用户每次打开新一集都要手动从系统文件选择器挑字幕，且关联按 URI 记忆，换一集即失效。
 - 优化建议：准备媒体时按同目录+同名/语言后缀自动探测字幕与 LRC（SAF URI 需权限时回退手动），在 HUD/弹层提示「已自动加载字幕」并允许替换/关闭。
 - 技能依据：mobile-app-ux-auditor（减少重复步骤）、happy-path 成本削减
-- 状态：未修复（v0.9.33 复核：无同目录同名字幕/歌词自动匹配）
+- 状态：已修复（v0.9.41 同目录同名字幕与歌词自动匹配（SubtitleAutoMatchPolicy + MediaStore 候选扫描），不覆盖用户选择）
 
 ## [FT-101] 音轨切换乐观选中但无失败回滚与提示
 - 优先级：P2
@@ -6533,7 +6533,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：播放器能识别并显示韩语、法语等轨道，但设置页无法把首选音轨/字幕设为这些语言；即使外部写入也会被 `parseLanguagePreference` 清空。多语种媒体用户只能每次手动切换，且四个等宽芯片在窄屏/英文长词（Follow Default/Japanese）下容易挤压。设置来源与轨道能力来源脱节。
 - 优化建议：由统一的常见语言表驱动偏好选项（先覆盖 TrackPolicy 已识别的常用语言，按需排序/折叠），用 `FlowRow` 或可滚动单选组承载；同步更新 `SettingsCodec` 白名单、中英文案与测试；或至少明确说明仅支持中/英/日。
 - 技能依据：mobile-app-ux-auditor（localization/global readiness）；ux-writing（terminology consistency）；unhappy-paths（translations 30–40% longer）。
-- 状态：未修复（v0.9.33 复核：首选音轨/字幕语言仍仅 4 档）
+- 状态：已修复（v0.9.41 首选音轨/字幕语言扩充至中英日韩法德西俄葡意）
 
 ## [R1B-11] 分享/外部打开未过滤通用 MIME `application/octet-stream`，通配回退不生效
 - 优先级：P3
@@ -6844,7 +6844,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：每次输入停顿（200ms 防抖）后，单关键词即全表扫描 + 排序；多词查询最多 8 次串行全表扫描，每次都把完整 `MediaItemEntity` 行读入内存再互相交集。条目达到数万级时搜索延迟随词数与库规模线性放大、耗电与 GC 压力显著，且排序 `addedAt DESC, id DESC` 无索引还要临时排序。FT-39 只覆盖输入长度，CP-62 只覆盖内存重算，均未覆盖 SQL 查询计划。
 - 优化建议：引入 Room `@Fts4`/`@Fts5` 虚拟表（或等价倒排表）建立标题+文件名索引，搜索直接走 MATCH 并按 token 交集/排序；过渡方案至少让 DAO 只投影 `id`、用 `LIMIT` 与单次查询（OR/AND 组合 `INSTR(lower(...))`），并给 `(addedAt, id)` 建索引；用 1 万/5 万行数据做 `EXPLAIN QUERY PLAN` 与 Macrobenchmark/单元基准断言不走全表扫描。
 - 技能依据：Room 查询与索引最佳实践；`android-profiler`（数据库/CPU 热点）；`jetpack-compose-performance`（搜索响应性能）；`testing-setup`（性能基准门禁）。
-- 状态：部分修复（v0.9.33 复核：搜索已只投影 id，仍为 LIKE 全表扫描无 FTS/索引）
+- 状态：已修复（v0.9.41 搜索迁移 FTS4（media_items_fts + 触发器 + 6→7 迁移），零命中/不适用回退 LIKE 保留子串语义）
 
 ## [R2C-02] 每次 onResume 刷新动态快捷方式都读取并映射全量播放历史，且无 LIMIT/并发合并
 - 优先级：P3

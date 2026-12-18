@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.30
+  version: 2.31
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -408,6 +408,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.31 | verified | 第二十三轮验收：字幕预览样张改亮画面并新增 SubtitlePreviewBackdropDim 使描边可辨、内联文字按钮统一继承 labelLarge、统计数值去重复、概览摘要带出应用语言并区分界面语言与轨道语言、比例选择器当前项 accent 与已选中语义、RTL 快退快进 HUD 镜像、宽屏 Hero 显式定高 |
 | 2.30 | verified | 第二十二轮验收：同步首页顶栏搜索/导入/溢出网络媒体与底部导航设置入口、目录第二行排序/视图工具栏、导入权限页主次按钮与当前文件夹卡 `surfaceElevated`、高级设置应用语言入口与长按倍速无嵌套描边；媒体库统计文件夹专用复数、应用图标选中卡勾选徽标、备份确认列出应用语言、字幕无背景/描边真透明与琥珀色替换青色 |
 | 2.29 | verified | 第二十一轮验收：设置备份导出/导入按钮进行中文案与加载/读屏状态、设置概览首块顶留白收敛 8dp、字幕预览标题统一 titleMedium、统计视频/音频值资源占位符化、媒体库统计后台 flowOn 聚合、设计规范与实现同构（播放器遮罩 token、Hero 顶部无百分比、导入分组无描边、竖屏音频封面上限 256dp、按压覆盖层覆盖导航项、主题卡 controlBorder 注释） |
 | 2.28 | verified | 第二十轮验收：统一 AppFocusIndication 按压覆盖层并禁用 ripple、空态唯一救援动作统一 AppPrimaryButton、SectionHeader 标题权重与 meta 大字号下移、步进按钮语义与 RTL 进度/气泡、播放器 modalVisible 单宿主、PlayerView 释放解绑、PlaybackService 全路径非粘性、设置等宽分段与搜索分词 |
