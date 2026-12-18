@@ -34,7 +34,7 @@ members:
   PlayerEighthRoundStructureTest.kt: 第八轮复验结构门禁与纯规则（根布局 paneTitle 与首次进入/item.id 变化单一 announce 正在播放标题及中英资源、控制层媒体标题 heading、PlayerErrorContent 仅保留 EmptyState 单一 liveRegion、底栏工具按钮可访问名称含标签与数值且保留 onClickLabel/tooltip/可见文本、resolvePlayerMediaTitle 回退链、PiP 隐藏 EndedOverlay/ErrorOverlay/Snackbar，5 个用例）
   PlayerTenthRoundStructureTest.kt: 第十轮复验结构门禁与纯规则（竖屏音频中心控制组居中与内容安全边距、焦点目标 onFocusChanged 实际 hasFocus 判定与禁止 requestFocus().isSuccess/isFailure、外部媒体动作与权限请求统一应用内主动启动守卫并叠加 NO_USER_ACTION、PiP 抑制标记 StateFlow 驱动参数刷新、HUD 与音量倍速状态下沉子组合并引用 InteractionTiming.HudVisibleMs、CurrentAppRoute 路由状态同步、第九轮关键修复未回归，6 个用例）
   PlayerEleventhRoundStructureTest.kt: 第十一轮复验结构门禁与纯规则（均衡器松手提交必落盘、旋转复用引擎不退控制层/轨道/AB/弹层、手势提示偏好 IO 读取、弹层反馈 HUD 浮层与弹层同窗口 Snackbar、外挂入口按媒体类型显隐与共享分区标题、遮罩 token 与 InteractionTiming 常量、步进按钮动态 stateDescription、48dp 触达与音频目录最小宽、详情语义与错误页按钮、弹层先关旧再开与队列 focusRestorer/设置值权重、弹层切换 activeSheet 焦点记录，10 个用例）
-  PlayerNinthRoundStructureTest.kt: 第九轮复验结构门禁与纯规则（竖屏中心控制组按底栏实测高度加最小间距偏移、PlayerErrorContent 可滚动与 safeDrawing/imePadding、音频竖屏 BoxWithConstraints/预算收缩封面与歌词行数且控制栏固定于加权区外、portraitArtworkRequestDp 宽度自适应与 320dp 上限及 portraitArtworkMedallionSizeDp 占位徽章纯规则、重新输入链接弹窗 initialUrl 预填与禁用色、PiP 隐藏全局更新 UI、应用内主动启动外部 Activity 抑制自动画中画覆盖外挂字幕/歌词/录屏/通知入口，7 个用例）
+  PlayerNinthRoundStructureTest.kt: 第九轮复验结构门禁与纯规则（竖屏中心控制组按底栏实测高度加最小间距偏移、PlayerErrorContent 可滚动与 safeDrawing/imePadding、音频竖屏 BoxWithConstraints/预算收缩封面与歌词行数且控制栏固定于加权区外且内容列垂直居中、portraitArtworkRequestDp 宽度自适应与 256dp 上限及 portraitArtworkMedallionSizeDp 占位徽章纯规则、重新输入链接弹窗 initialUrl 预填与禁用色、PiP 隐藏全局更新 UI、应用内主动启动外部 Activity 抑制自动画中画覆盖外挂字幕/歌词/录屏/通知入口，7 个用例）
   PlayerTwelfthRoundStructureTest.kt: 第十二轮复验结构门禁与纯规则（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题两行层级且不重复文件名、ErrorOverlay 淡入与唤出层 contentDescription，8 个用例）
   PlayerThirteenthRoundStructureTest.kt: 第十三轮复验结构门禁与纯规则（新请求准备前清除错误态与结束态并保留配置重建 ENDED 复用、顶栏标题不可点击且保留设置弹层与音频目录明确打开入口、输入设备统一复用 rememberTelevisionOrKeyboardInput、底栏实测高度在 offset lambda 布局期读取、全屏旋转 State 下沉 graphicsLayer、chrome 快照下沉效果子组合，7 个用例）
   PlayerReenterUrlSubmitPolicyTest.kt: 重新输入链接弹窗 IME 完成提交判定纯规则（合法 HTTPS 提交、空/不安全/缺主机/格式错误给出具体错误）与非法保留焦点并 error 播报源码门禁（2 个用例）
@@ -45,4 +45,5 @@ members:
   PlayerFifteenthRoundMediaActionsTest.kt: 第十五轮复验媒体动作结构门禁（file:// 分享/外部打开改 suspend 并在 IO 转换 MediaStore 且无 runBlocking、后台暂停跳过应用内主动启动外部 Activity 抑制状态与跨包共享单例、playback 不反向依赖 ui 包，3 个用例）
   PlayerUiRefinementTest.kt: 新版播放页视觉精修结构门禁（手势提示经顶栏 gestureHint 插槽排在标题下方且 FlowRow 逐项卡片、音频封面无描边 extraLarge 与标题层级及 tonal 占位徽章、视频顶栏两行单行元数据去重文件名、控制层 48dp/32dp 图标与底栏等宽排版、终态/错误遮罩图标容器（错误态取中性表面）、弹层分区标题与间距统一，7 个用例）
   MediaInfoGridPolicyTest.kt: 媒体信息短字段两列网格纯规则与源码门禁（twoColumnMinWidth 与 1.3× 字体倍率退化边界、MediaInfoShortGrid 两列块与 weight、MediaInfoCell 合并语义与等宽数字、文件名/相对路径/画面/声音长行整行 MediaInfoRow，3 个用例）
+  PlayerVisualPolishGateTest.kt: 播放页视觉复验门禁与纯规则（媒体工具 2 列等宽网格与末行等宽占位、320dp/200% 字号下标签换行撑高与可访问名称/onClickLabel/stateDescription 保留、音量 >100% 中性色提示不使用 warning、竖屏音频内容居中与 256dp 封面上限，4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

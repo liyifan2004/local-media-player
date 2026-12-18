@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、clickable、layout）、material3（Icon、Text、MaterialTheme）、ui.platform.LocalDensity、ui.components（MediaThumbnail、LocalThumbnailStore、rememberTelevisionOverscanHorizontal/Vertical）、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView、resolvePortraitAudioContentBudget 与 ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、Spacing、appColors）、R.string.player_open_directory
-[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按宽度与最大 320dp 请求封面尺寸后交剩余高度预算收缩封面与限制歌词行数；大字体时按组合字体倍率收缩封面与扩大横屏歌词预留高度，横屏歌词预留与元数据/最小封面留白全部引用 Spacing 语义 token（s72/s64）；AudioArtwork 无可用缩略图时显示柔和 surfaceElevated 底与 accentContainer 圆形 tonal 徽章大音符图标；导出 portraitArtworkRequestDp 与 portraitArtworkMedallionSizeDp 纯规则）
-[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；封面使用 extraLarge 圆角无描边，标题竖屏 headlineSmall 横屏 titleLarge，目录行取 textSecondary 颜色，元数据间距紧凑）。PlayerScreen 在非视频媒体时调用它；竖屏在加权 BoxWithConstraints 内容区按宽度减边距与 320dp 上限确定封面请求尺寸，再经 resolvePortraitAudioContentBudget 约束封面尺寸与歌词行数，控件常显时内容底部对齐使封面居中、标题/目录贴近控制组，控件隐藏时居中；中心控制组与底部控制栏固定在加权区之外，中心控制组经 fillMaxWidth Box(contentAlignment = Center) 与 AppPlayerLayout.contentHorizontal + tvOverscanHorizontal 水平内边距水平居中且保留窄屏 24dp 安全边距，保证小屏大字号下控制栏始终可达；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度与字体倍率收缩封面，避免大字体下歌词与控件被挤压；封面缩略图可用时复用 MediaThumbnail 淡入真实封面，不可用或仍在读取时以柔和 tonal 徽章占位避免大空方框；目录行在提供 onOpenDirectory 时是可点击的 48dp 宽高按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
+[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 PortraitAudioLayout 外层 Column 水平居中，固定控制区在加权内容区之外，中心控制组包在 fillMaxWidth Box 内以 contentAlignment Center 居中并保留 contentHorizontal 加 TV 过扫描水平安全边距，按宽度与最大 256dp 请求封面尺寸后交剩余高度预算收缩封面与限制歌词行数，内容列在加权区垂直居中使顶部与控制组上方留白均衡；大字体时按组合字体倍率收缩封面与扩大横屏歌词预留高度，横屏歌词预留与元数据/最小封面留白全部引用 Spacing 语义 token（s72/s64）；AudioArtwork 无可用缩略图时显示柔和 surfaceElevated 底与 accentContainer 圆形 tonal 徽章大音符图标；导出 portraitArtworkRequestDp 与 portraitArtworkMedallionSizeDp 纯规则）
+[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；封面使用 extraLarge 圆角无描边，标题竖屏 headlineSmall 横屏 titleLarge，目录行取 textSecondary 颜色，元数据间距紧凑）。PlayerScreen 在非视频媒体时调用它；竖屏在加权 BoxWithConstraints 内容区按宽度减边距与 256dp 上限确定封面请求尺寸，再经 resolvePortraitAudioContentBudget 约束封面尺寸与歌词行数，内容列在加权区内垂直居中使封面/信息区与顶部、控制组之间留白均衡；中心控制组与底部控制栏固定在加权区之外，中心控制组经 fillMaxWidth Box(contentAlignment = Center) 与 AppPlayerLayout.contentHorizontal + tvOverscanHorizontal 水平内边距水平居中且保留窄屏 24dp 安全边距，保证小屏大字号下控制栏始终可达；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度与字体倍率收缩封面，避免大字体下歌词与控件被挤压；封面缩略图可用时复用 MediaThumbnail 淡入真实封面，不可用或仍在读取时以柔和 tonal 徽章占位避免大空方框；目录行在提供 onOpenDirectory 时是可点击的 48dp 宽高按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,15 +63,15 @@ import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 
-/** 竖屏音频封面请求上限：在内容区内尽量放大，但受宽度减边距与高度预算约束。 */
-internal const val PORTRAIT_AUDIO_MAX_ARTWORK_DP: Int = 320
+/** 竖屏音频封面请求上限：控制占位封面体量，同时受宽度减边距与高度预算约束。 */
+internal const val PORTRAIT_AUDIO_MAX_ARTWORK_DP: Int = 256
 
 private const val PORTRAIT_AUDIO_PLACEHOLDER_LARGE_ICON_MIN_DP: Int = 120
 private const val PORTRAIT_AUDIO_MEDALLION_MIN_DP: Int = 48
 private const val PORTRAIT_AUDIO_MEDALLION_MAX_DP: Int = 144
 private const val PORTRAIT_AUDIO_MEDALLION_RATIO: Float = 0.42f
 
-/** 竖屏封面请求尺寸：基准与 320dp 上限取大，再受可用宽度减左右边距约束。 */
+/** 竖屏封面请求尺寸：基准与 256dp 上限取大，再受可用宽度减左右边距约束。 */
 internal fun portraitArtworkRequestDp(
     availableWidthDp: Float,
     horizontalInsetDp: Float,
@@ -232,7 +232,7 @@ private fun PortraitAudioLayout(
                     .fillMaxSize()
                     .padding(horizontal = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = if (controlsShown) Arrangement.Bottom else Arrangement.Center,
+                verticalArrangement = Arrangement.Center,
             ) {
                 AudioArtwork(
                     item = item,

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、布局、FlowRow、clip）、Material3（Icon、MaterialTheme、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppSecondaryButton、AppTooltip、rememberTelevisionDevice）、ui.settings.SettingsCard、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors、tabular）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
-[OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）、PlayerSettingsRow 与共享分区标题 PlayerSheetSectionTitle
-[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppSecondaryButton 工具芯片（48dp 高度），删除私有卡片与自建 Surface 芯片分叉；普通设置入口行图标统一用 textSecondary，accent 仅留给激活/选中态；标题与各分区标签带 heading 语义并经共享 PlayerSheetSectionTitle 统一字号；画面比例行仅视频媒体显示（经 shouldShowPlayerResizeSetting），音频媒体隐藏该行与分隔线；底部安全区由宿主 ModalBottomSheet 的 appSheetWindowInsets 统一提供，内容不再叠加 navigationBarsPadding；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行与设置入口行点击经 rememberAppFocusIndicationForShape 按 small 形状推导焦点环，以 onClickLabel(player_settings_media_info_toggle) 与 stateDescription 表达展开/收起操作和状态；设置值文案（定时倒计时、亮度百分比、倍速与尺寸数值）统一使用 tabular() 等宽数字、限宽权重并可换行两行避免挤压标题，中英文宽度稳定。
+[INPUT]: 依赖 Compose foundation（clickable、布局、IntrinsicSize、clip）、Material3（Icon、MaterialTheme、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、ui.semantics（heading、onClick、semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppSecondaryButton、AppTooltip、rememberTelevisionDevice）、ui.settings.SettingsCard、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors、tabular）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
+[OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）、PlayerSettingsRow、共享分区标题 PlayerSheetSectionTitle、PLAYER_TOOL_GRID_COLUMNS 与纯规则 playerToolGridRows
+[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppSecondaryButton 工具芯片（48dp 高度），删除私有卡片与自建 Surface 芯片分叉；媒体工具区经 playerToolGridRows 切成每行 2 列等宽网格（IntrinsicSize.Max + weight(1f) + fillMaxHeight），末行不足以等宽 Spacer 占位保持列宽一致，320dp 窄屏与 200% 字号下标签自动换行由 heightIn 撑高不截断；工具芯片保留可见文字名称、onClickLabel、录制 stateDescription 与 AppTooltip；普通设置入口行图标统一用 textSecondary，accent 仅留给激活/选中态；标题与各分区标签带 heading 语义并经共享 PlayerSheetSectionTitle 统一字号；画面比例行仅视频媒体显示（经 shouldShowPlayerResizeSetting），音频媒体隐藏该行与分隔线；底部安全区由宿主 ModalBottomSheet 的 appSheetWindowInsets 统一提供，内容不再叠加 navigationBarsPadding；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行与设置入口行点击经 rememberAppFocusIndicationForShape 按 small 形状推导焦点环，以 onClickLabel(player_settings_media_info_toggle) 与 stateDescription 表达展开/收起操作和状态；设置值文案（定时倒计时、亮度百分比、倍速与尺寸数值）统一使用 tabular() 等宽数字、限宽权重并可换行两行避免挤压标题，中英文宽度稳定。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,12 +10,14 @@ package com.liyifan.oneframe.ui.player
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -65,7 +68,20 @@ import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppList
 
-@OptIn(ExperimentalLayoutApi::class)
+internal const val PLAYER_TOOL_GRID_COLUMNS: Int = 2
+
+/** 将工具操作按固定 2 列等宽网格切分为行；末行不足一列时由调用方以等宽空位补齐。 */
+internal fun <T> playerToolGridRows(items: List<T>): List<List<T>> =
+    if (items.isEmpty()) emptyList() else items.chunked(PLAYER_TOOL_GRID_COLUMNS)
+
+private data class PlayerToolAction(
+    val icon: ImageVector,
+    val label: String,
+    val onClick: () -> Unit,
+    val enabled: Boolean = true,
+    val stateDescription: String? = null,
+)
+
 @Composable
 fun PlayerSettingsSheetContent(
     item: MediaItemEntity,
@@ -218,61 +234,112 @@ fun PlayerSettingsSheetContent(
                 text = stringResource(R.string.player_settings_section_tools),
                 modifier = Modifier.padding(bottom = Spacing.s8),
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            ) {
+            val captureLabel = stringResource(
+                if (isCapturing) R.string.player_capture_saving else R.string.player_settings_capture,
+            )
+            val recordLabel = stringResource(
+                if (isRecording) R.string.player_settings_stop_record else R.string.player_settings_record,
+            )
+            val recordingStateDescription = if (isRecording) {
+                stringResource(R.string.player_record_screen_state_recording)
+            } else {
+                null
+            }
+            val framePreviousLabel = stringResource(R.string.player_settings_frame_previous)
+            val frameNextLabel = stringResource(R.string.player_settings_frame_next)
+            val sharePositionLabel = stringResource(R.string.player_settings_share_position)
+            val tools = buildList {
                 if (showCapture) {
-                    PlayerToolChip(
-                        icon = AppIcons.PhotoCamera,
-                        label = stringResource(
-                            if (isCapturing) R.string.player_capture_saving else R.string.player_settings_capture,
+                    add(
+                        PlayerToolAction(
+                            icon = AppIcons.PhotoCamera,
+                            label = captureLabel,
+                            enabled = !isCapturing,
+                            onClick = { onCaptureFrame?.invoke() },
                         ),
-                        enabled = !isCapturing,
-                        onClick = { onCaptureFrame?.invoke() },
                     )
                 }
                 if (showFrameStep) {
-                    PlayerToolChip(
-                        icon = AppIcons.ArrowBack,
-                        label = stringResource(R.string.player_settings_frame_previous),
-                        onClick = { onStepFrame?.invoke(-1) },
+                    add(
+                        PlayerToolAction(
+                            icon = AppIcons.ArrowBack,
+                            label = framePreviousLabel,
+                            onClick = { onStepFrame?.invoke(-1) },
+                        ),
                     )
-                    PlayerToolChip(
-                        icon = AppIcons.ArrowForward,
-                        label = stringResource(R.string.player_settings_frame_next),
-                        onClick = { onStepFrame?.invoke(1) },
+                    add(
+                        PlayerToolAction(
+                            icon = AppIcons.ArrowForward,
+                            label = frameNextLabel,
+                            onClick = { onStepFrame?.invoke(1) },
+                        ),
                     )
                 }
                 if (showScreenRecording) {
-                    PlayerToolChip(
-                        icon = if (isRecording) AppIcons.StopCircle else AppIcons.Videocam,
-                        label = stringResource(
-                            if (isRecording) R.string.player_settings_stop_record else R.string.player_settings_record,
+                    add(
+                        PlayerToolAction(
+                            icon = if (isRecording) AppIcons.StopCircle else AppIcons.Videocam,
+                            label = recordLabel,
+                            stateDescription = recordingStateDescription,
+                            onClick = { onToggleScreenRecording?.invoke() },
                         ),
-                        onClick = { onToggleScreenRecording?.invoke() },
                     )
                 }
                 if (showSharePosition) {
-                    PlayerToolChip(
-                        icon = AppIcons.Share,
-                        label = stringResource(R.string.player_settings_share_position),
-                        onClick = { onSharePlaybackPosition?.invoke() },
+                    add(
+                        PlayerToolAction(
+                            icon = AppIcons.Share,
+                            label = sharePositionLabel,
+                            onClick = { onSharePlaybackPosition?.invoke() },
+                        ),
                     )
                 }
                 if (showShareFile) {
-                    PlayerToolChip(
-                        icon = AppIcons.Share,
-                        label = shareMediaLabel,
-                        onClick = { onShareMediaFile?.invoke() },
+                    add(
+                        PlayerToolAction(
+                            icon = AppIcons.Share,
+                            label = shareMediaLabel,
+                            onClick = { onShareMediaFile?.invoke() },
+                        ),
                     )
                 }
                 if (showOpenExternal) {
-                    PlayerToolChip(
-                        icon = AppIcons.OpenInNew,
-                        label = openExternalLabel,
-                        onClick = { onOpenMediaExternally?.invoke() },
+                    add(
+                        PlayerToolAction(
+                            icon = AppIcons.OpenInNew,
+                            label = openExternalLabel,
+                            onClick = { onOpenMediaExternally?.invoke() },
+                        ),
                     )
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            ) {
+                playerToolGridRows(tools).forEach { rowTools ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                    ) {
+                        rowTools.forEach { tool ->
+                            PlayerToolChip(
+                                icon = tool.icon,
+                                label = tool.label,
+                                enabled = tool.enabled,
+                                stateDescription = tool.stateDescription,
+                                onClick = tool.onClick,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                            )
+                        }
+                        repeat(PLAYER_TOOL_GRID_COLUMNS - rowTools.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
@@ -460,16 +527,36 @@ private fun PlayerToolChip(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    stateDescription: String? = null,
 ) {
-    AppTooltip(label = label) {
-        AppSecondaryButton(
-            text = label,
-            onClick = onClick,
-            enabled = enabled,
-            leadingIcon = icon,
-            modifier = Modifier.heightIn(min = AppComponentTokens.ChipMinHeight),
-        )
+    val performClick = onClick
+    Box(
+        modifier = modifier
+            .heightIn(min = AppComponentTokens.ChipMinHeight),
+    ) {
+        AppTooltip(label = label) {
+            AppSecondaryButton(
+                text = label,
+                onClick = onClick,
+                enabled = enabled,
+                leadingIcon = icon,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .semantics {
+                        if (enabled) {
+                            onClick(label = label) {
+                                performClick()
+                                true
+                            }
+                        }
+                        if (stateDescription != null) {
+                            this.stateDescription = stateDescription
+                        }
+                    },
+            )
+        }
     }
 }
 

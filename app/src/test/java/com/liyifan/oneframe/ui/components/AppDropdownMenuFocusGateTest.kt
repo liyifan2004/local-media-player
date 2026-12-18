@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 源码
-[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（ui/ 页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication、AppDropdownMenu 展开时在 TV/键盘输入下以 onFocusChanged 实际焦点判定并保留关闭归还、整个 ui/ 禁止用 runCatching{requestFocus()/moveFocus()}.isSuccess/isFailure 判定焦点结果且共享焦点组件使用实际 hasFocus 追踪与 moveFocus 兜底、首页导航项必须使用 appFocusRing，6 个用例）
+[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（ui/ 页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication 且始终保留固定 20dp 前导图标槽、AppDropdownMenu 展开时在 TV/键盘输入下以 onFocusChanged 实际焦点判定并保留关闭归还、整个 ui/ 禁止用 runCatching{requestFocus()/moveFocus()}.isSuccess/isFailure 判定焦点结果且共享焦点组件使用实际 hasFocus 追踪与 moveFocus 兜底、首页导航项必须使用 appFocusRing，7 个用例）
 [POS]: test/ui/components 的焦点环与焦点判定源码门禁。防止页面、共享组件与播放器重新引入绕过 AppFocusIndication 的 Material3 菜单项、丢失首页 NavigationRail/NavigationBar 焦点环，或回到 Compose 1.7 requestFocus() 返回 Unit 却以 runCatching isSuccess/isFailure 判定焦点成败的错误模式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -73,6 +73,28 @@ class AppDropdownMenuFocusGateTest {
         assertTrue(
             "AppDropdownMenuItem 必须保持菜单项语义角色",
             itemCode.contains("role = Role.Button"),
+        )
+    }
+
+    @Test
+    fun app_dropdown_menu_item_reserves_fixed_leading_icon_slot_for_all_items() {
+        val source = kotlinSources().first { relativePath(it) == "ui/components/AppDropdownMenu.kt" }
+        val code = codeOnly(source)
+        val start = code.indexOf("fun AppDropdownMenuItem(")
+        val end = code.indexOf("\n}\n", start)
+        val itemCode = code.substring(start, end)
+        assertTrue(
+            "AppDropdownMenuItem 必须无条件渲染固定 20dp 前导图标槽",
+            Regex("""Box\(\s*modifier = Modifier\.size\(AppIconSize\.s20\)""").containsMatchIn(itemCode),
+        )
+        val iconSlotIndex = itemCode.indexOf("Modifier.size(AppIconSize.s20)")
+        val leadingConditionIndex = itemCode.indexOf("if (leadingIcon != null)")
+        val gapIndex = itemCode.indexOf("Spacer(Modifier.width(Spacing.s12))")
+        assertTrue(
+            "无图标项也必须保留前导槽与固定间距，保证带图标项与纯文字项文字左对齐",
+            iconSlotIndex >= 0 &&
+                leadingConditionIndex > iconSlotIndex &&
+                gapIndex > leadingConditionIndex,
         )
     }
 

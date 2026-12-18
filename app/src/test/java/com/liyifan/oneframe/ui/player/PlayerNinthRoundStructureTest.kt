@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.player 纯规则 portraitCenterControlsBottomPaddingDp、resolvePortraitAudioContentBudget；读取 ui/player 与 MainActivity.kt 源码
-[OUTPUT]: 导出 PlayerNinthRoundStructureTest（竖屏中心控制组按底栏实测高度偏移、加载失败页可滚动与安全区/IME 避让、音频竖屏预算约束与固定底栏及宽度自适应封面请求/占位徽章纯规则、重新输入链接预填与禁用色、PiP 隐藏全局更新 UI、外挂字幕/歌词/录屏/通知入口抑制自动画中画的结构门禁与纯规则断言）
+[OUTPUT]: 导出 PlayerNinthRoundStructureTest（竖屏中心控制组按底栏实测高度偏移、加载失败页可滚动与安全区/IME 避让、音频竖屏预算约束与固定底栏且内容垂直居中及宽度自适应封面请求/256dp 上限/占位徽章纯规则、重新输入链接预填与禁用色、PiP 隐藏全局更新 UI、外挂字幕/歌词/录屏/通知入口抑制自动画中画的结构门禁与纯规则断言）
 [POS]: test/ui/player 的第九轮复验结构门禁。锁定布局/导航/平台问题的真实接线与纯规则，防止大字号、水印弹窗与 PiP 误触发回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -167,6 +167,11 @@ class PlayerNinthRoundStructureTest {
             portrait.indexOf("centerControls()") > portrait.indexOf("BoxWithConstraints(") &&
                 portrait.indexOf("bottomControls()") > portrait.indexOf("BoxWithConstraints("),
         )
+        assertTrue(
+            "音频竖屏内容列在加权区内垂直居中使上下留白均衡",
+            portrait.contains("verticalArrangement = Arrangement.Center") &&
+                !portrait.contains("verticalArrangement = Arrangement.Bottom"),
+        )
         val lyrics = source("ui/player/PlayerLyrics.kt")
         assertTrue(
             "AudioLyricsView 必须支持可选的 maxLines 参数",
@@ -178,8 +183,8 @@ class PlayerNinthRoundStructureTest {
     @Test
     fun portraitAudioArtworkRequestsWidthBoundSizeAndUsesTonalPlaceholder() {
         assertEquals(196, portraitArtworkRequestDp(0f, 24f, 196))
-        assertEquals(320, portraitArtworkRequestDp(411f, 24f, 196))
-        assertEquals(312, portraitArtworkRequestDp(360f, 24f, 196))
+        assertEquals(256, portraitArtworkRequestDp(411f, 24f, 196))
+        assertEquals(256, portraitArtworkRequestDp(360f, 24f, 196))
         assertEquals(252, portraitArtworkRequestDp(300f, 24f, 196))
         assertEquals(152, portraitArtworkRequestDp(200f, 24f, 196))
         assertEquals(48, portraitArtworkMedallionSizeDp(72))
