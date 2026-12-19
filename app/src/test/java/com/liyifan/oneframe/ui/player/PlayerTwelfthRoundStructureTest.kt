@@ -263,45 +263,45 @@ class PlayerTwelfthRoundStructureTest {
         ).joinToString("\n") { source(it) }
         assertFalse("禁用图标不得再使用 0.36 透明度", controls.contains("0.36f"))
         assertTrue(
-            "禁用图标透明度统一经 MediaOverlayTokens.disabledOverlayTint 读取 OverlayTextMuted",
+            "禁用图标透明度统一经 MediaOverlayTokens.disabledOverlayTint 读取 overlayTextSoft",
             controls.contains("MediaOverlayTokens.disabledOverlayTint("),
         )
         assertTrue(
             "PlayerControls 使用次级图标、强调文字、渐变遮罩与 HUD 胶囊 token",
-            controls.contains("MediaOverlayTokens.OverlayIconSecondary") &&
+            controls.contains("MediaOverlayTokens.overlayText") &&
                 controls.contains("MediaOverlayTokens.emphasizedOverlayText(") &&
                 controls.contains("MediaOverlayTokens.scrimColors(") &&
                 controls.contains("MediaOverlayTokens.abLoopHighlight(") &&
-                controls.contains("MediaOverlayTokens.OverlayTextMuted") &&
-                controls.contains("MediaOverlayTokens.OverlayPillScrim"),
+                controls.contains("MediaOverlayTokens.overlayTextSoft") &&
+                controls.contains("MediaOverlayTokens.scrimStrong"),
         )
         assertTrue(
-            "禁用图标透明度取 OverlayTextMuted.alpha 且高于旧 0.36",
-            MediaOverlayTokens.OverlayTextMuted.alpha >= 0.6f,
+            "禁用图标透明度取 overlayTextSoft.alpha 且高于旧 0.36",
+            MediaOverlayTokens.overlayTextSoft.alpha >= 0.6f,
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertTrue(
-            "视频控制层遮罩取 ControlOverlayDim",
-            layout.contains("MediaOverlayTokens.ControlOverlayDim") &&
+            "视频控制层遮罩取 scrimSoft",
+            layout.contains("MediaOverlayTokens.scrimSoft") &&
                 !layout.contains("Color.Black.copy(alpha = 0.3f)"),
         )
         val stateViews = source("ui/player/PlayerStateViews.kt")
         assertTrue(
-            "终态与错误遮罩取 StateViewScrim/StateViewScrimDense",
-            stateViews.contains("MediaOverlayTokens.StateViewScrim") &&
-                stateViews.contains("MediaOverlayTokens.StateViewScrimDense") &&
+            "终态与错误遮罩取 scrimStrong/scrimDense",
+            stateViews.contains("MediaOverlayTokens.scrimStrong") &&
+                stateViews.contains("MediaOverlayTokens.scrimDense") &&
                 !stateViews.contains("scrimAlpha = 0.7f") &&
                 !stateViews.contains("scrimAlpha = 0.84f"),
         )
         val overlays = source("ui/player/PlayerOverlays.kt")
         assertTrue(
-            "无痕徽标取 IncognitoBadgeScrim",
-            overlays.contains("MediaOverlayTokens.IncognitoBadgeScrim"),
+            "无痕徽标取 scrim",
+            overlays.contains("MediaOverlayTokens.scrim"),
         )
         val lock = source("ui/player/PlayerLockOverlay.kt")
         assertTrue(
-            "锁定全屏捕获层取 LockOverlayScrim",
-            lock.contains("MediaOverlayTokens.LockOverlayScrim"),
+            "锁定全屏捕获层取 scrimDense",
+            lock.contains("MediaOverlayTokens.scrimDense"),
         )
     }
 
@@ -311,9 +311,9 @@ class PlayerTwelfthRoundStructureTest {
         val persistent = layout.substringAfter("private fun BoxScope.PersistentTitleOverlay")
             .substringBefore("private fun BoxScope.PersistentProgressBar")
         assertTrue(
-            "常驻标题使用 OverlayTextPrimary、相对路径使用 OverlayTextSecondary 且不再单列重复文件名",
+            "常驻标题使用 OverlayTextPrimary、相对路径使用 overlayText 且不再单列重复文件名",
             persistent.contains("color = MediaOverlayTokens.OverlayTextPrimary") &&
-                Regex("""color = MediaOverlayTokens\.OverlayTextSecondary""").findAll(persistent).count() >= 1 &&
+                Regex("""color = MediaOverlayTokens\.overlayText\b""").findAll(persistent).count() >= 1 &&
                 !persistent.contains("item.fileName.isNotBlank()") &&
                 !persistent.contains("color = Color.White"),
         )

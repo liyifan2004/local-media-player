@@ -63,7 +63,7 @@ data class MediaPrimaryButtonColors(
  */
 fun AppColors.mediaPrimaryButtonColors(onMediaOverlay: Boolean): MediaPrimaryButtonColors = if (onMediaOverlay) {
     MediaPrimaryButtonColors(
-        background = MediaOverlayTokens.OverlayPlayButtonBackground,
+        background = MediaOverlayTokens.overlayText,
         foreground = MediaOverlayTokens.PlayIconInk,
         border = Color.Transparent,
     )

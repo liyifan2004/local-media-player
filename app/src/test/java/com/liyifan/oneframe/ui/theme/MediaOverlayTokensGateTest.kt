@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、androidx.compose.ui.graphics.Color 与 ui.theme.MediaOverlayTokens；读取 ui/theme/Color.kt 与 app/src 下全部 Kotlin 源码
-[OUTPUT]: 导出 MediaOverlayTokensGateTest（MediaOverlayTokens 每个 token 在 Color.kt 外至少被引用一次、AbLoopHighlight 35% 白属性、次级文字/次级图标与全部深色遮罩 token 的透明度顺序及最坏合成底对比度门禁，2 个用例）
-[POS]: test/ui/theme 的媒体遮罩 token 门禁。防止 Color.kt 声明后无人引用的孤立 token，并锁定遮罩文字 ≥4.5:1、次级图标 ≥3:1 的对比度下限。
+[OUTPUT]: 导出 MediaOverlayTokensGateTest（MediaOverlayTokens 每个 token 在 Color.kt 外至少被引用一次、纯黑遮罩只允许 scrimSoft 40%/scrim 60%/scrimStrong 78%/scrimDense 88% 四档、白色半透明文字叠层只允许 overlayTextSoft 64%/overlayText 88% 两档、渐变遮罩色标只引用四档 alpha、AbLoopHighlight 35% 白属性、全部遮罩文字与次级图标最坏合成底对比度门禁，3 个用例）
+[POS]: test/ui/theme 的媒体遮罩 token 门禁。防止 Color.kt 声明后无人引用的孤立 token，锁定四档黑遮罩与两档白色叠层的收敛边界，并锁定遮罩文字 ≥4.5:1、次级图标 ≥3:1 的对比度下限。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,19 +53,61 @@ class MediaOverlayTokensGateTest {
     }
 
     @Test
+    fun black_scrims_only_expose_four_semantic_tiers() {
+        val colorFile = KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/theme/Color.kt" }
+        val source = colorFile.readText(Charsets.UTF_8)
+        val objectStart = source.indexOf("object MediaOverlayTokens {")
+        val objectEnd = source.indexOf("\n}", objectStart)
+        val body = source.substring(objectStart, objectEnd)
+        val blackScrims = Regex(
+            """\bval\s+(\w+)\s*=\s*Color\.Black\.copy\(\s*alpha\s*=\s*([0-9.]+)f\s*\)""",
+        ).findAll(body).associate { match -> match.groupValues[1] to match.groupValues[2].toFloat() }
+        assertTrue(
+            "纯黑遮罩只允许四档语义 token，实际：$blackScrims",
+            blackScrims == mapOf(
+                "scrimSoft" to 0.40f,
+                "scrim" to 0.60f,
+                "scrimStrong" to 0.78f,
+                "scrimDense" to 0.88f,
+            ),
+        )
+        val whiteOverlays = Regex(
+            """\bval\s+(overlayText\w*)\s*=\s*Color\.White\.copy\(\s*alpha\s*=\s*([0-9.]+)f\s*\)""",
+        ).findAll(body).associate { match -> match.groupValues[1] to match.groupValues[2].toFloat() }
+        assertTrue(
+            "白色半透明文字叠层只允许 overlayTextSoft 64% 与 overlayText 88%，实际：$whiteOverlays",
+            whiteOverlays == mapOf("overlayTextSoft" to 0.64f, "overlayText" to 0.88f),
+        )
+        val scrimTierAlphas = setOf(0.40f, 0.60f, 0.78f, 0.88f)
+        val gradientStops = mapOf(
+            "HeroScrimStops" to MediaOverlayTokens.HeroScrimStops,
+            "TopBarScrimStops" to MediaOverlayTokens.TopBarScrimStops,
+            "BottomBarScrimStops" to MediaOverlayTokens.BottomBarScrimStops,
+            "PersistentTitleScrimStops" to MediaOverlayTokens.PersistentTitleScrimStops,
+        )
+        gradientStops.forEach { (name, stops) ->
+            stops.forEach { (_, alpha) ->
+                assertTrue(
+                    "$name 的遮罩 alpha $alpha 必须为 0 或四档之一",
+                    alpha == 0f || scrimTierAlphas.any { tier -> kotlin.math.abs(alpha - tier) < 0.002f },
+                )
+            }
+        }
+    }
+
+    @Test
     fun overlay_tokens_meet_contrast_floor() {
-        val bottomBarWorstBackdrop = blackScrimOver(Color.White, 0.80f)
+        val bottomBarWorstBackdrop = blackScrimOver(
+            Color.White,
+            MediaOverlayTokens.BottomBarScrimStops.filter { it.second > 0f }.minOf { it.second },
+        )
 
         assertTrue(MediaOverlayTokens.OverlayTextPrimary.alpha >= 0.99f)
-        assertTrue(MediaOverlayTokens.OverlayTextMuted.alpha in 0.60f..0.70f)
-        assertTrue(MediaOverlayTokens.OverlayTextEmphasized.alpha > MediaOverlayTokens.OverlayTextSecondary.alpha)
-        assertTrue(MediaOverlayTokens.OverlayIconSecondary.alpha >= 0.85f)
-        assertTrue(MediaOverlayTokens.OverlayPillScrim.alpha >= 0.76f)
-        assertTrue(MediaOverlayTokens.ControlOverlayDim.alpha in 0.25f..0.35f)
-        assertTrue(MediaOverlayTokens.IncognitoBadgeScrim.alpha >= 0.66f)
-        assertTrue(MediaOverlayTokens.LockOverlayScrim.alpha >= 0.80f)
-        assertTrue(MediaOverlayTokens.StateViewScrim.alpha >= 0.68f)
-        assertTrue(MediaOverlayTokens.StateViewScrimDense.alpha > MediaOverlayTokens.StateViewScrim.alpha)
+        assertTrue(MediaOverlayTokens.scrimSoft.alpha < MediaOverlayTokens.scrim.alpha)
+        assertTrue(MediaOverlayTokens.scrim.alpha < MediaOverlayTokens.scrimStrong.alpha)
+        assertTrue(MediaOverlayTokens.scrimStrong.alpha < MediaOverlayTokens.scrimDense.alpha)
+        assertTrue(MediaOverlayTokens.overlayText.alpha > MediaOverlayTokens.overlayTextSoft.alpha)
         assertTrue(MediaOverlayTokens.AbLoopHighlight.alpha in 0.30f..0.40f)
         assertTrue(
             "AbLoopHighlight 必须是纯白半透明高亮",
@@ -74,41 +116,36 @@ class MediaOverlayTokensGateTest {
                 MediaOverlayTokens.AbLoopHighlight.blue == 1f,
         )
 
-        val secondaryComposite = alphaOver(MediaOverlayTokens.OverlayTextSecondary, bottomBarWorstBackdrop)
-        val mutedComposite = alphaOver(MediaOverlayTokens.OverlayTextMuted, bottomBarWorstBackdrop)
-        val emphasizedComposite = alphaOver(MediaOverlayTokens.OverlayTextEmphasized, bottomBarWorstBackdrop)
+        val softComposite = alphaOver(MediaOverlayTokens.overlayTextSoft, bottomBarWorstBackdrop)
+        val textComposite = alphaOver(MediaOverlayTokens.overlayText, bottomBarWorstBackdrop)
         assertTrue(
-            "OverlayTextSecondary 在最低 80% 黑底栏遮罩 + 纯白画面合成底上对比度必须 ≥4.5:1",
-            contrast(secondaryComposite, bottomBarWorstBackdrop) >= 4.5,
+            "overlayTextSoft 在最低 78% 黑底栏遮罩 + 纯白画面合成底上对比度必须 ≥4.5:1",
+            contrast(softComposite, bottomBarWorstBackdrop) >= 4.5,
         )
         assertTrue(
-            "OverlayTextMuted 在最低 80% 黑底栏遮罩 + 纯白画面合成底上对比度必须 ≥4.5:1",
-            contrast(mutedComposite, bottomBarWorstBackdrop) >= 4.5,
-        )
-        assertTrue(
-            "OverlayTextEmphasized 在最低 80% 黑底栏遮罩 + 纯白画面合成底上对比度必须 ≥4.5:1",
-            contrast(emphasizedComposite, bottomBarWorstBackdrop) >= 4.5,
+            "overlayText 在最低 78% 黑底栏遮罩 + 纯白画面合成底上对比度必须 ≥4.5:1",
+            contrast(textComposite, bottomBarWorstBackdrop) >= 4.5,
         )
 
-        val secondaryBackdrop = blackScrimOver(Color.White, 0.64f)
-        val iconComposite = alphaOver(MediaOverlayTokens.OverlayIconSecondary, secondaryBackdrop)
+        val scrimBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.scrim.alpha)
+        val overlayTextOnScrim = alphaOver(MediaOverlayTokens.overlayText, scrimBackdrop)
         assertTrue(
-            "OverlayIconSecondary 在 64% 黑遮罩 + 纯白画面合成底上对比度必须 ≥3:1",
+            "overlayText 在 60% 黑遮罩 + 纯白画面合成底上对比度必须 ≥4.5:1",
+            contrast(overlayTextOnScrim, scrimBackdrop) >= 4.5,
+        )
+
+        val secondaryBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.scrim.alpha)
+        val iconComposite = alphaOver(MediaOverlayTokens.overlayText, secondaryBackdrop)
+        assertTrue(
+            "overlayText 在 60% 黑遮罩 + 纯白画面合成底上作为次级图标对比度必须 ≥3:1",
             contrast(iconComposite, secondaryBackdrop) >= 3.0,
         )
 
-        val darkScrims = listOf(
-            "BadgeScrim" to MediaOverlayTokens.BadgeScrim,
-            "LockUnlockButtonScrim" to MediaOverlayTokens.LockUnlockButtonScrim,
-            "LockHintScrim" to MediaOverlayTokens.LockHintScrim,
-            "LockBadgeScrim" to MediaOverlayTokens.LockBadgeScrim,
-            "OverlayPillScrim" to MediaOverlayTokens.OverlayPillScrim,
-            "IncognitoBadgeScrim" to MediaOverlayTokens.IncognitoBadgeScrim,
-            "LockOverlayScrim" to MediaOverlayTokens.LockOverlayScrim,
-            "StateViewScrim" to MediaOverlayTokens.StateViewScrim,
-            "StateViewScrimDense" to MediaOverlayTokens.StateViewScrimDense,
-        )
-        darkScrims.forEach { (name, scrim) ->
+        listOf(
+            "scrim" to MediaOverlayTokens.scrim,
+            "scrimStrong" to MediaOverlayTokens.scrimStrong,
+            "scrimDense" to MediaOverlayTokens.scrimDense,
+        ).forEach { (name, scrim) ->
             val backdrop = blackScrimOver(Color.White, scrim.alpha)
             assertTrue(
                 "$name 上 OverlayTextPrimary 对比度必须 ≥4.5:1",
@@ -116,11 +153,11 @@ class MediaOverlayTokensGateTest {
             )
         }
         assertTrue(
-            "ControlOverlayDim 必须是纯黑半透明弱化遮罩",
-            MediaOverlayTokens.ControlOverlayDim.red == 0f &&
-                MediaOverlayTokens.ControlOverlayDim.green == 0f &&
-                MediaOverlayTokens.ControlOverlayDim.blue == 0f &&
-                MediaOverlayTokens.ControlOverlayDim.alpha < 1f,
+            "scrimSoft 必须是纯黑半透明弱化遮罩",
+            MediaOverlayTokens.scrimSoft.red == 0f &&
+                MediaOverlayTokens.scrimSoft.green == 0f &&
+                MediaOverlayTokens.scrimSoft.blue == 0f &&
+                MediaOverlayTokens.scrimSoft.alpha < 1f,
         )
     }
 

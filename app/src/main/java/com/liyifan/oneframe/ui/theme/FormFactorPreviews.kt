@@ -247,7 +247,7 @@ private fun FormFactorPlayerControlsContent(themeId: AppThemeId) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(MediaOverlayTokens.ControlOverlayDim),
+                        .background(MediaOverlayTokens.scrimSoft),
                 )
                 PlayerCenterControls(
                     isPlaying = true,

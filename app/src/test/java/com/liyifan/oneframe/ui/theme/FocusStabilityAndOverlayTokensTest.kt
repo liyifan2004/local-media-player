@@ -67,28 +67,39 @@ class FocusStabilityAndOverlayTokensTest {
 
     @Test
     fun new_player_overlay_tokens_have_required_alpha_and_contrast() {
-        assertTrue(MediaOverlayTokens.OverlayTextMuted.alpha in 0.6f..0.7f)
-        assertTrue(MediaOverlayTokens.OverlayTextEmphasized.alpha > MediaOverlayTokens.OverlayTextSecondary.alpha)
-        assertTrue(MediaOverlayTokens.OverlayIconSecondary.alpha >= 0.85f)
-        assertTrue(MediaOverlayTokens.OverlayPillScrim.alpha >= 0.76f)
-        assertTrue(MediaOverlayTokens.ControlOverlayDim.alpha in 0.25f..0.35f)
-        assertTrue(MediaOverlayTokens.IncognitoBadgeScrim.alpha >= 0.66f)
-        assertTrue(MediaOverlayTokens.LockOverlayScrim.alpha >= 0.80f)
-        assertTrue(MediaOverlayTokens.StateViewScrim.alpha >= 0.68f)
-        assertTrue(MediaOverlayTokens.StateViewScrimDense.alpha > MediaOverlayTokens.StateViewScrim.alpha)
-
-        val bottomBarWorstBackdrop = blackScrimOver(Color.White, 0.80f)
-        val mutedComposite = alphaOver(MediaOverlayTokens.OverlayTextMuted, bottomBarWorstBackdrop)
+        assertTrue("scrimSoft 必须为 40% 黑", kotlin.math.abs(MediaOverlayTokens.scrimSoft.alpha - 0.40f) < 0.002f)
+        assertTrue("scrim 必须为 60% 黑", kotlin.math.abs(MediaOverlayTokens.scrim.alpha - 0.60f) < 0.002f)
+        assertTrue("scrimStrong 必须为 78% 黑", kotlin.math.abs(MediaOverlayTokens.scrimStrong.alpha - 0.78f) < 0.002f)
+        assertTrue("scrimDense 必须为 88% 黑", kotlin.math.abs(MediaOverlayTokens.scrimDense.alpha - 0.88f) < 0.002f)
         assertTrue(
-            "OverlayTextMuted 在最低 80% 黑底栏遮罩 + 纯白画面合成底上对比度必须 ≥4.5:1",
-            contrast(mutedComposite, bottomBarWorstBackdrop) >= 4.5,
+            "四档黑遮罩 alpha 必须严格递增",
+            MediaOverlayTokens.scrimSoft.alpha < MediaOverlayTokens.scrim.alpha &&
+                MediaOverlayTokens.scrim.alpha < MediaOverlayTokens.scrimStrong.alpha &&
+                MediaOverlayTokens.scrimStrong.alpha < MediaOverlayTokens.scrimDense.alpha,
+        )
+        assertTrue("overlayTextSoft 必须为 64% 白", kotlin.math.abs(MediaOverlayTokens.overlayTextSoft.alpha - 0.64f) < 0.002f)
+        assertTrue("overlayText 必须为 88% 白", kotlin.math.abs(MediaOverlayTokens.overlayText.alpha - 0.88f) < 0.002f)
+        assertTrue(
+            "overlayText 必须高于 overlayTextSoft",
+            MediaOverlayTokens.overlayText.alpha > MediaOverlayTokens.overlayTextSoft.alpha,
+        )
+
+        val bottomBarWorstBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.scrimStrong.alpha)
+        val softComposite = alphaOver(MediaOverlayTokens.overlayTextSoft, bottomBarWorstBackdrop)
+        assertTrue(
+            "overlayTextSoft 在最低 78% 黑底栏遮罩 + 纯白画面合成底上对比度必须 ≥4.5:1",
+            contrast(softComposite, bottomBarWorstBackdrop) >= 4.5,
+        )
+        val scrimBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.scrim.alpha)
+        val textComposite = alphaOver(MediaOverlayTokens.overlayText, scrimBackdrop)
+        assertTrue(
+            "overlayText 在 60% 黑遮罩 + 纯白画面合成底上对比度必须 ≥4.5:1",
+            contrast(textComposite, scrimBackdrop) >= 4.5,
         )
         listOf(
-            "OverlayPillScrim" to MediaOverlayTokens.OverlayPillScrim,
-            "IncognitoBadgeScrim" to MediaOverlayTokens.IncognitoBadgeScrim,
-            "LockOverlayScrim" to MediaOverlayTokens.LockOverlayScrim,
-            "StateViewScrim" to MediaOverlayTokens.StateViewScrim,
-            "StateViewScrimDense" to MediaOverlayTokens.StateViewScrimDense,
+            "scrim" to MediaOverlayTokens.scrim,
+            "scrimStrong" to MediaOverlayTokens.scrimStrong,
+            "scrimDense" to MediaOverlayTokens.scrimDense,
         ).forEach { (name, scrim) ->
             val backdrop = blackScrimOver(Color.White, scrim.alpha)
             assertTrue(

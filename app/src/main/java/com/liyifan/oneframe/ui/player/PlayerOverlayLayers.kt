@@ -408,7 +408,7 @@ internal fun GestureHintBanner(
             onClick = onDismiss,
             modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             shape = MaterialTheme.shapes.large,
-            color = MediaOverlayTokens.LockHintScrim,
+            color = MediaOverlayTokens.scrimStrong,
             contentColor = MediaOverlayTokens.OverlayTextPrimary,
         ) {
             Row(
@@ -425,7 +425,7 @@ internal fun GestureHintBanner(
                             Text(
                                 text = itemDot,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MediaOverlayTokens.OverlayTextSecondary,
+                                color = MediaOverlayTokens.overlayText,
                             )
                             Spacer(Modifier.width(Spacing.s4))
                             Text(
@@ -440,7 +440,7 @@ internal fun GestureHintBanner(
                 Icon(
                     imageVector = AppIcons.Close,
                     contentDescription = null,
-                    tint = MediaOverlayTokens.OverlayTextSecondary,
+                    tint = MediaOverlayTokens.overlayText,
                     modifier = Modifier.size(AppIconSize.s18),
                 )
             }
@@ -483,7 +483,7 @@ internal fun RecordingIndicator(
                     stateDescription = stopLabel
                 },
             shape = MaterialTheme.shapes.extraSmall,
-            color = MediaOverlayTokens.BadgeScrim,
+            color = MediaOverlayTokens.scrim,
             contentColor = MediaOverlayTokens.OverlayTextPrimary,
             content = content,
         )
@@ -491,7 +491,7 @@ internal fun RecordingIndicator(
         Surface(
             modifier = modifier.heightIn(min = AppComponentTokens.TouchTarget),
             shape = MaterialTheme.shapes.extraSmall,
-            color = MediaOverlayTokens.BadgeScrim,
+            color = MediaOverlayTokens.scrim,
             contentColor = MediaOverlayTokens.OverlayTextPrimary,
             content = content,
         )

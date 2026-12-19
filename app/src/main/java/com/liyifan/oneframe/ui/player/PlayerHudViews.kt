@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3/布局/语义、ui.theme（MediaOverlayTokens、AppIconSize、AppPlayerLayout、AppComponentTokens、Spacing、appColors、tabular、seekIconScaleX、MotionDuration）、domain.PlaybackSpeedPolicy 与 R.string.player_* 资源
 [OUTPUT]: 导出 PlayerHud、PlayerHudPill、LongPressSpeedBanner 与 internal formatBrightnessPercent
-[POS]: ui/player 的 HUD 与浮层提示组件。PlayerHudPill 使用 OverlayPillScrim 底与 OverlayTextPrimary 文本，进度胶囊使用 HudProgressTrack/HudProgressFill，按 mirrorInRtl 与 RTL 布局镜像快进/快退图标并声明 mergeDescendants polite liveRegion；LongPressSpeedBanner 使用 LockHintScrim 底展示长按倍速文案并合并播报；formatBrightnessPercent 将 0..1 亮度换算为整数百分比文本。
+[POS]: ui/player 的 HUD 与浮层提示组件。PlayerHudPill 使用 scrimStrong 底与 OverlayTextPrimary 文本，进度胶囊使用 HudProgressTrack/HudProgressFill，按 mirrorInRtl 与 RTL 布局镜像快进/快退图标并声明 mergeDescendants polite liveRegion；LongPressSpeedBanner 使用 scrimStrong 底展示长按倍速文案并合并播报；formatBrightnessPercent 将 0..1 亮度换算为整数百分比文本。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,7 +61,7 @@ fun PlayerHudPill(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = MediaOverlayTokens.OverlayPillScrim,
+        color = MediaOverlayTokens.scrimStrong,
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
@@ -115,7 +115,7 @@ fun LongPressSpeedBanner(
 ) {
     Surface(
         modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        color = MediaOverlayTokens.LockHintScrim,
+        color = MediaOverlayTokens.scrimStrong,
         shape = MaterialTheme.shapes.medium,
     ) {
         Row(

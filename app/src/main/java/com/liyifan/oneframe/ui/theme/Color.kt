@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：SubtitlePreviewBackground 字幕预览中灰暖调纯色底 #5E5953、PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha、HudTrack 44% 白、HudFill 纯白、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary/OverlayTextMuted 64% 白、OverlayTextEmphasized 86% 白、OverlayIconSecondary 88% 白、OverlayPillScrim 78% 黑、ControlOverlayDim 30% 黑、AbLoopHighlight 35% 白、IncognitoBadgeScrim 68% 黑、LockOverlayScrim 82% 黑、StateViewScrim 70% 黑、StateViewScrimDense 84% 黑、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground，以及固定透明度派生函数 scrimColors/disabledOverlayTint/emphasizedOverlayText/scrubThumbHalo/abLoopHighlight）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（不透明 textTertiary 占位图标，对 surfaceElevated ≥3:1）、themePreviewPrimaryLine/themePreviewSecondaryLine（迷你样张 90%/80% 固定透明度派生线条）、hiddenLabelSlotColor（输入框隐藏标签槽完全透明占位）、errorContainerColor（不透明错误容器派生色，对 background/surface/surfaceElevated/surfaceHigh ≥3:1 且与 toColorScheme.errorContainer 同源）、playerAudioSeekBarColors 音频进度派生配色、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary 容器由调色板混合派生，errorContainer 取 errorContainerColor，onErrorContainer 复用 onError 反色，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
-[POS]: ui/theme 的唯一配色真相源与派生色唯一构造点。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1；inactiveTrack、thumbnailPlaceholderIcon 与 errorContainerColor 对 surface/background/surfaceElevated ≥3:1，errorContainerColor 对 surfaceHigh ≥3:1，音频页与媒体遮罩进度 token 全部按最坏合成底校准至 ≥3:1；固定透明度派生色（themePreview*Line、scrimColors、disabledOverlayTint、emphasizedOverlayText、scrubThumbHalo、abLoopHighlight）全部在此定义，界面不得再调用 copy(alpha = …)。
+[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（四档纯黑遮罩 scrimSoft 40% / scrim 60% / scrimStrong 78% / scrimDense 88%，两档白色半透明叠层 overlayTextSoft 64% / overlayText 88% 与纯白 OverlayTextPrimary，以及媒体遮罩固定色 SubtitlePreviewBackground 字幕预览中灰暖调纯色底 #5E5953、PlayIconInk、ProgressFill 纯白、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha 24%、HudTrack 44% 白、HudFill 纯白、AbLoopHighlight 35% 白、OverlayPrimaryBackground/OverlayPrimaryContent、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops，以及固定透明度派生函数 scrimColors/disabledOverlayTint/emphasizedOverlayText/scrubThumbHalo/abLoopHighlight）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（不透明 textTertiary 占位图标，对 surfaceElevated ≥3:1）、themePreviewPrimaryLine/themePreviewSecondaryLine（迷你样张 90%/80% 固定透明度派生线条）、hiddenLabelSlotColor（输入框隐藏标签槽完全透明占位）、errorContainerColor（不透明错误容器派生色，对 background/surface/surfaceElevated/surfaceHigh ≥3:1 且与 toColorScheme.errorContainer 同源）、playerAudioSeekBarColors 音频进度派生配色、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary 容器由调色板混合派生，errorContainer 取 errorContainerColor，onErrorContainer 复用 onError 反色，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
+[POS]: ui/theme 的唯一配色真相源与派生色唯一构造点。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1；inactiveTrack、thumbnailPlaceholderIcon 与 errorContainerColor 对 surface/background/surfaceElevated ≥3:1，errorContainerColor 对 surfaceHigh ≥3:1，音频页与媒体遮罩进度 token 全部按最坏合成底校准至 ≥3:1；媒体遮罩只保留四档纯黑遮罩与两档白色半透明叠层，全部遮罩场景与渐变遮罩色标引用同一档位，界面不得再调用 copy(alpha = …)。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -245,6 +245,23 @@ val NightBerryPalette = AppColors(
 /** 媒体播放遮罩上的固定色 token，不随浅色主题反转为近白。 */
 object MediaOverlayTokens {
     /**
+     * 媒体遮罩四档纯黑半透明色：弱化整幅画面用 scrimSoft，角标与浅层压暗用 scrim，
+     * 锁定浮层、提示胶囊与终态遮罩用 scrimStrong，全屏锁定与加重遮罩用 scrimDense。
+     * 所有离散黑遮罩与渐变遮罩色标只引用这四档，不再新增中间 alpha。
+     */
+    val scrimSoft = Color.Black.copy(alpha = 0.40f)
+    val scrim = Color.Black.copy(alpha = 0.60f)
+    val scrimStrong = Color.Black.copy(alpha = 0.78f)
+    val scrimDense = Color.Black.copy(alpha = 0.88f)
+
+    /**
+     * 媒体遮罩白色半透明前景两档：overlayTextSoft 64% 用于弱化/次级提示，
+     * overlayText 88% 用于次级文字、次级图标与强调文字；一级文字使用纯白 OverlayTextPrimary。
+     */
+    val overlayTextSoft = Color.White.copy(alpha = 0.64f)
+    val overlayText = Color.White.copy(alpha = 0.88f)
+
+    /**
      * 字幕实时预览的中灰暖调纯色画面底：白色文字对底色约 6.93:1、黄/琥珀约 5.68/4.91:1、
      * 绿约 5.16:1，黑色描边约 3.03:1，白字与黑色描边均可辨，透明底与描边预设无需渐变即可区分。
      */
@@ -253,18 +270,12 @@ object MediaOverlayTokens {
     /** 白色主播放圆上的深色图标。 */
     val PlayIconInk = Color(0xFF14120F)
 
-    /** 媒体缩略图上的进度条底轨：55% 黑，在纯白缩略图上与白填充对比约 4.74:1。 */
-    val ProgressTrack = Color.Black.copy(alpha = 0.55f)
-
-    /** 媒体缩略图上的进度条填充：固定白，与深色底轨对比不低于 3:1。 */
+    /** 媒体缩略图与常驻进度条填充：固定白，与 scrim 黑底轨合成后对比不低于 3:1。 */
     val ProgressFill = Color.White
 
-    /** 时长角标底色：64% 黑，固定白字在其上对比度不低于 4.5:1。 */
-    val BadgeScrim = Color.Black.copy(alpha = 0.64f)
-
     /**
-     * 视频进度条深色底轨：38% 白，叠在最亮白帧 + 最低 80% 黑底栏遮罩合成底（#333333）上
-     * 对比约 3.22:1，满足非文本 3:1。
+     * 视频进度条深色底轨：38% 白，叠在最亮白帧 + 最低 78% 黑底栏遮罩合成底（#383838）上
+     * 对比约 3.12:1，满足非文本 3:1。
      */
     val ScrubTrack = Color.White.copy(alpha = 0.38f)
 
@@ -275,13 +286,13 @@ object MediaOverlayTokens {
     val ScrubBufferedTrack = Color.White.copy(alpha = 0.88f)
 
     /**
-     * 视频进度条已播填充：固定纯白，对 ScrubTrack（最坏合成底上）对比约 3.92:1；
+     * 视频进度条已播填充：固定纯白，对 ScrubTrack（最坏合成底上）对比约 3.9:1；
      * 暗色主题不再使用主题强调色作为填充，避免 accent 与高对比底轨不足 3:1。
      */
     val ScrubFill = Color.White
 
     /**
-     * 播放器 HUD 进度条底轨：44% 白，叠在 78% 黑 HUD 胶囊底 + 最坏纯白帧合成底（#383838）上
+     * 播放器 HUD 进度条底轨：44% 白，叠在 scrimStrong 78% 黑 HUD 胶囊底 + 最坏纯白帧合成底（#383838）上
      * 对比约 3.65:1；与 HudFill 纯白对比约 3.21:1，九套主题通用。
      */
     val HudTrack = Color.White.copy(alpha = 0.44f)
@@ -296,104 +307,64 @@ object MediaOverlayTokens {
     /** 拖动时滑块外圈光晕透明度：24% 当前遮罩强调色，由调用方着色。 */
     const val ScrubThumbHaloAlpha: Float = 0.24f
 
-    /** 播放器锁定态解锁按钮底遮罩：72% 黑，白色图标在亮画面上仍 ≥4.5:1。 */
-    val LockUnlockButtonScrim = Color.Black.copy(alpha = 0.72f)
-
-    /** 播放器锁定态提示胶囊底遮罩：72% 黑，白色提示文字在亮画面上仍 ≥4.5:1。 */
-    val LockHintScrim = Color.Black.copy(alpha = 0.72f)
-
-    /** 播放器锁定态徽标底遮罩：66% 黑，白色次级图标在亮画面上仍 ≥4.5:1。 */
-    val LockBadgeScrim = Color.Black.copy(alpha = 0.66f)
-
-    /** 媒体遮罩上的主文字与次级文字固定色。 */
+    /** 媒体遮罩上的主文字固定色。 */
     val OverlayTextPrimary = Color.White
-    val OverlayTextSecondary = Color.White.copy(alpha = 0.78f)
-
-    /** 视频底栏次级文字：64% 白，叠在最低 80% 黑底栏遮罩与纯白画面合成底上对比 ≥4.5:1。 */
-    val OverlayTextMuted = Color.White.copy(alpha = 0.64f)
-
-    /** 视频步进按钮等强调标签：86% 白，高于 OverlayTextSecondary 的次级层级。 */
-    val OverlayTextEmphasized = Color.White.copy(alpha = 0.86f)
-
-    /** 视频遮罩上的次级图标与按钮着色：88% 白，对遮罩合成底 ≥3:1。 */
-    val OverlayIconSecondary = Color.White.copy(alpha = 0.88f)
-
-    /** 播放器 HUD 胶囊、手势提示与长按倍速胶囊底：78% 黑，白字在纯白画面上 ≥4.5:1。 */
-    val OverlayPillScrim = Color.Black.copy(alpha = 0.78f)
-
-    /** 视频控制层出现时的全屏弱化遮罩：30% 黑，保留画面同时提亮前景白字。 */
-    val ControlOverlayDim = Color.Black.copy(alpha = 0.30f)
 
     /** 播放器 A-B 循环区间高亮：35% 白，叠在画面上标示循环区间并保留画面细节。 */
     val AbLoopHighlight = Color.White.copy(alpha = 0.35f)
-
-    /** 视频无痕播放徽标底：68% 黑，白字在纯白画面上 ≥4.5:1。 */
-    val IncognitoBadgeScrim = Color.Black.copy(alpha = 0.68f)
-
-    /** 播放器锁定浮层全屏遮罩：82% 黑，白图标与提示文字在亮画面上仍 >9:1。 */
-    val LockOverlayScrim = Color.Black.copy(alpha = 0.82f)
-
-    /** 播放终态遮罩：70% 黑，配合表面卡片与白字保持可读。 */
-    val StateViewScrim = Color.Black.copy(alpha = 0.70f)
-
-    /** 播放错误遮罩加重档：84% 黑，强调不可用状态并压暗画面干扰。 */
-    val StateViewScrimDense = Color.Black.copy(alpha = 0.84f)
 
     /** 媒体暗遮罩上的主按钮底色与内容色：全主题固定白底 + 深墨内容，边界与文字 ≥4.5:1。 */
     val OverlayPrimaryBackground = Color.White
     val OverlayPrimaryContent = PlayIconInk
 
-    /** 视频画面透明覆盖层上的 72dp 主播放键底色：82% 白覆盖层，配合 PlayIconInk 图标。 */
-    val OverlayPlayButtonBackground = Color.White.copy(alpha = 0.82f)
-
     /**
-     * 首页继续观看 Hero 的四段黑遮罩色标（位置 0..1 → alpha）。
-     * 顶部 ≥0.65、正文区 ≥0.75 且自顶向下单调加深；在纯白/中灰/纯黑缩略图合成后，
+     * 首页继续观看 Hero 的四段黑遮罩色标（位置 0..1 → alpha），取自 scrimStrong 与 scrimDense。
+     * 顶部 0.78、正文区 0.78 且自顶向下单调加深；在纯白/中灰/纯黑缩略图合成后，
      * 白字与 overlayAccent/overlayWarning 仍保持 ≥4.5:1。
      */
     val HeroScrimStops: List<Pair<Float, Float>> = listOf(
-        0f to 0.70f,
-        0.30f to 0.76f,
-        0.60f to 0.86f,
-        1f to 0.94f,
+        0f to scrimStrong.alpha,
+        0.30f to scrimStrong.alpha,
+        0.60f to scrimDense.alpha,
+        1f to scrimDense.alpha,
     )
 
     /**
-     * 视频顶栏遮罩色标（位置 0..1 → alpha）：操作行与竖排标题区最低 0.66 黑，
-     * 纯白标题/路径在白帧上仍保持 ≥4.5:1 对比度。
+     * 视频顶栏遮罩色标（位置 0..1 → alpha），取自 scrimDense/scrimStrong/scrim：
+     * 最低 0.60 黑，白字与 88% 次级文字在白帧上仍保持 ≥4.5:1 对比度。
      */
     val TopBarScrimStops: List<Pair<Float, Float>> = listOf(
-        0f to 0.86f,
-        0.80f to 0.78f,
-        1f to 0.66f,
+        0f to scrimDense.alpha,
+        0.80f to scrimStrong.alpha,
+        1f to scrim.alpha,
     )
 
     /**
-     * 视频底部控制栏遮罩色标：上沿 8% 内快速过渡到 0.80 黑，
-     * 进度条/时间/工具按钮所在区域保持 ≥0.80 黑，白字与白填充均达标。
+     * 视频底部控制栏遮罩色标（位置 0..1 → alpha），取自 scrimStrong/scrimDense：
+     * 上沿 8% 内快速过渡到 0.78 黑，进度条/时间/工具按钮所在区域保持 ≥0.78 黑，白字与白填充均达标。
      */
     val BottomBarScrimStops: List<Pair<Float, Float>> = listOf(
-        0f to 0.0f,
-        0.08f to 0.80f,
-        0.40f to 0.88f,
-        1f to 0.92f,
+        0f to 0f,
+        0.08f to scrimStrong.alpha,
+        0.40f to scrimDense.alpha,
+        1f to scrimDense.alpha,
     )
 
-    /** 常驻标题遮罩色标：文件名与路径区最低 0.68 黑。 */
+    /** 常驻标题遮罩色标（位置 0..1 → alpha），取自 scrimDense/scrimStrong/scrim：文件名与路径区最低 0.60 黑。 */
     val PersistentTitleScrimStops: List<Pair<Float, Float>> = listOf(
-        0f to 0.86f,
-        0.80f to 0.78f,
-        1f to 0.68f,
+        0f to scrimDense.alpha,
+        0.80f to scrimStrong.alpha,
+        1f to scrim.alpha,
     )
 
     /** 将遮罩色标（位置→alpha）转换为纯黑半透明色标；Hero/顶栏/底栏/常驻标题遮罩统一入口。 */
     fun scrimColors(stops: List<Pair<Float, Float>>): List<Pair<Float, Color>> = stops.map { (position, alpha) -> position to Color.Black.copy(alpha = alpha) }
 
-    /** 遮罩禁用图标着色：保留着色 RGB，透明度固定为 OverlayTextMuted 的 64%。 */
-    fun disabledOverlayTint(tint: Color): Color = tint.copy(alpha = OverlayTextMuted.alpha)
+    /** 遮罩禁用图标着色：保留着色 RGB，透明度固定为 overlayTextSoft 的 64%。 */
+    fun disabledOverlayTint(tint: Color): Color = tint.copy(alpha = overlayTextSoft.alpha)
 
-    /** 遮罩强调文字/步长着色：保留前景 RGB，透明度固定为 OverlayTextEmphasized 的 86%。 */
-    fun emphasizedOverlayText(foreground: Color): Color = foreground.copy(alpha = OverlayTextEmphasized.alpha)
+    /** 遮罩强调文字/步长着色：保留前景 RGB，透明度固定为 overlayText 的 88%。 */
+    fun emphasizedOverlayText(foreground: Color): Color = foreground.copy(alpha = overlayText.alpha)
 
     /** 拖动时滑块外圈光晕着色：保留遮罩强调 RGB，透明度固定为 ScrubThumbHaloAlpha 的 24%。 */
     fun scrubThumbHalo(accent: Color): Color = accent.copy(alpha = ScrubThumbHaloAlpha)

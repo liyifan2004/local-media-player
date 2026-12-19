@@ -381,7 +381,7 @@ private fun SheetPreviewContent(themeId: AppThemeId) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MediaOverlayTokens.ControlOverlayDim),
+                    .background(MediaOverlayTokens.scrimSoft),
             )
             Surface(
                 modifier = Modifier
@@ -456,7 +456,7 @@ private fun FocusedPlayerControl(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(MediaOverlayTokens.BadgeScrim)
+            .background(MediaOverlayTokens.scrim)
             .indication(interactionSource = interactionSource, indication = indication),
         contentAlignment = Alignment.Center,
     ) {
@@ -475,7 +475,7 @@ private fun PlayerFocusPreviewContent(themeId: AppThemeId) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MediaOverlayTokens.StateViewScrimDense)
+                .background(MediaOverlayTokens.scrimDense)
                 .padding(AppLayout.screenHorizontal),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sectionGap, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -514,7 +514,7 @@ private fun PlayerFocusPreviewContent(themeId: AppThemeId) {
             Text(
                 text = "TV / 键盘焦点环 + 触屏焦点环",
                 style = MaterialTheme.typography.bodySmall,
-                color = MediaOverlayTokens.OverlayTextSecondary,
+                color = MediaOverlayTokens.overlayText,
             )
         }
     }

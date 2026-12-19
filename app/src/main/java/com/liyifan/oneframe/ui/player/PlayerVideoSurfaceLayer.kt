@@ -91,7 +91,7 @@ internal fun BoxScope.VideoControlsScrim(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MediaOverlayTokens.ControlOverlayDim)
+                .background(MediaOverlayTokens.scrimSoft)
                 .graphicsLayer { alpha = alphaProvider().coerceIn(0f, 1f) },
         )
     }

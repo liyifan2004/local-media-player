@@ -87,7 +87,7 @@ private fun PlayerVideoControlsPreview() {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(MediaOverlayTokens.ControlOverlayDim),
+                    .background(MediaOverlayTokens.scrimSoft),
             )
             Box(modifier = Modifier.align(Alignment.TopCenter)) {
                 TopBarOverlay(
