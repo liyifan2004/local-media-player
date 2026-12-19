@@ -56,7 +56,7 @@
 
 ## 目录与快速筛选（R2A-03）
 
-> 本清单当前 657 条（2026-12-19 收口后：已修复 647 / 部分修复 2 / 未修复 7 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
+> 本清单当前 657 条（2026-12-19 收口后：已修复 652 / 部分修复 2 / 未修复 2 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
 
 ### 按域锚点（01–11）
 
@@ -1447,7 +1447,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：540 行单函数同时负责 AndroidView 配置（视频/字幕样式）、手势层、音频布局、控制层显隐、常驻标题进度条、HUD、结束/错误遮罩与锁定层；任何局部状态变化都重组整块大函数并重建多个 lambda。
 - 优化建议：按层拆分子 composable（PlayerSurface、PlayerChrome、PersistentChrome、PlayerOverlaysHost）并让各层只读取所需状态，降低重组范围。
 - 技能依据：compose-performance（最小重组范围）、compose-component-design
-- 状态：部分修复（v0.9.61：视频表面层、常驻标题进度条、浮层宿主、控制层装配、音频层、键盘动作拆为 6 个文件，PlayerScreenLayout.kt 2013→1094 行；主编排函数仍约 940 行，焦点与副作用块待进一步抽出）
+- 状态：已修复（v0.9.62：视频表面层、常驻标题进度条、浮层宿主、控制层装配、音频层、键盘动作拆为 6 个文件后，再把焦点目标与焦点/弹层归还/表面重建副作用、手势提示与 Snackbar 副作用、键盘事件路由、错误移除状态、常驻文案与 tabletop 控制组拆为 6 个文件，PlayerScreenLayout.kt 2013→587 行，主编排函数 1160→499 行）
 
 ## [CP-96] 首次组合中同步读 SharedPreferences/磁盘数据
 - 优先级：P3
@@ -2018,7 +2018,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：`ThemeAuditScreenshotTest` 用 `createComposeRule` 渲染九套主题设置页/目录网格/首页/音频播放器，并把 JPEG 写到外部文件目录供人工看，没有 golden 断言、没有基线图比较、不在 CI 执行；没有 Compose Preview Screenshot Testing（AGP 8.7.3 需 `com.android.compose.screenshot` 独立插件）、Paparazzi、Roborazzi；也没有 `testing-setup` Step 8 要求的 9 尺寸矩阵（400/610/900 × 400/500/1000dp）和 1.5 字体缩放 × 主题组合。
 - 优化建议：引入本地方案（Roborazzi/Robolectric 或 Paparazzi，或按 `testing-setup` 使用 AGP 8.7.3 兼容的 `com.android.compose.screenshot` 插件但接受其弃用状态），把关键屏幕（Home/Search/Folder/Settings/Player/Widget 预览）纳入 golden 截图断言；测试矩阵包含 compact/medium/expanded 宽度 × 高度、九套主题、字体 1.5x、深浅/高对比度+RTL；把截图测试接入 CI；保留 `theme-audit.sh` 作为视觉评审辅助但不作为唯一回归手段。
 - 技能依据：`testing-setup`（Step 8、Step 3、Step 13）、`adaptive`（Step 1）
-- 状态：未修复（v0.9.33 复核：无 golden 截图回归；主题巡检仍手动导出 JPEG）
+- 状态：已修复（v0.9.62：接入 Roborazzi 1.82.0 + Robolectric 4.18.1，首页/目录网格/设置概览/音频播放页 × 宽度 400/600/840dp × 字体倍率 1.0/1.5 共 24 张 golden（app/src/test/screenshots），recordRoborazziDebug 与 verifyRoborazziDebug 通过，普通 testDebugUnitTest 跳过截图用例，CI 新增 verifyRoborazziDebug 单步校验）
 
 ## [AND-71] CI 未运行任何真机/模拟器仪器测试
 - 合并记录：已合并去重重复条目 AND-71
@@ -5748,7 +5748,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：播放本地视频/音乐时不会自动查找同目录同名 `.srt/.ass/.vtt`/`.lrc` 文件；用户每次打开新一集都要手动从系统文件选择器挑字幕，且关联按 URI 记忆，换一集即失效。
 - 优化建议：准备媒体时按同目录+同名/语言后缀自动探测字幕与 LRC（SAF URI 需权限时回退手动），在 HUD/弹层提示「已自动加载字幕」并允许替换/关闭。
 - 技能依据：mobile-app-ux-auditor（减少重复步骤）、happy-path 成本削减
-- 状态：部分修复（v0.9.42 修正目录坐标系并按平台能力判定：仅 API ≤ 29 经 MediaStore 扫描同目录同名文件；Android 11+ 非媒体文件需 SAF 目录授权才能枚举，暂缓）
+- 状态：已修复（v0.9.62：API ≤ 29 经 MediaStore 扫描同目录同名文件；Android 11+ 在无已关联字幕/歌词时于弹层提供「授权目录以自动匹配」，经 OpenDocumentTree 持久化目录树 URI 并用 DocumentFile 定位媒体同目录，复用 SubtitleAutoMatchPolicy 与既有 forceSelect=false 自动附加流程；未覆盖目录静默回退手动选择；已补纯规则单测与接线门禁）
 
 ## [FT-101] 音轨切换乐观选中但无失败回滚与提示
 - 优先级：P2

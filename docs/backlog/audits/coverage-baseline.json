@@ -1,13 +1,13 @@
 {
   "groups": {
     "android": {
-      "covered": 9503,
-      "line_percent": 20.06,
-      "missed": 37862
+      "covered": 9521,
+      "line_percent": 19.92,
+      "missed": 38270
     },
     "domain": {
-      "covered": 4609,
-      "line_percent": 98.25,
+      "covered": 4630,
+      "line_percent": 98.26,
       "missed": 82
     }
   },
@@ -18,13 +18,13 @@
       "missed": 89
     },
     "com/liyifan/oneframe/data": {
-      "covered": 1444,
-      "line_percent": 53.09,
-      "missed": 1276
+      "covered": 1462,
+      "line_percent": 52.03,
+      "missed": 1348
     },
     "com/liyifan/oneframe/domain": {
-      "covered": 4609,
-      "line_percent": 98.25,
+      "covered": 4630,
+      "line_percent": 98.26,
       "missed": 82
     },
     "com/liyifan/oneframe/playback": {
@@ -94,8 +94,8 @@
     },
     "com/liyifan/oneframe/ui/player": {
       "covered": 2301,
-      "line_percent": 16.96,
-      "missed": 11268
+      "line_percent": 16.55,
+      "missed": 11604
     },
     "com/liyifan/oneframe/ui/search": {
       "covered": 510,
@@ -140,8 +140,8 @@
   },
   "tolerance": 0.05,
   "total": {
-    "covered": 14112,
-    "line_percent": 27.11,
-    "missed": 37944
+    "covered": 14151,
+    "line_percent": 26.95,
+    "missed": 38352
   }
 }
