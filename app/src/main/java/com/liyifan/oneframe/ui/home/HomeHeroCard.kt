@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.progressFraction
-import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.MediaThumbnail
@@ -133,32 +132,25 @@ internal fun ContinueHeroCard(
         Box(
             modifier = heroModifier.clip(shape),
         ) {
-            if (primary.mediaType == MediaType.VIDEO) {
-                MediaThumbnail(
-                    uri = primary.uri,
-                    mediaType = primary.mediaType,
-                    modifier = Modifier.matchParentSize(),
-                    shape = shape,
-                    iconSize = AppIconSize.s48,
-                    showBorder = false,
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colorStops = MediaOverlayTokens.scrimColors(MediaOverlayTokens.HeroScrimStops)
-                                    .toTypedArray(),
-                            ),
+            MediaThumbnail(
+                uri = primary.uri,
+                mediaType = primary.mediaType,
+                modifier = Modifier.matchParentSize(),
+                shape = shape,
+                iconSize = AppIconSize.s48,
+                showBorder = false,
+                showPlaceholderIcon = false,
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = MediaOverlayTokens.scrimColors(MediaOverlayTokens.HeroScrimStops)
+                                .toTypedArray(),
                         ),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(MediaOverlayTokens.scrimDense),
-                )
-            }
+                    ),
+            )
             Column(
                 modifier = Modifier
                     .fillMaxHeight()

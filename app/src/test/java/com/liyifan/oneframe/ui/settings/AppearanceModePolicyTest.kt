@@ -41,16 +41,30 @@ class AppearanceModePolicyTest {
     }
 
     @Test
-    fun explicit_themes_map_by_lightness_and_pin_modes_target_zinc() {
+    fun explicit_themes_map_by_lightness_and_modes_keep_theme_family() {
         assertEquals(AppearanceMode.LIGHT, appearanceModeFor(AppThemeId.ZINC_LIGHT, false))
         assertEquals(AppearanceMode.DARK, appearanceModeFor(AppThemeId.ZINC_DARK, false))
         assertEquals(AppearanceMode.LIGHT, appearanceModeFor(AppThemeId.PAPER_CINNABAR, false))
         assertEquals(AppearanceMode.DARK, appearanceModeFor(AppThemeId.INK_GILT, false))
         assertEquals(AppearanceMode.LIGHT, appearanceModeFor(AppThemeId.MOON_BAMBOO, false))
         assertEquals(AppearanceMode.DARK, appearanceModeFor(AppThemeId.AMOLED_BLACK, false))
-        assertNull(appearanceModeTargetThemeId(AppearanceMode.SYSTEM))
-        assertEquals(AppThemeId.ZINC_LIGHT, appearanceModeTargetThemeId(AppearanceMode.LIGHT))
-        assertEquals(AppThemeId.ZINC_DARK, appearanceModeTargetThemeId(AppearanceMode.DARK))
+        assertNull(appearanceModeTargetThemeId(AppearanceMode.SYSTEM, AppThemeId.ZINC_LIGHT))
+        assertEquals(
+            AppThemeId.PAPER_CINNABAR,
+            appearanceModeTargetThemeId(AppearanceMode.LIGHT, AppThemeId.INK_GILT),
+        )
+        assertEquals(
+            AppThemeId.INK_GILT,
+            appearanceModeTargetThemeId(AppearanceMode.DARK, AppThemeId.PAPER_CINNABAR),
+        )
+        assertEquals(
+            AppThemeId.PINE_PERSIMMON,
+            appearanceModeTargetThemeId(AppearanceMode.DARK, AppThemeId.MOON_BAMBOO),
+        )
+        assertEquals(
+            AppThemeId.ZINC_LIGHT,
+            appearanceModeTargetThemeId(AppearanceMode.LIGHT, AppThemeId.AMOLED_BLACK),
+        )
     }
 
     @Test
@@ -106,8 +120,8 @@ class AppearanceModePolicyTest {
                 appearanceBlock.indexOf("appearance-mode-card") < appearanceBlock.indexOf("theme-grid"),
         )
         assertTrue(
-            "浅色/深色选择在关闭跟随后写入目标 Zinc 主题",
-            screen.contains("appearanceModeTargetThemeId(mode)") &&
+            "浅色/深色选择在关闭跟随后写入当前主题的配对主题",
+            screen.contains("appearanceModeTargetThemeId(mode, settings.themeId)") &&
                 screen.contains("wasFollowing || settings.themeId != targetTheme"),
         )
         assertTrue(
@@ -118,9 +132,10 @@ class AppearanceModePolicyTest {
                 appearanceBlock.contains("actions.onThemeSelect(chosen)"),
         )
         assertTrue(
-            "ThemeGrid 标题采用 SettingLabel 层级并显示九套主题说明",
+            "ThemeGrid 标题采用 SettingLabel 层级并按当前明暗显示主题说明",
             themeSection.contains("SettingLabel(") &&
-                themeSection.contains("R.string.settings_theme_section_subtitle") &&
+                themeSection.contains("R.string.settings_theme_section_subtitle_light") &&
+                themeSection.contains("R.string.settings_theme_section_subtitle_dark") &&
                 themeSection.contains("selectableCardBorder("),
         )
         assertTrue(
@@ -157,8 +172,10 @@ class AppearanceModePolicyTest {
         val enSettings = resource("values-en/strings_settings.xml")
         assertTrue(
             "主题区与预览说明资源在中英资源中存在",
-            zhSettings.contains("<string name=\"settings_theme_section_subtitle\">") &&
-                enSettings.contains("<string name=\"settings_theme_section_subtitle\">"),
+            zhSettings.contains("<string name=\"settings_theme_section_subtitle_light\">") &&
+                zhSettings.contains("<string name=\"settings_theme_section_subtitle_dark\">") &&
+                enSettings.contains("<string name=\"settings_theme_section_subtitle_light\">") &&
+                enSettings.contains("<string name=\"settings_theme_section_subtitle_dark\">"),
         )
     }
 }

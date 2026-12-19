@@ -30,7 +30,7 @@ internal fun LazyListScope.settingsAppearanceItems(
                 if (wasFollowing) {
                     actions.onFollowSystemThemeChange(false)
                 }
-                val targetTheme = appearanceModeTargetThemeId(mode)
+                val targetTheme = appearanceModeTargetThemeId(mode, settings.themeId)
                 if (targetTheme != null && (wasFollowing || settings.themeId != targetTheme)) {
                     actions.onThemeSelect(targetTheme)
                 }

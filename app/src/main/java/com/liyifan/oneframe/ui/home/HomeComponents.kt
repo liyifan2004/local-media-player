@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +64,7 @@ import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.EmptyState
+import com.liyifan.oneframe.ui.components.MediaPlaceholderCover
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.tv.TvFolderCard
@@ -247,6 +249,7 @@ internal fun FolderTile(
                 onClick = onClick,
                 shape = MaterialTheme.shapes.medium,
                 color = appColors.surface,
+                border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
                 modifier = cardModifier.fillMaxWidth(),
             ) {
                 Column {
@@ -256,19 +259,12 @@ internal fun FolderTile(
                             .aspectRatio(if (wide) 2.8f else 16f / 9f),
                     ) {
                         if (summary.coverItems.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .background(appColors.surfaceElevated),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.FolderOpen,
-                                    contentDescription = null,
-                                    tint = appColors.textSecondary,
-                                    modifier = Modifier.size(AppIconSize.s32),
-                                )
-                            }
+                            MediaPlaceholderCover(
+                                seed = displayName,
+                                icon = AppIcons.FolderOpen,
+                                modifier = Modifier.matchParentSize(),
+                                iconSize = AppIconSize.s32,
+                            )
                         } else {
                             FolderCoverMosaic(items = summary.coverItems)
                         }

@@ -9,6 +9,7 @@ package com.liyifan.oneframe.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -67,7 +68,7 @@ class ThumbnailStore(context: Context) {
             keyMutex.withLock {
                 memoryCache.get(uri)?.let { return@withLock it }
                 val generation = cacheMutationLock.withLock { cacheGeneration }
-                val cacheFile = File(thumbnailDirectory, cacheFileName(uri))
+                val cacheFile = File(thumbnailDirectory, cacheFileName(uri + THUMBNAIL_CACHE_KEY_VERSION))
                 val fromDisk = if (cacheFile.exists()) decodeDiskThumbnail(cacheFile, uri) else null
                 if (fromDisk != null) {
                     cacheMutationLock.withLock {
@@ -254,10 +255,43 @@ class ThumbnailStore(context: Context) {
     }
 
     private fun extractVideoFrame(retriever: MediaMetadataRetriever, uri: String): Bitmap? {
+        val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull() ?: 0L
+        ThumbnailFramePolicy.candidateTimesUs(durationMs).forEach { timeUs ->
+            val frame = extractVideoFrameAt(retriever, uri, timeUs) ?: return@forEach
+            if (!ThumbnailFramePolicy.isBlankFrame(lumaSamples(frame))) return frame
+        }
+        // 全部候选帧都是黑场或纯色：放弃缩略图，由界面改用生成封面。
+        return null
+    }
+
+    /** 在画面上取固定网格采样点的亮度，用于黑场判定。 */
+    private fun lumaSamples(bitmap: Bitmap): IntArray {
+        val steps = LUMA_SAMPLE_STEPS_PER_AXIS
+        val samples = IntArray(steps * steps)
+        var index = 0
+        for (row in 0 until steps) {
+            for (column in 0 until steps) {
+                val x = (((column + LUMA_SAMPLE_CENTER_OFFSET) / steps) * bitmap.width).toInt()
+                    .coerceIn(0, bitmap.width - 1)
+                val y = (((row + LUMA_SAMPLE_CENTER_OFFSET) / steps) * bitmap.height).toInt()
+                    .coerceIn(0, bitmap.height - 1)
+                val pixel = bitmap.getPixel(x, y)
+                samples[index++] = (
+                    Color.red(pixel) * LUMA_WEIGHT_RED +
+                        Color.green(pixel) * LUMA_WEIGHT_GREEN +
+                        Color.blue(pixel) * LUMA_WEIGHT_BLUE
+                    ) / LUMA_WEIGHT_DIVISOR
+            }
+        }
+        return samples
+    }
+
+    private fun extractVideoFrameAt(retriever: MediaMetadataRetriever, uri: String, timeUs: Long): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             return MediaFrameExtractor.extractScaledVideoFrame(
                 retriever = retriever,
-                timeUs = FRAME_TIME_US,
+                timeUs = timeUs,
                 option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
                 initialBounds = scaledFrameBounds(retriever),
                 fallbackBounds = { target -> ThumbnailDecodePolicy.fallbackFrameBounds(target) },
@@ -269,7 +303,7 @@ class ThumbnailStore(context: Context) {
         }
         val raw = MediaFrameExtractor.extractFrame(
             retriever = retriever,
-            timeUs = FRAME_TIME_US,
+            timeUs = timeUs,
             option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
             fallback = MediaFrameExtractor.FallbackKind.FIRST_FRAME,
             onOutOfMemory = { error -> AppLog.w(TAG, "提取缩略图内存不足 uri=$uri", error) },
@@ -332,7 +366,13 @@ class ThumbnailStore(context: Context) {
         const val TAG = "ThumbnailStore"
         const val LOAD_LOCK_STRIPES = 64
         const val MEMORY_CACHE_BYTES = 16 * 1024 * 1024
-        const val FRAME_TIME_US = 1_000_000L
+        const val THUMBNAIL_CACHE_KEY_VERSION = "#v2"
+        const val LUMA_SAMPLE_STEPS_PER_AXIS = 12
+        const val LUMA_SAMPLE_CENTER_OFFSET = 0.5
+        const val LUMA_WEIGHT_RED = 299
+        const val LUMA_WEIGHT_GREEN = 587
+        const val LUMA_WEIGHT_BLUE = 114
+        const val LUMA_WEIGHT_DIVISOR = 1000
         const val CACHE_FILE_SUFFIX = ".jpg"
         const val JPEG_QUALITY = 82
     }

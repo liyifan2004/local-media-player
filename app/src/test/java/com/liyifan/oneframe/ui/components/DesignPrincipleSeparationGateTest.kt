@@ -24,15 +24,15 @@ class DesignPrincipleSeparationGateTest {
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawSource(path))
 
     @Test
-    fun static_app_card_has_no_border_while_clickable_card_keeps_border() {
+    fun static_and_clickable_cards_keep_hairline_border() {
         val code = codeOf("ui/components/AppCardContainer.kt")
         val staticStart = code.indexOf("fun AppCardContainer(")
         val clickableStart = code.indexOf("fun AppCardClickableContainer(", staticStart)
         assertTrue("应找到 AppCardContainer 与 AppCardClickableContainer", staticStart >= 0 && clickableStart > staticStart)
         val staticBody = code.substring(staticStart, clickableStart)
-        assertFalse(
-            "静态 AppCardContainer 不得描边，仅以 surface/surfaceElevated 底色与留白分层",
-            staticBody.contains("BorderStroke") || staticBody.contains("border ="),
+        assertTrue(
+            "静态 AppCardContainer 保留 borderSubtle 发丝描边，让卡片边界与页面背景分得开",
+            staticBody.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)"),
         )
         assertTrue(
             "静态 AppCardContainer 保留底色分层与圆角",

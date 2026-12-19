@@ -53,7 +53,7 @@ data class AppColors(
 /** 锌白石墨：shadcn/ui 风格的中性 Zinc 浅色主题，近黑主色与发丝描边。 */
 val ZincLightPalette = AppColors(
     isLight = true,
-    background = Color(0xFFFAFAFA),
+    background = Color(0xFFF4F4F5),
     surface = Color(0xFFFFFFFF),
     surfaceElevated = Color(0xFFF4F4F5),
     surfaceHigh = Color(0xFFE4E4E7),
@@ -77,7 +77,7 @@ val ZincLightPalette = AppColors(
 /** 锌夜石墨：shadcn/ui 风格的中性 Zinc 深色主题，近白主色与低对比描边。 */
 val ZincDarkPalette = AppColors(
     isLight = false,
-    background = Color(0xFF09090B),
+    background = Color(0xFF050506),
     surface = Color(0xFF111113),
     surfaceElevated = Color(0xFF18181B),
     surfaceHigh = Color(0xFF27272A),
@@ -125,7 +125,7 @@ val PaperCinnabarPalette = AppColors(
 /** 墨夜鎏金：暖墨黑底与黄铜强调，适合影院场景。 */
 val InkGiltPalette = AppColors(
     isLight = false,
-    background = Color(0xFF100F0D),
+    background = Color(0xFF0B0A08),
     surface = Color(0xFF191714),
     surfaceElevated = Color(0xFF23201C),
     surfaceHigh = Color(0xFF302B24),
@@ -149,7 +149,7 @@ val InkGiltPalette = AppColors(
 /** 松烟柿渋：松墨绿底与柿渋橘强调。 */
 val PinePersimmonPalette = AppColors(
     isLight = false,
-    background = Color(0xFF101713),
+    background = Color(0xFF0B0F0C),
     surface = Color(0xFF17211C),
     surfaceElevated = Color(0xFF202D26),
     surfaceHigh = Color(0xFF2C3C33),
@@ -221,7 +221,7 @@ val RosePlumPalette = AppColors(
 /** 夜莓酒红：近黑紫底与莓果玫瑰强调。 */
 val NightBerryPalette = AppColors(
     isLight = false,
-    background = Color(0xFF120E10),
+    background = Color(0xFF0C090A),
     surface = Color(0xFF1B1518),
     surfaceElevated = Color(0xFF261D21),
     surfaceHigh = Color(0xFF33272C),
@@ -245,6 +245,23 @@ val NightBerryPalette = AppColors(
 /** 媒体播放遮罩上的固定色 token，不随浅色主题反转为近白。 */
 /** 全透明色令牌。界面需要透明底色时引用它，避免在主题之外直接写 Color.Transparent。 */
 val AppTransparent: Color = Color.Transparent
+
+/**
+ * 无缩略图时的生成封面配色。每组为「底色 + 斜切第二色」，全部取暖调与自然色，不含蓝色系。
+ * 封面是内容的替身，不是界面骨架，所以允许双色；同一名称始终得到同一组颜色。
+ */
+object PlaceholderCoverTokens {
+    // 封面配色是内容色而不是魔法数字：一组组颜色字面量在这里集中定义，界面只按名称取用。
+    @Suppress("MagicNumber")
+    val palettes: List<Pair<Color, Color>> = listOf(
+        Color(0xFFB4502F) to Color(0xFF7E2F1C),
+        Color(0xFFC2903A) to Color(0xFF87581E),
+        Color(0xFF3F7A5A) to Color(0xFF1F4A35),
+        Color(0xFFC96F45) to Color(0xFF8A3E22),
+        Color(0xFF9A4B6C) to Color(0xFF5B2239),
+        Color(0xFF7C8442) to Color(0xFF4B5325),
+    )
+}
 
 object MediaOverlayTokens {
     /**

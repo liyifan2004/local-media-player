@@ -28,14 +28,17 @@ class FolderVisualModernizationTest {
         val end = items.indexOf("internal fun SubfolderListRow(", start)
         assertTrue("应找到 SubfolderGridTile", start >= 0 && end > start)
         val tile = items.substring(start, end)
-        assertFalse("子文件夹网格卡不得再使用外框描边", tile.contains("BorderStroke") || tile.contains("border ="))
+        assertTrue(
+            "子文件夹网格卡必须保留 borderSubtle 发丝描边",
+            tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)"),
+        )
         assertTrue(
             "子文件夹网格卡必须使用 shapes.medium 圆角与 surface 底色",
             tile.contains("shape = MaterialTheme.shapes.medium") && tile.contains("color = appColors.surface"),
         )
         assertTrue(
-            "子文件夹图标必须置于 surfaceElevated 圆角瓦片",
-            tile.contains("appColors.surfaceElevated") && tile.contains("MaterialTheme.shapes.small"),
+            "子文件夹图标必须使用生成封面圆角瓦片",
+            tile.contains("MediaPlaceholderCover(") && tile.contains("MaterialTheme.shapes.small"),
         )
         assertTrue(
             "子文件夹标题必须使用 titleMedium",

@@ -67,18 +67,18 @@ private const val THEME_PREVIEW_PRIMARY_LINE_WIDTH_FRACTION: Float = 0.68f
 
 private val AppearanceThemeGridThemes: List<AppThemeId> = listOf(
     AppThemeId.ZINC_LIGHT,
-    AppThemeId.ZINC_DARK,
     AppThemeId.PAPER_CINNABAR,
-    AppThemeId.INK_GILT,
-    AppThemeId.PINE_PERSIMMON,
     AppThemeId.MOON_BAMBOO,
     AppThemeId.ROSE_PLUM,
+    AppThemeId.ZINC_DARK,
+    AppThemeId.INK_GILT,
+    AppThemeId.PINE_PERSIMMON,
     AppThemeId.NIGHT_BERRY,
     AppThemeId.AMOLED_BLACK,
 )
 
-/** 外观设置页展示的主题列表：九套主题全部开放，顺序固定。 */
-internal fun appearanceThemeGridThemes(): List<AppThemeId> = AppearanceThemeGridThemes
+/** 外观设置页展示的主题列表：只列与当前明暗一致的主题，浅色四套、深色五套，顺序固定。 */
+internal fun appearanceThemeGridThemes(dark: Boolean): List<AppThemeId> = AppearanceThemeGridThemes.filter { it.isDark == dark }
 
 /** 主题选择器列数：常规 3 列；可用宽度低于窄屏阈值或字体倍率 ≥1.3× 时降为 2 列。 */
 internal fun themePickerColumns(
@@ -109,11 +109,11 @@ internal fun appearanceModeFor(
     else -> AppearanceMode.DARK
 }
 
-/** 固定浅色/深色模式写入的 Zinc 主题；跟随系统模式保留当前基础主题并由调用方打开跟随开关。 */
-internal fun appearanceModeTargetThemeId(mode: AppearanceMode): AppThemeId? = when (mode) {
+/** 固定浅色/深色模式写入的主题：取当前主题的浅色或深色配对，保持所选主题族不变；跟随系统模式不改主题。 */
+internal fun appearanceModeTargetThemeId(mode: AppearanceMode, currentTheme: AppThemeId): AppThemeId? = when (mode) {
     AppearanceMode.SYSTEM -> null
-    AppearanceMode.LIGHT -> AppThemeId.ZINC_LIGHT
-    AppearanceMode.DARK -> AppThemeId.ZINC_DARK
+    AppearanceMode.LIGHT -> currentTheme.lightCounterpart()
+    AppearanceMode.DARK -> currentTheme.darkCounterpart()
 }
 
 @Composable
@@ -163,13 +163,19 @@ internal fun ThemeGrid(
     effectiveTheme: AppThemeId,
     onThemeSelect: (AppThemeId) -> Unit,
 ) {
-    val themes = appearanceThemeGridThemes()
+    val themes = appearanceThemeGridThemes(effectiveTheme.isDark)
     val fontScale = LocalDensity.current.fontScale
     val sectionTitle = stringResource(R.string.settings_theme_section_title)
     Column(modifier = Modifier.fillMaxWidth()) {
         SettingLabel(
             title = sectionTitle,
-            subtitle = stringResource(R.string.settings_theme_section_subtitle),
+            subtitle = stringResource(
+                if (effectiveTheme.isDark) {
+                    R.string.settings_theme_section_subtitle_dark
+                } else {
+                    R.string.settings_theme_section_subtitle_light
+                },
+            ),
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {

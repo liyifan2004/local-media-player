@@ -35,7 +35,10 @@ class HomeVisualModernizationTest {
     fun folder_tile_uses_borderless_surface_large_radius_and_title_hierarchy() {
         val code = codeOf("ui/home/HomeComponents.kt")
         val tile = functionBlock(code, "internal fun FolderTile(", "@Composable\ninternal fun FolderGroupHeader(")
-        assertFalse("FolderTile 不得再使用外框描边", tile.contains("BorderStroke") || tile.contains("border ="))
+        assertTrue(
+            "FolderTile 必须保留 borderSubtle 发丝描边，让卡片边界与页面背景分得开",
+            tile.contains("border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)"),
+        )
         assertTrue(
             "FolderTile 必须使用 surface 底色与 shapes.medium 16dp 圆角",
             tile.contains("color = appColors.surface") && tile.contains("shape = MaterialTheme.shapes.medium"),

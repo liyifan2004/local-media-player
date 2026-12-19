@@ -28,27 +28,31 @@ class SettingsThemeGridPolicyTest {
     }
 
     @Test
-    fun appearance_grid_lists_all_nine_themes_in_fixed_order() {
+    fun appearance_grid_lists_only_themes_matching_current_lightness() {
         assertEquals(
             listOf(
                 AppThemeId.ZINC_LIGHT,
-                AppThemeId.ZINC_DARK,
                 AppThemeId.PAPER_CINNABAR,
-                AppThemeId.INK_GILT,
-                AppThemeId.PINE_PERSIMMON,
                 AppThemeId.MOON_BAMBOO,
                 AppThemeId.ROSE_PLUM,
+            ),
+            appearanceThemeGridThemes(dark = false),
+        )
+        assertEquals(
+            listOf(
+                AppThemeId.ZINC_DARK,
+                AppThemeId.INK_GILT,
+                AppThemeId.PINE_PERSIMMON,
                 AppThemeId.NIGHT_BERRY,
                 AppThemeId.AMOLED_BLACK,
             ),
-            appearanceThemeGridThemes(),
+            appearanceThemeGridThemes(dark = true),
         )
         assertEquals(
-            "九套主题必须全部开放",
+            "九套主题必须全部开放，浅色四套、深色五套",
             AppThemeId.entries.toSet(),
-            appearanceThemeGridThemes().toSet(),
+            (appearanceThemeGridThemes(dark = false) + appearanceThemeGridThemes(dark = true)).toSet(),
         )
-        assertEquals(9, appearanceThemeGridThemes().size)
     }
 
     @Test
@@ -72,7 +76,7 @@ class SettingsThemeGridPolicyTest {
         val source = themeSectionSource()
         assertTrue(
             "ThemeGrid 使用九套主题列表与 SettingLabel 标题层级",
-            source.contains("appearanceThemeGridThemes()") &&
+            source.contains("appearanceThemeGridThemes(effectiveTheme.isDark)") &&
                 source.contains("SettingLabel(") &&
                 source.contains("R.string.settings_theme_section_title") &&
                 source.contains("R.string.settings_theme_section_subtitle"),
@@ -166,7 +170,7 @@ class SettingsThemeGridPolicyTest {
         }
         assertFalse("中文旧主题提示已删除", zh.contains("settings_theme_legacy_hint"))
         assertFalse("英文旧主题提示已删除", en.contains("settings_theme_legacy_hint"))
-        assertTrue("中文主题说明覆盖九套主题", zh.contains("九套主题"))
-        assertTrue("英文主题说明覆盖九套主题", en.contains("Nine themes"))
+        assertTrue("中文主题说明区分浅色与深色", zh.contains("浅色主题") && zh.contains("深色主题"))
+        assertTrue("英文主题说明区分浅色与深色", en.contains("Light themes") && en.contains("Dark themes"))
     }
 }

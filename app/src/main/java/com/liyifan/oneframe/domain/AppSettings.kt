@@ -19,6 +19,13 @@ enum class AppThemeId(val storageKey: String) {
     AMOLED_BLACK("amoled_black"),
     ;
 
+    /** 该主题是否为深色。外观页按当前明暗只展示同一侧的主题。 */
+    val isDark: Boolean
+        get() = when (this) {
+            ZINC_DARK, INK_GILT, PINE_PERSIMMON, NIGHT_BERRY, AMOLED_BLACK -> true
+            ZINC_LIGHT, PAPER_CINNABAR, MOON_BAMBOO, ROSE_PLUM -> false
+        }
+
     val title: String get() = UserFacingText.string(themeTitleKey(this))
     val description: String get() = UserFacingText.string(themeDescriptionKey(this))
 

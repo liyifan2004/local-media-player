@@ -13,8 +13,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +37,6 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.thumbnailPlaceholderIcon
 
 val LocalThumbnailStore = staticCompositionLocalOf<ThumbnailStore> {
     error("LocalThumbnailStore 未提供：请在 MainActivity 注入 AppContainer.thumbnailStore")
@@ -54,6 +51,7 @@ fun MediaThumbnail(
     contentScale: ContentScale = ContentScale.Crop,
     iconSize: Dp = AppIconSize.s28,
     showBorder: Boolean = true,
+    showPlaceholderIcon: Boolean = true,
 ) {
     val resolvedShape = shape ?: MaterialTheme.shapes.medium
     val thumbnailStore = LocalThumbnailStore.current
@@ -79,15 +77,12 @@ fun MediaThumbnail(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = if (mediaType == MediaType.VIDEO) {
-                AppIcons.Movie
-            } else {
-                AppIcons.MusicNote
-            },
-            contentDescription = null,
-            tint = appColors.thumbnailPlaceholderIcon,
-            modifier = Modifier.size(iconSize),
+        MediaPlaceholderCover(
+            seed = uri,
+            icon = if (mediaType == MediaType.VIDEO) AppIcons.Movie else AppIcons.MusicNote,
+            modifier = Modifier.matchParentSize(),
+            iconSize = iconSize,
+            showIcon = showPlaceholderIcon,
         )
         val imageBitmap = bitmap?.asImageBitmap()
         val imageAlpha = animateFloatAsState(

@@ -101,12 +101,13 @@ class FrameCacheConvergenceGateTest {
     @Test
     fun cache_directory_names_limits_and_preview_policy_constants_stay_unchanged() {
         val thumbnailRaw = rawSource("data/ThumbnailStore.kt")
+        val framePolicyRaw = rawSource("data/ThumbnailFramePolicy.kt")
         val seekRaw = rawSource("ui/player/PlayerSeekPreview.kt")
         assertTrue(
             "thumbnails 目录名、16MB 内存预算、1 秒关键帧与 128MB 策略保持",
             thumbnailRaw.contains("File(appContext.cacheDir, \"thumbnails\")") &&
                 thumbnailRaw.contains("MEMORY_CACHE_BYTES = 16 * 1024 * 1024") &&
-                thumbnailRaw.contains("FRAME_TIME_US = 1_000_000L") &&
+                framePolicyRaw.contains("FIRST_FRAME_TIME_US: Long = 1_000_000L") &&
                 thumbnailRaw.contains("CACHE_FILE_SUFFIX = \".jpg\"") &&
                 thumbnailRaw.contains("JPEG_QUALITY = 82") &&
                 thumbnailRaw.contains("ThumbnailCachePolicy.filesToEvict("),

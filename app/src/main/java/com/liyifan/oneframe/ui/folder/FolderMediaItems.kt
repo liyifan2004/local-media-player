@@ -7,8 +7,8 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +57,7 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppClickableSurface
+import com.liyifan.oneframe.ui.components.MediaPlaceholderCover
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.MediaTagChips
 import com.liyifan.oneframe.ui.components.WatchStatusBadge
@@ -119,23 +120,18 @@ internal fun SubfolderGridTile(
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(Spacing.s12)) {
-            Box(
+            MediaPlaceholderCover(
+                seed = subfolder.name,
+                icon = AppIcons.FolderOpen,
                 modifier = Modifier
                     .size(AppIconSize.s40)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(appColors.surfaceElevated),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = AppIcons.FolderOpen,
-                    contentDescription = null,
-                    tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
-                    modifier = Modifier.size(AppIconSize.s22),
-                )
-            }
+                    .clip(MaterialTheme.shapes.small),
+                iconSize = AppIconSize.s22,
+            )
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             Text(
                 text = subfolder.name,

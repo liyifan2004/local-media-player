@@ -51,7 +51,8 @@
     <string name="settings_font_size_xlarge">Extra large</string>
 
     <string name="settings_theme_section_title">Theme</string>
-    <string name="settings_theme_section_subtitle">Nine themes; tap a preview to switch</string>
+    <string name="settings_theme_section_subtitle_light">Light themes; tap a preview to switch</string>
+    <string name="settings_theme_section_subtitle_dark">Dark themes; tap a preview to switch</string>
     <string name="settings_theme_zinc_light_title">Zinc Light</string>
     <string name="settings_theme_zinc_light_description">Neutral grays, crisp hairlines</string>
     <string name="settings_theme_zinc_dark_title">Zinc Dark</string>

@@ -33,6 +33,7 @@ fun AppCardContainer(
         shape = MaterialTheme.shapes.medium,
         color = if (elevated) appColors.surfaceElevated else appColors.surface,
         contentColor = appColors.textPrimary,
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         tonalElevation = AppComponentTokens.NoElevation,
     ) {
         Column(
