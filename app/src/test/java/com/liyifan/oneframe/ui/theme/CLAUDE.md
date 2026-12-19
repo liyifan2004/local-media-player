@@ -18,4 +18,5 @@ members:
   PressFeedbackPolicyTest.kt: 按压反馈单一策略纯 JVM 测试（AppFocusDefaults 16% accent + 12% onAccent token、AppFocusIndication 默认 drawPressOverlay = true 且在 Press 时叠画两层圆角覆盖层、OneFrameTheme 经 LocalIndication 注入覆盖层且不引入 ripple，2 个用例）
   DesignPaletteTest.kt: 新色板工厂与兼容契约单测（工厂确定性、accentSoft/dangerSoft compositeOver 合成、SYSTEM 解析永不进入 BLACK、九旧主题映射 × followSystem 真假、AppColors 19 字段与派生扩展及九套兼容 val 指向新 token、四档图标尺寸与旧 13 档、三档 spring 阻尼 1.0 与进出预设，9 个用例）
   SurfaceSeparationTest.kt: 三层表面层级门禁（遍历 3 模式 × 3 强调色断言 bg/surface/surfaceSunken 互不相同且明度按模式有序）
+  PlaceholderCoverPaletteTest.kt: 无缩略图生成封面色板测试（按名称派生的双色组合不含冷蓝色相且各组合互不相同，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
