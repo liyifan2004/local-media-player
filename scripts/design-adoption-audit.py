@@ -38,11 +38,11 @@ HARDCODED_COLOR_RE = re.compile(
 )
 DP_RE = re.compile(r"\b\d+(?:\.\d+)?\.dp\b")
 # 只统计字面量半径的圆角；RoundedCornerShape(AppRadii.card) 这类引用 token 的写法是规范用法，不计数。
-ROUNDED_RE = re.compile(r"\bRoundedCornerShape\(\s*\d")
+ROUNDED_RE = re.compile(r"\bRoundedCornerShape\([^)]*(?:\d+(?:\.\d+)?\.dp\b|\b\d+\s*[,)])")
 FONT_WEIGHT_RE = re.compile(r"\bFontWeight\.")
 ALERT_DIALOG_RE = re.compile(r"(?<!App)AlertDialog\(")
 OUTLINED_FIELD_RE = re.compile(r"(?<!App)OutlinedTextField\(")
-ICON_BUTTON_RE = re.compile(r"(?<!AppFocus)IconButton\(")
+ICON_BUTTON_RE = re.compile(r"(?<!App)(?<!AppFocus)IconButton\(")
 APP_COLORS_RE = re.compile(r"\bappColors\.")
 XML_COLOR_RE = re.compile(r"#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\b")
 
