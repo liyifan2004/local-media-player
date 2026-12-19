@@ -220,9 +220,9 @@ class TvComponentsGateTest {
                 home.contains("R.string.folder_action_open_folder"),
         )
         assertTrue(
-            "首页文件夹卡手机路径必须保留 AppClickableSurface 与 surface/large 圆角",
+            "首页文件夹卡手机路径必须保留 AppClickableSurface 与 surface/medium 圆角",
             home.contains("AppClickableSurface(") &&
-                home.contains("shape = MaterialTheme.shapes.large") &&
+                home.contains("shape = MaterialTheme.shapes.medium") &&
                 home.contains("color = appColors.surface"),
         )
         assertEquals(

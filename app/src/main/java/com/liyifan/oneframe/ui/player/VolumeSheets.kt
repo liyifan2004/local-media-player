@@ -50,6 +50,7 @@ import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -332,7 +333,7 @@ private fun EqualizerSection(
                             text = frequencyLabel,
                             style = MaterialTheme.typography.labelSmall.tabular(),
                             color = appColors.textTertiary,
-                            modifier = Modifier.widthIn(min = Spacing.s60),
+                            modifier = Modifier.widthIn(min = AppSize.EqualizerFrequencyLabelMinWidth),
                         )
                         Slider(
                             value = level.toFloat(),
@@ -362,7 +363,7 @@ private fun EqualizerSection(
                             style = MaterialTheme.typography.labelMedium.tabular(),
                             color = appColors.textSecondary,
                             textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(min = Spacing.s64),
+                            modifier = Modifier.widthIn(min = AppSize.EqualizerGainLabelMinWidth),
                         )
                     }
                 }

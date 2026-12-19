@@ -55,6 +55,7 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
@@ -149,8 +150,8 @@ fun TopBarOverlay(
         .then(scrimModifier)
         .windowInsetsPadding(appTopSafeInsets())
         .padding(
-            horizontal = Spacing.s4 + tvOverscanHorizontal,
-            vertical = Spacing.s4 + tvOverscanVertical,
+            horizontal = AppSpacing.tightGap + tvOverscanHorizontal,
+            vertical = AppSpacing.tightGap + tvOverscanVertical,
         )
 
     if (stackTitleBelow) {
@@ -328,7 +329,7 @@ private fun TopBarTitleBlock(
 ) {
     Column(
         modifier = modifier
-            .heightIn(min = Spacing.s48)
+            .heightIn(min = AppSize.TouchTarget)
             .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
         verticalArrangement = Arrangement.Center,
     ) {

@@ -212,7 +212,7 @@ private fun TvListRowItem(
                     HighlightedText(
                         text = title,
                         query = highlightQuery,
-                        style = M3MaterialTheme.typography.titleSmall,
+                        style = M3MaterialTheme.typography.titleMedium,
                         color = appColors.textPrimary,
                         highlightColor = appColors.accent,
                         maxLines = 2,

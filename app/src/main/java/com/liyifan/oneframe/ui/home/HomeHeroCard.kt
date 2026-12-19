@@ -187,7 +187,7 @@ internal fun ContinueHeroCard(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = primary.title,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineMedium,
                         color = MediaOverlayTokens.OverlayTextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

@@ -259,7 +259,7 @@ private fun MediaListRowMain(
                 HighlightedText(
                     text = title,
                     query = highlightQuery,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = appColors.textPrimary,
                     highlightColor = appColors.accent,
                     maxLines = 2,

@@ -100,7 +100,7 @@ class SettingsRound18GateTest {
             "单列大字号图标卡保持等高预览与不截断标签，多列同行继续等高",
             components.contains("AppIconStylePreview(") &&
                 card.contains("if (singleColumn)") &&
-                card.contains("Modifier.size(Spacing.s56)") &&
+                card.contains("Modifier.size(AppSize.IconPreviewSize)") &&
                 card.contains("minLines = 2") &&
                 card.contains("maxLines = 3") &&
                 card.contains("fillMaxHeight()") &&

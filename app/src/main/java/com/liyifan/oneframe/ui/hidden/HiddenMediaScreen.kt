@@ -103,6 +103,7 @@ import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -211,7 +212,7 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
                         showUnhideAllConfirm = false
                         viewModel.unhideAll()
                     },
-                    modifier = Modifier.heightIn(min = Spacing.s48),
+                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.hidden_unhide_all_confirm),
@@ -223,7 +224,7 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
             dismissButton = {
                 AppTextButton(
                     onClick = { showUnhideAllConfirm = false },
-                    modifier = Modifier.heightIn(min = Spacing.s48),
+                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.home_cancel),
@@ -326,7 +327,7 @@ internal fun HiddenMediaScreen(
                             onClick = onUnhideAll,
                             enabled = !operationBusy,
                             modifier = Modifier
-                                .heightIn(min = Spacing.s48)
+                                .heightIn(min = AppSize.TouchTarget)
                                 .then(
                                     if (unhideAllFocusRequester != null) {
                                         Modifier.focusRequester(unhideAllFocusRequester)
@@ -706,7 +707,7 @@ private fun HiddenMediaUnhideButton(
         onClick = onUnhide,
         enabled = enabled,
         modifier = Modifier
-            .heightIn(min = Spacing.s48)
+            .heightIn(min = AppSize.TouchTarget)
             .semantics { contentDescription = description },
     ) {
         Text(

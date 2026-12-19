@@ -61,6 +61,7 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
@@ -87,7 +88,7 @@ private fun SheetHudDialog(
     revision: Int,
 ) {
     val density = LocalDensity.current
-    val verticalOffsetPx = with(density) { Spacing.s112.roundToPx() }
+    val verticalOffsetPx = with(density) { AppSize.PlayerHudVerticalOffset.roundToPx() }
     Dialog(
         onDismissRequest = {},
         properties = DialogProperties(
@@ -176,8 +177,8 @@ internal fun BoxScope.PlayerTopBarHost(
                 .align(Alignment.TopStart)
                 .windowInsetsPadding(appTopSafeInsets())
                 .padding(
-                    start = Spacing.s12 + tvOverscanHorizontal,
-                    top = Spacing.s8 + tvOverscanVertical,
+                    start = AppSpacing.cardPaddingCompact + tvOverscanHorizontal,
+                    top = AppSpacing.inlineGap + tvOverscanVertical,
                 ),
         )
     }

@@ -72,6 +72,7 @@ import com.liyifan.oneframe.ui.theme.AppHomeLayout
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -244,7 +245,7 @@ internal fun FolderTile(
         } else {
             AppClickableSurface(
                 onClick = onClick,
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.medium,
                 color = appColors.surface,
                 modifier = cardModifier.fillMaxWidth(),
             ) {
@@ -422,7 +423,7 @@ internal fun FolderTile(
                                 modifier = Modifier.size(AppIconSize.s20),
                             )
                         },
-                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                         onClick = {
                             menuExpanded = false
                             onMenuActionTrigger(menuTriggerRequester)
@@ -456,7 +457,7 @@ internal fun FolderTile(
                                 modifier = Modifier.size(AppIconSize.s20),
                             )
                         },
-                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                         onClick = {
                             menuExpanded = false
                             onMenuActionTrigger(menuTriggerRequester)
@@ -481,7 +482,7 @@ internal fun FolderTile(
                                 modifier = Modifier.size(AppIconSize.s20),
                             )
                         },
-                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                         onClick = {
                             menuExpanded = false
                             onMenuActionTrigger(menuTriggerRequester)

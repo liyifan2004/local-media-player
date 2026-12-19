@@ -108,6 +108,7 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -580,7 +581,7 @@ private fun LicenseTextDialog(
         confirmButton = {
             AppTextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = Spacing.s48),
+                modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
                 Text(
                     text = stringResource(R.string.components_dismiss),
@@ -604,7 +605,7 @@ private fun BrandHeader() {
         Spacer(Modifier.height(Spacing.s12))
         Text(
             text = stringResource(R.string.about_brand_name),
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineMedium,
             color = appColors.textPrimary,
             textAlign = TextAlign.Center,
         )

@@ -72,6 +72,7 @@ import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
@@ -195,7 +196,7 @@ internal fun ImportBottomBar(
                                 AppTextButton(
                                     onClick = onShowSelections,
                                     modifier = Modifier
-                                        .heightIn(min = Spacing.s48)
+                                        .heightIn(min = AppSize.TouchTarget)
                                         .then(selectionsButtonModifier),
                                 ) {
                                     Text(
@@ -264,7 +265,7 @@ internal fun LimitedAccessBanner(
                 onRequestMoreAccess?.let { requestMoreAccess ->
                     AppTextButton(
                         onClick = requestMoreAccess,
-                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                     ) {
                         Text(
                             text = stringResource(R.string.import_select_more_videos),
@@ -274,7 +275,7 @@ internal fun LimitedAccessBanner(
                 }
                 AppTextButton(
                     onClick = onOpenSettings,
-                    modifier = Modifier.heightIn(min = Spacing.s48),
+                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.import_go_to_settings),
@@ -285,8 +286,6 @@ internal fun LimitedAccessBanner(
         }
     }
 }
-
-private val GroupedCornerRadius = AppComponentTokens.GroupedCardCornerRadius
 
 /**
  * 判定文件夹相对已归一化已导入路径集合的标记状态。
@@ -347,6 +346,8 @@ private fun folderSelectionStateDescriptionText(
     unselectedDescription = stringResource(R.string.import_state_unselected),
 )
 
+private val GroupedCornerRadius = AppComponentTokens.GroupedCardCornerRadius
+
 private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape = when {
     isFirst && isLast -> RoundedCornerShape(GroupedCornerRadius)
     isFirst -> RoundedCornerShape(
@@ -372,7 +373,7 @@ internal fun GroupedRowContainer(
     val dividerColor = appColors.borderSubtle
     val density = LocalDensity.current
     val dividerWidthPx = with(density) { AppComponentTokens.CardBorderWidth.toPx() }
-    val dividerStartPx = with(density) { Spacing.s56.toPx() }
+    val dividerStartPx = with(density) { AppSize.ImportRowDividerInset.toPx() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -473,7 +474,7 @@ internal fun CurrentFolderCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.import_current_folder_format, node.name),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         color = if (checked) appColors.onAccentContainer else appColors.textPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -630,7 +631,7 @@ internal fun FolderNodeRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = node.name,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = if (checked) appColors.onAccentContainer else appColors.textPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

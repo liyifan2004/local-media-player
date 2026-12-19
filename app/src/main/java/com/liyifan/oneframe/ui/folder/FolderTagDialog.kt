@@ -88,6 +88,7 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -315,7 +316,7 @@ internal fun FolderTagDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(Spacing.s96)
+                            .height(AppSize.LoadingStateMinHeight)
                             .semantics(mergeDescendants = true) {
                                 contentDescription = loadingLabel
                                 liveRegion = LiveRegionMode.Polite
@@ -438,7 +439,7 @@ private fun FolderTagRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = tag.name,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = appColors.textPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

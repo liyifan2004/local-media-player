@@ -185,8 +185,8 @@ class FolderMetaAndActionGateTest {
         )
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
         assertTrue(
-            "网格卡继续保持 shapes.large 16dp 圆角",
-            grid.contains("val shape = MaterialTheme.shapes.large"),
+            "网格卡继续保持 shapes.medium 16dp 圆角",
+            grid.contains("val shape = MaterialTheme.shapes.medium"),
         )
     }
 

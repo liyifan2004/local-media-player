@@ -49,7 +49,7 @@ import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.player.AppInitiatedOpenDocumentContract
 import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
-import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
@@ -405,7 +405,7 @@ internal fun BackupImportConfirmDialog(
                 onClick = onConfirm,
                 enabled = !importInProgress,
                 modifier = Modifier
-                    .heightIn(min = Spacing.s48)
+                    .heightIn(min = AppSize.TouchTarget)
                     .semantics {
                         stateDescription = if (importInProgress) {
                             progressStateDescription
@@ -424,7 +424,7 @@ internal fun BackupImportConfirmDialog(
             AppTextButton(
                 onClick = onDismiss,
                 enabled = !importInProgress,
-                modifier = Modifier.heightIn(min = Spacing.s48),
+                modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
                 Text(
                     text = cancelText,

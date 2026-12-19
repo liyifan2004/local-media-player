@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.unit.dp 与 Dp
-[OUTPUT]: 导出 AppComponentTokens（TouchTarget 48dp、ButtonHeight 48dp、ButtonCornerRadius 10dp、FieldLeadingIconSize 20dp、ChipMinHeight 48dp/ChipMinWidth 48dp、IconButtonSize 48dp 与 IconButtonCornerRadius 24dp、形状体系圆角 ShapeCornerRadiusExtraSmall 6dp/ShapeCornerRadiusSmall 10dp/ShapeCornerRadiusMedium 12dp/ShapeCornerRadiusLarge 16dp/ShapeCornerRadiusExtraLarge 24dp、CardBorderWidth 1dp、SelectionBorderWidth 2dp/紧凑 1.5dp、CheckboxSize 24dp/边框 1.5dp、GroupedCardCornerRadius 12dp、NoElevation 0dp、SemanticsAnchorSize 1dp、BadgePaddingVertical 2dp/BadgeContentGap 2dp/BadgeMaxWidth 96dp/StatusDotSize 6dp、EmptyStateIconContainerSize 56dp、BrandMarkSize 72dp、SwitchFocusCornerRadius 24dp、BadgeRadius 6dp、ProgressHeight 4dp、ProgressThinHeight 2dp、ProgressSeparatorWidth 1dp、MenuShadowElevation 3dp、Spinner 小/中/大三档尺寸与线宽、ScrubBubbleWidth 76dp 最小宽/ScrubBubblePreviewWidth 188dp 最小宽/ScrubPreviewWidth 176dp/ScrubPreviewHeight 99dp/ScrubPreviewLift 140dp）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset、对话框尺寸、单栏/横幅限宽）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸）、AppCard（卡片内边距与行内边距）、AppHomeLayout（首页 Hero 横竖屏最小高度）、AppThemePreviewTokens（主题迷你样张色块与线条尺寸及 previewHeight 64dp 预览容器高度）、AppSettingsLayout（设置一级菜单与入口行尺寸）、AppPlayerLayout（播放器布局与进度条/按钮保留尺寸、步进按钮最小边 52dp 自适应胶囊宽、中心控制组 304dp 常规所需宽与 48/48/48dp 紧凑尺寸/24dp 圆角 token 与横屏音频页歌词块/封面信息区/封面最小边长预留 token）
+[OUTPUT]: 导出 AppComponentTokens（TouchTarget 48dp、ButtonHeight 48dp、ButtonCornerRadius 12dp、FieldLeadingIconSize 20dp、ChipMinHeight 48dp/ChipMinWidth 48dp、IconButtonSize 48dp 与 IconButtonCornerRadius 24dp、形状体系圆角 ShapeCornerRadiusExtraSmall 8dp/ShapeCornerRadiusSmall 12dp/ShapeCornerRadiusMedium 16dp/ShapeCornerRadiusLarge 24dp/ShapeCornerRadiusExtraLarge 24dp（large 别名）、CardBorderWidth 1dp、SelectionBorderWidth 2dp/紧凑 1.5dp、CheckboxSize 24dp/边框 1.5dp、GroupedCardCornerRadius 16dp、NoElevation 0dp、SemanticsAnchorSize 1dp、BadgePaddingVertical 2dp/BadgeContentGap 2dp/BadgeMaxWidth 96dp/StatusDotSize 6dp、EmptyStateIconContainerSize 56dp、BrandMarkSize 72dp、SwitchFocusCornerRadius 24dp、BadgeRadius 8dp、ProgressHeight 4dp、ProgressThinHeight 2dp、ProgressSeparatorWidth 1dp、MenuShadowElevation 3dp、Spinner 小/中/大三档尺寸与线宽、ScrubBubbleWidth 76dp 最小宽/ScrubBubblePreviewWidth 188dp 最小宽/ScrubPreviewWidth 176dp/ScrubPreviewHeight 100dp/ScrubPreviewLift 140dp）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset、对话框尺寸、单栏/横幅限宽）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸）、AppCard（卡片内边距与行内边距）、AppHomeLayout（首页 Hero 横竖屏最小高度）、AppThemePreviewTokens（主题迷你样张色块与线条尺寸及 previewHeight 64dp 预览容器高度）、AppSettingsLayout（设置一级菜单与入口行尺寸）、AppPlayerLayout（播放器布局与进度条/按钮保留尺寸、步进按钮最小边 52dp 自适应胶囊宽与 28dp 圆角、中心控制组 304dp 常规所需宽与 48/48/48dp 紧凑尺寸/24dp 圆角 token 与横屏音频页歌词块/封面信息区/封面最小边长预留 token）
 [POS]: ui/theme 的组件级 token 真相源。按钮、芯片、图标按钮、描边与角标尺寸统一引用，避免界面散落魔法常量；播放器步进按钮按宽度自适应胶囊且中心控制组在窄宽下切换紧凑尺寸。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,11 +23,11 @@ object AppComponentTokens {
     /** ChoiceChip 最小宽度（短标签同样保证 48dp 触控热区）。 */
     val ChipMinWidth: Dp = TouchTarget
 
-    /** 形状体系各档圆角（与 AppShapes 同源，供焦点环按 shape 对齐角半径）。 */
-    val ShapeCornerRadiusExtraSmall: Dp = 6.dp
-    val ShapeCornerRadiusSmall: Dp = 10.dp
-    val ShapeCornerRadiusMedium: Dp = 12.dp
-    val ShapeCornerRadiusLarge: Dp = 16.dp
+    /** 形状体系各档圆角（与 AppShapes 同源，供焦点环按 shape 对齐角半径；extraLarge 复用 large 的 24dp 以兼容 Material3 弹层槽位）。 */
+    val ShapeCornerRadiusExtraSmall: Dp = 8.dp
+    val ShapeCornerRadiusSmall: Dp = 12.dp
+    val ShapeCornerRadiusMedium: Dp = 16.dp
+    val ShapeCornerRadiusLarge: Dp = 24.dp
     val ShapeCornerRadiusExtraLarge: Dp = 24.dp
 
     /** 独立图标按钮触达尺寸。 */
@@ -51,8 +51,8 @@ object AppComponentTokens {
     /** 选择标记容器尺寸。 */
     val CheckboxSize: Dp = 24.dp
 
-    /** 分组列表卡片圆角。 */
-    val GroupedCardCornerRadius: Dp = 12.dp
+    /** 分组列表卡片圆角（与卡片 medium 一致）。 */
+    val GroupedCardCornerRadius: Dp = ShapeCornerRadiusMedium
 
     /** 零投影与外层表面零色调抬升。 */
     val NoElevation: Dp = 0.dp
@@ -82,10 +82,10 @@ object AppComponentTokens {
     val SwitchFocusCornerRadius: Dp = 24.dp
 
     /** 角标与小容器圆角。 */
-    val BadgeRadius: Dp = 6.dp
+    val BadgeRadius: Dp = ShapeCornerRadiusExtraSmall
 
-    /** 按钮圆角（与 MaterialTheme.shapes.small 的 10dp 一致）。 */
-    val ButtonCornerRadius: Dp = 10.dp
+    /** 按钮圆角（与 MaterialTheme.shapes.small 的 12dp 一致）。 */
+    val ButtonCornerRadius: Dp = ShapeCornerRadiusSmall
 
     /** 输入框前置/后置图标标准尺寸。 */
     val FieldLeadingIconSize: Dp = AppIconSize.s20
@@ -122,7 +122,7 @@ object AppComponentTokens {
 
     /** 帧预览缩略图尺寸。 */
     val ScrubPreviewWidth: Dp = 176.dp
-    val ScrubPreviewHeight: Dp = 99.dp
+    val ScrubPreviewHeight: Dp = 100.dp
 
     /** 含帧预览气泡相对进度条的上移距离。 */
     val ScrubPreviewLift: Dp = 140.dp
@@ -149,7 +149,7 @@ object AppList {
     val rowGapCompact: Dp = Spacing.s4
     val rowGapCard: Dp = AppSpacing.cardGap
     val mediaThumbWidth: Dp = 112.dp
-    val mediaThumbHeight: Dp = 63.dp
+    val mediaThumbHeight: Dp = 64.dp
     val compactThumbWidth: Dp = 84.dp
     val compactThumbHeight: Dp = 48.dp
 }
@@ -164,9 +164,9 @@ object AppHomeLayout {
 object AppThemePreviewTokens {
     /** 迷你样张容器高度：容纳上下内边距与两行内容（约 62dp），高于 48dp 触控基线避免强调色条与进度轨被裁切。 */
     val previewHeight: Dp = 64.dp
-    val swatchWidth: Dp = 30.dp
+    val swatchWidth: Dp = 32.dp
     val swatchHeight: Dp = 20.dp
-    val accentBarWidth: Dp = 26.dp
+    val accentBarWidth: Dp = 28.dp
     val barHeight: Dp = 10.dp
     val shortBarWidth: Dp = 20.dp
     val progressTrackWidth: Dp = 44.dp
@@ -206,7 +206,7 @@ object AppPlayerLayout {
 
     /** 快进/快退步进按钮基准边长与最小宽度（宽度按内容自适应胶囊，不裁剪大字号文字）。 */
     val stepButtonSize: Dp = 52.dp
-    val stepButtonCornerRadius: Dp = 26.dp
+    val stepButtonCornerRadius: Dp = 28.dp
     val primaryButtonSize: Dp = 72.dp
     val primaryButtonCornerRadius: Dp = 36.dp
 
@@ -221,7 +221,7 @@ object AppPlayerLayout {
     val unlockButtonSize: Dp = 56.dp
     val unlockButtonCornerRadius: Dp = 28.dp
     val titleLineGap: Dp = 2.dp
-    val hudProgressWidth: Dp = Spacing.s96
+    val hudProgressWidth: Dp = 96.dp
     val seekBarCenterY: Dp = 28.dp
     val seekBarScrubTrackHeight: Dp = 6.dp
     val seekBarThumbRadius: Dp = 6.dp

@@ -47,6 +47,7 @@ import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
@@ -71,7 +72,7 @@ internal fun HomeNavigationRail(
 ) {
     Column(
         modifier = modifier
-            .width(Spacing.s80)
+            .width(AppSize.NavigationRailWidth)
             .fillMaxHeight()
             .background(appColors.surface)
             .verticalScroll(rememberScrollState())
@@ -127,7 +128,7 @@ internal fun HomeNavigationBarItem(
     val focusScale = Modifier.tvFocusScale(interactionSource)
     Column(
         modifier = modifier
-            .heightIn(min = Spacing.s64)
+            .heightIn(min = AppSize.NavigationBarMinHeight)
             .widthIn(min = AppComponentTokens.TouchTarget)
             .then(focusScale)
             .interactivePointerIcon()
@@ -147,8 +148,8 @@ internal fun HomeNavigationBarItem(
             selected = selected,
             icon = icon,
             label = label,
-            indicatorWidth = Spacing.s64,
-            indicatorHeight = Spacing.s32,
+            indicatorWidth = AppSize.NavigationBarIndicatorWidth,
+            indicatorHeight = AppSize.NavigationIndicatorHeight,
         )
     }
 }
@@ -170,7 +171,7 @@ internal fun HomeNavigationRailItem(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = Spacing.s56)
+            .heightIn(min = AppSize.NavigationRailItemMinHeight)
             .then(focusScale)
             .interactivePointerIcon()
             .clip(MaterialTheme.shapes.small)
@@ -189,8 +190,8 @@ internal fun HomeNavigationRailItem(
             selected = selected,
             icon = icon,
             label = label,
-            indicatorWidth = Spacing.s56,
-            indicatorHeight = Spacing.s32,
+            indicatorWidth = AppSize.NavigationRailIndicatorWidth,
+            indicatorHeight = AppSize.NavigationIndicatorHeight,
         )
     }
 }

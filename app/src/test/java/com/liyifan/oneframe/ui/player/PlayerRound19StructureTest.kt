@@ -129,7 +129,7 @@ class PlayerRound19StructureTest {
                 !stepButton.contains(".size(AppPlayerLayout.stepButtonSize)"),
         )
         assertEquals(52f, AppPlayerLayout.stepButtonSize.value, 0f)
-        assertEquals(26f, AppPlayerLayout.stepButtonCornerRadius.value, 0f)
+        assertEquals(28f, AppPlayerLayout.stepButtonCornerRadius.value, 0f)
     }
 
     @Test

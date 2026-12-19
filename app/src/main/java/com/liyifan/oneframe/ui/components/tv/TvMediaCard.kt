@@ -39,7 +39,7 @@ internal fun TvMediaCard(
     subtitle: (@Composable () -> Unit)? = null,
     meta: (@Composable () -> Unit)? = null,
 ) {
-    val shape = M3MaterialTheme.shapes.large
+    val shape = M3MaterialTheme.shapes.medium
     TvCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -63,6 +63,7 @@ internal fun TvMediaCard(
                 thumbnailAspectRatio = 16f / 10f,
                 shape = shape,
                 thumbnailShape = shape,
+                titleStyle = M3MaterialTheme.typography.titleMedium,
                 thumbnailOverlay = thumbnailOverlay,
                 subtitle = subtitle,
                 meta = meta,

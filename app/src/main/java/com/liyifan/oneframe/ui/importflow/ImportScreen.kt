@@ -118,6 +118,7 @@ import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -1092,7 +1093,7 @@ private fun ImportContent(
                                 onClick = { onToggleSelection(entry.path) },
                                 enabled = !uiState.isImporting,
                                 modifier = Modifier
-                                    .heightIn(min = Spacing.s48)
+                                    .heightIn(min = AppSize.TouchTarget)
                                     .semantics { contentDescription = removeDescription },
                             ) {
                                 Text(
@@ -1108,7 +1109,7 @@ private fun ImportContent(
             confirmButton = {
                 AppTextButton(
                     onClick = { showSelectedFoldersDialog = false },
-                    modifier = Modifier.heightIn(min = Spacing.s48),
+                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
                     Text(
                         text = closeLabel,

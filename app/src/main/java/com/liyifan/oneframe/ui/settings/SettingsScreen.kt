@@ -542,14 +542,14 @@ private fun SettingsScreen(
                     val forward = targetState.ordinal > initialState.ordinal
                     val direction = (if (forward) 1 else -1) * rtlSign
                     (
-                        fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
+                        fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
                             slideInHorizontally(
-                                tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized),
+                                tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
                             ) { width -> direction * width / 10 }
                         ).togetherWith(
-                        fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) +
+                        fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
                             slideOutHorizontally(
-                                tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+                                tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
                             ) { width -> -direction * width / 20 },
                     )
                 },

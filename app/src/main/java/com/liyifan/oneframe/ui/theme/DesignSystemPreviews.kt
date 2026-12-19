@@ -57,6 +57,7 @@ import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.SkeletonPlaceholder
 import com.liyifan.oneframe.ui.components.WatchStatusBadge
+import com.liyifan.oneframe.ui.theme.AppSize
 
 @Composable
 private fun DesignSystemPreviewContent(
@@ -122,7 +123,7 @@ private fun DesignSystemPreviewContent(
                     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap)) {
                         Text(
                             text = "示例媒体 · 第 1 集",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             color = appColors.textPrimary,
                         )
                         Text(
@@ -146,7 +147,7 @@ private fun DesignSystemPreviewContent(
                 SkeletonPlaceholder(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(Spacing.s56),
+                        .height(AppComponentTokens.EmptyStateIconContainerSize),
                 )
                 EmptyState(
                     icon = AppIcons.FolderOpen,
@@ -263,7 +264,7 @@ private fun ComponentStatePreviewContent(themeId: AppThemeId) {
                 Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap)) {
                     Text(
                         text = "elevated 卡片",
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         color = appColors.textPrimary,
                     )
                     Text(
@@ -351,7 +352,7 @@ fun DesignSystemPreviewPlayerSeekBar() {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(Spacing.s96),
+                    .height(AppSize.LoadingStateMinHeight),
                 contentAlignment = Alignment.Center,
             ) {
                 PlayerSeekBar(
@@ -548,7 +549,7 @@ private fun HighContrastPreviewContent() {
                     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap)) {
                         Text(
                             text = "高对比度卡片",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             color = appColors.textPrimary,
                         )
                         Text(

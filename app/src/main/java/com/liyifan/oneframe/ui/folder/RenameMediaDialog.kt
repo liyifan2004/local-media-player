@@ -47,6 +47,7 @@ import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -180,7 +181,7 @@ internal fun RenameMediaDialog(
                             onInputChange()
                         },
                         enabled = !state.busy,
-                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                     ) {
                         Text(
                             text = useDefaultText,
@@ -196,7 +197,7 @@ internal fun RenameMediaDialog(
                 onClick = { submit(dialogFocusManager) },
                 enabled = canSubmit,
                 modifier = Modifier
-                    .heightIn(min = Spacing.s48)
+                    .heightIn(min = AppSize.TouchTarget)
                     .semantics { stateDescription = saveStateDescription },
             ) {
                 Text(
@@ -209,7 +210,7 @@ internal fun RenameMediaDialog(
             AppTextButton(
                 onClick = onDismiss,
                 enabled = !state.busy,
-                modifier = Modifier.heightIn(min = Spacing.s48),
+                modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
                 Text(
                     text = cancelText,

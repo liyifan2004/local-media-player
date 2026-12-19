@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.animation.core（CubicBezierEasing、Easing、SpringSpec、spring）
-[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/LoadingDelay/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized 强减速、EmphasizedDecelerate 进入减速、EmphasizedAccelerate 退出加速曲线）与 MotionSpring（Snappy/Smooth 弹簧 token）
-[POS]: ui/theme 的动效唯一真相源。页面转场、浮层显隐、缩略图淡入与选中变色统一引用这里的时长与缓动 token，界面代码不写动画魔法数字；按住重复与 HUD/自动隐藏等交互停留时序位于 domain.InteractionTiming。
+[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized 强减速、EmphasizedDecelerate 进入减速、EmphasizedAccelerate 退出加速曲线）与 MotionSpring（Smooth 弹簧 token）
+[POS]: ui/theme 的动效唯一真相源。页面转场、浮层显隐、缩略图淡入与选中变色统一引用这里的时长与缓动 token，同类进入淡入使用 EmphasizedDecelerate、退出淡出使用 EmphasizedAccelerate，界面代码不写动画魔法数字；按住重复与 HUD/自动隐藏等交互停留时序位于 domain.InteractionTiming。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,7 +23,7 @@ object MotionDuration {
     /** 160ms：标准淡入淡出与悬浮层退出。 */
     const val Standard: Int = 160
 
-    /** 180ms：常规进入与页面淡入。 */
+    /** 180ms：常规进入、页面淡入与延迟加载指示器出现前的等待阈值。 */
     const val Comfortable: Int = 180
 
     /** 220ms：页面切换进入与滑入。 */
@@ -31,9 +31,6 @@ object MotionDuration {
 
     /** 320ms：缩略图大图淡入。 */
     const val Slow: Int = 320
-
-    /** 180ms：延迟加载指示器出现前的等待阈值。 */
-    const val LoadingDelay: Int = 180
 
     /** 60ms：面包屑路径切换后等待布局完成再滚动到末尾。 */
     const val BreadcrumbScroll: Int = 60
@@ -56,9 +53,6 @@ object MotionEasing {
 
 /** 全局弹簧动效 token（可中断的物理过渡）。 */
 object MotionSpring {
-    /** 轻快响应：按压弹性与快捷显隐。 */
-    val Snappy: SpringSpec<Float> = spring(dampingRatio = 0.8f, stiffness = 400f)
-
     /** 柔和落位：卡片与浮层位置过渡。 */
     val Smooth: SpringSpec<Float> = spring(dampingRatio = 0.9f, stiffness = 260f)
 }

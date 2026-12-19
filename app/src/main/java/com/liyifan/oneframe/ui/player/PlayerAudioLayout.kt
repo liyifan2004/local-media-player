@@ -63,6 +63,7 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
+import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
@@ -101,13 +102,13 @@ internal fun resolveLandscapeAudioContentBudget(
             artworkSizeDp = baseArtwork,
             lyricsMaxLines = requestedLyricsLines,
         )
-    val chromeReserve = Spacing.s12.value +
+    val chromeReserve = AppSpacing.cardGap.value +
         LANDSCAPE_AUDIO_TITLE_LINE_HEIGHT_DP * safeFontScale * LANDSCAPE_AUDIO_TITLE_MAX_LINES +
-        if (hasDirectory) Spacing.s4.value + AppComponentTokens.TouchTarget.value else 0f
+        if (hasDirectory) AppSpacing.tightGap.value + AppComponentTokens.TouchTarget.value else 0f
     fun lyricsReserve(lines: Int): Float = if (lines <= 0) {
         0f
     } else {
-        Spacing.s12.value + lines * LANDSCAPE_AUDIO_LYRICS_LINE_HEIGHT_DP * safeFontScale * 2f
+        AppSpacing.cardGap.value + lines * LANDSCAPE_AUDIO_LYRICS_LINE_HEIGHT_DP * safeFontScale * 2f
     }
     fun artworkRoom(lines: Int): Float = availableHeight - chromeReserve - lyricsReserve(lines)
     var lyricsLines = requestedLyricsLines

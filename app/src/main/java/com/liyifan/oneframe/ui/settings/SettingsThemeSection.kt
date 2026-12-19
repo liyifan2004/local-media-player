@@ -258,7 +258,7 @@ private fun ThemeCard(
             Spacer(Modifier.height(Spacing.s8))
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = appColors.textPrimary,
                 minLines = if (reserveTextLines) titleMaxLines else 1,
                 maxLines = titleMaxLines,

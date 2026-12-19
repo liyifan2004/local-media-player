@@ -389,9 +389,9 @@ class PlayerFourteenthRoundStructureTest {
             budget.contains("72f") || budget.contains("64f"),
         )
         assertTrue(
-            "横屏音频预算引用 Spacing/TouchTarget/最小封面 token 并计入标题与目录高度",
-            budget.contains("Spacing.s12") &&
-                budget.contains("Spacing.s4") &&
+            "横屏音频预算引用 AppSpacing/TouchTarget/最小封面 token 并计入标题与目录高度",
+            budget.contains("AppSpacing.cardGap") &&
+                budget.contains("AppSpacing.tightGap") &&
                 budget.contains("AppComponentTokens.TouchTarget") &&
                 budget.contains("AppPlayerLayout.landscapeArtworkMinSize") &&
                 budget.contains("LANDSCAPE_AUDIO_TITLE_LINE_HEIGHT_DP") &&

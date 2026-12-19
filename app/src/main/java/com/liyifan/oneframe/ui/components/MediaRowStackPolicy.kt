@@ -8,11 +8,11 @@
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.ui.unit.Dp
-import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.AppThreshold
 
 internal object MediaRowStackPolicy {
     /** 行正文与尾部操作并排所需的最小可用宽度（176 + 128 + 4 = 308dp）。 */
-    val compactWidthThreshold: Dp = Spacing.s176 + Spacing.s128 + Spacing.s4
+    val compactWidthThreshold: Dp = AppThreshold.CompactRowWidth
 
     /** 触发尾部操作下移的字体倍率阈值（应用最大档 1.3×）。 */
     const val largeFontScaleThreshold: Float = 1.3f

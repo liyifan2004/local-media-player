@@ -48,6 +48,7 @@ import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.folder.folderAliasErrorMessage
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -306,7 +307,7 @@ internal fun RenameFolderDialog(
                             resultError = null
                         },
                         enabled = !busy,
-                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                     ) {
                         Text(
                             text = stringResource(R.string.home_rename_use_default),
@@ -320,7 +321,7 @@ internal fun RenameFolderDialog(
             AppTextButton(
                 onClick = submit,
                 enabled = canSubmit,
-                modifier = Modifier.heightIn(min = Spacing.s48),
+                modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
                 Text(
                     text = stringResource(
@@ -334,7 +335,7 @@ internal fun RenameFolderDialog(
             AppTextButton(
                 onClick = onDismiss,
                 enabled = !busy,
-                modifier = Modifier.heightIn(min = Spacing.s48),
+                modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
                 Text(
                     stringResource(R.string.home_cancel),
@@ -379,7 +380,7 @@ internal fun FolderOrganizeConfirmDialog(
         confirmButton = {
             AppTextButton(
                 onClick = onConfirm,
-                modifier = Modifier.heightIn(min = Spacing.s48),
+                modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
                 Text(
                     text = confirmLabel,
@@ -390,7 +391,7 @@ internal fun FolderOrganizeConfirmDialog(
         dismissButton = {
             AppTextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = Spacing.s48),
+                modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
                 Text(
                     text = stringResource(R.string.home_cancel),

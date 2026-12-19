@@ -103,6 +103,7 @@ import com.liyifan.oneframe.ui.navigation.AppTopBarObstruction
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -454,7 +455,7 @@ internal fun FolderScreen(
     val density = LocalDensity.current
     var searchBlockHeightDp by remember { mutableStateOf(0f) }
     var selectionActionBarHeightDp by remember { mutableStateOf(0f) }
-    val standardFolderActionRowHeightDp = AppComponentTokens.TouchTarget.value + Spacing.s4.value
+    val standardFolderActionRowHeightDp = AppList.rowMinHeight.value
     val topBarExtraHeightDp = when {
         uiState.selectionMode -> (selectionActionBarHeightDp - standardFolderActionRowHeightDp)
             .coerceAtLeast(0f)

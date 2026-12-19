@@ -272,7 +272,7 @@ internal fun FavoriteCard(
             shape = MaterialTheme.shapes.medium,
             thumbnailShape = MaterialTheme.shapes.medium,
             thumbnailIconSize = com.liyifan.oneframe.ui.theme.AppIconSize.s24,
-            titleStyle = MaterialTheme.typography.titleSmall.tabular(),
+            titleStyle = MaterialTheme.typography.titleMedium.tabular(),
             meta = {
                 Column {
                     Text(
@@ -349,6 +349,7 @@ internal fun RecentCard(
             shape = MaterialTheme.shapes.medium,
             thumbnailShape = MaterialTheme.shapes.medium,
             thumbnailIconSize = com.liyifan.oneframe.ui.theme.AppIconSize.s24,
+            titleStyle = MaterialTheme.typography.titleMedium.tabular(),
             meta = {
                 Text(
                     text = progressLabel,
