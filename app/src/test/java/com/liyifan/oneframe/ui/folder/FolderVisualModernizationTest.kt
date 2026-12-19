@@ -140,38 +140,29 @@ class FolderVisualModernizationTest {
     }
 
     @Test
-    fun folder_toolbar_groups_sort_and_view_controls_in_one_pill() {
+    fun folder_toolbar_keeps_sort_view_filter_and_select_in_one_row() {
         val screen = codeOf("ui/folder/FolderScreen.kt")
         val topBarStart = screen.indexOf("topBar = {")
         assertTrue("应找到 topBar", topBarStart >= 0)
-        val toolbarStart = screen.indexOf("Surface(", topBarStart)
-        assertTrue("目录顶栏下方应存在胶囊工具栏容器", toolbarStart >= 0)
-        val toolbarRegion = screen.substring(topBarStart, screen.indexOf("if (folder != null && searchExpanded)", topBarStart))
-        val toolbarBlock = screen.substring(toolbarStart, screen.indexOf("if (folder != null && searchExpanded)", toolbarStart))
+        val toolbarEnd = screen.indexOf("if (folder != null && searchExpanded)", topBarStart)
+        assertTrue("应找到工具栏区块", toolbarEnd > topBarStart)
+        val toolbarRegion = screen.substring(topBarStart, toolbarEnd)
+        assertFalse("工具栏不得再使用胶囊容器", toolbarRegion.contains("shape = MaterialTheme.shapes.extraLarge"))
         assertTrue(
-            "工具栏容器必须使用 surfaceElevated 底色与 extraLarge 胶囊圆角",
-            toolbarBlock.contains("color = appColors.surfaceElevated") &&
-                toolbarBlock.contains("shape = MaterialTheme.shapes.extraLarge"),
+            "排序、视图切换、筛选入口与进入多选必须同处一行",
+            toolbarRegion.contains("AppSortMenu(") &&
+                toolbarRegion.contains("AppFocusIconButton(") &&
+                toolbarRegion.contains("AppIcons.GridView") &&
+                toolbarRegion.contains("FolderFilterToggle(") &&
+                toolbarRegion.contains("horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
+                !toolbarRegion.contains("Arrangement.SpaceBetween"),
         )
         assertTrue(
-            "工具栏内部必须复用它处共享 AppSortMenu 并保留视图切换 48dp 图标按钮",
-            toolbarBlock.contains("AppSortMenu(") &&
-                toolbarBlock.contains("AppFocusIconButton(") &&
-                toolbarBlock.contains("AppIcons.GridView"),
+            "筛选面板只在展开时出现在工具栏下方",
+            toolbarRegion.contains("if (showFilterEntry && filtersExpanded) {") &&
+                toolbarRegion.contains("FilterChipsRow("),
         )
-        assertTrue(
-            "排序与视图切换相邻 48dp 图标按钮必须保留 AppSpacing.controlGap 间距",
-            Regex("""Row\([\s\S]{0,200}?horizontalArrangement = Arrangement\.spacedBy\(AppSpacing\.controlGap\)[\s\S]{0,400}?AppSortMenu\(""")
-                .containsMatchIn(toolbarBlock),
-        )
-        assertTrue(
-            "工具栏行必须使用 SpaceBetween 对齐排序视图分组与进入多选按钮",
-            toolbarRegion.contains("horizontalArrangement = Arrangement.SpaceBetween"),
-        )
-        assertTrue(
-            "进入多选按钮保持 48dp 触达",
-            toolbarBlock.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
-        )
+        assertTrue("进入多选按钮保持 48dp 触达", toolbarRegion.contains("heightIn(min = AppComponentTokens.TouchTarget)"))
     }
 
     @Test

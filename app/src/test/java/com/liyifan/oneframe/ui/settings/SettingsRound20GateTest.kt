@@ -98,8 +98,8 @@ class SettingsRound20GateTest {
     fun subtitle_overview_summary_uses_labeled_localized_style_parts() {
         val zh = resource("values/strings_settings.xml")
         val en = resource("values-en/strings_settings.xml")
-        assertEquals("大小%1\$s · 位置%2\$s · %3\$s", stringValue(zh, "settings_summary_subtitles_format"))
-        assertEquals("Size %1\$s · Position %2\$s · %3\$s", stringValue(en, "settings_summary_subtitles_format"))
+        assertEquals("大小%1\$s · 位置%2\$s", stringValue(zh, "settings_summary_subtitles_format"))
+        assertEquals("Size %1\$s · Position %2\$s", stringValue(en, "settings_summary_subtitles_format"))
         assertEquals("无背景", stringValue(zh, "settings_subtitle_background_none_summary"))
         assertEquals("黑色描边", stringValue(zh, "settings_subtitle_background_outline_summary"))
         assertEquals("半透明背景", stringValue(zh, "settings_subtitle_background_semi_summary"))
@@ -123,14 +123,13 @@ class SettingsRound20GateTest {
         assertTrue("找不到字幕摘要实现块", summaryStart >= 0 && summaryEnd > summaryStart)
         val summaryBlock = overviewContent.substring(summaryStart, summaryEnd)
         assertTrue(
-            "字幕摘要按 SubtitleStylePolicy 解析字号/位置/背景并拼装带标签的中英资源模板",
+            "字幕摘要按 SubtitleStylePolicy 解析字号与位置并拼装带标签的中英资源模板",
             summaryBlock.contains("SubtitleStylePolicy.parseSize(settings.subtitleSize.storageKey)") &&
                 summaryBlock.contains("SubtitleStylePolicy.parsePosition(settings.subtitlePosition.storageKey)") &&
-                summaryBlock.contains("SubtitleStylePolicy.parseBackground(settings.subtitleBackground.storageKey)") &&
                 summaryBlock.contains("R.string.settings_summary_subtitles_format") &&
                 summaryBlock.contains("subtitleSizeLabelRes(subtitleSize)") &&
                 summaryBlock.contains("subtitlePositionLabelRes(subtitlePosition)") &&
-                summaryBlock.contains("subtitleBackgroundSummaryRes(subtitleBackground)") &&
+                !summaryBlock.contains("subtitleBackgroundSummaryRes(") &&
                 !summaryBlock.contains("settings_category_summary_format") &&
                 !summaryBlock.contains("，标准"),
         )

@@ -212,33 +212,4 @@ class AppDropdownMenuFocusGateTest {
                 inputFocus.contains("focusManager.moveFocusOrClear(FocusDirection.Next)"),
         )
     }
-
-    @Test
-    fun home_navigation_items_have_focus_ring() {
-        val rail = kotlinSources().first { relativePath(it) == "ui/home/HomeNavigationRail.kt" }
-        val railCode = codeOnly(rail)
-        assertTrue(
-            "自定义侧栏导航项必须经 selectable(indication = focusIndication) 绘制焦点环与按压覆盖层",
-            railCode.contains("internal fun HomeNavigationRailItem(") &&
-                railCode.contains("indication = focusIndication") &&
-                railCode.contains("drawPressOverlay = true") &&
-                railCode.contains("role = Role.Tab") &&
-                !Regex("""(?<![A-Za-z])NavigationRailItem\(""").containsMatchIn(railCode),
-        )
-        assertTrue(
-            "自定义侧栏导航项必须共享 MutableInteractionSource",
-            railCode.contains("interactionSource = interactionSource"),
-        )
-
-        val home = kotlinSources().first { relativePath(it) == "ui/home/HomeScreen.kt" }
-        val homeCode = codeOnly(home)
-        val barItemCount = Regex("""HomeNavigationBarItem\(""").findAll(homeCode).count()
-        assertTrue(
-            "底部导航四个自定义导航项必须复用共享 selectable 焦点环实现（实际 $barItemCount）",
-            barItemCount == 4 &&
-                !homeCode.contains("internal fun HomeNavigationBarItem(") &&
-                !Regex("""(?<![A-Za-z])NavigationBarItem\(""").containsMatchIn(homeCode) &&
-                !homeCode.contains("NavigationBar("),
-        )
-    }
 }

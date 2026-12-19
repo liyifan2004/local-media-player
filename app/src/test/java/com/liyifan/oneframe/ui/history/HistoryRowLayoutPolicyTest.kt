@@ -43,35 +43,27 @@ class HistoryRowLayoutPolicyTest {
     }
 
     @Test
-    fun history_row_keeps_page_specific_menu_and_progress_slots() {
+    fun history_row_keeps_page_specific_menu_and_favorite_indicator() {
         val row = codeOf("ui/history/HistoryMediaItemRow.kt")
         assertTrue(
-            "历史行必须保留尾部菜单、进度文案与收藏星标插槽",
+            "历史行必须保留尾部菜单与收藏星标指示",
             row.contains("HistoryRowMenu(") &&
-                row.contains("progressLabel =") &&
                 row.contains("imageVector = AppIcons.Star") &&
                 row.contains("R.string.history_favorite_indicator"),
         )
     }
 
     @Test
-    fun history_row_groups_progress_bar_and_text_into_one_block() {
+    fun history_row_shows_progress_on_thumbnail_and_status_in_subtitle() {
         val row = codeOf("ui/history/HistoryMediaItemRow.kt")
+        assertTrue("历史行进度条叠加在缩略图底边", row.contains("progressFraction = progress"))
         assertTrue(
-            "历史进度块必须在同一边界内就近组合进度条与等宽进度文案",
-            row.contains("HistoryProgressBlock(") &&
-                row.contains("AppLinearProgress(") &&
-                row.contains("ProgressThinHeight") &&
-                row.contains("progressText") &&
-                row.contains(".tabular()"),
-        )
-        assertTrue(
-            "进度块保留合并语义，供 TalkBack 一次朗读进度条与文案",
-            row.contains("mergeDescendants = true"),
+            "状态文字并入副标题，与位置同行",
+            row.contains("locationLabel +") && row.contains("progressText") && row.contains("maxLines = 1"),
         )
         assertFalse(
-            "历史行不得再把进度条分散叠加到缩略图底部",
-            row.contains("progressFraction ="),
+            "历史行不得再单独用一行放进度块",
+            row.contains("HistoryProgressBlock(") || row.contains("progressLabel ="),
         )
     }
 }

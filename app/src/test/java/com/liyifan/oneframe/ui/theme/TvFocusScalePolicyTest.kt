@@ -102,7 +102,7 @@ class TvFocusScalePolicyTest {
             "ui/components/MediaListRow.kt" to "共享媒体列表行",
             "ui/folder/FolderMediaItems.kt" to "目录子文件夹行与媒体列表行",
             "ui/folder/FolderMediaGridTile.kt" to "媒体网格卡",
-            "ui/home/HomeNavigationRail.kt" to "底部与侧栏导航项",
+            "ui/navigation/RootTabShell.kt" to "页签底栏与侧栏导航项",
             "ui/home/HomeRails.kt" to "首页最近与收藏卡片",
         )
         required.forEach { (path, role) ->

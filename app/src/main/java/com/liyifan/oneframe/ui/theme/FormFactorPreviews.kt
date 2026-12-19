@@ -36,14 +36,12 @@ import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.components.MediaListRow
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.home.FolderSummary
 import com.liyifan.oneframe.ui.home.FolderTile
-import com.liyifan.oneframe.ui.home.HomeNavigationRail
 import com.liyifan.oneframe.ui.player.PlayerBottomControls
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
 import com.liyifan.oneframe.ui.settings.SettingsOverviewPreviewContent
@@ -58,17 +56,7 @@ private fun FormFactorHomeFolderContent(themeId: AppThemeId) {
                 .fillMaxSize()
                 .background(appColors.background),
         ) {
-            val expandedLayout = ScreenLayoutPolicy.widthClass(maxWidth.value) != ScreenWidthClass.COMPACT
             Row(modifier = Modifier.fillMaxSize()) {
-                if (expandedLayout) {
-                    HomeNavigationRail(
-                        onSearchClick = {},
-                        onHistoryClick = {},
-                        onFavoritesClick = {},
-                        onSettingsClick = {},
-                        modifier = Modifier.fillMaxHeight(),
-                    )
-                }
                 BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)

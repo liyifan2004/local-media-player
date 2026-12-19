@@ -19,7 +19,7 @@ class FolderGridTileHeightTest {
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
     @Test
-    fun subfolder_grid_tile_reserves_two_line_title_height() {
+    fun subfolder_grid_tile_uses_single_line_title() {
         val file = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
             KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderMediaItems.kt"
         }
@@ -29,9 +29,8 @@ class FolderGridTileHeightTest {
         assertTrue("找不到 SubfolderGridTile 函数块", start >= 0 && end > start)
         val tile = source.substring(start, end)
         assertTrue(
-            "SubfolderGridTile 标题必须按 titleMedium 两行行高预留最小高度",
-            tile.contains("MaterialTheme.typography.titleMedium.lineHeight.toDp()") &&
-                tile.contains("modifier = Modifier.heightIn(min = titleMinHeight)"),
+            "SubfolderGridTile 标题必须单行省略，不预留两行高度",
+            tile.contains("maxLines = 1") && !tile.contains("modifier = Modifier.heightIn(min = titleMinHeight)"),
         )
     }
 

@@ -212,26 +212,32 @@ class FolderControlsStructureTest {
     @Test
     fun filter_chips_collapse_to_single_compact_trigger_and_expand_with_saved_state() {
         val code = codeOf("ui/folder/FolderControls.kt")
+        val screen = codeOf("ui/folder/FolderScreen.kt")
         val start = code.indexOf("internal fun FilterChipsRow(")
         assertTrue("应找到 FilterChipsRow", start >= 0)
         val functionBody = code.substring(start, code.indexOf("internal fun ActiveFiltersSummaryRow(", start))
+        val toggleStart = code.indexOf("internal fun FolderFilterToggle(")
+        assertTrue("应找到 FolderFilterToggle", toggleStart in 0 until start)
+        val toggleBody = code.substring(toggleStart, start)
         assertTrue(
-            "筛选默认折叠并以 rememberSaveable 保存展开状态",
-            functionBody.contains("var filtersExpanded by rememberSaveable { mutableStateOf(false) }"),
+            "展开状态可由调用方托管，未托管时以 rememberSaveable 保存",
+            functionBody.contains("var internalExpanded by rememberSaveable { mutableStateOf(false) }") &&
+                functionBody.contains("expanded: Boolean? = null") &&
+                screen.contains("var filtersExpanded by rememberSaveable { mutableStateOf(false) }"),
         )
         assertTrue(
             "折叠入口为单行紧凑筛选按钮并显示激活筛选计数",
-            functionBody.contains("AppClickableSurface(") &&
-                functionBody.contains("AppIcons.FilterList") &&
-                functionBody.contains("R.string.folder_filter_expand") &&
-                functionBody.contains("R.string.folder_filter_expand_with_count"),
+            toggleBody.contains("AppClickableSurface(") &&
+                toggleBody.contains("AppIcons.FilterList") &&
+                toggleBody.contains("R.string.folder_filter_expand") &&
+                toggleBody.contains("R.string.folder_filter_expand_with_count"),
         )
         assertTrue(
             "折叠入口提供 Button 角色、48dp 触达与展开/收起 stateDescription",
-            functionBody.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
-                functionBody.contains(".semantics { stateDescription = filterToggleState }") &&
-                functionBody.contains("R.string.folder_filter_expanded") &&
-                functionBody.contains("R.string.folder_filter_collapsed"),
+            toggleBody.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
+                toggleBody.contains(".semantics { stateDescription = filterToggleState }") &&
+                toggleBody.contains("R.string.folder_filter_expanded") &&
+                toggleBody.contains("R.string.folder_filter_collapsed"),
         )
         assertTrue(
             "仅在展开后渲染完整 FlowRow 筛选芯片组",
@@ -277,21 +283,22 @@ class FolderControlsStructureTest {
     }
 
     @Test
-    fun breadcrumb_and_filter_rows_move_into_lazy_list_header_instead_of_top_bar() {
+    fun breadcrumb_and_active_filters_stay_in_list_header_while_filter_entry_moves_to_toolbar() {
         val screen = codeOf("ui/folder/FolderScreen.kt")
         val topBarIndex = screen.indexOf("topBar = {")
         assertTrue("应找到 topBar", topBarIndex >= 0)
         val topBarBody = blockStartingAt(screen, topBarIndex + "topBar = ".length)
         assertFalse("topBar 不得再包含 BreadcrumbBar", topBarBody.contains("BreadcrumbBar("))
         assertFalse("topBar 不得再包含 ActiveFiltersSummaryRow", topBarBody.contains("ActiveFiltersSummaryRow("))
-        assertFalse("topBar 不得再包含 FilterChipsRow", topBarBody.contains("FilterChipsRow("))
+        assertTrue("筛选入口位于工具栏同一行", topBarBody.contains("FolderFilterToggle("))
+        assertTrue("筛选面板只在展开时出现在工具栏下方", topBarBody.contains("if (showFilterEntry && filtersExpanded) {"))
 
         val headerIndex = screen.indexOf("val listHeader:")
         assertTrue("FolderScreen 应构建 listHeader 首项内容", headerIndex >= 0)
-        val headerSlice = screen.substring(headerIndex, screen.indexOf("Scaffold(", headerIndex))
+        val headerSlice = blockStartingAt(screen, screen.indexOf("} else {", headerIndex) + "} else ".length)
         assertTrue(headerSlice.contains("BreadcrumbBar("))
         assertTrue(headerSlice.contains("ActiveFiltersSummaryRow("))
-        assertTrue(headerSlice.contains("FilterChipsRow("))
+        assertFalse("筛选入口不再占用列表首项", headerSlice.contains("FilterChipsRow("))
         assertTrue(
             "网格与列表内容都必须接收 header 槽位",
             Regex("""header\s*=\s*listHeader""").findAll(screen).count() >= 2,

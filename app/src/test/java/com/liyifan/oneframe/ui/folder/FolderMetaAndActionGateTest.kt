@@ -97,34 +97,22 @@ class FolderMetaAndActionGateTest {
     }
 
     @Test
-    fun favorite_star_keeps_fixed_slot_in_grid_tile_and_list_rows() {
+    fun inline_favorite_star_is_hidden_on_touch_and_kept_for_keyboard_or_tv() {
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
-        assertFalse(
-            "网格卡收藏星标不得只在已收藏时出现",
-            grid.contains("if (item.isFavorite)"),
-        )
-        val gridActionsStart = grid.indexOf("FavoriteToggleButton(")
-        val gridMoreStart = grid.indexOf("MediaMoreActionsButton(", gridActionsStart)
         assertTrue(
-            "网格卡底部操作行固定按星标在左、更多在右排列",
-            gridActionsStart >= 0 && gridMoreStart > gridActionsStart,
+            "网格卡触屏不显示常驻操作行，仅 TV 与键盘输入保留",
+            grid.contains("!isSelectionMode && keyboardOrTvInput") &&
+                grid.contains("rememberTelevisionOrKeyboardInput()"),
         )
-
         val items = codeOf("ui/folder/FolderMediaItems.kt")
-        assertFalse(
-            "列表行收藏星标不得只在已收藏时出现",
-            items.contains("if (item.isFavorite)"),
+        assertFalse("列表行不再常驻收藏星标按钮", items.contains("FavoriteToggleButton("))
+        assertTrue(
+            "列表行尾只保留更多操作按钮",
+            items.contains("MediaMoreActionsButton(") && items.contains("FolderRowActions("),
         )
         assertTrue(
-            "列表行堆叠与非堆叠两种布局都固定显示收藏星标按钮",
-            Regex("""FavoriteToggleButton\(""").findAll(items).count() == 2,
-        )
-        val sharedRow = codeOf("ui/components/MediaListRow.kt")
-        assertTrue(
-            "列表行经共享 MediaListRow 尾部插槽在堆叠与非堆叠布局固定渲染收藏/更多操作",
-            items.contains("FolderRowActions(") &&
-                sharedRow.contains("mainRow(Modifier.weight(1f))") &&
-                sharedRow.contains("trailing?.invoke()"),
+            "收藏切换仍可经长按菜单到达",
+            grid.contains("FolderMediaActionsMenu(") && items.contains("FolderMediaActionsMenu("),
         )
     }
 

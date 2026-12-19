@@ -562,12 +562,13 @@ class PlayerKeyboardShortcutsTest {
         val folder = codeOf("ui/folder/FolderScreen.kt")
         val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(
-            "搜索清除、目录视图切换/搜索与首页搜索/更多图标按钮必须提供 tooltip 标签",
+            "搜索清除、目录视图切换/搜索与首页搜索/导入/网络媒体图标按钮必须提供 tooltip 标签",
             search.contains("tooltip = stringResource(R.string.search_clear_query)") &&
                 folder.contains("tooltip = folderSearchLabel") &&
                 folder.contains("tooltip = viewModeLabel") &&
                 home.contains("tooltip = stringResource(R.string.home_search_media)") &&
-                home.contains("tooltip = stringResource(R.string.home_more_actions)"),
+                home.contains("tooltip = importAction.label") &&
+                home.contains("tooltip = networkAction.label"),
         )
     }
 
@@ -587,7 +588,7 @@ class PlayerKeyboardShortcutsTest {
             "ui/components/MediaListRow.kt",
             "ui/folder/FolderMediaItems.kt",
             "ui/folder/FolderMediaGridTile.kt",
-            "ui/home/HomeNavigationRail.kt",
+            "ui/navigation/RootTabShell.kt",
             "ui/home/HomeRails.kt",
         ).forEach { path ->
             val code = codeOf(path)

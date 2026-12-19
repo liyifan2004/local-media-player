@@ -49,8 +49,11 @@ class HomeVisualModernizationTest {
             tile.contains("aspectRatio(if (wide) 2.8f else 16f / 9f)"),
         )
         assertTrue(
-            "FolderTile 更多按钮应使用克制的 28dp 遮罩圆与 16dp 图标",
-            tile.contains("size(AppIconSize.s28)") && tile.contains("size(AppIconSize.s16)"),
+            "FolderTile 更多按钮在有封面时用 32dp 轻遮罩圆与 20dp 图标，无封面时不画底",
+            tile.contains("size(AppIconSize.s32)") &&
+                tile.contains("size(AppIconSize.s20)") &&
+                tile.contains("MediaOverlayTokens.scrimSoft") &&
+                tile.contains("val hasCover = summary.coverItems.any { it.mediaType == MediaType.VIDEO }"),
         )
     }
 

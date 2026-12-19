@@ -189,28 +189,27 @@ class ChipFocusGateTest {
     }
 
     @Test
-    fun favorites_and_history_filter_rows_wrap_without_horizontal_scroll() {
-        listOf(
-            "ui/favorites/FavoritesComponents.kt",
-            "ui/history/HistoryFilterControls.kt",
-        ).forEach { path ->
-            val code = codeOnly(path)
-            assertTrue(
-                "$path 筛选行必须经 FlowRow 换行并保留相邻可点控件 8dp 间距",
-                code.contains("FlowRow(") &&
-                    Regex("""Arrangement\.spacedBy\(Spacing\.s8\)""").containsMatchIn(code),
-            )
-            assertTrue(
-                "$path 标签与类型筛选分别经 TagFilterChip/ChoiceChip 与 selectableGroup 语义分组",
-                code.contains("TagFilterChip(") &&
-                    code.contains("ChoiceChip(") &&
-                    code.contains(".selectableGroup()"),
-            )
-            assertTrue(
-                "$path 不得保留窄条横向滑动",
-                !code.contains("horizontalScroll"),
-            )
-        }
+    fun favorites_filter_row_wraps_and_history_filter_row_scrolls() {
+        val favorites = codeOnly("ui/favorites/FavoritesComponents.kt")
+        assertTrue(
+            "收藏筛选行必须经 FlowRow 换行并保留相邻可点控件 8dp 间距",
+            favorites.contains("FlowRow(") &&
+                Regex("""Arrangement\.spacedBy\(Spacing\.s8\)""").containsMatchIn(favorites),
+        )
+        assertTrue(
+            "收藏筛选行标签与类型分别经 TagFilterChip/ChoiceChip 与 selectableGroup 语义分组",
+            favorites.contains("TagFilterChip(") &&
+                favorites.contains("ChoiceChip(") &&
+                favorites.contains(".selectableGroup()"),
+        )
+        assertTrue("收藏筛选行不得保留窄条横向滑动", !favorites.contains("horizontalScroll"))
+        val history = codeOnly("ui/history/HistoryFilterControls.kt")
+        assertTrue(
+            "历史筛选类型芯片必须单行横向滚动并保留 selectableGroup 语义",
+            history.contains(".horizontalScroll(rememberScrollState())") &&
+                history.contains(".selectableGroup()") &&
+                history.contains("ChoiceChip("),
+        )
     }
 
     @Test

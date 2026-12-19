@@ -79,9 +79,9 @@ class FolderTileOverlayStructureTest {
     @Test
     fun folder_tile_reserves_two_line_title_height_for_equal_row_heights() {
         assertTrue(
-            "FolderTile 标题必须按 titleMedium 两行行高预留最小高度",
-            folderTileSource.contains("MaterialTheme.typography.titleMedium.lineHeight.toDp()") &&
-                folderTileSource.contains("modifier = Modifier.heightIn(min = titleMinHeight)"),
+            "FolderTile 标题必须单行省略，不预留两行高度",
+            folderTileSource.contains("maxLines = 1") &&
+                !folderTileSource.contains("modifier = Modifier.heightIn(min = titleMinHeight)"),
         )
     }
 

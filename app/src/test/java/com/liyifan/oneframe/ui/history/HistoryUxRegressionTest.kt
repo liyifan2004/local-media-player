@@ -239,34 +239,18 @@ class HistoryUxRegressionTest {
     }
 
     @Test
-    fun history_filter_chips_wrap_without_horizontal_scroll() {
+    fun history_filter_chips_scroll_in_one_row() {
         val controls = source("ui/history/HistoryFilterControls.kt")
         assertTrue(
-            "历史筛选必须经 Column 分组并以独立全宽 FlowRow 换行且保留标签筛选与类型单选分组",
-            Regex("""\bFlowRow\(""").findAll(controls).count() == 2 &&
-                controls.contains("Column(") &&
-                controls.contains("verticalArrangement = Arrangement.spacedBy(Spacing.s8)") &&
-                Regex("""FlowRow\(""").findAll(controls).count { index ->
-                    controls.substring(index.range.first).take(120).contains("fillMaxWidth()")
-                } >= 2 &&
+            "历史筛选类型芯片必须单行横向滚动，不再换行",
+            controls.contains(".horizontalScroll(rememberScrollState())") &&
                 controls.contains(".selectableGroup()") &&
-                controls.contains("TagFilterChip(") &&
                 controls.contains("ChoiceChip("),
         )
+        assertTrue("标签筛选仍保留", controls.contains("TagFilterChip("))
         assertFalse(
-            "历史筛选 FlowRow 不得再嵌套 FlowRow 导致单行测量裁切",
+            "历史筛选行不得嵌套 FlowRow",
             Regex("""FlowRow\([\s\S]{0,260}FlowRow\(""").containsMatchIn(controls),
-        )
-        assertTrue(
-            "历史筛选 FlowRow 横向与纵向间距均为 8dp",
-            Regex("""horizontalArrangement = Arrangement\.spacedBy\(AppSpacing\.controlGap\)""")
-                .findAll(controls).count() >= 2 &&
-                Regex("""verticalArrangement = Arrangement\.spacedBy\(Spacing\.s8\)""")
-                    .findAll(controls).count() >= 2,
-        )
-        assertFalse(
-            "历史筛选行不得保留窄条横向滑动",
-            controls.contains("horizontalScroll"),
         )
     }
 

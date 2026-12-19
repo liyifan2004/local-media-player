@@ -320,10 +320,8 @@ class DesignSystemGateTest {
                 settingsOverviewSource.contains("SettingsEntryRow("),
         )
         assertTrue(
-            "首页多形态预览复用 ScreenLayoutPolicy.gridColumns 真实列数并在 ≥600dp 接入 HomeNavigationRail，禁止 coerceAtMost 截断列数",
+            "首页多形态预览复用 ScreenLayoutPolicy.gridColumns 真实列数，禁止 coerceAtMost 截断列数",
             formFactorSource.contains("ScreenLayoutPolicy.gridColumns(") &&
-                formFactorSource.contains("HomeNavigationRail(") &&
-                formFactorSource.contains("ScreenLayoutPolicy.widthClass(") &&
                 !formFactorSource.contains("coerceAtMost"),
         )
         assertTrue(

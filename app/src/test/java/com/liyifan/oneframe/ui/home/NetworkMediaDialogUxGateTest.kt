@@ -105,22 +105,19 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
-    fun home_top_bar_keeps_accent_import_action_and_does_not_duplicate_it_in_overflow() {
+    fun home_top_bar_keeps_import_and_network_actions_visible() {
         val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(
-            "顶栏在所有宽度常驻 accent 导入图标并保留可访问名称",
+            "顶栏在所有宽度常驻导入与网络媒体图标并保留可访问名称",
             home.contains("onClick = importAction.onClick") &&
                 home.contains("contentDescription = importAction.label") &&
-                home.contains("tint = appColors.accent"),
+                home.contains("onClick = networkAction.onClick") &&
+                home.contains("contentDescription = networkAction.label"),
         )
-        assertTrue(
-            "溢出菜单只遍历非强调的次级动作（仅网络媒体），避免与常驻导入图标重复",
-            home.contains("headerActions.filterNot { action -> action.emphasized }") &&
-                home.contains("secondaryHeaderActions.forEach"),
-        )
+        assertTrue("顶栏图标使用中性色，不占用强调色", home.contains("tint = appColors.textSecondary"))
         assertFalse(
-            "手机溢出菜单不得再遍历包含导入入口的全部 headerActions",
-            home.contains("headerActions.forEach"),
+            "首页顶栏不再保留溢出菜单",
+            home.contains("AppDropdownMenu(") || home.contains("secondaryHeaderActions"),
         )
     }
 

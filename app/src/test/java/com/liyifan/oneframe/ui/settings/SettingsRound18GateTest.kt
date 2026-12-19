@@ -42,12 +42,12 @@ class SettingsRound18GateTest {
         assertTrue("找不到 SettingsEntryRow 实现", entryStart >= 0 && entryEnd > entryStart)
         val entryRow = components.substring(entryStart, entryEnd)
         assertTrue(
-            "入口行统一 56dp 最小高度、s24 图标、inlineGap 间距、s20 RTL 镜像箭头与可传 modifier/horizontalPadding",
+            "入口行统一 56dp 最小高度、无前置图标、s20 RTL 镜像箭头与可传 modifier/horizontalPadding",
             entryRow.contains("heightIn(min = AppSettingsLayout.menuRowMinHeight)") &&
                 entryRow.contains("modifier: Modifier = Modifier") &&
                 entryRow.contains("horizontalPadding: Dp = AppSettingsLayout.entryRowPaddingHorizontal") &&
-                entryRow.contains("size(AppIconSize.s24)") &&
-                entryRow.contains("Spacer(Modifier.width(AppSpacing.inlineGap))") &&
+                !entryRow.contains("icon: ImageVector") &&
+                !entryRow.contains("imageVector = icon") &&
                 Regex("""imageVector = AppIcons\.ChevronRight,[\s\S]*?size\(AppIconSize\.s20\)[\s\S]*?scale\(scaleX = if \(isRtl\) -1f else 1f, scaleY = 1f\)""")
                     .containsMatchIn(entryRow) &&
                 entryRow.contains("settingsSummaryMaxLines(LocalDensity.current.fontScale, summaryFieldCount)"),
