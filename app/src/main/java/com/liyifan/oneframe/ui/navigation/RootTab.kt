@@ -20,6 +20,6 @@ enum class RootTab(
 ) {
     LIBRARY(Routes.HOME, R.string.home_nav_library, AppIcons.FolderOpen),
     HISTORY(Routes.HISTORY, R.string.home_nav_history, AppIcons.History),
-    FAVORITES(Routes.FAVORITES, R.string.home_nav_favorites, AppIcons.Star),
+    FAVORITES(Routes.FAVORITES, R.string.home_nav_favorites, AppIcons.StarBorder),
     SETTINGS(Routes.SETTINGS, R.string.home_nav_settings, AppIcons.Settings),
 }
