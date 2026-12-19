@@ -56,7 +56,7 @@
 
 ## 目录与快速筛选（R2A-03）
 
-> 本清单当前 657 条（2026-12-19 收口后：已修复 652 / 部分修复 2 / 未修复 2 / 暂缓 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
+> 本清单当前 657 条（2026-12-19 收口后：已修复 652 / 部分修复 2 / 未修复 1 / 暂缓 1 / 不修 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
 
 ### 按域锚点（01–11）
 
@@ -1703,7 +1703,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 优化建议：先升级 Media3 到 1.9.0+（可利用 1.11.1），用 `PlayerSurface(player, Modifier.fillMaxSize())` 替代 `PlayerView`；在底部控制层叠加 `media3-ui-compose-material3` 的 `PlayPauseButton`/`SeekBackButton`/`SeekForwardButton` 作为 TV 最低控制集；截图方案改用 Media3 帧/`PixelCopy` 从 `PlayerSurface` 对应 SurfaceView（或 Compose TextureView/`VideoFrameMetadataListener`）获取，替换 `PlayerView` 依赖。
 - 技能依据：`leanback-to-compose-tv-migration`（Media3 video playback、Prohibition of legacy AndroidView wrappers）
 - 复核修订（R3）：原 AND-50 已并入 CP-01。
-- 状态：未修复（v0.9.33 复核：仍以 AndroidView(PlayerView) 承载视频）
+- 状态：不修（v0.9.64 用户拍板：保持 PlayerView 承载视频；字幕视图、画面缩放与截图均依赖 PlayerView 且工作稳定，迁移到 PlayerSurface 需重写截图与字幕安全区并回归 PiP 与 TV，用户几乎感知不到收益）
 
 ## [AND-30] TV 卡片焦点反馈只有 2dp 描边、无焦点缩放与遥控器焦点状态验证
 - 优先级：P3
