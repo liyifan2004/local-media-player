@@ -298,8 +298,8 @@
     </plurals>
 
     <plurals name="folder_subfolder_grid_media_count_format">
-        <item quantity="one">%1$d media item</item>
-        <item quantity="other">%1$d media items</item>
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
     </plurals>
 
     <plurals name="folder_subfolder_list_media_count_format">
@@ -308,8 +308,8 @@
     </plurals>
 
     <plurals name="folder_subfolder_children_suffix">
-        <item quantity="one">, %1$d subfolder</item>
-        <item quantity="other">, %1$d subfolders</item>
+        <item quantity="one"> · %1$d folder</item>
+        <item quantity="other"> · %1$d folders</item>
     </plurals>
 
     <plurals name="folder_search_result_count">

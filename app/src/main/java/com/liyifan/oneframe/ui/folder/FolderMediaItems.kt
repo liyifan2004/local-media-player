@@ -141,9 +141,8 @@ internal fun SubfolderGridTile(
                 text = subfolder.name,
                 style = MaterialTheme.typography.titleMedium,
                 color = if (enabled) appColors.textPrimary else appColors.textTertiary,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.heightIn(min = titleMinHeight),
             )
             Spacer(Modifier.height(Spacing.s4))
             Text(
@@ -325,7 +324,6 @@ internal fun MediaListRow(
                         FolderRowActions(
                             item = item,
                             stackActions = stackActions,
-                            onToggleFavorite = onToggleFavorite,
                             onMoreClick = {
                                 menuOpenedFromButton = true
                                 menuExpanded = true
@@ -394,7 +392,6 @@ internal fun MediaListRow(
                         FolderRowActions(
                             item = item,
                             stackActions = stackActions,
-                            onToggleFavorite = onToggleFavorite,
                             onMoreClick = {
                                 menuOpenedFromButton = true
                                 menuExpanded = true
@@ -455,7 +452,6 @@ internal fun MediaListRow(
 private fun FolderRowActions(
     item: MediaItemEntity,
     stackActions: Boolean,
-    onToggleFavorite: () -> Unit,
     onMoreClick: () -> Unit,
     moreButtonRequester: FocusRequester,
 ) {
@@ -473,11 +469,6 @@ private fun FolderRowActions(
                 Alignment.End,
             ),
         ) {
-            FavoriteToggleButton(
-                title = item.title,
-                isFavorite = item.isFavorite,
-                onClick = onToggleFavorite,
-            )
             MediaMoreActionsButton(
                 title = item.title,
                 onClick = onMoreClick,
@@ -489,11 +480,6 @@ private fun FolderRowActions(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FavoriteToggleButton(
-                title = item.title,
-                isFavorite = item.isFavorite,
-                onClick = onToggleFavorite,
-            )
             MediaMoreActionsButton(
                 title = item.title,
                 onClick = onMoreClick,

@@ -88,6 +88,60 @@ internal fun activeFolderFilterCount(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+internal fun FolderFilterToggle(
+    activeFilterCount: Int,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val filterToggleLabel = if (activeFilterCount > 0) {
+        stringResource(R.string.folder_filter_expand_with_count, activeFilterCount)
+    } else {
+        stringResource(R.string.folder_filter_expand)
+    }
+    val filterToggleState = stringResource(
+        if (expanded) R.string.folder_filter_expanded else R.string.folder_filter_collapsed,
+    )
+    val filterToggleContentColor = if (activeFilterCount > 0) {
+        appColors.onAccentContainer
+    } else {
+        appColors.textSecondary
+    }
+    AppClickableSurface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = if (activeFilterCount > 0) appColors.accentContainer else appColors.surfaceElevated,
+        contentColor = filterToggleContentColor,
+        border = BorderStroke(
+            AppComponentTokens.CardBorderWidth,
+            if (activeFilterCount > 0) appColors.accent else appColors.controlBorder,
+        ),
+        modifier = Modifier
+            .heightIn(min = AppComponentTokens.TouchTarget)
+            .semantics { stateDescription = filterToggleState },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = AppIcons.FilterList,
+                contentDescription = null,
+                tint = filterToggleContentColor,
+                modifier = Modifier.size(AppIconSize.s18),
+            )
+            Spacer(Modifier.width(Spacing.s8))
+            Text(
+                text = filterToggleLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = filterToggleContentColor,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
 internal fun FilterChipsRow(
     playbackFilter: PlaybackFilter,
     mediaTypeFilter: MediaTypeFilter,
@@ -98,66 +152,35 @@ internal fun FilterChipsRow(
     onMediaTypeFilterChange: (MediaTypeFilter) -> Unit,
     onOnlyFavoritesChange: (Boolean) -> Unit,
     onTagFilterChange: (Long?) -> Unit,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
+    showToggle: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     val playbackGroupLabel = stringResource(R.string.folder_filter_group_playback)
     val mediaTypeGroupLabel = stringResource(R.string.folder_filter_group_type)
-    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
+    var internalExpanded by rememberSaveable { mutableStateOf(false) }
+    val filtersExpanded = expanded ?: internalExpanded
+    val setExpanded: (Boolean) -> Unit = { value ->
+        if (onExpandedChange != null) onExpandedChange(value) else internalExpanded = value
+    }
     val activeFilterCount = activeFolderFilterCount(
         playbackFilter = playbackFilter,
         mediaTypeFilter = mediaTypeFilter,
         onlyFavorites = onlyFavorites,
         selectedTagId = selectedTagId,
     )
-    val filterToggleLabel = if (activeFilterCount > 0) {
-        stringResource(R.string.folder_filter_expand_with_count, activeFilterCount)
-    } else {
-        stringResource(R.string.folder_filter_expand)
-    }
-    val filterToggleState = stringResource(
-        if (filtersExpanded) R.string.folder_filter_expanded else R.string.folder_filter_collapsed,
-    )
-    val filterToggleContentColor = if (activeFilterCount > 0) {
-        appColors.onAccentContainer
-    } else {
-        appColors.textSecondary
-    }
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(bottom = Spacing.s8),
     ) {
-        AppClickableSurface(
-            onClick = { filtersExpanded = !filtersExpanded },
-            shape = MaterialTheme.shapes.small,
-            color = if (activeFilterCount > 0) appColors.accentContainer else appColors.surfaceElevated,
-            contentColor = filterToggleContentColor,
-            border = BorderStroke(
-                AppComponentTokens.CardBorderWidth,
-                if (activeFilterCount > 0) appColors.accent else appColors.controlBorder,
-            ),
-            modifier = Modifier
-                .heightIn(min = AppComponentTokens.TouchTarget)
-                .semantics { stateDescription = filterToggleState },
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = AppIcons.FilterList,
-                    contentDescription = null,
-                    tint = filterToggleContentColor,
-                    modifier = Modifier.size(AppIconSize.s18),
-                )
-                Spacer(Modifier.width(Spacing.s8))
-                Text(
-                    text = filterToggleLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = filterToggleContentColor,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
+        if (showToggle) {
+            FolderFilterToggle(
+                activeFilterCount = activeFilterCount,
+                expanded = filtersExpanded,
+                onClick = { setExpanded(!filtersExpanded) },
+            )
         }
         if (filtersExpanded) {
             Spacer(Modifier.height(Spacing.s8))

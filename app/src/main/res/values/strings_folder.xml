@@ -308,8 +308,8 @@
     </plurals>
 
     <plurals name="folder_subfolder_children_suffix">
-        <item quantity="one">，另含 %1$d 个子文件夹</item>
-        <item quantity="other">，另含 %1$d 个子文件夹</item>
+        <item quantity="one"> · %1$d 个子文件夹</item>
+        <item quantity="other"> · %1$d 个子文件夹</item>
     </plurals>
 
     <plurals name="folder_search_result_count">

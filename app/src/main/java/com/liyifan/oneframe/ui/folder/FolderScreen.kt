@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -30,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -604,6 +604,7 @@ internal fun FolderScreen(
         )
     }
     val paneTitleText = directoryTitle
+    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
     val listHeader: (@Composable () -> Unit)? = if (uiState.selectionMode || folder == null) {
         null
     } else {
@@ -624,19 +625,6 @@ internal fun FolderScreen(
                         tags = uiState.tags,
                         selectedTagId = uiState.selectedTagId,
                         onClearFilters = onClearFilters,
-                    )
-                }
-                if (uiState.isSearchActive || uiState.mediaInDirectoryCount > 0 || uiState.tagFilterActive) {
-                    FilterChipsRow(
-                        playbackFilter = uiState.playbackFilter,
-                        mediaTypeFilter = uiState.mediaTypeFilter,
-                        onlyFavorites = uiState.onlyFavorites,
-                        tags = uiState.tags,
-                        selectedTagId = uiState.selectedTagId,
-                        onPlaybackFilterChange = onPlaybackFilterChange,
-                        onMediaTypeFilterChange = onMediaTypeFilterChange,
-                        onOnlyFavoritesChange = onOnlyFavoritesChange,
-                        onTagFilterChange = onTagFilterChange,
                     )
                 }
             }
@@ -878,6 +866,8 @@ internal fun FolderScreen(
                         },
                     )
                     if (folder != null) {
+                        val showFilterEntry = !uiState.selectionMode &&
+                            (uiState.isSearchActive || uiState.mediaInDirectoryCount > 0 || uiState.tagFilterActive)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -886,53 +876,56 @@ internal fun FolderScreen(
                                     end = AppSpacing.screenHorizontal,
                                     bottom = Spacing.s4,
                                 ),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                         ) {
-                            Surface(
-                                color = appColors.surfaceElevated,
-                                shape = MaterialTheme.shapes.extraLarge,
+                            AppSortMenu(
+                                sortField = uiState.sortField,
+                                sortDirection = uiState.sortDirection,
+                                onSortFieldChange = onSortFieldChange,
+                                onSortDirectionChange = onSortDirectionChange,
+                                footer = {
+                                    Text(
+                                        text = stringResource(R.string.folder_sort_folder_note),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = appColors.textTertiary,
+                                        modifier = Modifier.padding(
+                                            horizontal = Spacing.s16,
+                                            vertical = Spacing.s8,
+                                        ),
+                                    )
+                                },
+                            )
+                            val viewModeLabel = stringResource(
+                                if (uiState.gridMode) {
+                                    R.string.folder_switch_to_list
+                                } else {
+                                    R.string.folder_switch_to_grid
+                                },
+                            )
+                            AppFocusIconButton(
+                                onClick = onToggleViewMode,
+                                tooltip = viewModeLabel,
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                ) {
-                                    AppSortMenu(
-                                        sortField = uiState.sortField,
-                                        sortDirection = uiState.sortDirection,
-                                        onSortFieldChange = onSortFieldChange,
-                                        onSortDirectionChange = onSortDirectionChange,
-                                        footer = {
-                                            Text(
-                                                text = stringResource(R.string.folder_sort_folder_note),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = appColors.textTertiary,
-                                                modifier = Modifier.padding(
-                                                    horizontal = Spacing.s16,
-                                                    vertical = Spacing.s8,
-                                                ),
-                                            )
-                                        },
-                                    )
-                                    val viewModeLabel = stringResource(
-                                        if (uiState.gridMode) {
-                                            R.string.folder_switch_to_list
-                                        } else {
-                                            R.string.folder_switch_to_grid
-                                        },
-                                    )
-                                    AppFocusIconButton(
-                                        onClick = onToggleViewMode,
-                                        tooltip = viewModeLabel,
-                                    ) {
-                                        Icon(
-                                            imageVector = if (uiState.gridMode) AppIcons.ViewAgenda else AppIcons.GridView,
-                                            contentDescription = viewModeLabel,
-                                            tint = appColors.textSecondary,
-                                        )
-                                    }
-                                }
+                                Icon(
+                                    imageVector = if (uiState.gridMode) AppIcons.ViewAgenda else AppIcons.GridView,
+                                    contentDescription = viewModeLabel,
+                                    tint = appColors.textSecondary,
+                                )
                             }
+                            if (showFilterEntry) {
+                                FolderFilterToggle(
+                                    activeFilterCount = activeFolderFilterCount(
+                                        playbackFilter = uiState.playbackFilter,
+                                        mediaTypeFilter = uiState.mediaTypeFilter,
+                                        onlyFavorites = uiState.onlyFavorites,
+                                        selectedTagId = uiState.selectedTagId,
+                                    ),
+                                    expanded = filtersExpanded,
+                                    onClick = { filtersExpanded = !filtersExpanded },
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
                             if (uiState.items.isNotEmpty()) {
                                 val enterSelectionState = stringResource(
                                     R.string.folder_enter_selection_state,
@@ -945,10 +938,27 @@ internal fun FolderScreen(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.folder_enter_selection),
-                                        color = appColors.accent,
+                                        color = appColors.textSecondary,
                                     )
                                 }
                             }
+                        }
+                        if (showFilterEntry && filtersExpanded) {
+                            FilterChipsRow(
+                                playbackFilter = uiState.playbackFilter,
+                                mediaTypeFilter = uiState.mediaTypeFilter,
+                                onlyFavorites = uiState.onlyFavorites,
+                                tags = uiState.tags,
+                                selectedTagId = uiState.selectedTagId,
+                                onPlaybackFilterChange = onPlaybackFilterChange,
+                                onMediaTypeFilterChange = onMediaTypeFilterChange,
+                                onOnlyFavoritesChange = onOnlyFavoritesChange,
+                                onTagFilterChange = onTagFilterChange,
+                                expanded = true,
+                                onExpandedChange = { filtersExpanded = it },
+                                showToggle = false,
+                                modifier = Modifier.padding(horizontal = AppSpacing.screenHorizontal),
+                            )
                         }
                     }
                     if (folder != null && searchExpanded) {

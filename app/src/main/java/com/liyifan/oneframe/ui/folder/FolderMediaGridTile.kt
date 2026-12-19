@@ -47,6 +47,7 @@ import com.liyifan.oneframe.ui.components.MediaTagChips
 import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.tv.TvMediaCard
 import com.liyifan.oneframe.ui.components.tv.shouldUseTvComponents
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -73,6 +74,7 @@ internal fun MediaGridTile(
     onHide: (() -> Unit)? = null,
     onRequestRemove: ((FocusRequester) -> Unit)? = null,
 ) {
+    val keyboardOrTvInput = rememberTelevisionOrKeyboardInput()
     val progress = item.progressFraction()
     val shape = MaterialTheme.shapes.medium
     val interactionSource = remember { MutableInteractionSource() }
@@ -249,12 +251,12 @@ internal fun MediaGridTile(
                         }
                     },
                 )
-                if (!isSelectionMode) {
+                if (!isSelectionMode && keyboardOrTvInput) {
                     Spacer(Modifier.height(AppComponentTokens.TouchTarget))
                 }
             }
         }
-        if (!isSelectionMode) {
+        if (!isSelectionMode && keyboardOrTvInput) {
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
