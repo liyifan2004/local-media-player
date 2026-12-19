@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Text、HorizontalDivider）、foundation 布局与垂直滚动、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppSettings、AppThemeId、FontScalePolicy、ScreenLayoutPolicy、StartupThemePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsLabelMappings 标签资源映射、isPlayerOrientationApplicable）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（OneFrameTheme、AppIcons、AppLayout、AppSettingsLayout、AppSpacing、Spacing、appColors、tabular）
-[OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与十个入口的忠实预览，支持 searchQuery 展示过滤与无匹配空态，文件尾导出正常/1.4 倍大字号/搜索无结果 3 个页面级 @Preview）；buildSettingsOverviewCategories 与 SettingsOverviewPreviewContent 另接收 versionName（默认 BuildConfig.VERSION_NAME，供截图测试固定版本号）
-[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成十个入口摘要，经 settingsOverviewGroups 分组渲染组标题、无内边距 SettingsCard 与 SettingsEntryRow，并复用 SettingsOverviewPage 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；页面级 @Preview 经 OneFrameTheme 包装复用真实分组、搜索过滤与空态。
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text、HorizontalDivider）、foundation 布局与垂直滚动、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppSettings、AppThemeId、FontScalePolicy、ScreenLayoutPolicy、StartupThemePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsLabelMappings 标签资源映射）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（OneFrameTheme、AppIcons、AppLayout、AppSettingsLayout、AppSpacing、Spacing、appColors、tabular）
+[OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与七个入口的忠实预览，支持 searchQuery 展示过滤与无匹配空态，文件尾导出正常/1.4 倍大字号/搜索无结果 3 个页面级 @Preview）；buildSettingsOverviewCategories 与 SettingsOverviewPreviewContent 另接收 versionName（默认 BuildConfig.VERSION_NAME，供截图测试固定版本号）
+[POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成七个入口摘要（单行不截断的短文案），经 settingsOverviewGroups 分组渲染组标题、无内边距 SettingsCard 与 SettingsEntryRow，并复用 SettingsOverviewPage 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；页面级 @Preview 经 OneFrameTheme 包装复用真实分组、搜索过滤与空态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -68,7 +68,6 @@ internal data class SettingsOverviewCategory(
 internal fun buildSettingsOverviewCategories(
     settings: AppSettings,
     systemDark: Boolean,
-    orientationApplicable: Boolean,
     includeUpdates: Boolean,
     tagCount: Int?,
     hiddenCount: Int?,
@@ -91,18 +90,11 @@ internal fun buildSettingsOverviewCategories(
             fontScaleLabel,
         )
     }
-    val playbackSummary = if (orientationApplicable) {
-        stringResource(
-            R.string.settings_category_summary_format,
-            stringResource(playerOrientationLabelRes(settings.playerOrientation)),
-            if (settings.autoPlayNext) onText else offText,
-        )
-    } else {
-        stringResource(
-            R.string.settings_summary_playback_auto_play_only_format,
-            if (settings.autoPlayNext) onText else offText,
-        )
-    }
+    val playbackSummary = stringResource(
+        R.string.settings_summary_playback_format,
+        if (settings.autoPlayNext) onText else offText,
+        if (settings.backgroundPlayback) onText else offText,
+    )
     val enabledGestureCount = listOf(
         settings.gestureHorizontalSeekEnabled,
         settings.gestureDoubleTapSeekEnabled,
@@ -120,11 +112,6 @@ internal fun buildSettingsOverviewCategories(
         stringResource(subtitleSizeLabelRes(subtitleSize)),
         stringResource(subtitlePositionLabelRes(subtitlePosition)),
     )
-    val screenSummary = stringResource(
-        R.string.settings_summary_screen_format,
-        if (settings.backgroundPlayback) onText else offText,
-        if (settings.autoPipEnabled) onText else offText,
-    )
     val librarySummary = if (tagCount != null && hiddenCount != null) {
         pluralStringResource(
             R.plurals.settings_library_summary_format,
@@ -135,12 +122,6 @@ internal fun buildSettingsOverviewCategories(
     } else {
         stringResource(R.string.settings_library_summary_unavailable)
     }
-    val advancedSummary = stringResource(
-        R.string.settings_summary_advanced_format,
-        stringResource(appLanguageLabelRes(settings.appLanguage)),
-        if (settings.incognitoPlayback) onText else offText,
-        if (settings.offlineMode) onText else offText,
-    )
     val updatesSummary = stringResource(
         if (settings.offlineMode) {
             R.string.settings_summary_updates_offline
@@ -178,22 +159,10 @@ internal fun buildSettingsOverviewCategories(
         page = SettingsPage.SUBTITLES,
     )
     categories += SettingsOverviewCategory(
-        title = stringResource(R.string.settings_section_screen_background),
-        subtitle = screenSummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.SCREEN)),
-        page = SettingsPage.SCREEN,
-    )
-    categories += SettingsOverviewCategory(
         title = stringResource(R.string.settings_section_library),
         subtitle = librarySummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.LIBRARY)),
         page = SettingsPage.LIBRARY,
-    )
-    categories += SettingsOverviewCategory(
-        title = stringResource(R.string.settings_section_advanced),
-        subtitle = advancedSummary,
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.ADVANCED)),
-        page = SettingsPage.ADVANCED,
     )
     if (includeUpdates) {
         categories += SettingsOverviewCategory(
@@ -208,12 +177,6 @@ internal fun buildSettingsOverviewCategories(
         subtitle = aboutSummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.ABOUT)),
         page = SettingsPage.ABOUT,
-    )
-    categories += SettingsOverviewCategory(
-        title = stringResource(R.string.settings_section_help),
-        subtitle = stringResource(R.string.settings_help_entry_subtitle),
-        keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.HELP)),
-        page = SettingsPage.HELP,
     )
     return categories
 }
@@ -234,12 +197,6 @@ internal fun SettingsOverviewPreviewContent(
             .background(appColors.background),
     ) {
         val widthDp = maxWidth.value
-        val heightDp = maxHeight.value
-        val orientationApplicable = isPlayerOrientationApplicable(
-            televisionDevice = false,
-            windowWidthDp = widthDp,
-            windowHeightDp = heightDp,
-        )
         val contentMaxWidthDp = ScreenLayoutPolicy.contentMaxWidthDp(widthDp)
         val widthModifier = if (contentMaxWidthDp != null) {
             Modifier.widthIn(max = contentMaxWidthDp.dp).fillMaxWidth()
@@ -249,7 +206,6 @@ internal fun SettingsOverviewPreviewContent(
         val categories = buildSettingsOverviewCategories(
             settings = settings,
             systemDark = !appColors.isLight,
-            orientationApplicable = orientationApplicable,
             includeUpdates = true,
             tagCount = tagCount,
             hiddenCount = hiddenCount,
@@ -354,11 +310,6 @@ internal fun SettingsOverviewPreviewContent(
                                         trailingCount = null,
                                         onClick = {},
                                         horizontalPadding = AppSettingsLayout.menuRowPaddingHorizontal,
-                                        summaryFieldCount = if (category.page == SettingsPage.ADVANCED) {
-                                            SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS
-                                        } else {
-                                            1
-                                        },
                                         modifier = Modifier.heightIn(min = AppSettingsLayout.menuRowMinHeight),
                                     )
                                 }

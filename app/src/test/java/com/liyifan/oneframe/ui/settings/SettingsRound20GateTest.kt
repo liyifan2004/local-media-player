@@ -101,13 +101,13 @@ class SettingsRound20GateTest {
         assertEquals("大小%1\$s · 位置%2\$s", stringValue(zh, "settings_summary_subtitles_format"))
         assertEquals("Size %1\$s · Position %2\$s", stringValue(en, "settings_summary_subtitles_format"))
         assertEquals("无背景", stringValue(zh, "settings_subtitle_background_none_summary"))
-        assertEquals("黑色描边", stringValue(zh, "settings_subtitle_background_outline_summary"))
-        assertEquals("半透明背景", stringValue(zh, "settings_subtitle_background_semi_summary"))
-        assertEquals("实底黑底", stringValue(zh, "settings_subtitle_background_solid_summary"))
-        assertEquals("No background", stringValue(en, "settings_subtitle_background_none_summary"))
-        assertEquals("Black outline", stringValue(en, "settings_subtitle_background_outline_summary"))
-        assertEquals("Translucent background", stringValue(en, "settings_subtitle_background_semi_summary"))
-        assertEquals("Solid black background", stringValue(en, "settings_subtitle_background_solid_summary"))
+        assertEquals("描边", stringValue(zh, "settings_subtitle_background_outline_summary"))
+        assertEquals("半透明", stringValue(zh, "settings_subtitle_background_semi_summary"))
+        assertEquals("实底", stringValue(zh, "settings_subtitle_background_solid_summary"))
+        assertEquals("None", stringValue(en, "settings_subtitle_background_none_summary"))
+        assertEquals("Outline", stringValue(en, "settings_subtitle_background_outline_summary"))
+        assertEquals("Translucent", stringValue(en, "settings_subtitle_background_semi_summary"))
+        assertEquals("Solid", stringValue(en, "settings_subtitle_background_solid_summary"))
         listOf(
             "settings_subtitle_background_none_summary",
             "settings_subtitle_background_outline_summary",
@@ -119,7 +119,7 @@ class SettingsRound20GateTest {
         }
         val overviewContent = rawSource("ui/settings/SettingsOverviewContent.kt")
         val summaryStart = overviewContent.indexOf("val subtitleSize = SubtitleStylePolicy.parseSize(")
-        val summaryEnd = overviewContent.indexOf("val screenSummary", summaryStart)
+        val summaryEnd = overviewContent.indexOf("val librarySummary", summaryStart)
         assertTrue("找不到字幕摘要实现块", summaryStart >= 0 && summaryEnd > summaryStart)
         val summaryBlock = overviewContent.substring(summaryStart, summaryEnd)
         assertTrue(

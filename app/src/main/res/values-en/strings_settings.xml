@@ -23,22 +23,17 @@
     </plurals>
 
     <string name="settings_search_keywords_appearance">theme light dark font size icon app icon appearance system mode</string>
-    <string name="settings_search_keywords_playback">speed playback speed auto play next persistent title playback orientation player orientation</string>
+    <string name="settings_search_keywords_playback">speed playback speed auto play next persistent title playback orientation player orientation keep screen background playback picture in picture pip notification permission screen lock</string>
     <string name="settings_search_keywords_gestures">gestures touch double tap seek skip long press speed haptics vibration feedback</string>
     <string name="settings_search_keywords_subtitles">subtitles size position background color outline shade amber</string>
-    <string name="settings_search_keywords_screen">keep screen background playback picture in picture pip notification permission screen lock</string>
-    <string name="settings_search_keywords_library">tags hidden stats missing media cleanup clear cache thumbnail folder library</string>
-    <string name="settings_search_keywords_advanced">app language interface language audio track subtitle language preferred resume rewind long press speed incognito offline ab repeat reset defaults</string>
+    <string name="settings_search_keywords_library">tags hidden stats missing media cleanup clear cache thumbnail folder library app language interface language audio track subtitle language preferred resume rewind long press speed incognito offline ab repeat reset defaults</string>
     <string name="settings_search_keywords_updates">update software update version auto update check update</string>
-    <string name="settings_search_keywords_about">about backup import export data privacy license version restore</string>
-    <string name="settings_search_keywords_help">help guide features usage tutorial</string>
+    <string name="settings_search_keywords_about">about backup import export data privacy license version restore help guide features usage tutorial</string>
 
     <string name="settings_section_appearance">Appearance</string>
-    <string name="settings_section_advanced">Advanced settings</string>
     <string name="settings_section_playback">Playback</string>
     <string name="settings_section_gestures">Gestures &amp; touch</string>
     <string name="settings_section_subtitles">Subtitles</string>
-    <string name="settings_section_screen_background">Screen &amp; background</string>
     <string name="settings_section_updates">Software update</string>
     <string name="settings_section_library">Media library</string>
     <string name="settings_section_about_data">About &amp; data</string>
@@ -358,26 +353,24 @@
     <string name="settings_app_icon_apply_failed">Could not change the app icon. Restored the previous style. Try again later.</string>
 
     <string name="settings_category_summary_format">%1$s, %2$s</string>
-    <string name="settings_summary_playback_auto_play_only_format">Auto play next: %1$s</string>
+    <string name="settings_summary_playback_format">Auto next %1$s · Background %2$s</string>
     <string name="settings_summary_on">On</string>
     <string name="settings_summary_off">Off</string>
     <string name="settings_summary_follow_system_format">Follow system, %1$s</string>
-    <string name="settings_summary_gestures_format">%1$d/3 gestures, Haptics %2$s</string>
+    <string name="settings_summary_gestures_format">%1$d/3 gestures · Haptics %2$s</string>
     <string name="settings_summary_subtitles_format">Size %1$s · Position %2$s</string>
-    <string name="settings_subtitle_background_none_summary">No background</string>
-    <string name="settings_subtitle_background_outline_summary">Black outline</string>
-    <string name="settings_subtitle_background_semi_summary">Translucent background</string>
-    <string name="settings_subtitle_background_solid_summary">Solid black background</string>
-    <string name="settings_summary_screen_format">Background %1$s, PiP %2$s</string>
+    <string name="settings_subtitle_background_none_summary">None</string>
+    <string name="settings_subtitle_background_outline_summary">Outline</string>
+    <string name="settings_subtitle_background_semi_summary">Translucent</string>
+    <string name="settings_subtitle_background_solid_summary">Solid</string>
     <plurals name="settings_library_summary_format">
-        <item quantity="one">%1$d tag, %2$d hidden</item>
-        <item quantity="other">%1$d tags, %2$d hidden</item>
+        <item quantity="one">%1$d tag · %2$d hidden</item>
+        <item quantity="other">%1$d tags · %2$d hidden</item>
     </plurals>
-    <string name="settings_library_summary_unavailable">Tags, hidden media, stats &amp; cache</string>
-    <string name="settings_summary_advanced_format">%1$s·Incognito %2$s·Offline %3$s</string>
+    <string name="settings_library_summary_unavailable">Tags · Hidden · Cache</string>
     <string name="settings_summary_updates_online">Auto and manual updates</string>
     <string name="settings_summary_updates_offline">Offline mode is on</string>
-    <string name="settings_summary_about_format">Version v%1$s, Backup &amp; data</string>
+    <string name="settings_summary_about_format">v%1$s · Backup &amp; help</string>
 
     <string name="settings_notification_title">Playback and update notifications</string>
     <string name="settings_notification_subtitle">Playback controls and update progress share one notification permission; enable it to control background playback and see updates in the notification shade</string>
@@ -392,13 +385,11 @@
     <string name="settings_app_icon_applying">Switching app icon…</string>
     <string name="settings_app_icon_applied">App icon updated</string>
 
-    <string name="settings_section_help">Help &amp; features</string>
-    <string name="settings_help_entry_subtitle">Quick guide to import, playback, subtitles, tags, and backup</string>
     <string name="settings_help_intro">Common entry points and prerequisites. Check here first when you cannot find a feature.</string>
     <string name="settings_help_import_title">Import &amp; browse</string>
     <string name="settings_help_import_body">Tap Import folder on the home screen and pick system folders. OneFrame imports them with the original folder hierarchy; open a folder to browse or play its videos and audio. Rescan to find newly added files.</string>
     <string name="settings_help_playback_title">Playback &amp; gestures</string>
-    <string name="settings_help_playback_body">Swipe horizontally to seek, double-tap the sides to skip, and long-press for temporary speed. Toggle each gesture in Settings → Gestures &amp; touch. A-B repeat is off by default; enable it in Settings → Advanced settings, then use it in the player settings sheet.</string>
+    <string name="settings_help_playback_body">Swipe horizontally to seek, double-tap the sides to skip, and long-press for temporary speed. Toggle each gesture in Settings → Gestures &amp; touch. A-B repeat is off by default; enable it in Settings → Media library, then use it in the player settings sheet.</string>
     <string name="settings_help_subtitles_title">Subtitles, tracks &amp; audio</string>
     <string name="settings_help_subtitles_body">Adjust subtitle size, position, background, and color in Settings → Subtitles; switch external subtitles and audio tracks inside the player. Preferred languages, speed scope, and the equalizer are in Settings and the player panel.</string>
     <string name="settings_help_search_title">Search &amp; filters</string>
@@ -410,7 +401,7 @@
     <string name="settings_help_backup_cleanup_title">Backup &amp; cleanup</string>
     <string name="settings_help_backup_cleanup_body">Settings → About &amp; data exports or imports settings backups and progress, favorites, tags, and hidden-state backups. Settings → Media library checks and cleans up missing media, shows stats, and clears the thumbnail cache.</string>
     <string name="settings_help_system_title">Network media, updates &amp; system entry points</string>
-    <string name="settings_help_system_body">Open a network media URL from the home screen. Settings → Software update checks for updates, skips versions, or downloads over mobile data. Long-press the launcher icon for continue-playing shortcuts; the home widget and quick-settings tile also control playback. Switch the app interface language in Settings → Advanced settings (Follow system / 简体中文 / English).</string>
+    <string name="settings_help_system_body">Open a network media URL from the home screen. Settings → Software update checks for updates, skips versions, or downloads over mobile data. Long-press the launcher icon for continue-playing shortcuts; the home widget and quick-settings tile also control playback. Switch the app interface language in Settings → Media library (Follow system / 简体中文 / English).</string>
     <string name="about_open_github_failed">Unable to open a browser</string>
     <string name="about_copy_github_repo">Copy repository URL</string>
     <string name="about_github_repo_copied">Repository URL copied</string>

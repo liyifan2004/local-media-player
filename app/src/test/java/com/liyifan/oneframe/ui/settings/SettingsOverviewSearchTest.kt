@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（settingsOverviewGroups、SettingsOverviewSearchEntry、filterSettingsOverviewGroups、SettingsOverviewGroup、SettingsPage）；读取 SettingsOverview.kt、SettingsOverviewContent.kt、SettingsScreen.kt、SettingsOverviewPage.kt 与中英 strings_settings.xml
-[OUTPUT]: 导出 SettingsOverviewSearchTest（空白查询保留三组与全部入口、按空白拆词且同入口全覆盖过滤并隐藏空分组、无匹配返回空列表、常见中英文关键词与复合查询（字幕颜色/清除缓存/主题 浅色/subtitle color/clear cache/theme light）命中对应设置页且中英关键词键一致（含高级设置「重置/reset」）、关于摘要为「备份与数据」且不再宣称重置、搜索框/清除/IME/结果数 liveRegion/空态/中英资源源码门禁，共 5 个用例）
+[OUTPUT]: 导出 SettingsOverviewSearchTest（空白查询保留三组与全部入口、按空白拆词且同入口全覆盖过滤并隐藏空分组、无匹配返回空列表、常见中英文关键词与复合查询（字幕颜色/清除缓存/主题 浅色/subtitle color/clear cache/theme light）命中对应设置页且中英关键词键一致（含媒体库「重置/reset」）、关于摘要为「备份与帮助」且不再宣称重置、搜索框/清除/IME/结果数 liveRegion/空态/中英资源源码门禁，共 5 个用例）
 [POS]: test/ui/settings 的设置概览搜索纯 JVM 测试。锁定过滤规则按空白分词并只裁剪入口与空分组，所有词须命中同一入口，无空格中文复合词按入口词条分段覆盖；关键词索引覆盖字体/主题/浅色/图标/音轨/倍速/清除缓存等常见查询，并检查设置页搜索框、结果数播报接线与资源键齐备。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,15 +21,12 @@ class SettingsOverviewSearchTest {
 
     private val entries = listOf(
         SettingsOverviewSearchEntry(SettingsPage.APPEARANCE, "外观", "Zinc Light，标准", "主题 字体 图标"),
-        SettingsOverviewSearchEntry(SettingsPage.PLAYBACK, "播放", "跟随系统，开", "倍速"),
-        SettingsOverviewSearchEntry(SettingsPage.GESTURES, "手势与触控", "3/3 项手势，触觉 开", "手势"),
-        SettingsOverviewSearchEntry(SettingsPage.SUBTITLES, "字幕", "标准，底部", "字幕"),
-        SettingsOverviewSearchEntry(SettingsPage.SCREEN, "屏幕与后台", "后台 开，画中画 开", "通知"),
-        SettingsOverviewSearchEntry(SettingsPage.LIBRARY, "媒体库", "2 个标签，已隐藏 1 项", "缓存"),
-        SettingsOverviewSearchEntry(SettingsPage.ADVANCED, "高级设置", "无痕 关，仅离线 关", "音轨"),
+        SettingsOverviewSearchEntry(SettingsPage.PLAYBACK, "播放", "自动连播 开 · 后台 开", "倍速 通知"),
+        SettingsOverviewSearchEntry(SettingsPage.GESTURES, "手势与触控", "3/3 手势 · 触觉 开", "手势"),
+        SettingsOverviewSearchEntry(SettingsPage.SUBTITLES, "字幕", "标准 · 底部 · 实底", "字幕"),
+        SettingsOverviewSearchEntry(SettingsPage.LIBRARY, "媒体库", "2 标签 · 隐藏 1", "缓存 音轨"),
         SettingsOverviewSearchEntry(SettingsPage.UPDATES, "软件更新", "自动检查与手动更新", "更新"),
-        SettingsOverviewSearchEntry(SettingsPage.ABOUT, "关于与数据", "版本 v0.9.34，备份与数据", "备份"),
-        SettingsOverviewSearchEntry(SettingsPage.HELP, "帮助与功能说明", "入口速查", "帮助"),
+        SettingsOverviewSearchEntry(SettingsPage.ABOUT, "关于与数据", "版本 v0.9.34 · 备份与帮助", "备份 帮助"),
     )
 
     @Test
@@ -38,7 +35,7 @@ class SettingsOverviewSearchTest {
         assertEquals(groups, filterSettingsOverviewGroups(groups, entries, ""))
         assertEquals(groups, filterSettingsOverviewGroups(groups, entries, "   "))
 
-        val subtitleMatch = filterSettingsOverviewGroups(groups, entries, "已隐藏")
+        val subtitleMatch = filterSettingsOverviewGroups(groups, entries, "隐藏")
         assertEquals(
             listOf(SettingsOverviewGroup.LIBRARY),
             subtitleMatch.map { it.group },
@@ -54,11 +51,11 @@ class SettingsOverviewSearchTest {
 
         val keywordOnlyMatch = filterSettingsOverviewGroups(
             groups,
-            listOf(SettingsOverviewSearchEntry(SettingsPage.ADVANCED, "X", "Y", "音轨 首选")),
+            listOf(SettingsOverviewSearchEntry(SettingsPage.LIBRARY, "X", "Y", "音轨 首选")),
             "音轨",
         )
         assertEquals(listOf(SettingsOverviewGroup.LIBRARY), keywordOnlyMatch.map { it.group })
-        assertEquals(listOf(SettingsPage.ADVANCED), keywordOnlyMatch.single().pages)
+        assertEquals(listOf(SettingsPage.LIBRARY), keywordOnlyMatch.single().pages)
 
         val compoundEntryGroups = filterSettingsOverviewGroups(
             groups,
@@ -99,7 +96,6 @@ class SettingsOverviewSearchTest {
             listOf(
                 SettingsPage.PLAYBACK,
                 SettingsPage.GESTURES,
-                SettingsPage.SCREEN,
             ),
             multipleGroups.single().pages,
         )
@@ -130,9 +126,9 @@ class SettingsOverviewSearchTest {
             "主题" to SettingsPage.APPEARANCE,
             "浅色" to SettingsPage.APPEARANCE,
             "图标" to SettingsPage.APPEARANCE,
-            "音轨" to SettingsPage.ADVANCED,
+            "音轨" to SettingsPage.LIBRARY,
             "倍速" to SettingsPage.PLAYBACK,
-            "重置" to SettingsPage.ADVANCED,
+            "重置" to SettingsPage.LIBRARY,
             "字幕颜色" to SettingsPage.SUBTITLES,
             "字幕大小" to SettingsPage.SUBTITLES,
             "字幕背景" to SettingsPage.SUBTITLES,
@@ -145,9 +141,9 @@ class SettingsOverviewSearchTest {
             "theme" to SettingsPage.APPEARANCE,
             "light" to SettingsPage.APPEARANCE,
             "icon" to SettingsPage.APPEARANCE,
-            "audio track" to SettingsPage.ADVANCED,
+            "audio track" to SettingsPage.LIBRARY,
             "speed" to SettingsPage.PLAYBACK,
-            "reset" to SettingsPage.ADVANCED,
+            "reset" to SettingsPage.LIBRARY,
             "subtitle color" to SettingsPage.SUBTITLES,
             "subtitle size" to SettingsPage.SUBTITLES,
             "clear cache" to SettingsPage.LIBRARY,
@@ -180,17 +176,21 @@ class SettingsOverviewSearchTest {
     }
 
     @Test
-    fun about_summary_points_to_backup_and_data_while_reset_keyword_lives_in_advanced() {
+    fun about_summary_points_to_backup_and_help_while_reset_keyword_lives_in_library() {
         val zh = stringResources(resource("values/strings_settings.xml"))
         val en = stringResources(resource("values-en/strings_settings.xml"))
-        assertEquals("版本 v%1\$s，备份与数据", zh.getValue("settings_summary_about_format"))
-        assertEquals("Version v%1\$s, Backup &amp; data", en.getValue("settings_summary_about_format"))
-        assertFalse("关于摘要不得再写重置（恢复默认位于高级设置）", zh.getValue("settings_summary_about_format").contains("重置"))
+        assertEquals("版本 v%1\$s · 备份与帮助", zh.getValue("settings_summary_about_format"))
+        assertEquals("v%1\$s · Backup &amp; help", en.getValue("settings_summary_about_format"))
+        assertFalse("关于摘要不得再写重置（恢复默认位于媒体库）", zh.getValue("settings_summary_about_format").contains("重置"))
         assertFalse("英文关于摘要不得再写 reset", en.getValue("settings_summary_about_format").contains("reset"))
-        val zhAdvanced = zh.getValue("settings_search_keywords_advanced").split(" ")
-        val enAdvanced = en.getValue("settings_search_keywords_advanced").split(" ")
-        assertTrue("中文高级设置关键词必须包含「重置」", "重置" in zhAdvanced)
-        assertTrue("英文高级设置关键词必须包含 reset", "reset" in enAdvanced)
+        val zhLibrary = zh.getValue("settings_search_keywords_library").split(" ")
+        val enLibrary = en.getValue("settings_search_keywords_library").split(" ")
+        assertTrue("中文媒体库关键词必须包含「重置」", "重置" in zhLibrary)
+        assertTrue("英文媒体库关键词必须包含 reset", "reset" in enLibrary)
+        assertTrue("中文关于关键词必须覆盖帮助", "帮助" in zh.getValue("settings_search_keywords_about").split(" "))
+        assertTrue("英文关于关键词必须覆盖 help", "help" in en.getValue("settings_search_keywords_about").split(" "))
+        assertTrue("中文播放关键词必须覆盖屏幕与后台条目", "后台" in zh.getValue("settings_search_keywords_playback").split(" ") && "通知" in zh.getValue("settings_search_keywords_playback").split(" "))
+        assertTrue("英文播放关键词必须覆盖屏幕与后台条目", "notification" in en.getValue("settings_search_keywords_playback").split(" ") && "pip" in en.getValue("settings_search_keywords_playback").split(" "))
     }
 
     @Test

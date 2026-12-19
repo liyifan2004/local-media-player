@@ -23,22 +23,17 @@
     </plurals>
 
     <string name="settings_search_keywords_appearance">主题 浅色 深色 暗色 明暗 字体 字体大小 图标 应用图标 外观 跟随系统</string>
-    <string name="settings_search_keywords_playback">倍速 播放速度 倍速生效范围 自动下一集 常驻标题 播放 屏幕方向 方向 自动连播</string>
+    <string name="settings_search_keywords_playback">倍速 播放速度 倍速生效范围 自动下一集 常驻标题 播放 屏幕方向 方向 自动连播 亮屏 息屏 后台 后台播放 画中画 通知 权限 屏幕 锁屏</string>
     <string name="settings_search_keywords_gestures">手势 触控 双击 快进 快退 长按 倍速 触觉 振动 反馈</string>
     <string name="settings_search_keywords_subtitles">字幕 大小 位置 背景 颜色 描边 黑底 黄色 琥珀 绿色</string>
-    <string name="settings_search_keywords_screen">亮屏 息屏 后台 后台播放 画中画 通知 权限 屏幕 锁屏</string>
-    <string name="settings_search_keywords_library">标签 隐藏 统计 失效 清理 清除 缓存 缩略图 文件夹 媒体库</string>
-    <string name="settings_search_keywords_advanced">应用语言 界面语言 音轨 字幕语言 语言 English 首选 续播 回退 长按 倍速 无痕 离线 AB 循环 恢复默认 重置 偏好</string>
+    <string name="settings_search_keywords_library">标签 隐藏 统计 失效 清理 清除 缓存 缩略图 文件夹 媒体库 应用语言 界面语言 音轨 字幕语言 语言 English 首选 续播 回退 长按 倍速 无痕 离线 AB 循环 恢复默认 重置 偏好</string>
     <string name="settings_search_keywords_updates">更新 软件更新 版本 自动更新 检查更新</string>
-    <string name="settings_search_keywords_about">关于 备份 导入 导出 数据 隐私 许可 版本 恢复</string>
-    <string name="settings_search_keywords_help">帮助 说明 功能 指引 教程 使用</string>
+    <string name="settings_search_keywords_about">关于 备份 导入 导出 数据 隐私 许可 版本 恢复 帮助 说明 功能 指引 教程 使用</string>
 
     <string name="settings_section_appearance">外观</string>
-    <string name="settings_section_advanced">高级设置</string>
     <string name="settings_section_playback">播放</string>
     <string name="settings_section_gestures">手势与触控</string>
     <string name="settings_section_subtitles">字幕</string>
-    <string name="settings_section_screen_background">屏幕与后台</string>
     <string name="settings_section_updates">软件更新</string>
     <string name="settings_section_library">媒体库</string>
     <string name="settings_section_about_data">关于与数据</string>
@@ -342,7 +337,7 @@
     <string name="settings_reset_in_progress">正在恢复…</string>
     <string name="settings_reset_in_progress_description">正在恢复默认设置</string>
     <string name="settings_reset_dialog_title">恢复默认设置？</string>
-    <string name="settings_reset_dialog_message">将重置全部设置：外观与图标、播放、手势与触控、字幕、屏幕与后台、高级开关与仅离线模式。\n\n以下内容不受影响：媒体库、播放进度、收藏、标签、缩略图缓存、搜索历史、网络媒体记录、导入浏览记录与文件夹排序偏好。此操作不可撤销。</string>
+    <string name="settings_reset_dialog_message">将重置全部设置：外观与图标、播放、手势与触控、字幕、媒体库与高级开关、仅离线模式。\n\n以下内容不受影响：媒体库、播放进度、收藏、标签、缩略图缓存、搜索历史、网络媒体记录、导入浏览记录与文件夹排序偏好。此操作不可撤销。</string>
     <string name="settings_reset_confirm">恢复默认</string>
     <string name="settings_reset_success">已恢复默认设置</string>
     <string name="settings_reset_failure">恢复默认设置失败，请重试</string>
@@ -358,26 +353,24 @@
     <string name="settings_app_icon_apply_failed">无法切换应用图标，已恢复原样式，请稍后重试</string>
 
     <string name="settings_category_summary_format">%1$s，%2$s</string>
-    <string name="settings_summary_playback_auto_play_only_format">自动连播：%1$s</string>
+    <string name="settings_summary_playback_format">自动连播 %1$s · 后台 %2$s</string>
     <string name="settings_summary_on">开</string>
     <string name="settings_summary_off">关</string>
     <string name="settings_summary_follow_system_format">跟随系统，%1$s</string>
-    <string name="settings_summary_gestures_format">%1$d/3 项手势，触觉 %2$s</string>
+    <string name="settings_summary_gestures_format">%1$d/3 手势 · 触觉 %2$s</string>
     <string name="settings_summary_subtitles_format">大小%1$s · 位置%2$s</string>
     <string name="settings_subtitle_background_none_summary">无背景</string>
-    <string name="settings_subtitle_background_outline_summary">黑色描边</string>
-    <string name="settings_subtitle_background_semi_summary">半透明背景</string>
-    <string name="settings_subtitle_background_solid_summary">实底黑底</string>
-    <string name="settings_summary_screen_format">后台 %1$s，画中画 %2$s</string>
+    <string name="settings_subtitle_background_outline_summary">描边</string>
+    <string name="settings_subtitle_background_semi_summary">半透明</string>
+    <string name="settings_subtitle_background_solid_summary">实底</string>
     <plurals name="settings_library_summary_format">
-        <item quantity="one">%1$d 个标签，已隐藏 %2$d 项</item>
-        <item quantity="other">%1$d 个标签，已隐藏 %2$d 项</item>
+        <item quantity="one">%1$d 标签 · 隐藏 %2$d</item>
+        <item quantity="other">%1$d 标签 · 隐藏 %2$d</item>
     </plurals>
-    <string name="settings_library_summary_unavailable">标签、隐藏媒体、统计与缓存</string>
-    <string name="settings_summary_advanced_format">%1$s·无痕 %2$s·仅离线 %3$s</string>
+    <string name="settings_library_summary_unavailable">标签 · 隐藏 · 缓存</string>
     <string name="settings_summary_updates_online">自动检查与手动更新</string>
     <string name="settings_summary_updates_offline">仅离线模式已开启</string>
-    <string name="settings_summary_about_format">版本 v%1$s，备份与数据</string>
+    <string name="settings_summary_about_format">版本 v%1$s · 备份与帮助</string>
 
     <string name="settings_notification_title">播放与更新通知</string>
     <string name="settings_notification_subtitle">播放控制与更新下载进度共用系统通知权限；开启后可在锁屏与通知栏控制后台播放并查看更新</string>
@@ -392,13 +385,11 @@
     <string name="settings_app_icon_applying">正在切换应用图标…</string>
     <string name="settings_app_icon_applied">已切换应用图标</string>
 
-    <string name="settings_section_help">帮助与功能说明</string>
-    <string name="settings_help_entry_subtitle">导入、播放、字幕、标签与备份的入口速查</string>
     <string name="settings_help_intro">以下是常用功能的入口与前提，遇到功能找不到时可先查看这里。</string>
     <string name="settings_help_import_title">导入与浏览</string>
     <string name="settings_help_import_body">在首页点「导入文件夹」选择系统文件夹；应用按原有文件夹层级导入，点文件夹进入子文件夹或播放其中的视频与音频。重新扫描可发现新增文件。</string>
     <string name="settings_help_playback_title">播放与手势</string>
-    <string name="settings_help_playback_body">播放画面左右滑动调进度、两侧双击快进快退、长按临时倍速；这些手势可在「设置 → 手势与触控」分别开关。A-B 循环默认关闭，需在「设置 → 高级设置」开启后，于播放器设置面板使用。</string>
+    <string name="settings_help_playback_body">播放画面左右滑动调进度、两侧双击快进快退、长按临时倍速；这些手势可在「设置 → 手势与触控」分别开关。A-B 循环默认关闭，需在「设置 → 媒体库」开启后，于播放器设置面板使用。</string>
     <string name="settings_help_subtitles_title">字幕、音轨与声音</string>
     <string name="settings_help_subtitles_body">字幕大小、位置、背景与颜色在「设置 → 字幕」调整；播放器内可切换外挂字幕与音轨。首选音轨/字幕语言、倍速作用域与均衡器可在设置与播放器面板中找到。</string>
     <string name="settings_help_search_title">搜索与筛选</string>
@@ -410,7 +401,7 @@
     <string name="settings_help_backup_cleanup_title">备份与清理</string>
     <string name="settings_help_backup_cleanup_body">「设置 → 关于与数据」可导出或导入设置备份，以及进度、收藏、标签与隐藏状态备份；「设置 → 媒体库」可检查并清理失效媒体、查看统计与清除缩略图缓存。</string>
     <string name="settings_help_system_title">网络媒体、更新与系统入口</string>
-    <string name="settings_help_system_body">首页可打开网络媒体直链播放；「设置 → 软件更新」可检查更新、忽略版本或使用移动网络下载。长按桌面应用图标可打开继续播放快捷方式，桌面小组件与快捷设置磁贴也可控制播放。应用界面语言在「设置 → 高级设置」切换（跟随系统 / 简体中文 / English）。</string>
+    <string name="settings_help_system_body">首页可打开网络媒体直链播放；「设置 → 软件更新」可检查更新、忽略版本或使用移动网络下载。长按桌面应用图标可打开继续播放快捷方式，桌面小组件与快捷设置磁贴也可控制播放。应用界面语言在「设置 → 媒体库」切换（跟随系统 / 简体中文 / English）。</string>
     <string name="about_open_github_failed">无法打开浏览器</string>
     <string name="about_copy_github_repo">复制仓库地址</string>
     <string name="about_github_repo_copied">已复制仓库地址</string>

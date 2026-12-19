@@ -50,7 +50,7 @@ class SettingsRound18GateTest {
                 !entryRow.contains("imageVector = icon") &&
                 Regex("""imageVector = AppIcons\.ChevronRight,[\s\S]*?size\(AppIconSize\.s20\)[\s\S]*?scale\(scaleX = if \(isRtl\) -1f else 1f, scaleY = 1f\)""")
                     .containsMatchIn(entryRow) &&
-                entryRow.contains("settingsSummaryMaxLines(LocalDensity.current.fontScale, summaryFieldCount)"),
+                entryRow.contains("settingsSummaryMaxLines(LocalDensity.current.fontScale)"),
         )
         assertEquals(
             "SettingsEntryRow 被 Tags/Hidden/About 三个二级页入口复用",
@@ -117,12 +117,9 @@ class SettingsRound18GateTest {
             "ui/settings/SettingsPlaybackPage.kt",
             "ui/settings/SettingsGesturesPage.kt",
             "ui/settings/SettingsSubtitlesPage.kt",
-            "ui/settings/SettingsScreenPage.kt",
             "ui/settings/SettingsLibraryPage.kt",
-            "ui/settings/SettingsAdvancedPage.kt",
             "ui/settings/SettingsUpdatesPage.kt",
             "ui/settings/SettingsAboutPage.kt",
-            "ui/settings/SettingsHelpPage.kt",
         )
         val screen = pageFiles.joinToString("\n") { rawSource(it) }
         assertFalse(

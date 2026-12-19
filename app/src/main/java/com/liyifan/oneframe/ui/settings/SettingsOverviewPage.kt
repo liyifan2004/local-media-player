@@ -155,11 +155,6 @@ internal fun LazyListScope.settingsOverviewItems(overview: SettingsOverviewPageS
                             trailingCount = null,
                             onClick = { overview.onNavigate(SettingsPage.OVERVIEW, category.page) },
                             horizontalPadding = AppSettingsLayout.menuRowPaddingHorizontal,
-                            summaryFieldCount = if (category.page == SettingsPage.ADVANCED) {
-                                SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS
-                            } else {
-                                1
-                            },
                             modifier = Modifier
                                 .heightIn(min = AppSettingsLayout.menuRowMinHeight)
                                 .then(

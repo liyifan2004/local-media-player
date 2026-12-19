@@ -330,7 +330,7 @@ class DesignSystemGateTest {
                 settingsOverviewSource.contains("buildSettingsOverviewCategories(") &&
                 settingsOverviewSource.contains("SettingsOverviewSearchField(") &&
                 settingsOverviewSource.contains("R.string.settings_summary_subtitles_format") &&
-                settingsOverviewSource.contains("R.string.settings_summary_advanced_format") &&
+                settingsOverviewSource.contains("R.string.settings_summary_playback_format") &&
                 settingsScreenSource.contains("buildSettingsOverviewCategories(") &&
                 !settingsScreenSource.contains("private fun overviewCategories(") &&
                 !formFactorSource.contains("主题 · 字体大小 · 图标样式") &&

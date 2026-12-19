@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 R.string 的 settings_overview_group_* 分组标题资源与 settings_search_keywords_* 关键词资源；依赖同包 SettingsPage 枚举；依赖 java.util.Locale 归一化搜索词
 [OUTPUT]: 导出 SettingsOverviewGroup 枚举、SettingsOverviewGroupSpec 数据类、SettingsOverviewSearchEntry 数据类（含 keywords 关键词文本）、settingsOverviewGroups(includeUpdates) 分组纯规则、filterSettingsOverviewGroups(groups, entries, query) 按空白分词且同入口全覆盖的搜索过滤纯规则、overviewGroupTitleRes(group) 与 overviewSearchKeywordsRes(page) 映射函数
-[POS]: ui/settings 的设置概览分组与搜索过滤纯规则。按任务频率将设置入口分为观看/播放、媒体库、其他三组；软件更新仅在更新管理器可用时进入媒体库组；overviewSearchKeywordsRes 为每个设置入口映射中英文可搜索关键词；filterSettingsOverviewGroups 将查询按空白拆词，要求全部词均命中同一入口的标题/摘要/关键词，无空格 CJK 复合词按入口已有词条切分覆盖（「字幕颜色」「清除缓存」「主题 浅色」），隐藏空分组。不依赖 Compose。
+[POS]: ui/settings 的设置概览分组与搜索过滤纯规则。按任务频率将七个设置入口分为观看/播放（外观/播放/手势与触控/字幕）、媒体库（媒体库/软件更新，更新管理器不可用时省略软件更新）、其他（关于与数据）三组；播放入口关键词覆盖原屏幕与后台条目，媒体库入口关键词覆盖原高级设置条目，关于与数据入口关键词覆盖原帮助与功能说明条目；overviewSearchKeywordsRes 为每个设置入口映射中英文可搜索关键词；filterSettingsOverviewGroups 将查询按空白拆词，要求全部词均命中同一入口的标题/摘要/关键词，无空格 CJK 复合词按入口已有词条切分覆盖（「字幕颜色」「清除缓存」「主题 浅色」），隐藏空分组。不依赖 Compose。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,14 +30,12 @@ internal fun settingsOverviewGroups(includeUpdates: Boolean): List<SettingsOverv
             SettingsPage.PLAYBACK,
             SettingsPage.GESTURES,
             SettingsPage.SUBTITLES,
-            SettingsPage.SCREEN,
         ),
     ),
     SettingsOverviewGroupSpec(
         group = SettingsOverviewGroup.LIBRARY,
         pages = buildList {
             add(SettingsPage.LIBRARY)
-            add(SettingsPage.ADVANCED)
             if (includeUpdates) {
                 add(SettingsPage.UPDATES)
             }
@@ -47,7 +45,6 @@ internal fun settingsOverviewGroups(includeUpdates: Boolean): List<SettingsOverv
         group = SettingsOverviewGroup.OTHER,
         pages = listOf(
             SettingsPage.ABOUT,
-            SettingsPage.HELP,
         ),
     ),
 )
@@ -65,12 +62,9 @@ internal fun overviewSearchKeywordsRes(page: SettingsPage): Int = when (page) {
     SettingsPage.PLAYBACK -> R.string.settings_search_keywords_playback
     SettingsPage.GESTURES -> R.string.settings_search_keywords_gestures
     SettingsPage.SUBTITLES -> R.string.settings_search_keywords_subtitles
-    SettingsPage.SCREEN -> R.string.settings_search_keywords_screen
     SettingsPage.LIBRARY -> R.string.settings_search_keywords_library
-    SettingsPage.ADVANCED -> R.string.settings_search_keywords_advanced
     SettingsPage.UPDATES -> R.string.settings_search_keywords_updates
     SettingsPage.ABOUT -> R.string.settings_search_keywords_about
-    SettingsPage.HELP -> R.string.settings_search_keywords_help
     SettingsPage.OVERVIEW -> error("概览页自身没有入口关键词")
 }
 

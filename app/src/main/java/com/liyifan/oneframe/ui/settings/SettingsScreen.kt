@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState、appColors 容器色）、foundation LazyColumn/布局（Box、PaddingValues、WindowInsets.safeDrawing、calculateStart/EndPadding、padding、widthIn）、animation（AnimatedContent 横向推入/返回）、runtime（remember、rememberUpdatedState、rememberSaveable、rememberSaveableStateHolder、mutableIntStateOf、mutableStateMapOf、withFrameNanos、collectAsStateWithLifecycle、LifecycleResumeEffect）、activity-compose AppNavigationBackHandler、ui.focus（focusRestorer、onFocusChanged）、semantics（paneTitle、semantics）、平台上下文与 ui.res.stringResource、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、kotlinx.coroutines（Dispatchers、withContext、flow.collect）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）；依赖 ui.home.HomeViewModel 在应用语言切换时通知首页刷新本地化名称；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SettingsScreenState、SettingsActions、SettingsPageFocus、SettingsOverviewPageState、settingsOverviewItems、settingsAppearanceItems、settingsPlaybackItems、settingsGesturesItems、settingsSubtitlesItems、settingsScreenItems、settingsLibraryItems、settingsAdvancedItems、settingsUpdatesItems、settingsAboutItems、settingsHelpItems、SettingsOverviewSearchEntry、buildSettingsOverviewCategories、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、ThumbnailCacheUiState、SettingsBackupOperation、isPlayerOrientationApplicable、rememberUpdateUiState、updateSettingsCardHasFocusableAction、AppIconStyleApply 与 ui.update.LocalUpdateManager、ui.components（AppTopBar、LocalThumbnailStore、rememberAppWindowSize、rememberInitialScreenFocusRequester、requestFocusVerified、requestFocusBestEffort、moveFocusOrClear、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput）、ui.theme、system.AppIconManager 与 domain（AppIconStyle、AppThemeId、ScreenLayoutPolicy、StartupThemePolicy、TagSummary）
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState、appColors 容器色）、foundation LazyColumn/布局（Box、PaddingValues、WindowInsets.safeDrawing、calculateStart/EndPadding、padding、widthIn）、animation（AnimatedContent 横向推入/返回）、runtime（remember、rememberUpdatedState、rememberSaveable、rememberSaveableStateHolder、mutableIntStateOf、mutableStateMapOf、withFrameNanos、collectAsStateWithLifecycle、LifecycleResumeEffect）、activity-compose AppNavigationBackHandler、ui.focus（focusRestorer、onFocusChanged）、semantics（paneTitle、semantics）、平台上下文与 ui.res.stringResource、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、kotlinx.coroutines（Dispatchers、withContext、flow.collect）、ui.player（PipModeState、launchAppInitiatedExternalActivity、markAppInitiatedExternalIntent）；依赖 ui.home.HomeViewModel 在应用语言切换时通知首页刷新本地化名称；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SettingsScreenState、SettingsActions、SettingsPageFocus、SettingsOverviewPageState、settingsOverviewItems、settingsAppearanceItems、settingsPlaybackItems、settingsGesturesItems、settingsSubtitlesItems、settingsLibraryItems、settingsUpdatesItems、settingsAboutItems、SettingsOverviewSearchEntry、buildSettingsOverviewCategories、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、ThumbnailCacheUiState、SettingsBackupOperation、isPlayerOrientationApplicable、rememberUpdateUiState、updateSettingsCardHasFocusableAction、AppIconStyleApply 与 ui.update.LocalUpdateManager、ui.components（AppTopBar、LocalThumbnailStore、rememberAppWindowSize、rememberInitialScreenFocusRequester、requestFocusVerified、requestFocusBestEffort、moveFocusOrClear、rememberTelevisionDevice、rememberTelevisionOrKeyboardInput）、ui.theme、system.AppIconManager 与 domain（AppIconStyle、AppThemeId、ScreenLayoutPolicy、StartupThemePolicy、TagSummary）
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数、applyAppIconStyleOnIo、SettingsPage 枚举与 themeToPersistOnFollowSystemChange、shouldRestoreSettingsOverviewFocus 纯规则
 [POS]: ui/settings 的设置页面入口、顶栏与页面切换编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量、隐藏计数、SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调，构造 SettingsScreenState 与 SettingsActions 后传入 SettingsScreen；SettingsScreen 负责应用语言切换后刷新更新通知/通知渠道/桌面挂件/首页本地化再重建 Activity、离线模式单点同步 UpdateManager、应用图标协调器状态与失败提示、返回焦点恢复（shouldRestoreSettingsOverviewFocus 与 overviewFocusEpoch）、二级页焦点判定与恢复（SettingsPageFocus、requestFocusVerified、moveFocusOrClear）、概览搜索状态、AnimatedContent 横向推入/返回、LazyColumn 内边距与按 page 保存的 rememberLazyListState、页面标题映射，并把状态、动作与焦点目标传给各页面渲染函数（SettingsOverviewPage.kt 与各 Settings*Page.kt）；本文件外挂 BackupImportConfirmDialog、MissingMediaConfirmDialog 与 SettingsResetConfirmDialog；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -456,18 +456,14 @@ private fun SettingsScreen(
             SettingsPage.PLAYBACK -> R.string.settings_section_playback
             SettingsPage.GESTURES -> R.string.settings_section_gestures
             SettingsPage.SUBTITLES -> R.string.settings_section_subtitles
-            SettingsPage.SCREEN -> R.string.settings_section_screen_background
             SettingsPage.LIBRARY -> R.string.settings_section_library
-            SettingsPage.ADVANCED -> R.string.settings_section_advanced
             SettingsPage.UPDATES -> R.string.settings_section_updates
             SettingsPage.ABOUT -> R.string.settings_section_about_data
-            SettingsPage.HELP -> R.string.settings_section_help
         },
     )
     val overviewCategoryItems = buildSettingsOverviewCategories(
         settings = settings,
         systemDark = state.systemDark,
-        orientationApplicable = orientationApplicable,
         includeUpdates = updateManager != null,
         tagCount = state.tagCount,
         hiddenCount = state.hiddenCount,
@@ -591,12 +587,9 @@ private fun SettingsScreen(
                                 SettingsPage.PLAYBACK -> settingsPlaybackItems(state, actions, pageFocus, orientationApplicable)
                                 SettingsPage.GESTURES -> settingsGesturesItems(state, actions, pageFocus)
                                 SettingsPage.SUBTITLES -> settingsSubtitlesItems(state, actions, pageFocus)
-                                SettingsPage.SCREEN -> settingsScreenItems(state, actions, pageFocus)
                                 SettingsPage.LIBRARY -> settingsLibraryItems(state, actions, pageFocus)
-                                SettingsPage.ADVANCED -> settingsAdvancedItems(state, actions, pageFocus)
                                 SettingsPage.UPDATES -> settingsUpdatesItems(state, pageFocus)
                                 SettingsPage.ABOUT -> settingsAboutItems(state, actions, pageFocus)
-                                SettingsPage.HELP -> settingsHelpItems(pageFocus)
                             }
                         }
                     }
@@ -668,12 +661,9 @@ internal enum class SettingsPage {
     PLAYBACK,
     GESTURES,
     SUBTITLES,
-    SCREEN,
     LIBRARY,
-    ADVANCED,
     UPDATES,
     ABOUT,
-    HELP,
 }
 
 private class RootFocusHolder {

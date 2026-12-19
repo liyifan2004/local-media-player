@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File；依赖主源码 ui.settings.settingsOverviewGroups、SettingsOverviewGroup 与 SettingsPage
 [OUTPUT]: 导出 SettingsOverviewGroupTest（三个任务频率分组与入口归属、更新管理器不可用时省略软件更新、中英分组标题资源存在，3 个用例）
-[POS]: test/ui/settings 的设置概览分组纯 JVM 测试。锁定观看/播放五入口、媒体库三入口、其他两入口的固定顺序与无重复覆盖，防止概览分组回归。
+[POS]: test/ui/settings 的设置概览分组纯 JVM 测试。锁定观看/播放四入口、媒体库两入口、其他一入口的固定顺序与无重复覆盖，防止概览分组回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,18 +40,18 @@ class SettingsOverviewGroupTest {
                 SettingsPage.PLAYBACK,
                 SettingsPage.GESTURES,
                 SettingsPage.SUBTITLES,
-                SettingsPage.SCREEN,
             ),
             groups[0].pages,
         )
         assertEquals(
-            listOf(SettingsPage.LIBRARY, SettingsPage.ADVANCED, SettingsPage.UPDATES),
+            listOf(SettingsPage.LIBRARY, SettingsPage.UPDATES),
             groups[1].pages,
         )
         assertEquals(
-            listOf(SettingsPage.ABOUT, SettingsPage.HELP),
+            listOf(SettingsPage.ABOUT),
             groups[2].pages,
         )
+        assertEquals("设置二级页归并为七个", 7, SettingsPage.entries.size - 1)
         val allPages = groups.flatMap { it.pages }
         assertEquals("概览分组不得出现重复入口", allPages.size, allPages.toSet().size)
         assertEquals(
@@ -65,7 +65,7 @@ class SettingsOverviewGroupTest {
     fun overview_groups_omit_updates_when_update_manager_is_unavailable() {
         val groups = settingsOverviewGroups(includeUpdates = false)
         assertEquals(
-            listOf(SettingsPage.LIBRARY, SettingsPage.ADVANCED),
+            listOf(SettingsPage.LIBRARY),
             groups[1].pages,
         )
         assertEquals(

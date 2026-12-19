@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsOverviewPage.kt、SettingsAdvancedPage.kt、SettingsOverviewContent.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt、data/AppLanguageStore.kt 与 values/values-en strings_settings.xml（含界面语言/媒体轨道语言分组、概览高级设置摘要语言标签与英文副标题长度预算断言）
-[OUTPUT]: 导出 AppLanguageSettingsTest（设置页应用语言选择 UI 与界面/媒体轨道语言一级分组及去重标题、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板且不重复渲染标题、语言变更保存后刷新更新通知/播放与录屏通知渠道/桌面挂件/首页本地化再 Activity recreate、仓库 app_language 持久化与 AppLanguageStore 同步及 attach 轻量读取入口、中英资源文案与键集一致性及概览高级设置摘要去前缀紧凑模板、三字段恒两行规则源码门禁，5 个用例）
-[POS]: test/ui/settings 的应用内语言切换回归门禁。锁定高级设置中的跟随系统/简体中文/English 入口与首选音轨/字幕语言分组分离、概览摘要带出当前应用语言，切换后主动刷新非 Activity 表面与首页本地化名称并经 Activity recreate 生效且中英文案同步。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings 下 SettingsScreen.kt、SettingsOverviewPage.kt、SettingsLibraryPage.kt、SettingsOverviewContent.kt、SettingsComponents.kt、SettingsLabelMappings.kt、data/AppSettingsRepository.kt、data/AppLanguageStore.kt 与 values/values-en strings_settings.xml（含界面语言/媒体轨道语言分组与英文副标题长度预算断言）
+[OUTPUT]: 导出 AppLanguageSettingsTest（合并后媒体库页中的应用语言选择 UI 与界面/媒体轨道语言一级分组及去重标题、AppLanguageSection 复用 ChoiceChip/selectableGroup/读屏模板且不重复渲染标题、语言变更保存后刷新更新通知/播放与录屏通知渠道/桌面挂件/首页本地化再 Activity recreate、仓库 app_language 持久化与 AppLanguageStore 同步及 attach 轻量读取入口、中英资源文案与键集一致性与紧凑概览摘要规则源码门禁，5 个用例）
+[POS]: test/ui/settings 的应用内语言切换回归门禁。锁定媒体库页（并入原高级设置）中的跟随系统/简体中文/English 入口与首选音轨/字幕语言分组分离、概览摘要精简不截断，切换后主动刷新非 Activity 表面与首页本地化名称并经 Activity recreate 生效且中英文案同步。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,7 +45,7 @@ class AppLanguageSettingsTest {
             "SettingsRoute 必须把应用语言选择接到 repository::setAppLanguage",
             routeBlock.contains("onAppLanguageSelect = repository::setAppLanguage"),
         )
-        val advancedPage = rawSource("ui/settings/SettingsAdvancedPage.kt")
+        val advancedPage = rawSource("ui/settings/SettingsLibraryPage.kt")
         val languageStart = advancedPage.indexOf("item(key = \"language-card\"")
         val advancedStart = advancedPage.indexOf("item(key = \"advanced-playback-card\"", languageStart)
         assertTrue("找不到高级设置语言卡", languageStart >= 0 && advancedStart > languageStart)
@@ -255,51 +255,50 @@ class AppLanguageSettingsTest {
         assertEquals("Interface language", stringValue(enXml, "settings_language_group_interface"))
         assertEquals("媒体轨道语言", stringValue(zhXml, "settings_language_group_media"))
         assertEquals("Media track language", stringValue(enXml, "settings_language_group_media"))
-        val zhKeywords = stringValue(zhXml, "settings_search_keywords_advanced")
-        val enKeywords = stringValue(enXml, "settings_search_keywords_advanced")
-        assertTrue("中文高级设置搜索关键词覆盖应用语言", "应用语言" in zhKeywords)
-        assertTrue("英文高级设置搜索关键词覆盖 app language", "app language" in enKeywords)
+        val zhKeywords = stringValue(zhXml, "settings_search_keywords_library")
+        val enKeywords = stringValue(enXml, "settings_search_keywords_library")
+        assertTrue("中文媒体库搜索关键词覆盖并入的应用语言", "应用语言" in zhKeywords)
+        assertTrue("英文媒体库搜索关键词覆盖并入的 app language", "app language" in enKeywords)
     }
 
     @Test
-    fun overview_advanced_summary_shows_current_app_language_in_both_locales() {
+    fun overview_summaries_are_compact_without_truncation() {
         val overviewPage = rawSource("ui/settings/SettingsOverviewPage.kt")
         val overviewContent = rawSource("ui/settings/SettingsOverviewContent.kt")
-        val summaryStart = overviewContent.indexOf("val advancedSummary = stringResource(")
-        val summaryEnd = overviewContent.indexOf("val updatesSummary =", summaryStart)
-        assertTrue("找不到高级设置概览摘要", summaryStart >= 0 && summaryEnd > summaryStart)
-        val summaryBlock = overviewContent.substring(summaryStart, summaryEnd)
         assertTrue(
-            "概览高级设置摘要必须带出当前应用语言标签与无痕/离线状态",
-            summaryBlock.contains("R.string.settings_summary_advanced_format") &&
-                summaryBlock.contains("stringResource(appLanguageLabelRes(settings.appLanguage))") &&
-                summaryBlock.contains("settings.incognitoPlayback") &&
-                summaryBlock.contains("settings.offlineMode"),
+            "高级设置已并入媒体库，概览不再生成独立高级设置摘要与入口",
+            !overviewContent.contains("settings_summary_advanced_format") &&
+                !overviewContent.contains("SettingsPage.ADVANCED") &&
+                !overviewPage.contains("summaryFieldCount") &&
+                !overviewPage.contains("SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS"),
         )
         val zhXml = resource("values/strings_settings.xml")
         val enXml = resource("values-en/strings_settings.xml")
-        val zhSummary = stringValue(zhXml, "settings_summary_advanced_format")
-        val enSummary = stringValue(enXml, "settings_summary_advanced_format")
-        assertEquals(
-            "%1\$s·无痕 %2\$s·仅离线 %3\$s",
-            zhSummary,
-        )
-        assertEquals(
-            "%1\$s·Incognito %2\$s·Offline %3\$s",
-            enSummary,
+        val zhPlayback = stringValue(zhXml, "settings_summary_playback_format")
+        val enPlayback = stringValue(enXml, "settings_summary_playback_format")
+        assertEquals("自动连播 %1\$s · 后台 %2\$s", zhPlayback)
+        assertEquals("Auto next %1\$s · Background %2\$s", enPlayback)
+        val zhSubtitles = stringValue(zhXml, "settings_summary_subtitles_format")
+        val enSubtitles = stringValue(enXml, "settings_summary_subtitles_format")
+        assertEquals("大小%1\$s · 位置%2\$s", zhSubtitles)
+        assertEquals("Size %1\$s · Position %2\$s", enSubtitles)
+        val zhAbout = stringValue(zhXml, "settings_summary_about_format")
+        val enAbout = stringValue(enXml, "settings_summary_about_format")
+        assertEquals("版本 v%1\$s · 备份与帮助", zhAbout)
+        assertEquals("v%1\$s · Backup &amp; help", enAbout)
+        assertTrue(
+            "概览摘要为单行短文案，仅大字号允许两行",
+            settingsSummaryMaxLines(1f) == 1 &&
+                settingsSummaryMaxLines(1.29f) == 1 &&
+                settingsSummaryMaxLines(1.3f) == 2,
         )
         assertTrue(
-            "高级设置摘要去掉界面语言前缀并使用紧凑分隔符，英文控制在 120 字符内",
-            !zhSummary.contains("界面语言") &&
-                !enSummary.contains("UI language") &&
-                enSummary.length <= 120,
-        )
-        assertTrue(
-            "三项字段摘要恒允许两行且概览行透传三字段数，保证 360dp/320dp 下三项状态都可见",
-            settingsSummaryMaxLines(1f, fieldCount = 3) == 2 &&
-                settingsSummaryMaxLines(1f) == 1 &&
-                overviewPage.contains("summaryFieldCount = if (category.page == SettingsPage.ADVANCED)") &&
-                overviewPage.contains("SETTINGS_MULTI_FIELD_SUMMARY_MIN_FIELDS"),
+            "字幕摘要只保留大小与位置两段带标签短文案，避免窄屏截断",
+            zhSubtitles.contains("大小") &&
+                enSubtitles.contains("Size") &&
+                overviewContent.contains("R.string.settings_summary_playback_format") &&
+                overviewContent.contains("R.string.settings_summary_subtitles_format") &&
+                overviewContent.contains("R.string.settings_summary_about_format"),
         )
     }
 }
