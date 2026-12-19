@@ -127,8 +127,8 @@ class ComponentRound11GateTest {
             highlighted.contains("FontWeight"),
         )
         assertTrue(
-            "高亮仅保留颜色差异",
-            highlighted.contains("SpanStyle(color = highlightColor)"),
+            "高亮仅以 accentSoft 作为底色，不改写前景色",
+            highlighted.contains("SpanStyle(background = highlightColor)"),
         )
     }
 

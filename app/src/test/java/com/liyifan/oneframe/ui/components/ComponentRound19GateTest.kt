@@ -40,9 +40,9 @@ class ComponentRound19GateTest {
                 row.contains("semantics(mergeDescendants = onClick != null)"),
         )
         assertTrue(
-            "主点击目标保持 48dp 最小触达与 small 形状圆角裁切",
-            row.contains("heightIn(min = AppComponentTokens.TouchTarget)") &&
-                row.contains("val shape = MaterialTheme.shapes.small"),
+            "主点击目标保持 64dp 最小行高与 small 形状圆角裁切",
+            row.contains("heightIn(min = AppList.mediaRowMinHeight)") &&
+                row.contains("val shape = AppRoundedCornerShape(AppRadii.control)"),
         )
     }
 

@@ -60,13 +60,15 @@ class DesignPrincipleSeparationGateTest {
             badgeBody.contains("BorderStroke") || badgeBody.contains("border ="),
         )
         assertTrue(
-            "WatchStatusBadge 保留状态底色与图标",
-            badgeBody.contains("color = container") && badgeBody.contains("contentColor = content"),
+            "WatchStatusBadge 保留状态底色与内容色，播放中状态不借 PlayArrow",
+            badgeBody.contains("background(container)") &&
+                badgeBody.contains("color = content") &&
+                !badgeBody.contains("AppIcons.PlayArrow"),
         )
         val tagsBody = code.substring(tagsStart)
         assertTrue(
-            "可点击标签与添加入口保留 controlBorder 描边标识可操作性",
-            tagsBody.contains("BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder)"),
+            "可点击标签与添加入口保留 borderControl 描边标识可操作性",
+            tagsBody.contains("border(AppComponentTokens.HairlineWidth, palette.borderControl, shape)"),
         )
     }
 
