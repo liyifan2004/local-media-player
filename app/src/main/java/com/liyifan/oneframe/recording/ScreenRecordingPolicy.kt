@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 java.text.SimpleDateFormat、java.util（Date、Locale、TimeZone）与 Kotlin 标准库
-[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、ScreenRecordingForegroundMode、PendingMediaDisposition、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与分段唯一文件名、前缀净化、按旋转方向计算偶数尺寸、偶数尺寸缩放、MediaStore 判定、音频编码常量、麦克风录制判定、暂停继续计时起点修正 adjustedChronometerStartMs、前台服务类型模式判定、MIME/目录/编码/通知常量、错误到结果映射、遗留 IS_PENDING 条目处置判定与幂等剩余集合计算 remainingPendingUris）
-[POS]: recording 包的屏幕录制纯规则。ScreenRecordingService 用其生成输出文件名与分段文件名、计算安全偶数分辨率与按旋转后方向尺寸、选择前台服务类型模式与判断是否录制麦克风、映射失败结果；Controller 与 PlayerScreen 用结果枚举驱动 HUD 文案；不依赖 Android。
+[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、ScreenRecordingForegroundMode、ScreenRecordingAudioMode、PendingMediaDisposition、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与分段唯一文件名、前缀净化、按旋转方向计算偶数尺寸、偶数尺寸缩放、MediaStore 判定、内部播放音频编码常量与 audioMode/shouldRecordAudio/requiresRecordAudioPermission 判定、暂停继续计时起点修正 adjustedChronometerStartMs、前台服务类型模式判定、MIME/目录/编码/通知常量、错误到结果映射、遗留 IS_PENDING 条目处置判定与幂等剩余集合计算 remainingPendingUris）
+[POS]: recording 包的屏幕录制纯规则。ScreenRecordingService 用其生成输出文件名与分段文件名、计算安全偶数分辨率与按旋转后方向尺寸、按 API 选择内部声音采集模式与前台服务类型、映射失败结果；Controller 与 PlayerScreen 用音频模式决定 API 26–28 版本提示、用结果枚举驱动 HUD 文案；不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,7 +31,12 @@ enum class ScreenRecordingOutcome {
 enum class ScreenRecordingForegroundMode {
     NONE,
     MEDIA_PROJECTION,
-    MEDIA_PROJECTION_AND_MICROPHONE,
+}
+
+/** 录屏音频模式：API 29+ 采集内部播放声音（AudioPlaybackCapture），API 26–28 仅录画面。 */
+enum class ScreenRecordingAudioMode {
+    NONE,
+    INTERNAL_PLAYBACK,
 }
 
 fun ScreenRecordingError.toOutcome(): ScreenRecordingOutcome = when (this) {
@@ -68,6 +73,7 @@ object ScreenRecordingPolicy {
     const val AUDIO_CHANNEL_COUNT: Int = 1
     const val MEDIASTORE_MIN_SDK: Int = 29
     const val FOREGROUND_SERVICE_TYPE_MIN_SDK: Int = 29
+    const val AUDIO_PLAYBACK_CAPTURE_MIN_SDK: Int = 29
     const val NOTIFICATION_CHANNEL_ID: String = "screen_recording"
     const val NOTIFICATION_ID: Int = 2002
 
@@ -153,7 +159,20 @@ object ScreenRecordingPolicy {
 
     fun usesMediaStore(sdkInt: Int): Boolean = sdkInt >= MEDIASTORE_MIN_SDK
 
-    fun shouldRecordAudio(requested: Boolean, permissionGranted: Boolean): Boolean = requested && permissionGranted
+    fun audioMode(sdkInt: Int): ScreenRecordingAudioMode = if (sdkInt >= AUDIO_PLAYBACK_CAPTURE_MIN_SDK) {
+        ScreenRecordingAudioMode.INTERNAL_PLAYBACK
+    } else {
+        ScreenRecordingAudioMode.NONE
+    }
+
+    fun shouldRecordAudio(sdkInt: Int): Boolean = audioMode(sdkInt) == ScreenRecordingAudioMode.INTERNAL_PLAYBACK
+
+    /** 内部播放采集由 MediaProjection 授权，不请求麦克风 RECORD_AUDIO 权限。 */
+    fun requiresRecordAudioPermission(audioMode: ScreenRecordingAudioMode): Boolean = when (audioMode) {
+        ScreenRecordingAudioMode.NONE,
+        ScreenRecordingAudioMode.INTERNAL_PLAYBACK,
+        -> false
+    }
 
     /**
      * 暂停后继续录制时修正通知计时起点：把暂停时长从起点后移，使 chronometer 显示的已录时长不含暂停时间。
@@ -169,10 +188,10 @@ object ScreenRecordingPolicy {
         return startedAtWallMs + (resumedAtWallMs - pausedAtWallMs)
     }
 
-    fun foregroundMode(recordAudio: Boolean, sdkInt: Int): ScreenRecordingForegroundMode = when {
-        sdkInt < FOREGROUND_SERVICE_TYPE_MIN_SDK -> ScreenRecordingForegroundMode.NONE
-        recordAudio -> ScreenRecordingForegroundMode.MEDIA_PROJECTION_AND_MICROPHONE
-        else -> ScreenRecordingForegroundMode.MEDIA_PROJECTION
+    fun foregroundMode(sdkInt: Int): ScreenRecordingForegroundMode = if (sdkInt < FOREGROUND_SERVICE_TYPE_MIN_SDK) {
+        ScreenRecordingForegroundMode.NONE
+    } else {
+        ScreenRecordingForegroundMode.MEDIA_PROJECTION
     }
 
     /** 遗留待清理 MediaStore 条目处置：查询失败保留待下次重试，条目已不存在则遗忘记录，仍处于 pending 则删除。 */

@@ -172,11 +172,11 @@ class PlayerTenthRoundStructureTest {
         )
         val recording = source("ui/player/PlayerScreenRecording.kt")
         assertTrue(
-            "录屏麦克风权限请求契约必须叠加 NO_USER_ACTION 并保留应用内主动启动抑制",
-            recording.contains("AppInitiatedRequestPermissionContract") &&
+            "录屏不再请求麦克风权限，屏幕捕获授权经应用内主动启动守卫并叠加 NO_USER_ACTION",
+            !recording.contains("AppInitiatedRequestPermissionContract") &&
                 !recording.contains("ActivityResultContracts.RequestPermission()") &&
                 recording.contains("markAppInitiatedExternalIntent") &&
-                Regex("""launchAppInitiatedExternalActivity""").findAll(recording).count() >= 2,
+                recording.contains("launchAppInitiatedExternalActivity"),
         )
         val notification = source("ui/player/PlayerNotificationPermission.kt")
         assertTrue(

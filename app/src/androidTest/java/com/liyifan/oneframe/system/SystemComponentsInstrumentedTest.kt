@@ -117,12 +117,17 @@ class SystemComponentsInstrumentedTest {
         )
         assertFalse("ScreenRecordingService 不应导出", recordingServiceInfo.exported)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val expectedRecordingTypes =
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            val expectedRecordingTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
             assertEquals(
+                "ScreenRecordingService 仅声明 mediaProjection 前台服务类型",
                 expectedRecordingTypes,
                 recordingServiceInfo.foregroundServiceType and expectedRecordingTypes,
+            )
+            assertEquals(
+                "ScreenRecordingService 不再声明 microphone 前台服务类型",
+                0,
+                recordingServiceInfo.foregroundServiceType and
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
             )
         }
 

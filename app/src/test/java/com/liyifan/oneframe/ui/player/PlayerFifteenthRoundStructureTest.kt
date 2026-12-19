@@ -166,10 +166,10 @@ class PlayerFifteenthRoundStructureTest {
         )
 
         val recording = source("ui/player/PlayerScreenRecording.kt")
-        assertFalse("录音选择弹窗按钮不得使用内联 FontWeight", recording.contains("FontWeight"))
-        assertFalse("录音选择弹窗按钮不得手写 Text fontWeight", recording.contains("fontWeight ="))
+        assertFalse("录屏版本提示弹窗按钮不得使用内联 FontWeight", recording.contains("FontWeight"))
+        assertFalse("录屏版本提示弹窗按钮不得手写 Text fontWeight", recording.contains("fontWeight ="))
         assertTrue(
-            "录音选择弹窗取消按钮使用 ButtonDefaults 规范配色与禁用色",
+            "录屏版本提示弹窗取消按钮使用 ButtonDefaults 规范配色与禁用色",
             recording.contains("ButtonDefaults.textButtonColors(") &&
                 recording.contains("disabledContentColor = appColors.textTertiary"),
         )

@@ -297,12 +297,13 @@ class PlayerFourteenthRoundStructureTest {
                 !notification.contains("Arrangement.spacedBy(Spacing.s4)"),
         )
         val recording = source("ui/player/PlayerScreenRecording.kt")
-        val micDenied = recording.substringAfter("private fun PlayerRecordingMicDeniedDialog")
+        val legacyDialog = recording.substringAfter("private fun PlayerRecordingLegacyAudioDialog")
             .substringBefore("internal fun rememberScreenRecordingResultEffect")
         assertTrue(
-            "麦克风被拒弹窗两个文本按钮纵向间距 ≥8dp",
-            micDenied.contains("verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)") &&
-                !micDenied.contains("Spacing.s4") &&
+            "录屏 API 26–28 版本提示弹窗按钮使用 AppTextButton 与 48dp 触达高度且不出现 4dp 间距",
+            legacyDialog.contains("AppTextButton(") &&
+                legacyDialog.contains("Modifier.heightIn(min = AppComponentTokens.TouchTarget)") &&
+                !legacyDialog.contains("Spacing.s4") &&
                 !recording.contains("Arrangement.spacedBy(Spacing.s4)"),
         )
     }

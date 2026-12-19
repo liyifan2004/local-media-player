@@ -362,22 +362,16 @@
     </plurals>
     <string name="player_record_screen_failed">Screen recording failed</string>
     <string name="player_record_screen_permission_denied">Screen recording permission is required</string>
-    <string name="player_record_screen_audio_denied">Microphone permission not granted. Recording screen only.</string>
-    <string name="player_record_audio_dialog_title">Record screen</string>
-    <string name="player_record_audio_dialog_message">Choose whether to record microphone audio too. Your choice will be remembered.</string>
-    <string name="player_record_audio_switch">Record microphone audio</string>
-    <string name="player_record_audio_dialog_start">Start recording</string>
-    <string name="player_record_audio_dialog_cancel">Cancel</string>
-    <string name="player_record_audio_denied_dialog_title">Microphone permission not granted</string>
-    <string name="player_record_audio_denied_dialog_message">Microphone audio cannot be recorded. Grant permission again to retry with microphone, or record the screen only.</string>
-    <string name="player_record_audio_denied_retry">Retry with microphone</string>
-    <string name="player_record_audio_denied_continue">Continue without microphone</string>
+    <string name="player_record_internal_audio_unsupported_title">Internal audio is not supported on this version</string>
+    <string name="player_record_internal_audio_unsupported_message">Android 10 or later is required to record audio playing inside the app. Only the screen will be recorded on this version.</string>
+    <string name="player_record_internal_audio_unsupported_continue">Record screen only</string>
+    <string name="player_record_internal_audio_unsupported_cancel">Cancel</string>
     <string name="player_recording_indicator">REC · Recording</string>
     <string name="player_recording_indicator_stop">Stop recording</string>
     <string name="player_recording_channel_name">Screen recording</string>
     <string name="player_recording_notification_title">Recording screen</string>
     <string name="player_recording_notification_text">Tap the notification to return, or tap Stop recording to finish</string>
-    <string name="player_recording_notification_text_with_audio">Recording screen and microphone. Tap the notification to return, or tap Stop recording to finish</string>
+    <string name="player_recording_notification_text_with_audio">Recording screen and internal audio. Tap the notification to return, or tap Stop recording to finish</string>
     <string name="player_recording_notification_stop">Stop recording</string>
     <string name="player_recording_library_folder_name">Screen recordings</string>
     <string name="player_recording_notification_missing_title">Notifications are off</string>

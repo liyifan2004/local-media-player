@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content（Context、ContentValues）、android.hardware.display.DisplayManager、android.media.MediaRecorder、android.net.Uri、android.os（Build、Environment、ParcelFileDescriptor）、android.provider.MediaStore、android.util.DisplayMetrics、util.AppLog、android.view（Display、Surface、WindowManager）与 java.io.File；依赖同包 PendingMediaDisposition、RecordingDimensions、ScreenRecordingPolicy、RecordingSavedSegment
-[OUTPUT]: 导出 ScreenRecordingDisplayInfo（当前窗口方向尺寸、densityDpi 与 rotation）、ScreenRecordingOutputTarget（描述符、文件名、MediaStore URI、应用文件与落盘模式）与 ScreenRecordingDevice（resolveDisplayInfo、prepareOutput、commitOutput、discardOutput、readSavedSegment、cleanupStalePendingOutputs、createRecorder、configureRecorder）
-[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、构造并配置 H264 MP4 MediaRecorder（includeAudio=true 时追加 MIC 源与 AAC 单声道 44.1kHz/128kbps，配置顺序为 source → outputFormat → outputFile → encoders → rates → prepare）、提交或删除输出（失败均记录 AppLog）；MediaStore 待提交条目的 URI 记入 SharedPreferences，提交或删除成功后移除；cleanupStalePendingOutputs 按 ScreenRecordingPolicy.pendingMediaDisposition 清理进程被杀遗留的 IS_PENDING 条目，经 ScreenRecordingPolicy.remainingPendingUris 只从当前集合移除本次已处置 URI（保留未处置与并发新增 URI，可重复调用幂等），应用启动后台 IO 协程与 ScreenRecordingService 启动时均调用，异常记录 AppLog 不抛出；提交后经 readSavedSegment 查询 MediaStore 分段的 SIZE/DURATION/DATE_ADDED 生成入库轻量数据（失败记录 AppLog 并回退 0，仅 API 29+ MediaStore 目标返回）；不持有任何资源生命周期，描述符关闭与释放由服务负责。
+[INPUT]: 依赖 android.content（Context、ContentValues）、android.hardware.display.DisplayManager、android.media.MediaRecorder、android.net.Uri、android.os（Build、Environment、ParcelFileDescriptor）、android.provider.MediaStore、android.util.DisplayMetrics、util.AppLog、android.view（Display、Surface、WindowManager）与 java.io.File；依赖同包 PendingMediaDisposition、RecordingDimensions、ScreenRecordingPolicy、RecordingSavedSegment、ScreenRecordingAudioMerger
+[OUTPUT]: 导出 ScreenRecordingDisplayInfo（当前窗口方向尺寸、densityDpi 与 rotation）、ScreenRecordingOutputTarget（描述符、文件名、MediaStore URI、应用文件与落盘模式）与 ScreenRecordingDevice（resolveDisplayInfo、prepareOutput、commitOutput、discardOutput、readSavedSegment、cleanupStalePendingOutputs、createRecorder、configureRecorder、createTempMediaFile、mergeVideoWithAudio、writeOutputFromFile、cleanupWorkingFiles）
+[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、在工作缓存目录创建临时媒体文件、构造并配置仅视频 H264 MP4 MediaRecorder（固定无音频源，配置顺序为 source → outputFormat → outputFile → video encoder → rates → prepare）、经 ScreenRecordingAudioMerger 把临时视频与内部音频合流为最终 MP4、把已完成媒体复制到目标描述符、提交或删除输出（失败均记录 AppLog）；MediaStore 待提交条目的 URI 记入 SharedPreferences，提交或删除成功后移除；cleanupStalePendingOutputs 按 ScreenRecordingPolicy.pendingMediaDisposition 清理进程被杀遗留的 IS_PENDING 条目，经 ScreenRecordingPolicy.remainingPendingUris 只从当前集合移除本次已处置 URI（保留未处置与并发新增 URI，可重复调用幂等），应用启动后台 IO 协程与 ScreenRecordingService 启动时均调用，异常记录 AppLog 不抛出；cleanupWorkingFiles 清空录屏工作缓存目录遗留的临时视频、音频与合流文件；提交后经 readSavedSegment 查询 MediaStore 分段的 SIZE/DURATION/DATE_ADDED 生成入库轻量数据（失败记录 AppLog 并回退 0，仅 API 29+ MediaStore 目标返回）；不持有任何资源生命周期，描述符关闭与释放由服务负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -240,27 +240,70 @@ internal class ScreenRecordingDevice(private val context: Context) {
 
     fun configureRecorder(
         recorder: MediaRecorder,
-        descriptor: ParcelFileDescriptor,
+        outputFile: File,
         dimensions: RecordingDimensions,
-        includeAudio: Boolean = false,
     ) {
         recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
-        if (includeAudio) {
-            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-        }
         recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        recorder.setOutputFile(descriptor.fileDescriptor)
+        recorder.setOutputFile(outputFile.absolutePath)
         recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
         recorder.setVideoSize(dimensions.width, dimensions.height)
         recorder.setVideoFrameRate(ScreenRecordingPolicy.VIDEO_FRAME_RATE)
         recorder.setVideoEncodingBitRate(ScreenRecordingPolicy.VIDEO_BITRATE_BPS)
-        if (includeAudio) {
-            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            recorder.setAudioSamplingRate(ScreenRecordingPolicy.AUDIO_SAMPLING_RATE_HZ)
-            recorder.setAudioEncodingBitRate(ScreenRecordingPolicy.AUDIO_ENCODING_BITRATE_BPS)
-            recorder.setAudioChannels(ScreenRecordingPolicy.AUDIO_CHANNEL_COUNT)
-        }
         recorder.prepare()
+    }
+
+    /** 在应用缓存工作目录创建唯一临时文件路径（不预创建文件，MediaRecorder/MediaMuxer 自行创建）。 */
+    fun createTempMediaFile(prefix: String, extension: String): File? {
+        val workDirectory = runCatching {
+            File(context.cacheDir, WORK_DIRECTORY_NAME).apply { if (!exists()) mkdirs() }
+        }.onFailure { AppLog.w(TAG, "创建录屏工作目录失败", it) }.getOrNull() ?: return null
+        if (!workDirectory.isDirectory) {
+            AppLog.w(TAG, "录屏工作目录不可用 ${workDirectory.absolutePath}")
+            return null
+        }
+        return File(workDirectory, "${prefix}_${System.currentTimeMillis()}.$extension")
+    }
+
+    /** 用 ScreenRecordingAudioMerger 把临时视频与内部音频合流为临时 MP4；失败删除半成品并返回 null。 */
+    fun mergeVideoWithAudio(videoFile: File, audioFile: File): File? {
+        val mergedFile = createTempMediaFile("merged", ScreenRecordingPolicy.FILE_EXTENSION) ?: return null
+        if (!ScreenRecordingAudioMerger.merge(videoFile, audioFile, mergedFile)) {
+            runCatching { if (mergedFile.exists()) mergedFile.delete() }
+                .onFailure { AppLog.w(TAG, "删除失败的合流临时文件失败 file=${mergedFile.name}", it) }
+            return null
+        }
+        return mergedFile
+    }
+
+    /** 把已完成媒体文件复制到已打开的目标描述符并关闭描述符；失败记录 AppLog 并返回 false。 */
+    fun writeOutputFromFile(target: ScreenRecordingOutputTarget, sourceFile: File): Boolean {
+        if (!sourceFile.isFile || sourceFile.length() <= 0L) {
+            AppLog.w(TAG, "录屏待写入媒体文件不存在或为空 file=${sourceFile.name}")
+            return false
+        }
+        return runCatching {
+            ParcelFileDescriptor.AutoCloseOutputStream(target.descriptor).use { output ->
+                sourceFile.inputStream().use { input ->
+                    input.copyTo(output)
+                }
+                output.flush()
+            }
+            true
+        }.onFailure { AppLog.w(TAG, "写入录屏输出失败 fileName=${target.fileName}", it) }.getOrDefault(false)
+    }
+
+    /** 清空录屏工作缓存目录中上次异常退出遗留的临时媒体文件。 */
+    fun cleanupWorkingFiles() {
+        val workDirectory = File(context.cacheDir, WORK_DIRECTORY_NAME)
+        if (!workDirectory.isDirectory) return
+        val children = workDirectory.listFiles() ?: return
+        for (child in children) {
+            if (child.isFile) {
+                runCatching { child.delete() }
+                    .onFailure { AppLog.w(TAG, "删除遗留录屏临时文件失败 file=${child.name}", it) }
+            }
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -348,6 +391,7 @@ internal class ScreenRecordingDevice(private val context: Context) {
         const val TAG = "ScreenRecordingDevice"
         const val PENDING_PREFERENCES_NAME = "screen_recording_pending"
         const val KEY_PENDING_URIS = "pending_uris"
+        const val WORK_DIRECTORY_NAME = "screen_recording_work"
         val pendingLock = Any()
     }
 }

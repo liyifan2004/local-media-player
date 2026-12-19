@@ -288,9 +288,10 @@ class PlayerNinthRoundStructureTest {
         )
         val recording = source("ui/player/PlayerScreenRecording.kt")
         assertTrue(
-            "录屏授权与麦克风权限入口必须标记抑制并叠加 NO_USER_ACTION",
+            "录屏屏幕捕获授权入口必须标记抑制并叠加 NO_USER_ACTION，不再请求麦克风权限",
             recording.contains("markAppInitiatedExternalIntent") &&
-                Regex("""launchAppInitiatedExternalActivity""").findAll(recording).count() >= 2,
+                recording.contains("launchAppInitiatedExternalActivity") &&
+                !recording.contains("AppInitiatedRequestPermissionContract"),
         )
         val notification = source("ui/player/PlayerNotificationPermission.kt")
         assertTrue(

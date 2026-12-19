@@ -291,14 +291,10 @@ internal fun PlayerScreen(
         }
     }
     val seekStepMs = settings.doubleTapSeekStepMs
-    val screenRecordingAudioDeniedText = stringResource(R.string.player_record_screen_audio_denied)
     val recordingDialogReturnFocusRequester = remember { FocusRequester() }
     val screenRecording = rememberScreenRecordingController(
         context = context,
         dialogReturnFocusRequester = recordingDialogReturnFocusRequester,
-        onAudioPermissionDenied = {
-            showHud(PlayerHud(AppIcons.MicOff, screenRecordingAudioDeniedText))
-        },
     )
     val subtitleState = rememberPlayerExternalSubtitle(
         engine = engine,

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest、android.app（Notification、NotificationChannel、NotificationManager、PendingIntent、Service）、android.content（Context、Intent）、android.content.pm（PackageManager、ServiceInfo）、android.os.Build、androidx.core.app（NotificationCompat、ServiceCompat）、androidx.core.content.ContextCompat、MainActivity、util.AppLog、util.withAppLocale、R.string.player_recording_* / player_pause / player_play 与 R.drawable.ic_notification_oneframe；依赖同包 ScreenRecordingPolicy 与 ScreenRecordingForegroundMode
-[OUTPUT]: 导出 internal class ScreenRecordingNotifications（startForeground 按前台服务类型启动通知并显示录制计时、update 刷新当前通知与计时基准；通知含暂停/继续与停止 Action，暂停时隐藏计时）与 areRecordingNotificationsVisible（判断系统是否会展示录屏前台通知：运行时通知权限、通知总开关与录屏渠道重要性）与 ensureRecordingNotificationChannel(context)（按当前应用语言创建或同名更新录屏通知渠道）
-[POS]: recording 包的录屏通知构建器。ScreenRecordingService 持有它发送不可取消低优先级前台通知（含暂停/继续与「停止录制」Action、音频录制提示文案、基于 setUsesChronometer 的已录时长计时与通知渠道）；通知标题/正文/Action 文案与渠道名称均经 withAppLocale 按当前应用语言读取，渠道同名创建更新本地化名称，并在开始录制、暂停/继续或音频降级为仅视频后刷新通知，刷新失败记录 AppLog；不持有服务生命周期。
+[OUTPUT]: 导出 internal class ScreenRecordingNotifications（startForeground 按 mediaProjection 前台服务类型启动通知并显示录制计时、update 刷新当前通知与计时基准；通知含暂停/继续与停止 Action，暂停时隐藏计时，内部声音生效时显示内部声音文案）与 areRecordingNotificationsVisible（判断系统是否会展示录屏前台通知：运行时通知权限、通知总开关与录屏渠道重要性）与 ensureRecordingNotificationChannel(context)（按当前应用语言创建或同名更新录屏通知渠道）
+[POS]: recording 包的录屏通知构建器。ScreenRecordingService 持有它发送不可取消低优先级前台通知（仅 mediaProjection 前台服务类型，含暂停/继续与「停止录制」Action、内部声音录制提示文案、基于 setUsesChronometer 的已录时长计时与通知渠道）；通知标题/正文/Action 文案与渠道名称均经 withAppLocale 按当前应用语言读取，渠道同名创建更新本地化名称，并在开始录制、暂停/继续或内部声音降级为仅视频后刷新通知，刷新失败记录 AppLog；不持有服务生命周期。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -73,21 +73,21 @@ internal class ScreenRecordingNotifications(private val service: Service) {
         get() = service
 
     fun startForeground(
-        recordAudio: Boolean,
+        internalAudio: Boolean,
         startedAtWallMs: Long = System.currentTimeMillis(),
         paused: Boolean = false,
     ) {
-        val mode = ScreenRecordingPolicy.foregroundMode(recordAudio, Build.VERSION.SDK_INT)
+        val mode = ScreenRecordingPolicy.foregroundMode(Build.VERSION.SDK_INT)
         ServiceCompat.startForeground(
             service,
             ScreenRecordingPolicy.NOTIFICATION_ID,
-            buildNotification(recordAudio, startedAtWallMs, paused),
+            buildNotification(internalAudio, startedAtWallMs, paused),
             foregroundServiceTypeFor(mode),
         )
     }
 
     fun update(
-        recordAudio: Boolean,
+        internalAudio: Boolean,
         startedAtWallMs: Long = System.currentTimeMillis(),
         paused: Boolean = false,
     ) {
@@ -95,9 +95,9 @@ internal class ScreenRecordingNotifications(private val service: Service) {
         runCatching {
             notificationManager.notify(
                 ScreenRecordingPolicy.NOTIFICATION_ID,
-                buildNotification(recordAudio, startedAtWallMs, paused),
+                buildNotification(internalAudio, startedAtWallMs, paused),
             )
-        }.onFailure { AppLog.w(TAG, "刷新录屏通知失败 recordAudio=$recordAudio paused=$paused", it) }
+        }.onFailure { AppLog.w(TAG, "刷新录屏通知失败 internalAudio=$internalAudio paused=$paused", it) }
     }
 
     private fun foregroundServiceTypeFor(mode: ScreenRecordingForegroundMode): Int = when (mode) {
@@ -108,17 +108,10 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             } else {
                 0
             }
-        ScreenRecordingForegroundMode.MEDIA_PROJECTION_AND_MICROPHONE ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            } else {
-                0
-            }
     }
 
     private fun buildNotification(
-        recordAudio: Boolean,
+        internalAudio: Boolean,
         startedAtWallMs: Long,
         paused: Boolean,
     ): Notification {
@@ -145,7 +138,7 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             requestCode = if (paused) REQUEST_RESUME else REQUEST_PAUSE,
             action = pauseResume.second,
         )
-        val contentText = if (recordAudio) {
+        val contentText = if (internalAudio) {
             localizedContext.getString(R.string.player_recording_notification_text_with_audio)
         } else {
             localizedContext.getString(R.string.player_recording_notification_text)

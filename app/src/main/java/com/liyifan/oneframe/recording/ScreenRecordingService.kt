@@ -1,18 +1,16 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app.Service、android.content（Context、Intent）、util.withAppLocale、android.content.pm.PackageManager、android.hardware.display（DisplayManager、VirtualDisplay）、android.media（MediaRecorder）、android.media.projection（MediaProjection、MediaProjectionManager）、android.os（Build、Handler、IBinder、Looper）、util.AppLog、android.view.Display、androidx.core.app.ServiceCompat、androidx.core.content.ContextCompat、kotlinx.coroutines（CancellationException、Channel、CoroutineScope、Dispatchers、SupervisorJob、launch、withContext）；依赖同包 ScreenRecordingPolicy、ScreenRecordingState、ScreenRecordingOutcome、ScreenRecordingError、RecordingDimensions、ScreenRecordingDevice、ScreenRecordingOutputTarget、RecordingSavedSegment、RecordingLibraryImporter、ScreenRecordingNotifications
+[INPUT]: 依赖 android.app.Service、android.content（Context、Intent）、util.withAppLocale、android.hardware.display（DisplayManager、VirtualDisplay）、android.media（MediaRecorder）、android.media.projection（MediaProjection、MediaProjectionManager）、android.os（Build、Handler、IBinder、Looper）、util.AppLog、android.view.Display、androidx.core.app.ServiceCompat、androidx.core.content.FileProvider、kotlinx.coroutines（CancellationException、Channel、CoroutineScope、Dispatchers、SupervisorJob、launch、withContext）与 java.io.File；依赖同包 ScreenRecordingPolicy、ScreenRecordingAudioMode、ScreenRecordingState、ScreenRecordingOutcome、ScreenRecordingError、RecordingDimensions、ScreenRecordingDevice、ScreenRecordingOutputTarget、RecordingSavedSegment、RecordingLibraryImporter、ScreenRecordingNotifications、ScreenRecordingAudioRecorder
 [OUTPUT]: 导出 ScreenRecordingService（ACTION_START 授权结果启动前台录屏、ACTION_STOP 停止并保存、ACTION_PAUSE/ACTION_RESUME 暂停与继续录制；companion startIntent/stopIntent）
-[POS]: recording 包的屏幕录制前台服务。attachBaseContext 经 withAppLocale 按当前应用语言包装服务上下文，通知不可见提示 Toast 同样使用当前语言上下文；Activity 屏幕捕获授权回调经 startIntent 启动（EXTRA_RECORD_AUDIO 默认 false）；onStartCommand 在后台命令队列执行状态机，主线程仅处理 Service 生命周期、前台通知 startForeground/stopForeground/stopSelf、MediaProjection 与 VirtualDisplay 调用及 Handler 回调编排。单一串行后台队列按入队顺序执行 MediaRecorder 创建/配置/prepare/start/pause/resume/stop/reset/release、MediaStore insert/update/query/delete 与输出描述符关闭等阻塞 I/O，命令之间可经 Main.immediate 回主线程完成投影与虚拟屏操作。onStartCommand 先经 ScreenRecordingNotifications 按 ScreenRecordingPolicy.foregroundMode 以 mediaProjection 或 mediaProjection|microphone 前台服务类型 startForeground（组合类型启动失败时降级为仅 mediaProjection；通知低优先级、不可取消、含暂停/继续与「停止录制」Action 及基于 setUsesChronometer 的已录时长计时（暂停时隐藏计时，继续时扣除暂停时长），录音频时显示含麦克风提示文案；通知不可见时经 Toast 提示离开播放器后可能无法从通知栏停止录屏），再获取 MediaProjection、注册 Callback、经 ScreenRecordingDevice 配置 H264 MP4（可选 MIC AAC 单声道）MediaRecorder 并绑定 VirtualDisplay；麦克风配置失败时丢弃当前输出、重建描述符并自动降级为仅视频，后续分段保持降级态；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；录制中经 DisplayListener 与 API 34 onCapturedContentResize 检测旋转/尺寸变化，先在旧段录制期间准备新尺寸 MediaRecorder 再收尾当前片段，保留 MediaProjection 并复用 VirtualDisplay resize/setSurface 启动新段（新段准备失败时保留当前尺寸继续录制不中止整场；暂停态跨分段保持；分段文件名带序号，成功录音频后各分段沿用音频配置），每个 API 29+ 成功保存分段的 MediaStore 元数据收集为 RecordingSavedSegment，停止或系统结束投影时保存全部已成功片段、置录屏状态与结果（含分段数）并以进程级 IO 协程经 RecordingLibraryImporter 将已收集分段静默导入媒体库「录屏」文件夹（导入失败不影响保存结果，旧版应用专属目录不导入），失败一律清理资源不崩溃并记录日志；onCreate 在后台命令队列首项调用 ScreenRecordingDevice.cleanupStalePendingOutputs 清理上次异常退出遗留的 IS_PENDING 条目；onDestroy 入队收尾清理后关闭命令通道并取消协程作用域，不泄漏线程。
+[POS]: recording 包的屏幕录制前台服务。attachBaseContext 经 withAppLocale 按当前应用语言包装服务上下文，通知不可见提示 Toast 同样使用当前语言上下文；Activity 屏幕捕获授权回调经 startIntent 启动（无音频额外参数，按 API 决定音频模式）；onStartCommand 在后台命令队列执行状态机，主线程仅处理 Service 生命周期、前台通知 startForeground/stopForeground/stopSelf、MediaProjection 与 VirtualDisplay 调用及 Handler 回调编排。单一串行后台队列按入队顺序执行 MediaRecorder 创建/配置/prepare/start/pause/resume/stop/reset/release、内部音频录制启停、音视频合流（MediaExtractor/MediaMuxer）、临时文件复制删除、MediaStore insert/update/query/delete 等阻塞 I/O，命令之间可经 Main.immediate 回主线程完成投影与虚拟屏操作。onStartCommand 先经 ScreenRecordingNotifications 按 ScreenRecordingPolicy.foregroundMode 仅以 mediaProjection 前台服务类型 startForeground（通知低优先级、不可取消、含暂停/继续与「停止录制」Action 及基于 setUsesChronometer 的已录时长计时（暂停时隐藏计时，继续时扣除暂停时长），内部声音生效时显示内部声音提示文案；通知不可见时经 Toast 提示离开播放器后可能无法从通知栏停止录屏），再获取 MediaProjection、注册 Callback、经 ScreenRecordingDevice 配置仅视频 H264 MP4 MediaRecorder 写入缓存临时视频文件并绑定 VirtualDisplay；API 29+ 经 ScreenRecordingAudioRecorder 在专用后台线程用 AudioPlaybackCapture（USAGE_MEDIA）采集内部播放音频并编码写入临时音频文件，API 26–28 不录音频；内部音频启动失败记录 AppLog 并降级为仅视频，后续分段保持降级态；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；录制中经 DisplayListener 与 API 34 onCapturedContentResize 检测旋转/尺寸变化，先在旧段录制期间准备新尺寸 MediaRecorder 再收尾当前片段，保留 MediaProjection 并复用 VirtualDisplay resize/setSurface 启动新段（新段准备失败时保留当前尺寸继续录制不中止整场；暂停态跨分段保持；分段文件名带序号，各分段重新启动内部音频采集）；每段收尾时停止音频录制并通过 ScreenRecordingDevice 把视频临时文件与音频临时文件经 MediaExtractor → MediaMuxer 合流为最终 MP4（视频不重编码），再复制到输出目标提交，合流失败记录 AppLog 并回退仅视频，临时文件随后删除；每个 API 29+ 成功保存分段的 MediaStore 元数据收集为 RecordingSavedSegment，停止或系统结束投影时保存全部已成功片段、置录屏状态与结果（含分段数）并以进程级 IO 协程经 RecordingLibraryImporter 将已收集分段静默导入媒体库「录屏」文件夹（导入失败不影响保存结果，旧版应用专属目录不导入），失败一律清理资源不崩溃并记录日志；onCreate 在后台命令队列首项调用 ScreenRecordingDevice.cleanupStalePendingOutputs 清理上次异常退出遗留的 IS_PENDING 条目并调用 cleanupWorkingFiles 清理遗留临时媒体文件；onDestroy 入队收尾清理后关闭命令通道并取消协程作用域，不泄漏线程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.recording
 
-import android.Manifest
 import android.app.Activity
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.MediaRecorder
@@ -25,7 +23,6 @@ import android.os.Looper
 import android.view.Display
 import android.widget.Toast
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.util.AppLog
@@ -38,6 +35,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class ScreenRecordingService : Service() {
     override fun attachBaseContext(base: Context) {
@@ -72,7 +70,11 @@ class ScreenRecordingService : Service() {
     private val savedShareUris = mutableListOf<String>()
     private var libraryImportRequested: Boolean = false
     private var lastSavedToMediaStore: Boolean = false
-    private var audioRecordingEnabled: Boolean = false
+    private var audioCaptureActive: Boolean = false
+    private var internalAudioDegraded: Boolean = false
+    private var activeVideoFile: File? = null
+    private var activeAudioRecorder: ScreenRecordingAudioRecorder? = null
+    private var activeAudioFile: File? = null
     private var recordingStartedAtWallMs: Long = 0L
 
     @Volatile
@@ -138,6 +140,8 @@ class ScreenRecordingService : Service() {
         enqueue {
             runCatching { device.cleanupStalePendingOutputs() }
                 .onFailure { AppLog.w(TAG, "清理遗留 IS_PENDING 录屏条目失败", it) }
+            runCatching { device.cleanupWorkingFiles() }
+                .onFailure { AppLog.w(TAG, "清理遗留录屏临时文件失败", it) }
         }
     }
 
@@ -192,20 +196,11 @@ class ScreenRecordingService : Service() {
 
     private fun prepareForegroundStart(intent: Intent): StartRequest? {
         if (recordingActive) return null
-        var recordAudio = ScreenRecordingPolicy.shouldRecordAudio(
-            requested = intent.getBooleanExtra(EXTRA_RECORD_AUDIO, false),
-            permissionGranted = hasRecordAudioPermission(),
-        )
         val foregroundStarted = runCatching {
-            notifications.startForeground(recordAudio)
-        }.onFailure { AppLog.w(TAG, "启动录屏前台通知失败", it) }.isSuccess ||
-            (
-                recordAudio &&
-                    runCatching {
-                        recordAudio = false
-                        notifications.startForeground(recordAudio)
-                    }.onFailure { AppLog.w(TAG, "降级启动录屏前台通知失败", it) }.isSuccess
-                )
+            notifications.startForeground(
+                internalAudio = ScreenRecordingPolicy.shouldRecordAudio(Build.VERSION.SDK_INT),
+            )
+        }.onFailure { AppLog.w(TAG, "启动录屏前台通知失败", it) }.isSuccess
         if (!foregroundStarted) {
             ScreenRecordingState.publishOutcome(ScreenRecordingOutcome.FAILED)
             stopSelf()
@@ -223,7 +218,6 @@ class ScreenRecordingService : Service() {
             }
         }
         return StartRequest(
-            recordAudio = recordAudio,
             resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED),
             resultData = readResultData(intent),
         )
@@ -231,7 +225,8 @@ class ScreenRecordingService : Service() {
 
     private suspend fun handleStart(request: StartRequest) {
         if (recordingActive) return
-        audioRecordingEnabled = request.recordAudio
+        audioCaptureActive = false
+        internalAudioDegraded = false
         val resultData = request.resultData
         if (request.resultCode != Activity.RESULT_OK || resultData == null) {
             failStart(ScreenRecordingError.PERMISSION_DENIED)
@@ -266,6 +261,7 @@ class ScreenRecordingService : Service() {
         val recorder = segment.recorder
         outputTarget = target
         mediaRecorder = recorder
+        activeVideoFile = segment.videoFile
         val recorderSurface = runCatching { recorder.surface }
             .onFailure { AppLog.w(TAG, "获取 MediaRecorder Surface 失败", it) }
             .getOrNull()
@@ -321,14 +317,15 @@ class ScreenRecordingService : Service() {
         recordingStartedAtWallMs = System.currentTimeMillis()
         recordingPaused = false
         pausedAtWallMs = 0L
-        notifications.update(
-            recordAudio = audioRecordingEnabled,
-            startedAtWallMs = recordingStartedAtWallMs,
-        )
         activeDimensions = dimensions
         activeDensityDpi = displayInfo.densityDpi
         activeRotation = displayInfo.rotation
         startResizeObservation()
+        startInternalAudioCapture(projection)
+        notifications.update(
+            internalAudio = audioCaptureActive,
+            startedAtWallMs = recordingStartedAtWallMs,
+        )
         ScreenRecordingState.setRecording(true)
         ScreenRecordingState.publishOutcome(ScreenRecordingOutcome.STARTED)
     }
@@ -377,10 +374,12 @@ class ScreenRecordingService : Service() {
         }
         val segment = prepared as SegmentRecorderResult.Ready
         segmentNumber = nextSegmentNumber
+        val previousAudioActive = audioCaptureActive
         finalizeCurrentSegment(stopRecorder = true)
         val recorder = segment.recorder
         outputTarget = segment.target
         mediaRecorder = recorder
+        activeVideoFile = segment.videoFile
         val recorderSurface = runCatching { recorder.surface }
             .onFailure { AppLog.w(TAG, "获取分段 MediaRecorder Surface 失败", it) }
             .getOrNull()
@@ -406,14 +405,23 @@ class ScreenRecordingService : Service() {
             abortAfterSegmentFailure(ScreenRecordingError.RECORDING_FAILED)
             return
         }
+        mediaProjection?.let { startInternalAudioCapture(it) }
+        if (audioCaptureActive != previousAudioActive) {
+            notifications.update(
+                internalAudio = audioCaptureActive,
+                startedAtWallMs = recordingStartedAtWallMs,
+                paused = recordingPaused,
+            )
+        }
         if (recordingPaused) {
             runCatching { recorder.pause() }
                 .onFailure { error ->
                     AppLog.w(TAG, "分段切换后恢复暂停态失败", error)
                     recordingPaused = false
                     pausedAtWallMs = 0L
+                    activeAudioRecorder?.resume()
                     notifications.update(
-                        recordAudio = audioRecordingEnabled,
+                        internalAudio = audioCaptureActive,
                         startedAtWallMs = recordingStartedAtWallMs,
                         paused = false,
                     )
@@ -433,10 +441,11 @@ class ScreenRecordingService : Service() {
         if (!recorderStarted) return
         runCatching { recorder.pause() }
             .onSuccess {
+                activeAudioRecorder?.pause()
                 recordingPaused = true
                 pausedAtWallMs = System.currentTimeMillis()
                 notifications.update(
-                    recordAudio = audioRecordingEnabled,
+                    internalAudio = audioCaptureActive,
                     startedAtWallMs = recordingStartedAtWallMs,
                     paused = true,
                 )
@@ -451,6 +460,7 @@ class ScreenRecordingService : Service() {
         if (!recorderStarted) return
         runCatching { recorder.resume() }
             .onSuccess {
+                activeAudioRecorder?.resume()
                 recordingStartedAtWallMs = ScreenRecordingPolicy.adjustedChronometerStartMs(
                     startedAtWallMs = recordingStartedAtWallMs,
                     pausedAtWallMs = pausedAtWallMs,
@@ -459,7 +469,7 @@ class ScreenRecordingService : Service() {
                 recordingPaused = false
                 pausedAtWallMs = 0L
                 notifications.update(
-                    recordAudio = audioRecordingEnabled,
+                    internalAudio = audioCaptureActive,
                     startedAtWallMs = recordingStartedAtWallMs,
                     paused = false,
                 )
@@ -473,7 +483,8 @@ class ScreenRecordingService : Service() {
     ) {
         if (!recordingActive) return
         recordingActive = false
-        audioRecordingEnabled = false
+        audioCaptureActive = false
+        internalAudioDegraded = false
         recordingStartedAtWallMs = 0L
         stopResizeObservation()
         finalizeCurrentSegment(success)
@@ -492,7 +503,11 @@ class ScreenRecordingService : Service() {
         if (recordingActive) {
             finishRecording(success = true)
         } else {
-            if (outputTarget != null || mediaRecorder != null) {
+            if (outputTarget != null ||
+                mediaRecorder != null ||
+                activeVideoFile != null ||
+                activeAudioRecorder != null
+            ) {
                 finalizeCurrentSegment(stopRecorder = false)
             }
             stopResizeObservation()
@@ -521,7 +536,8 @@ class ScreenRecordingService : Service() {
     private suspend fun failStart(error: ScreenRecordingError) {
         AppLog.w(TAG, "录屏启动失败：$error")
         recordingActive = false
-        audioRecordingEnabled = false
+        audioCaptureActive = false
+        internalAudioDegraded = false
         recordingStartedAtWallMs = 0L
         recordingPaused = false
         pausedAtWallMs = 0L
@@ -538,34 +554,151 @@ class ScreenRecordingService : Service() {
 
     private fun finalizeCurrentSegment(stopRecorder: Boolean): Boolean {
         val recorderStopped = stopAndReleaseRecorder(stopRecorder)
+        val audioRecorder = activeAudioRecorder
+        val audioFile = activeAudioFile
+        activeAudioRecorder = null
+        activeAudioFile = null
+        audioCaptureActive = false
+        val audioStopped = stopAudioRecorder(audioRecorder, stopRecorder)
+        val videoFile = activeVideoFile
+        activeVideoFile = null
         val target = outputTarget
         outputTarget = null
-        runCatching { target?.descriptor?.close() }
+        if (target == null) {
+            deleteTempFile(videoFile)
+            deleteTempFile(audioFile)
+            return false
+        }
+        val written = if (stopRecorder && recorderStopped) {
+            writeSegmentOutput(
+                target = target,
+                videoFile = videoFile,
+                audioFile = audioFile.takeIf { audioStopped && audioRecorder != null },
+            )
+        } else {
+            false
+        }
+        runCatching { target.descriptor.close() }
             .onFailure { AppLog.w(TAG, "关闭输出描述符失败", it) }
-        if (target == null) return false
-        val saved = stopRecorder && recorderStopped && device.commitOutput(target)
-        if (saved) {
-            savedSegmentCount += 1
-            lastSavedToMediaStore = target.savedToMediaStore
-            if (target.savedToMediaStore) {
-                target.mediaStoreUri?.toString()?.let { savedShareUris += it }
-                runCatching { device.readSavedSegment(target) }
-                    .onFailure { AppLog.w(TAG, "读取已保存分段元数据失败", it) }
-                    .getOrNull()
-                    ?.let { savedSegments += it }
-            } else {
-                val file = target.file
-                if (file != null) {
-                    runCatching {
-                        FileProvider.getUriForFile(this, "$packageName.fileprovider", file).toString()
-                    }.onSuccess { savedShareUris += it }
-                        .onFailure { AppLog.w(TAG, "生成应用专属录屏分享 URI 失败", it) }
-                }
-            }
+        val saved = if (written && device.commitOutput(target)) {
+            recordSavedSegment(target)
+            true
         } else {
             device.discardOutput(target)
+            false
         }
+        deleteTempFile(videoFile)
+        deleteTempFile(audioFile)
         return saved
+    }
+
+    private fun recordSavedSegment(target: ScreenRecordingOutputTarget) {
+        savedSegmentCount += 1
+        lastSavedToMediaStore = target.savedToMediaStore
+        if (target.savedToMediaStore) {
+            target.mediaStoreUri?.toString()?.let { savedShareUris += it }
+            runCatching { device.readSavedSegment(target) }
+                .onFailure { AppLog.w(TAG, "读取已保存分段元数据失败", it) }
+                .getOrNull()
+                ?.let { savedSegments += it }
+        } else {
+            val file = target.file
+            if (file != null) {
+                runCatching {
+                    FileProvider.getUriForFile(this, "$packageName.fileprovider", file).toString()
+                }.onSuccess { savedShareUris += it }
+                    .onFailure { AppLog.w(TAG, "生成应用专属录屏分享 URI 失败", it) }
+            }
+        }
+    }
+
+    private fun stopAudioRecorder(audioRecorder: ScreenRecordingAudioRecorder?, stopRecorder: Boolean): Boolean {
+        if (audioRecorder == null) return false
+        val stopped = runCatching { audioRecorder.stop() }
+            .onFailure { AppLog.w(TAG, "停止内部音频录制失败", it) }
+            .getOrDefault(false)
+        if (!stopRecorder) return false
+        if (!stopped) {
+            AppLog.w(TAG, "内部音频录制未正常结束，本段回退为仅视频")
+            return false
+        }
+        return true
+    }
+
+    private fun writeSegmentOutput(
+        target: ScreenRecordingOutputTarget,
+        videoFile: File?,
+        audioFile: File?,
+    ): Boolean {
+        if (videoFile == null || !videoFile.isFile || videoFile.length() <= 0L) {
+            AppLog.w(TAG, "录屏视频临时文件缺失或为空 fileName=${target.fileName}")
+            return false
+        }
+        val sourceFile = if (audioFile != null && audioFile.isFile && audioFile.length() > 0L) {
+            val mergedFile = device.mergeVideoWithAudio(videoFile, audioFile)
+            if (mergedFile != null) {
+                mergedFile
+            } else {
+                AppLog.w(TAG, "音视频合流失败，回退为仅视频 fileName=${target.fileName}")
+                videoFile
+            }
+        } else {
+            if (audioFile != null) {
+                AppLog.w(TAG, "内部音频临时文件无效，回退为仅视频 fileName=${target.fileName}")
+            }
+            videoFile
+        }
+        val written = device.writeOutputFromFile(target, sourceFile)
+        if (sourceFile != videoFile) {
+            deleteTempFile(sourceFile)
+        }
+        if (!written) {
+            AppLog.w(TAG, "写入录屏输出失败 fileName=${target.fileName}")
+        }
+        return written
+    }
+
+    private fun deleteTempFile(file: File?) {
+        if (file == null) return
+        runCatching { if (file.exists()) file.delete() }
+            .onFailure { AppLog.w(TAG, "删除录屏临时文件失败 file=${file.name}", it) }
+    }
+
+    /** 启动当前分段的内部播放音频采集；仅 API 29+ 生效，失败记录日志并保持仅视频降级态。 */
+    private fun startInternalAudioCapture(projection: MediaProjection) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (ScreenRecordingPolicy.audioMode(Build.VERSION.SDK_INT) != ScreenRecordingAudioMode.INTERNAL_PLAYBACK) return
+        if (internalAudioDegraded) {
+            audioCaptureActive = false
+            return
+        }
+        val audioFile = device.createTempMediaFile(
+            prefix = "audio_$segmentNumber",
+            extension = AUDIO_TEMP_EXTENSION,
+        )
+        if (audioFile == null) {
+            AppLog.w(TAG, "创建内部音频临时文件失败，降级为仅视频")
+            internalAudioDegraded = true
+            audioCaptureActive = false
+            return
+        }
+        val audioRecorder = ScreenRecordingAudioRecorder()
+        val started = runCatching { audioRecorder.start(projection, audioFile) }
+            .onFailure { AppLog.w(TAG, "启动内部音频录制失败", it) }
+            .getOrDefault(false)
+        if (!started) {
+            AppLog.w(TAG, "内部音频录制不可用，降级为仅视频")
+            deleteTempFile(audioFile)
+            internalAudioDegraded = true
+            audioCaptureActive = false
+            return
+        }
+        if (recordingPaused) {
+            audioRecorder.pause()
+        }
+        activeAudioRecorder = audioRecorder
+        activeAudioFile = audioFile
+        audioCaptureActive = true
     }
 
     private fun publishFinalOutcome(fallbackOutcome: ScreenRecordingOutcome) {
@@ -652,7 +785,6 @@ class ScreenRecordingService : Service() {
     }
 
     private data class StartRequest(
-        val recordAudio: Boolean,
         val resultCode: Int,
         val resultData: Intent?,
     )
@@ -667,6 +799,7 @@ class ScreenRecordingService : Service() {
         data class Ready(
             val recorder: MediaRecorder,
             val target: ScreenRecordingOutputTarget,
+            val videoFile: File,
         ) : SegmentRecorderResult()
 
         data class Failed(val error: ScreenRecordingError) : SegmentRecorderResult()
@@ -681,66 +814,43 @@ class ScreenRecordingService : Service() {
             AppLog.w(TAG, "准备录屏输出目标失败")
             return SegmentRecorderResult.Failed(ScreenRecordingError.STORAGE_UNAVAILABLE)
         }
-        if (audioRecordingEnabled) {
-            val audioRecorder = runCatching { device.createRecorder() }
-                .onFailure { AppLog.w(TAG, "创建音频 MediaRecorder 失败", it) }.getOrNull()
-            if (audioRecorder != null) {
-                val configured = runCatching {
-                    device.configureRecorder(
-                        audioRecorder,
-                        target.descriptor,
-                        dimensions,
-                        includeAudio = true,
-                    )
-                }.onFailure { AppLog.w(TAG, "配置音频 MediaRecorder 失败", it) }.isSuccess
-                if (configured) {
-                    return SegmentRecorderResult.Ready(recorder = audioRecorder, target = target)
-                }
-                runCatching { audioRecorder.reset() }
-                    .onFailure { AppLog.w(TAG, "重置音频 MediaRecorder 失败", it) }
-                runCatching { audioRecorder.release() }
-                    .onFailure { AppLog.w(TAG, "释放音频 MediaRecorder 失败", it) }
-            }
+        val videoFile = device.createTempMediaFile(
+            prefix = "video_$segmentNumber",
+            extension = ScreenRecordingPolicy.FILE_EXTENSION,
+        )
+        if (videoFile == null) {
+            AppLog.w(TAG, "创建录屏视频临时文件失败")
             discardOutputTarget(target)
-            audioRecordingEnabled = false
-            notifications.update(
-                recordAudio = false,
-                startedAtWallMs = recordingStartedAtWallMs.takeIf { it > 0L }
-                    ?: System.currentTimeMillis(),
-                paused = recordingPaused,
-            )
-            val fallbackTarget = device.prepareOutput(fileName)
-            if (fallbackTarget == null) {
-                AppLog.w(TAG, "准备降级录屏输出目标失败")
-                return SegmentRecorderResult.Failed(ScreenRecordingError.STORAGE_UNAVAILABLE)
-            }
-            return configureVideoOnlyRecorder(fallbackTarget, dimensions)
+            return SegmentRecorderResult.Failed(ScreenRecordingError.STORAGE_UNAVAILABLE)
         }
-        return configureVideoOnlyRecorder(target, dimensions)
+        return configureVideoRecorder(target, videoFile, dimensions)
     }
 
-    private fun configureVideoOnlyRecorder(
+    private fun configureVideoRecorder(
         target: ScreenRecordingOutputTarget,
+        videoFile: File,
         dimensions: RecordingDimensions,
     ): SegmentRecorderResult {
         val recorder = runCatching { device.createRecorder() }
             .onFailure { AppLog.w(TAG, "创建 MediaRecorder 失败", it) }.getOrNull()
         if (recorder == null) {
+            deleteTempFile(videoFile)
             discardOutputTarget(target)
             return SegmentRecorderResult.Failed(ScreenRecordingError.RECORDER_CONFIGURATION_FAILED)
         }
         val configured = runCatching {
-            device.configureRecorder(recorder, target.descriptor, dimensions, includeAudio = false)
+            device.configureRecorder(recorder, videoFile, dimensions)
         }.onFailure { AppLog.w(TAG, "配置 MediaRecorder 失败", it) }.isSuccess
         if (!configured) {
             runCatching { recorder.reset() }
                 .onFailure { AppLog.w(TAG, "重置 MediaRecorder 失败", it) }
             runCatching { recorder.release() }
                 .onFailure { AppLog.w(TAG, "释放 MediaRecorder 失败", it) }
+            deleteTempFile(videoFile)
             discardOutputTarget(target)
             return SegmentRecorderResult.Failed(ScreenRecordingError.RECORDER_CONFIGURATION_FAILED)
         }
-        return SegmentRecorderResult.Ready(recorder = recorder, target = target)
+        return SegmentRecorderResult.Ready(recorder = recorder, target = target, videoFile = videoFile)
     }
 
     private fun discardOutputTarget(target: ScreenRecordingOutputTarget) {
@@ -748,9 +858,6 @@ class ScreenRecordingService : Service() {
             .onFailure { AppLog.w(TAG, "关闭输出描述符失败", it) }
         device.discardOutput(target)
     }
-
-    private fun hasRecordAudioPermission(): Boolean = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-        PackageManager.PERMISSION_GRANTED
 
     private suspend fun stopSelfAndNotification() {
         withContext(Dispatchers.Main.immediate) {
@@ -779,20 +886,18 @@ class ScreenRecordingService : Service() {
         const val ACTION_RESUME: String = "com.liyifan.oneframe.action.SCREEN_RECORDING_RESUME"
         private const val EXTRA_RESULT_CODE: String = "extra_screen_recording_result_code"
         private const val EXTRA_RESULT_DATA: String = "extra_screen_recording_result_data"
-        private const val EXTRA_RECORD_AUDIO: String = "extra_screen_recording_record_audio"
         private const val VIRTUAL_DISPLAY_NAME: String = "OneFrameScreenRecording"
         private const val RESIZE_SETTLE_DELAY_MS: Long = 250L
+        private const val AUDIO_TEMP_EXTENSION: String = "m4a"
 
         fun startIntent(
             context: Context,
             resultCode: Int,
             resultData: Intent,
-            recordAudio: Boolean = false,
         ): Intent = Intent(context, ScreenRecordingService::class.java)
             .setAction(ACTION_START)
             .putExtra(EXTRA_RESULT_CODE, resultCode)
             .putExtra(EXTRA_RESULT_DATA, resultData)
-            .putExtra(EXTRA_RECORD_AUDIO, recordAudio)
 
         fun stopIntent(context: Context): Intent = Intent(context, ScreenRecordingService::class.java)
             .setAction(ACTION_STOP)
