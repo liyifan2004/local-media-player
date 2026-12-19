@@ -38,4 +38,5 @@ members:
   AppMediaCardConvergenceGateTest.kt: DSAD-08 媒体卡与媒体行收敛源码门禁（AppMediaCard 统一缩略图/时长角标/进度条/标题/副标题与元信息槽且目录网格卡与首页轨道卡复用并移除私有重复组合；目录 MediaListRow 复用共享组件并传递前导/长按/选中/尾操作插槽且移除私有正文实现，2 个用例）
   TvComponentPolicyTest.kt: TV 组件准入与焦点视觉策略纯 JVM 单测（仅电视设备启用 TV 组件、手机与平板保持手机组件；TV 组件焦点缩放与描边宽度复用 AppFocusDefaults 现有 token，2 个用例）
   TvComponentsGateTest.kt: AND-23 第一阶段 TV 组件源码门禁（androidx.tv:tv-material:1.1.0 仅 implementation 引入、ui/components/tv 包文件齐备与 L3 文件头完备且无通配符导入、TvCard/TvFolderCard/TvMediaCard/TvMediaListRow/TvButton 分别映射 tv-material Card/ListItem/Button 与局部 TvMaterialThemeScope、Role.Button/打开文件夹标签/48dp 触控/焦点缩放与描边策略、首页文件夹卡与目录子文件夹网格卡与目录媒体网格卡/列表行入口按 shouldUseTvComponents(rememberTelevisionDevice()) 分流且手机路径与全局过扫描容器保留，5 个用例）
+  IconButtonHintGateTest.kt: 图标按钮长按说明覆盖率门禁。W0 新组件 AppIconButton / AppHudPill / SelectionActionBarButton / AppSearchField 的 hint 与 clearHint 非空零容忍；旧 AppFocusIconButton 缺 tooltip 计数为严格棘轮，高于或低于基线都失败并提示收紧；另报告总调用数与覆盖率
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
