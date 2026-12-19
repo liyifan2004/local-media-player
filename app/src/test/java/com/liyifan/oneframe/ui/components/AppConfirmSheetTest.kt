@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithText、assertIsFocused、performClick、waitForIdle）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、LocalAppHaptics、AppHapticsController、HapticTier 与主源码 AppConfirmSheet/AppConfirmSheetTexts/AppConfirmSheetOptions
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithText、assertIsFocused、performClick、waitForIdle）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、LocalAppHaptics、AppHapticsController、HapticTier 与主源码 AppConfirmSheet/AppConfirmSheetTexts/AppConfirmSheetOptions、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppConfirmSheetTest（默认焦点在取消按钮、取消点击触发 onDismiss 与 TAP 触觉、破坏确认按钮触发 onConfirm 与 DESTRUCTIVE 触觉、确认中禁用确认并保留加载态）
-[POS]: ui/components 的新 AppConfirmSheet Robolectric + Compose UI 测试。验证弹层默认安全焦点、确认/取消回调与触觉档，不依赖截图。
+[POS]: ui/components 的新 AppConfirmSheet Robolectric + Compose UI 测试。验证弹层默认安全焦点、确认/取消回调与触觉档，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppThemeMode
@@ -24,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -33,8 +35,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
 class AppConfirmSheetTest {
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
 
     private val tiers = mutableListOf<HapticTier>()
     private val recorder = AppHapticsController { tiers += it }

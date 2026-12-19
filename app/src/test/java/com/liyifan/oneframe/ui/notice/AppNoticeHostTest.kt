@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、performClick、performTouchInput、swipe）、Compose runtime、OneFrameTheme、AppThemeId、R 字符串资源与主源码 ui.notice（AppNotice、AppNoticeAction、AppNoticeHost、DefaultAppNoticeController、UndoOfferSource、UndoOfferUi）
+[INPUT]: 依赖 JUnit 4、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithContentDescription、performClick、performTouchInput、swipe）、Compose runtime、OneFrameTheme、AppThemeId、R 字符串资源与主源码 ui.notice（AppNotice、AppNoticeAction、AppNoticeHost、DefaultAppNoticeController、UndoOfferSource、UndoOfferUi）、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppNoticeHostTest（显示文案、关闭按钮关闭、上滑关闭、动作回调触发一次、启动恢复撤销提示并执行撤销，5 个用例）
-[POS]: ui/notice 的 Robolectric + Compose 宿主行为测试。验证 AppNoticeHost 经真实 DefaultAppNoticeController 渲染当前提示、关闭与滑动交互、动作触发与撤销来源接入。
+[POS]: ui/notice 的 Robolectric + Compose 宿主行为测试。验证 AppNoticeHost 经真实 DefaultAppNoticeController 渲染当前提示、关闭与滑动交互、动作触发与撤销来源接入。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -44,8 +46,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
 class AppNoticeHostTest {
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
 
     private val context: Context
         get() = ApplicationProvider.getApplicationContext()

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Application、Compose UI Test（createComposeRule、onNodeWithText、performClick、assertHasClickAction、fetchSemanticsNode）、Material3 Text、CompositionLocalProvider、OneFrameTheme、AppTextStyles、AppHapticsController、HapticTier、LocalAppHaptics、ThumbnailStore、LocalThumbnailStore、MediaType 与 ui.components.MediaListRow
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Application、Compose UI Test（createComposeRule、onNodeWithText、performClick、assertHasClickAction、fetchSemanticsNode）、Material3 Text、CompositionLocalProvider、OneFrameTheme、AppTextStyles、AppHapticsController、HapticTier、LocalAppHaptics、ThumbnailStore、LocalThumbnailStore、MediaType 与 ui.components.MediaListRow、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 MediaListRowTest（标题使用 AppTextStyles.item 15/500、副信息槽默认承接 AppTextStyles.caption 13/400、整行点击触发 tap 档触觉并回调 onClick，3 个用例）
-[POS]: test/ui/components 的 MediaListRow Robolectric + Compose UI 语义、字阶与触觉测试。锁定条目标题与副信息层级差异，并验证整行可点击时经 LocalAppHaptics 发出 tap 档触觉。
+[POS]: test/ui/components 的 MediaListRow Robolectric + Compose UI 语义、字阶与触觉测试。锁定条目标题与副信息层级差异，并验证整行可点击时经 LocalAppHaptics 发出 tap 档触觉。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,12 +22,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -37,8 +39,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
 class MediaListRowTest {
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
 
     private val hapticTiers = mutableListOf<HapticTier>()
     private var clicks = 0

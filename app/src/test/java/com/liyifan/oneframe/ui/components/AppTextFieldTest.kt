@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、hasSetTextAction、assertIsFocused、performClick、performTextInput、SemanticsMatcher、SemanticsProperties）、OneFrameTheme、AppThemeMode、AppAccentId、appDesignPalette、AppComponentTokens 与主源码 AppTextField 系列
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、hasSetTextAction、assertIsFocused、performClick、performTextInput、SemanticsMatcher、SemanticsProperties）、OneFrameTheme、AppThemeMode、AppAccentId、appDesignPalette、AppComponentTokens 与主源码 AppTextField 系列、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppTextFieldTest（聚焦态、错误态与错误语义、输入回调、禁用态，以及视觉状态/描边/底色/文字色纯规则 token 断言）
-[POS]: ui/components 的新 AppTextField Robolectric + Compose UI 测试。使用语义节点与 token 值断言聚焦与错误态，不依赖截图。
+[POS]: ui/components 的新 AppTextField Robolectric + Compose UI 测试。使用语义节点与 token 值断言聚焦与错误态，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppDesignSelection
@@ -30,6 +31,7 @@ import com.liyifan.oneframe.ui.theme.appDesignPalette
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -39,8 +41,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
 class AppTextFieldTest {
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
 
     private fun setThemedContent(content: @Composable () -> Unit) {
         composeRule.setContent {

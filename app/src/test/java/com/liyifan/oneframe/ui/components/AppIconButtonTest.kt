@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、performClick、performTouchInput、down/up/center、assertExists、assertDoesNotExist）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、AppIcons、LocalAppHaptics、AppHapticsController、HapticTier、Role 与主源码 AppIconButton
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、performClick、performTouchInput、down/up/center、assertExists、assertDoesNotExist）、OneFrameTheme、AppDesignSelection、AppThemeMode、AppAccentId、AppIcons、LocalAppHaptics、AppHapticsController、HapticTier、Role 与主源码 AppIconButton、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppIconButtonTest（hint 必填源码断言、hint 同时作为 contentDescription 与 Role.Button、点击触发 TAP 触觉、长按 400ms 显示 AppHintBubble、禁用不点击不触觉）
-[POS]: ui/components 的新 AppIconButton Robolectric + Compose UI 测试。验证必填说明、无障碍描述、长按气泡与触觉注入，不依赖截图。
+[POS]: ui/components 的新 AppIconButton Robolectric + Compose UI 测试。验证必填说明、无障碍描述、长按气泡与触觉注入，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -33,6 +34,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -43,8 +45,10 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
 class AppIconButtonTest {
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
 
     private val tiers = mutableListOf<HapticTier>()
     private val recorder = AppHapticsController { tiers += it }

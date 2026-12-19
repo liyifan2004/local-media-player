@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithContentDescription、assert、performClick、SemanticsMatcher、SemanticsProperties）、runtime（mutableStateOf、remember、getValue、setValue）、ThemeMode/AppAccentId/OneFrameTheme/appDesignPalette、ToggleableState、Role 与主源码 AppSwitch/AppCheckbox 系列
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、Config、GraphicsMode）、Compose UI Test（createComposeRule、onNodeWithContentDescription、assert、performClick、SemanticsMatcher、SemanticsProperties）、runtime（mutableStateOf、remember、getValue、setValue）、ThemeMode/AppAccentId/OneFrameTheme/appDesignPalette、ToggleableState、Role 与主源码 AppSwitch/AppCheckbox 系列、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 AppControlsTest（AppSwitch 与 AppCheckbox 的开关切换、三态语义、Role、SELECT 触觉、禁用不触发与颜色解析纯规则 token 断言）
-[POS]: ui/components 的新 AppSwitch 与 AppCheckbox Robolectric + Compose UI 测试。使用语义节点与 token 值断言状态与配色，不依赖截图。
+[POS]: ui/components 的新 AppSwitch 与 AppCheckbox Robolectric + Compose UI 测试。使用语义节点与 token 值断言状态与配色，不依赖截图。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppThemeMode
@@ -32,6 +33,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -41,8 +43,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
 class AppControlsTest {
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
 
     private val tiers = mutableListOf<HapticTier>()
     private val recorder = AppHapticsController { tiers += it }

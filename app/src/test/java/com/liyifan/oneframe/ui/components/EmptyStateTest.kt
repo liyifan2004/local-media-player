@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Application、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithTag、isHeading、assert、fetchSemanticsNode、getUnclippedBoundsInRoot）、OneFrameTheme、AppTextStyles、AppIcons、AppIconSize、AppComponentTokens 与 ui.components（EmptyState、EmptyStateTone、resolveEmptyStateTone、EMPTY_STATE_ICON_TEST_TAG）
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Application、Compose UI Test（createComposeRule、onNodeWithText、onNodeWithTag、isHeading、assert、fetchSemanticsNode、getUnclippedBoundsInRoot）、OneFrameTheme、AppTextStyles、AppIcons、AppIconSize、AppComponentTokens 与 ui.components（EmptyState、EmptyStateTone、resolveEmptyStateTone、EMPTY_STATE_ICON_TEST_TAG）、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 EmptyStateTest（空态图标尺寸 32dp 与容器 token 56dp、标题使用 AppTextStyles.heading 并带 heading 语义、说明使用 AppTextStyles.caption、错误图标 danger 与警告图标 warning 纯规则映射，5 个用例）
-[POS]: test/ui/components 的 EmptyState Robolectric + Compose UI 语义与 token 测试。锁定空态图标 32dp、标题 heading 与错误/警告语义档映射，防止空态层级与色彩语义回退。
+[POS]: test/ui/components 的 EmptyState Robolectric + Compose UI 语义与 token 测试。锁定空态图标 32dp、标题 heading 与错误/警告语义档映射，防止空态层级与色彩语义回退。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppAccentId
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -32,6 +33,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -41,8 +43,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
 class EmptyStateTest {
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
 
     private fun setEmptyState(icon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.FolderOpen) {
         composeRule.setContent {

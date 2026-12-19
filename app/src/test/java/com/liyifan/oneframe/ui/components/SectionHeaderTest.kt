@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Application、Compose UI Test（createComposeRule、onNodeWithText、isHeading、fetchSemanticsNode）、OneFrameTheme、AppTextStyles、TabularNumberFeature 与 ui.components.SectionHeader
+[INPUT]: 依赖 JUnit 4、Robolectric（RobolectricTestRunner、@Config、@GraphicsMode）、Application、Compose UI Test（createComposeRule、onNodeWithText、isHeading、fetchSemanticsNode）、OneFrameTheme、AppTextStyles、TabularNumberFeature 与 ui.components.SectionHeader、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 SectionHeaderTest（标题严格使用 AppTextStyles.heading 并带 heading 语义、计数使用 AppTextStyles.caption 与等宽数字特性、两者字号不同锁定层级，2 个用例）
-[POS]: test/ui/components 的 SectionHeader Robolectric + Compose UI 语义与字阶测试。锁定分组标题 heading 17/600 高于条目 item 的层级真相，防止分组标题与计数回退到同字号。
+[POS]: test/ui/components 的 SectionHeader Robolectric + Compose UI 语义与字阶测试。锁定分组标题 heading 17/600 高于条目 item 的层级真相，防止分组标题与计数回退到同字号。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.TabularNumberFeature
@@ -25,6 +26,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -34,8 +36,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
 class SectionHeaderTest {
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
 
     @Test
     fun section_title_uses_heading_role_and_heading_text_style() {

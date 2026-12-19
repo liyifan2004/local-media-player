@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android Application、androidx.test.ext.junit.runners.AndroidJUnit4、Robolectric（@Config、@GraphicsMode）、Compose UI Test（createComposeRule、assert*、performClick、performTouchInput.longClick、SemanticsMatcher）、Compose runtime（Composable、CompositionLocalProvider）、Compose foundation layout（Column、size）、semantics（contentDescription、semantics）、OneFrameTheme、AppComponentTokens、AppSpacing、LocalAppHaptics、AppHapticsController、HapticTier、AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、ChoiceChip、AppAlertDialog、AppTooltip
+[INPUT]: 依赖 Android Application、androidx.test.ext.junit.runners.AndroidJUnit4、Robolectric（@Config、@GraphicsMode）、Compose UI Test（createComposeRule、assert*、performClick、performTouchInput.longClick、SemanticsMatcher）、Compose runtime（Composable、CompositionLocalProvider）、Compose foundation layout（Column、size）、semantics（contentDescription、semantics）、OneFrameTheme、AppComponentTokens、AppSpacing、LocalAppHaptics、AppHapticsController、HapticTier、AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、ChoiceChip、AppAlertDialog、AppTooltip、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
 [OUTPUT]: 导出 FoundationComponentsUiTest（Robolectric + Compose UI 语义测试：AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡）
-[POS]: test/ui/components 的设计基座交互测试。以语义节点与 token 值断言新组件行为，不依赖截图；通过 CompositionLocalProvider 在主题内替换 LocalAppHaptics 记录触觉档位，验证禁用与加载态不触发触觉。
+[POS]: test/ui/components 的设计基座交互测试。以语义节点与 token 值断言新组件行为，不依赖截图；通过 CompositionLocalProvider 在主题内替换 LocalAppHaptics 记录触觉档位，验证禁用与加载态不触发触觉。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,12 +34,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -48,8 +50,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
 class FoundationComponentsUiTest {
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val ruleChain: RuleChain = RuleChain.outerRule(DebugVariantComposeUiRule).around(composeRule)
 
     private val recordedHaptics = mutableListOf<HapticTier>()
     private val recordingController = AppHapticsController { tier -> recordedHaptics.add(tier) }
