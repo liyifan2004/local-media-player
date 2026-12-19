@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -168,7 +167,6 @@ internal fun MediaGridTile(
                     .fillMaxWidth()
                     .then(focusScale)
                     .interactivePointerIcon()
-                    .clip(shape)
                     .then(
                         if (isSelected) {
                             Modifier.border(AppComponentTokens.SelectionBorderWidth, appColors.accent, shape)
