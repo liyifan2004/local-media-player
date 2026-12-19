@@ -321,4 +321,22 @@ class AppPreferencesTest {
         assertFalse(store.addTree("tree/primary\u0000Movies"))
         assertEquals(2, store.listTrees().size)
     }
+
+    @Test
+    fun authorized_subtitle_tree_store_removes_trees_and_publishes_observable_list() {
+        val file = FakePreferenceFile()
+        val store = AuthorizedSubtitleTreeStore(preferences(file))
+        val movies = "content://com.android.externalstorage.documents/tree/primary%3AMovies"
+        val music = "content://com.android.externalstorage.documents/tree/primary%3AMusic"
+        assertTrue(store.trees.value.isEmpty())
+        assertTrue(store.addTree(movies))
+        assertTrue(store.addTree(music))
+        assertEquals(listOf(movies, music), store.trees.value)
+        assertTrue(store.removeTree(music))
+        assertEquals(listOf(movies), store.trees.value)
+        assertTrue(store.removeTree("content://missing"))
+        assertTrue(store.removeTree(movies))
+        assertTrue(store.trees.value.isEmpty())
+        assertTrue(store.listTrees().isEmpty())
+    }
 }

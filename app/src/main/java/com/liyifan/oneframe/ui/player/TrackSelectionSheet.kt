@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable/selectableGroup/FlowRow、字段布局与 semantics（Role、contentDescription、semantics、stateDescription）、runtime（LaunchedEffect、compositionLocalOf、mutableStateOf、remember）、ui.res.stringResource、R.string.player_* 资源、domain（InteractionTiming、MediaType、TrackChoice）、同包 PlayerSheetCommon.SheetTextAction 与 PlayerSettingsSheet.PlayerSheetSectionTitle、ui.components（ChoiceChip、AppStatusMessage、AppMessageSeverity）与同包 SubtitleEncodingOption/ExternalSubtitleTransform 与 kotlinx.coroutines.delay
-[OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容，含外挂字幕编码选择与时间偏移控件、切换超时回滚与失败提示、Android 11+ 无已关联字幕/歌词时的目录授权自动匹配入口）、LocalPlayerMediaType 与文件内私有 TrackOptionRow
+[OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容，含外挂字幕编码选择与时间偏移控件、切换超时回滚与失败提示、Android 11+ 无已关联字幕/歌词时的目录授权自动匹配入口）、LocalPlayerMediaType 与文件内私有 TrackOptionRow；另接收 subtitleAutoMatchDirectory、lyricsAutoMatchDirectory 与 onRemoveAuthorizedTree，授权入口仅在无关联、目录可定位且未被覆盖时展示并附选择范围说明，已授权文件夹列表提供移除，入口消失时焦点交还稳定按钮
 [POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环的 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，经 InteractionTiming.TrackSwitchConfirmDelayMs（1.2 秒）未确认切换时回滚并通过 onTrackSelectionFailed 提示；按 LocalPlayerMediaType 隐藏不适用外挂入口（音频隐藏外挂字幕节、视频隐藏外挂歌词节）；外挂字幕节展示当前标签与记住提示，提供自动/UTF-8/GBK/Big5 编码选择与 ±0.5s/±1s 时间偏移控制（步进按钮带当前偏移 stateDescription）；外挂歌词节保留选择/更换/移除操作；外挂字幕/歌词尚无已关联文件且调用方提供目录授权回调时展示「授权目录以自动匹配」入口（恢复已有关联后隐藏）；各节标题统一使用 PlayerSheetSectionTitle，全部文案取自字符串资源。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -37,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -85,7 +88,35 @@ internal fun TrackSelectionSheetContent(
     onTrackSelectionFailed: ((Boolean) -> Unit)? = null,
     onAuthorizeSubtitleDirectory: (() -> Unit)? = null,
     onAuthorizeLyricsDirectory: (() -> Unit)? = null,
+    subtitleAutoMatchDirectory: AutoMatchDirectoryState = AutoMatchDirectoryState(),
+    lyricsAutoMatchDirectory: AutoMatchDirectoryState = AutoMatchDirectoryState(),
+    onRemoveAuthorizedTree: (String) -> Unit = {},
 ) {
+    val pickSubtitleFocusRequester = remember { FocusRequester() }
+    val pickLyricsFocusRequester = remember { FocusRequester() }
+    var subtitleAuthorizeEntryHadFocus by remember { mutableStateOf(false) }
+    var lyricsAuthorizeEntryHadFocus by remember { mutableStateOf(false) }
+    // 授权入口只在媒体目录可定位且尚未被已授权树覆盖时出现；入口消失时把焦点交还稳定按钮。
+    val subtitleAuthorizeVisible = externalSubtitleLabel == null &&
+        onAuthorizeSubtitleDirectory != null &&
+        subtitleAutoMatchDirectory.eligible &&
+        !subtitleAutoMatchDirectory.covered
+    val lyricsAuthorizeVisible = lyricsLabel == null &&
+        onAuthorizeLyricsDirectory != null &&
+        lyricsAutoMatchDirectory.eligible &&
+        !lyricsAutoMatchDirectory.covered
+    LaunchedEffect(subtitleAuthorizeVisible) {
+        if (!subtitleAuthorizeVisible && subtitleAuthorizeEntryHadFocus) {
+            subtitleAuthorizeEntryHadFocus = false
+            runCatching { pickSubtitleFocusRequester.requestFocus() }
+        }
+    }
+    LaunchedEffect(lyricsAuthorizeVisible) {
+        if (!lyricsAuthorizeVisible && lyricsAuthorizeEntryHadFocus) {
+            lyricsAuthorizeEntryHadFocus = false
+            runCatching { pickLyricsFocusRequester.requestFocus() }
+        }
+    }
     var optimisticAudioId by remember(audioChoices) { mutableStateOf<String?>(null) }
     var optimisticSubtitleApplied by remember(subtitleChoices) { mutableStateOf(false) }
     var optimisticSubtitleId by remember(subtitleChoices) { mutableStateOf<String?>(null) }
@@ -270,13 +301,29 @@ internal fun TrackSelectionSheetContent(
                 text = stringResource(R.string.player_pick_subtitle_file),
                 enabled = true,
                 onClick = onPickSubtitleFile,
+                modifier = Modifier.focusRequester(pickSubtitleFocusRequester),
             )
-            if (externalSubtitleLabel == null && onAuthorizeSubtitleDirectory != null) {
+            if (subtitleAuthorizeVisible) {
                 Spacer(Modifier.height(Spacing.s8))
                 SheetTextAction(
                     text = stringResource(R.string.player_authorize_subtitle_directory),
                     enabled = true,
                     onClick = onAuthorizeSubtitleDirectory,
+                    modifier = Modifier.onFocusChanged { state ->
+                        subtitleAuthorizeEntryHadFocus = state.isFocused
+                    },
+                )
+                Spacer(Modifier.height(Spacing.s4))
+                Text(
+                    text = stringResource(R.string.player_authorize_directory_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                )
+            }
+            if (onAuthorizeSubtitleDirectory != null) {
+                AuthorizedTreeList(
+                    trees = subtitleAutoMatchDirectory.trees,
+                    onRemove = onRemoveAuthorizedTree,
                 )
             }
             if (externalSubtitleLabel != null) {
@@ -402,13 +449,29 @@ internal fun TrackSelectionSheetContent(
                     text = stringResource(R.string.player_pick_lyrics_file),
                     enabled = true,
                     onClick = onPickLyricsFile,
+                    modifier = Modifier.focusRequester(pickLyricsFocusRequester),
                 )
-                if (lyricsLabel == null && onAuthorizeLyricsDirectory != null) {
+                if (lyricsAuthorizeVisible) {
                     Spacer(Modifier.height(Spacing.s8))
                     SheetTextAction(
                         text = stringResource(R.string.player_authorize_lyrics_directory),
                         enabled = true,
                         onClick = onAuthorizeLyricsDirectory,
+                        modifier = Modifier.onFocusChanged { state ->
+                            lyricsAuthorizeEntryHadFocus = state.isFocused
+                        },
+                    )
+                    Spacer(Modifier.height(Spacing.s4))
+                    Text(
+                        text = stringResource(R.string.player_authorize_directory_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
+                    )
+                }
+                if (onAuthorizeLyricsDirectory != null) {
+                    AuthorizedTreeList(
+                        trees = lyricsAutoMatchDirectory.trees,
+                        onRemove = onRemoveAuthorizedTree,
                     )
                 }
             }
@@ -471,6 +534,41 @@ private fun TrackOptionRow(
                 contentDescription = null,
                 tint = appColors.accent,
                 modifier = Modifier.size(AppIconSize.s20),
+            )
+        }
+    }
+}
+
+/** 已授权文件夹列表：展示目录树名并提供移除入口，移除后控制器释放持久读权限。 */
+@Composable
+private fun AuthorizedTreeList(
+    trees: List<String>,
+    onRemove: (String) -> Unit,
+) {
+    if (trees.isEmpty()) return
+    Spacer(Modifier.height(AppSpacing.sectionGap))
+    PlayerSheetSectionTitle(text = stringResource(R.string.player_authorized_folders_title))
+    Spacer(Modifier.height(Spacing.s8))
+    trees.forEach { treeUri ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = AppList.rowMinHeight),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = authorizedTreeDisplayName(treeUri),
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(Spacing.s8))
+            SheetTextAction(
+                text = stringResource(R.string.player_remove_authorized_folder),
+                enabled = true,
+                onClick = { onRemove(treeUri) },
             )
         }
     }

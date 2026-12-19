@@ -167,12 +167,15 @@
     <string name="player_no_external_subtitle">No external subtitle added. Choose a local .srt, .ass or .vtt file from the system file picker.</string>
     <string name="player_pick_subtitle_file">Choose subtitle file</string>
     <string name="player_authorize_subtitle_directory">Authorize folder to auto-match subtitles</string>
+    <string name="player_authorize_directory_hint">Choose the folder that contains this media, or one of its parent folders</string>
     <string name="player_lyrics">Lyrics</string>
     <string name="player_lyrics_remembered">Remembered for this media and restored automatically next time</string>
     <string name="player_remove_lyrics">Remove lyrics</string>
     <string name="player_no_lyrics">No lyrics added. Choose a local .lrc file from the system file picker.</string>
     <string name="player_pick_lyrics_file">Choose lyrics file</string>
     <string name="player_authorize_lyrics_directory">Authorize folder to auto-match lyrics</string>
+    <string name="player_authorized_folders_title">Authorized folders</string>
+    <string name="player_remove_authorized_folder">Remove</string>
     <string name="player_change_lyrics_file">Change lyrics file</string>
     <string name="player_subtitles_off">Subtitles off</string>
     <plurals name="player_queue_subtitle_format">
@@ -272,6 +275,9 @@
     <string name="player_hud_subtitle_remove_failed">Failed to remove external subtitle</string>
     <string name="player_hud_subtitle_unavailable">External subtitle unavailable. Choose the file again.</string>
     <string name="player_hud_subtitle_auto_match_missing">No matching subtitle found in the authorized folder. Choose one manually.</string>
+    <string name="player_hud_subtitle_auto_match_authorize_failed">Failed to authorize the folder. Try again.</string>
+    <string name="player_hud_subtitle_auto_match_wrong_folder">The chosen folder does not contain the folder of this media. Authorize again.</string>
+    <string name="player_hud_subtitle_auto_match_picker_unavailable">Cannot open the folder picker. Choose the subtitle file manually.</string>
     <string name="player_hud_lyrics_unreadable">Unable to read selected lyrics file</string>
     <string name="player_hud_lyrics_too_large">Lyrics file is too large (max 512KB)</string>
     <string name="player_hud_lyrics_empty">Lyrics file is empty or unsupported (supports .lrc)</string>
@@ -279,6 +285,9 @@
     <string name="player_hud_lyrics_removed">Lyrics removed</string>
     <string name="player_hud_lyrics_unavailable">External lyrics unavailable. Choose the file again.</string>
     <string name="player_hud_lyrics_auto_match_missing">No matching lyrics found in the authorized folder. Choose one manually.</string>
+    <string name="player_hud_lyrics_auto_match_authorize_failed">Failed to authorize the folder. Try again.</string>
+    <string name="player_hud_lyrics_auto_match_wrong_folder">The chosen folder does not contain the folder of this media. Authorize again.</string>
+    <string name="player_hud_lyrics_auto_match_picker_unavailable">Cannot open the folder picker. Choose the lyrics file manually.</string>
     <string name="player_hud_eq_enable_failed">Failed to enable equalizer</string>
     <string name="player_hud_eq_preset_failed">Failed to apply equalizer preset</string>
     <string name="player_hud_eq_adjust_failed">Failed to adjust equalizer</string>

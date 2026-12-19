@@ -234,6 +234,9 @@ internal fun PlayerTracksSheetHost(
     onTrackSelectionFailed: ((Boolean) -> Unit)? = null,
     onAuthorizeSubtitleDirectory: (() -> Unit)? = null,
     onAuthorizeLyricsDirectory: (() -> Unit)? = null,
+    subtitleAutoMatchDirectory: () -> AutoMatchDirectoryState = { AutoMatchDirectoryState() },
+    lyricsAutoMatchDirectory: () -> AutoMatchDirectoryState = { AutoMatchDirectoryState() },
+    onRemoveAuthorizedTree: (String) -> Unit = {},
 ) {
     PlayerBottomSheetHost(visible, sheetState, onTracksDismiss) {
         TrackSelectionSheetContent(
@@ -255,6 +258,9 @@ internal fun PlayerTracksSheetHost(
             onTrackSelectionFailed = onTrackSelectionFailed,
             onAuthorizeSubtitleDirectory = onAuthorizeSubtitleDirectory,
             onAuthorizeLyricsDirectory = onAuthorizeLyricsDirectory,
+            subtitleAutoMatchDirectory = subtitleAutoMatchDirectory(),
+            lyricsAutoMatchDirectory = lyricsAutoMatchDirectory(),
+            onRemoveAuthorizedTree = onRemoveAuthorizedTree,
         )
     }
 }

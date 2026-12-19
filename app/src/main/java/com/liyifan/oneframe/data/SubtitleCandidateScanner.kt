@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.ContentResolver/ContentUris/MediaStore/Build、android.content.Context、android.net.Uri、android.provider.DocumentsContract、androidx.documentfile.provider.DocumentFile、util.AppLog、domain.SubtitleAutoMatchPolicy（mediaStem、normalizeDirectory、isSubtitleDirectoryScanSupported、isAuthorizedTreeScanSupported、treeRootDirectory、relativeDirectoryWithinTree、selectFromFileNames）与 domain.MediaSearchPolicy.escapeLikePattern、kotlinx.coroutines.Dispatchers/withContext/CancellationException
-[OUTPUT]: 导出 SubtitleCandidateScanner.scan（suspend，MediaStore 版本在 IO 线程校验平台能力后经 MediaStore.Files 查询同目录候选；Context+AuthorizedSubtitleTreeAccess 重载合并 MediaStore 与已授权 SAF 目录树候选）、SubtitleCandidateScanner.scanAuthorizedTrees（在 IO 线程用 DocumentFile 沿授权树定位媒体同目录子目录并用纯规则选出候选）与 internal 查询构造 buildSubtitleCandidateQuery/SubtitleCandidateQuery
+[OUTPUT]: 导出 SubtitleCandidateScanner.scan（suspend，MediaStore 版本在 IO 线程校验平台能力后经 MediaStore.Files 查询同目录候选；Context+AuthorizedSubtitleTreeAccess 重载合并 MediaStore 与已授权 SAF 目录树候选）、SubtitleCandidateScanner.scanAuthorizedTrees（在 IO 线程用 DocumentFile 沿授权树定位媒体同目录子目录并用纯规则选出候选）与 internal 查询构造 buildSubtitleCandidateQuery/SubtitleCandidateQuery；另导出 isMediaDirectoryCovered 与 isTreeCoveringMediaDirectory（仅主存储卷目录树可覆盖媒体目录）
 [POS]: data 层的外挂字幕/歌词同目录候选扫描器。输入媒体文件名与存储根相对目录（与 SubtitleAutoMatchPolicy.directoryKey 同一坐标系，调用方传入目录而非含文件名的相对路径）；MediaStore 路径仅在 API ≤ 29 的 MediaStore.Files 可枚举非媒体文件平台扫描，API 29 以 RELATIVE_PATH = "目录/" 与 DISPLAY_NAME LIKE 转义媒体主干加 `.` 前缀过滤，旧版本以 DATA 目录前缀回退（目录与主干均转义 LIKE 通配符）并组装 MediaStore.Files 内容 URI；Android 11+（API ≥ 30）改由 scanAuthorizedTrees 遍历已持久化的目录树 URI，经 treeRootDirectory/relativeDirectoryWithinTree 判断媒体目录是否在树内并沿子目录层级定位，用 DocumentFile.listFiles 取文件后交 selectFromFileNames 选出候选，未授权或目录不在树内返回空且不弹授权提示；查询与解析异常、SecurityException 记录 AppLog 后返回空，取消异常重抛；只读不写 MediaStore 与用户文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -146,6 +146,33 @@ object SubtitleCandidateScanner {
         }
     }
 
+    /** 已授权目录树中是否存在覆盖媒体所在目录的树；媒体目录为空（外部媒体或读取失败）时恒为 false。 */
+    suspend fun isMediaDirectoryCovered(
+        context: Context,
+        mediaRelativePath: String,
+        authorizedTrees: AuthorizedSubtitleTreeAccess,
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (mediaRelativePath.isBlank()) return@withContext false
+        authorizedTrees.listTrees().any { treeUriText ->
+            isTreeCoveringMediaDirectory(treeUriText, mediaRelativePath)
+        }
+    }
+
+    /** 单个目录树是否覆盖媒体所在目录（树根为媒体目录或其上级）。 */
+    fun isTreeCoveringMediaDirectory(
+        treeUriText: String,
+        mediaRelativePath: String,
+    ): Boolean {
+        if (mediaRelativePath.isBlank()) return false
+        val treeUri = runCatching { Uri.parse(treeUriText) }.getOrNull() ?: return false
+        val treeDocumentId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return false
+        if (!SubtitleAutoMatchPolicy.isPrimaryVolumeTree(treeDocumentId)) return false
+        return SubtitleAutoMatchPolicy.relativeDirectoryWithinTree(
+            mediaDirectory = mediaRelativePath,
+            treeDirectory = SubtitleAutoMatchPolicy.treeRootDirectory(treeDocumentId),
+        ) != null
+    }
+
     private fun scanAuthorizedTreeCandidates(
         context: Context,
         treeUris: List<String>,
@@ -161,6 +188,7 @@ object SubtitleCandidateScanner {
                 AppLog.w(TAG, "解析授权目录树失败 uriLength=${treeUriText.length}", error)
                 continue
             }
+            if (!SubtitleAutoMatchPolicy.isPrimaryVolumeTree(treeDocumentId)) continue
             val treeDirectory = SubtitleAutoMatchPolicy.treeRootDirectory(treeDocumentId)
             val relativeDirectory = SubtitleAutoMatchPolicy.relativeDirectoryWithinTree(
                 mediaDirectory = mediaRelativePath,

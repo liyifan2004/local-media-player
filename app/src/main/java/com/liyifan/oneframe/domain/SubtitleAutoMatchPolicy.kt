@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包 SubtitleFilePolicy.inferLanguage 识别语言后缀，使用 Kotlin 标准库与 java.util.Locale
-[OUTPUT]: 导出 SubtitleAutoMatchKind、SubtitleAutoMatchCandidate、SubtitleAutoMatchSkipReason、SubtitleAutoMatchSkipped、SubtitleAutoMatchSelection 与 SubtitleAutoMatchPolicy（mediaStem、storageRelativeDirectory、normalizeDirectory、directoryKey、isSubtitleDirectoryScanSupported、isAuthorizedTreeScanSupported、treeRootDirectory、relativeDirectoryWithinTree、select、selectFromFileNames：同目录同名外挂字幕/歌词匹配、扩展名白名单、确定性优先级与跳过原因）
+[OUTPUT]: 导出 SubtitleAutoMatchKind、SubtitleAutoMatchCandidate、SubtitleAutoMatchSkipReason、SubtitleAutoMatchSkipped、SubtitleAutoMatchSelection 与 SubtitleAutoMatchPolicy（mediaStem、storageRelativeDirectory、normalizeDirectory、directoryKey、isSubtitleDirectoryScanSupported、isAuthorizedTreeScanSupported、treeRootDirectory、relativeDirectoryWithinTree、select、selectFromFileNames：同目录同名外挂字幕/歌词匹配、扩展名白名单、确定性优先级与跳过原因）；另导出 isPrimaryVolumeTree
 [POS]: domain 层的同目录同名外挂字幕/歌词自动匹配纯规则。路径坐标统一为存储根相对目录：storageRelativeDirectory 合成导入文件夹 sourcePath 与条目 parentPath，normalizeDirectory 统一斜杠并去掉首尾斜杠与 `.` 段（根目录为空串），directoryKey 在规范化目录上统一小写供策略与扫描器共用同一坐标；treeRootDirectory 从 SAF 目录树文档 ID 提取卷前缀后的存储根相对目录，relativeDirectoryWithinTree 按目录段大小写不敏感比较给出媒体目录相对授权树根的层级（不在树内返回 null）；给定媒体文件名、存储根相对目录与候选列表，去扩展名并大小写不敏感比较媒体名，目录只比较 directoryKey（根目录空键仅匹配根目录候选），接受 `.zh` 等语言后缀与 `.forced`/`.sdh` 等标记后缀；候选按字幕（srt/ass/ssa/vtt/ttml）与歌词（lrc）分池，优先语言后缀、其次字幕扩展名 srt 优先，并以解码后的名称与 URI 兜底保证顺序无关；每个未入选候选给出跳过原因；selectFromFileNames 把同目录文件名列表包装为候选并复用 select；isSubtitleDirectoryScanSupported 仅在 API ≤ 29 的 MediaStore.Files 可枚举非媒体文件平台放行自动目录扫描，isAuthorizedTreeScanSupported 仅在 API ≥ 30 放行 SAF 目录树扫描。供 data.SubtitleCandidateScanner 与 PlayerExternalSubtitle/PlayerLyrics 自动附加路径使用，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -89,6 +89,14 @@ object SubtitleAutoMatchPolicy {
         val separatorIndex = trimmed.indexOf(':')
         val path = if (separatorIndex >= 0) trimmed.substring(separatorIndex + 1) else trimmed
         return normalizeDirectory(path)
+    }
+
+    /** 目录树文档 ID 是否来自主存储卷（primary 或无卷前缀）；其它卷与 Downloads 根无法与媒体相对目录对齐。 */
+    fun isPrimaryVolumeTree(documentId: String): Boolean {
+        val trimmed = documentId.trim()
+        val separatorIndex = trimmed.indexOf(':')
+        if (separatorIndex < 0) return true
+        return trimmed.substring(0, separatorIndex).equals("primary", ignoreCase = true)
     }
 
     /**

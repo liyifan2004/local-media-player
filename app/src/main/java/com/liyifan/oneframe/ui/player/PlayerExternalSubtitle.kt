@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract、AutoMatchDirectoryTarget、AuthorizedTreePicker 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf、saveable.rememberSaveable）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名、SubtitleAutoMatchPolicy、SubtitleAutoMatchCandidate）、data（SubtitleAssociationStore、SubtitleCandidateScanner、AuthorizedSubtitleTreeAccess、AuthorizedSubtitleTreeStore）、playback（PlaybackEngine、ExternalSubtitleAttachOutcome、ExternalSubtitleAttachTarget、isExternalSubtitleAttachTargetCurrent）、util.AppLog、R.string.player_hud_subtitle_*、player_authorize_subtitle_directory 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、resolveSubtitleTransformForPick、PlayerHud、PlayerTrackPreferenceStorage、MediaAssociationRestoreTracker、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、isMediaAssociationPickStillCurrent 与 kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）
-[OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label、encodingOption、offsetMs、setEncoding、setOffsetMs、pickFile、authorizeDirectoryForAutoMatch）与 rememberPlayerExternalSubtitle 可组合函数
+[OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label、encodingOption、offsetMs、setEncoding、setOffsetMs、pickFile、authorizeDirectoryForAutoMatch）与 rememberPlayerExternalSubtitle 可组合函数；另导出 autoMatchDirectoryState 与 removeAuthorizedTree，授权失败/选错文件夹/选择器缺失给出专用 HUD，强制自动匹配未命中保留原关联、命中后清除旧关联与关闭标记
 [POS]: ui/player 的外挂字幕控制器。选择发起时经 rememberSaveable 快照界面媒体 itemId+URI，选择器返回后经 isMediaAssociationPickStillCurrent 校验仍为当前媒体才继续；随后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后经 resolveSubtitleTransformForPick 按已关联字幕 URI 判定本次选择偏好：仅同一字幕沿用已存编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒），换新字幕回到 AUTO/0 并在附加成功后清除旧偏好；经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；每次挂起 IO 返回后及附加引擎前均以期望 itemId+URI+请求代际对照当前界面媒体目标与当前代际（经 ExternalSubtitleAttachPolicy 校验），切集或换链接导致不匹配时删除临时文件并静默中止，附加调用把期望 mediaId/URI 与代际回调传入引擎二次校验播放器当前项，防止旧字幕覆盖当前播放；主动选择/变换以 forceSelect=true 强制选中外挂轨，自动恢复以 forceSelect=false 保留用户关闭字幕或其他文本轨选择；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach，恢复守卫经 MediaAssociationRestoreTracker 仅在流程完成后置位，取消或失败可重试；无已保存关联且未被用户手动移除关闭、轨道偏好未关闭字幕或选择内嵌字幕时，restoreForItem 在 IO 线程调用 SubtitleCandidateScanner 按存储根相对目录扫描同目录候选（API ≤ 29 走 MediaStore、API ≥ 30 走已持久化的 SAF 授权目录树，未授权树覆盖时返回空不提示），交 SubtitleAutoMatchPolicy 选取最优同名字幕，校验可读与内容后以 forceSelect=false 复用同一目标校验、变换与 attachExternalSubtitle 流程自动附加并弹既有已添加字幕 HUD，不写入手动关联，失败静默记录日志；Android 11+ 用户在弹层点击授权目录后经 rememberAuthorizedTreePicker 启动 OpenDocumentTree，takePersistableUriPermission 并用 AuthorizedSubtitleTreeStore 持久化目录树 URI，随后以 forceAutoMatch=true 复用同一 restoreForItem 自动匹配流程（跳过关闭标记重新查找，forceSelect=false、目标校验与 HUD 不变，未匹配时弹回退手动选择提示）；自动匹配分支在引擎已附加同一原始字幕 URI 与 MIME 时仅恢复 source/transform/active 状态并标记恢复完成，不再预备或弹 HUD，避免旋转或重建重复播报；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时视为新条目），实际切集、换链接或引擎未持有该 itemId+uri 时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；手动移除经 removeByUser 删除关联并记录自动匹配关闭标记；OpenDocument 与 OpenDocumentTree 契约均叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity 标记抑制自动画中画，使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher 与目录授权启动器。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -43,6 +43,9 @@ import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,7 +116,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     private val showHud: (PlayerHud) -> Unit,
     private val currentMediaTarget: () -> ExternalSubtitleMediaTarget,
     private val trackPreferenceStore: PlayerTrackPreferenceStorage? = null,
-    private val authorizedTreeStore: AuthorizedSubtitleTreeAccess = AuthorizedSubtitleTreeStore(context),
+    private val authorizedTreeStore: AuthorizedSubtitleTreeAccess = AuthorizedSubtitleTreeStore.shared(context),
 ) {
     var source by mutableStateOf<ExternalSubtitleSource?>(null)
         private set
@@ -139,6 +142,45 @@ internal class PlayerExternalSubtitleController internal constructor(
     private var activeMediaId: Long? = null
     private var activeFileName: String = ""
     private var activeRelativePath: String = ""
+
+    private val autoMatchDirectoryStateFlow = MutableStateFlow(AutoMatchDirectoryState())
+    val autoMatchDirectoryState: StateFlow<AutoMatchDirectoryState> = autoMatchDirectoryStateFlow.asStateFlow()
+
+    init {
+        coroutineScope.launch {
+            authorizedTreeStore.trees.collect { refreshAutoMatchDirectoryState() }
+        }
+    }
+
+    private fun refreshAutoMatchDirectoryState() {
+        val relativePath = activeRelativePath
+        coroutineScope.launch {
+            val snapshot = withContext(Dispatchers.IO) {
+                SubtitleCandidateScanner.isMediaDirectoryCovered(context, relativePath, authorizedTreeStore) to
+                    authorizedTreeStore.listTrees()
+            }
+            autoMatchDirectoryStateFlow.value = AutoMatchDirectoryState(
+                eligible = relativePath.isNotBlank(),
+                covered = snapshot.first,
+                trees = snapshot.second,
+            )
+        }
+    }
+
+    /** 移除一个已授权目录树并释放其持久读权限。 */
+    fun removeAuthorizedTree(treeUri: String) {
+        coroutineScope.launch {
+            withContext(Dispatchers.IO) {
+                authorizedTreeStore.removeTree(treeUri)
+                runCatching {
+                    context.contentResolver.releasePersistableUriPermission(
+                        Uri.parse(treeUri),
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }.onFailure { error -> AppLog.w(TAG, "释放自动匹配目录树授权失败", error) }
+            }
+        }
+    }
     private var transformTempFile: File? = null
     private var activeItemKey: String? = null
 
@@ -181,7 +223,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     fun authorizeDirectoryForAutoMatch() {
         val launcher = directoryPickerLauncher ?: return
         val target = currentMediaTarget()
-        launcher(
+        val launched = launcher(
             AutoMatchDirectoryTarget(
                 itemId = target.itemId,
                 mediaUri = target.mediaUri,
@@ -189,6 +231,14 @@ internal class PlayerExternalSubtitleController internal constructor(
                 mediaRelativePath = activeRelativePath,
             ),
         )
+        if (!launched) {
+            showHud(
+                PlayerHud(
+                    AppIcons.Subtitles,
+                    context.getString(R.string.player_hud_subtitle_auto_match_picker_unavailable),
+                ),
+            )
+        }
     }
 
     internal fun onDirectoryPicked(treeUri: Uri, target: AutoMatchDirectoryTarget) {
@@ -212,22 +262,50 @@ internal class PlayerExternalSubtitleController internal constructor(
                 return@launch
             }
             val persisted = withContext(Dispatchers.IO) {
-                runCatching {
+                val granted = runCatching {
                     context.contentResolver.takePersistableUriPermission(
                         treeUri,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION,
                     )
                 }.onFailure { error ->
                     AppLog.w(TAG, "持久授权字幕目录树失败 uriLength=${treeUri.toString().length}", error)
+                }.isSuccess
+                if (!granted) return@withContext false
+                val stored = authorizedTreeStore.addTree(treeUri.toString())
+                if (!stored) {
+                    runCatching {
+                        context.contentResolver.releasePersistableUriPermission(
+                            treeUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    }
                 }
-                authorizedTreeStore.addTree(treeUri.toString())
+                stored
             }
             if (!persisted) {
-                AppLog.w(TAG, "保存授权目录树失败 uriLength=${treeUri.toString().length}")
+                showHud(
+                    PlayerHud(
+                        AppIcons.Subtitles,
+                        context.getString(R.string.player_hud_subtitle_auto_match_authorize_failed),
+                    ),
+                )
+                return@launch
             }
             if (!currentCoroutineContext().isActive ||
                 !isRequestCurrent(target.itemId, target.mediaUri, requestGeneration)
             ) {
+                return@launch
+            }
+            val coversMediaDirectory = withContext(Dispatchers.IO) {
+                SubtitleCandidateScanner.isTreeCoveringMediaDirectory(treeUri.toString(), target.mediaRelativePath)
+            }
+            if (!coversMediaDirectory) {
+                showHud(
+                    PlayerHud(
+                        AppIcons.Subtitles,
+                        context.getString(R.string.player_hud_subtitle_auto_match_wrong_folder),
+                    ),
+                )
                 return@launch
             }
             restoreForItem(
@@ -510,15 +588,14 @@ internal class PlayerExternalSubtitleController internal constructor(
     ) {
         activeFileName = mediaFileName
         activeRelativePath = mediaRelativePath
+        refreshAutoMatchDirectoryState()
         if (!forceAutoMatch && !restoreTracker.shouldAttempt(itemId, mediaUri)) return
         val requestGeneration = generation
+        var previousAssociation: SubtitleAssociation? = null
         val restoreOutcome = withContext(Dispatchers.IO) {
-            val association = if (forceAutoMatch) {
-                runCatching { subtitleStore.remove(mediaUri) }
-                null
-            } else {
-                runCatching { subtitleStore.get(mediaUri) }.getOrNull()
-            }
+            val storedAssociation = runCatching { subtitleStore.get(mediaUri) }.getOrNull()
+            previousAssociation = storedAssociation
+            val association = if (forceAutoMatch) null else storedAssociation
             if (association == null) {
                 resolveAutoMatchedSubtitle(mediaUri, mediaFileName, mediaRelativePath, forceAutoMatch)
             } else {
@@ -544,6 +621,11 @@ internal class PlayerExternalSubtitleController internal constructor(
             SubtitleRestoreOutcome.Missing -> {
                 restoreTracker.markCompleted(itemId, mediaUri)
                 if (forceAutoMatch) {
+                    previousAssociation?.let { association ->
+                        withContext(Dispatchers.IO) {
+                            runCatching { subtitleStore.put(mediaUri, association) }
+                        }
+                    }
                     showHud(
                         PlayerHud(
                             AppIcons.Subtitles,
@@ -585,6 +667,12 @@ internal class PlayerExternalSubtitleController internal constructor(
                     activeMimeType = matched.mimeType
                     activeMediaUri = mediaUri
                     activeMediaId = itemId
+                    if (forceAutoMatch) {
+                        withContext(Dispatchers.IO) {
+                            runCatching { subtitleStore.remove(mediaUri) }
+                            runCatching { subtitleStore.clearAutoMatchDismissed(mediaUri) }
+                        }
+                    }
                     restoreTracker.markCompleted(itemId, mediaUri)
                     return
                 }
@@ -631,6 +719,12 @@ internal class PlayerExternalSubtitleController internal constructor(
                     activeMediaUri = mediaUri
                     activeMediaId = itemId
                     replaceTransformTempFile(prepared.tempFile)
+                    if (forceAutoMatch) {
+                        withContext(Dispatchers.IO) {
+                            runCatching { subtitleStore.remove(mediaUri) }
+                            runCatching { subtitleStore.clearAutoMatchDismissed(mediaUri) }
+                        }
+                    }
                     restoreTracker.markCompleted(itemId, mediaUri)
                     showHud(
                         PlayerHud(

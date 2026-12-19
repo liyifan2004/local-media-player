@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、Text、HorizontalDivider）、foundation 布局与垂直滚动、runtime（Composable、remember）、ui（tooling.preview.Preview、focus.FocusRequester）、ui.res（stringResource、pluralStringResource）、ui.semantics（heading、LiveRegionMode、liveRegion、semantics）与 R.string/R.plurals 的 settings_* 资源；依赖 domain（AppSettings、AppThemeId、FontScalePolicy、ScreenLayoutPolicy、StartupThemePolicy、SubtitleStylePolicy）、BuildConfig 与同包（SettingsPage、settingsOverviewGroups、filterSettingsOverviewGroups、SettingsOverviewSearchEntry、overviewGroupTitleRes、overviewSearchKeywordsRes、SettingsOverviewSearchField、SettingsCard、SettingsEntryRow、SettingsLabelMappings 标签资源映射、isPlayerOrientationApplicable）；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）与 ui.theme（OneFrameTheme、AppIcons、AppLayout、AppSettingsLayout、AppSpacing、Spacing、appColors、tabular）
-[OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与十个入口的忠实预览，支持 searchQuery 展示过滤与无匹配空态，文件尾导出正常/1.4 倍大字号/搜索无结果 3 个页面级 @Preview）
+[OUTPUT]: 导出 SettingsOverviewCategory、buildSettingsOverviewCategories（SettingsScreen 与多形态预览共用的概览摘要与分类入口唯一构建源）与 SettingsOverviewPreviewContent（设置概览页搜索框、三组卡片与十个入口的忠实预览，支持 searchQuery 展示过滤与无匹配空态，文件尾导出正常/1.4 倍大字号/搜索无结果 3 个页面级 @Preview）；buildSettingsOverviewCategories 与 SettingsOverviewPreviewContent 另接收 versionName（默认 BuildConfig.VERSION_NAME，供截图测试固定版本号）
 [POS]: ui/settings 的设置概览内容层。按 settings_summary_* 与 settings_library_summary_format 资源生成十个入口摘要，经 settingsOverviewGroups 分组渲染组标题、无内边距 SettingsCard 与 SettingsEntryRow，并复用 SettingsOverviewPage 的 SettingsOverviewSearchField 搜索框，SettingsScreen 与 FormFactorPreviews 共享同一摘要生成与分组真相，不持有设置状态；页面级 @Preview 经 OneFrameTheme 包装复用真实分组、搜索过滤与空态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -74,6 +74,7 @@ internal fun buildSettingsOverviewCategories(
     includeUpdates: Boolean,
     tagCount: Int?,
     hiddenCount: Int?,
+    versionName: String = BuildConfig.VERSION_NAME,
 ): List<SettingsOverviewCategory> {
     val onText = stringResource(R.string.settings_summary_on)
     val offText = stringResource(R.string.settings_summary_off)
@@ -153,7 +154,7 @@ internal fun buildSettingsOverviewCategories(
     )
     val aboutSummary = stringResource(
         R.string.settings_summary_about_format,
-        BuildConfig.VERSION_NAME,
+        versionName,
     )
     val categories = mutableListOf<SettingsOverviewCategory>()
     categories += SettingsOverviewCategory(
@@ -238,6 +239,7 @@ internal fun SettingsOverviewPreviewContent(
     tagCount: Int = 4,
     hiddenCount: Int = 2,
     searchQuery: String = "",
+    versionName: String = BuildConfig.VERSION_NAME,
 ) {
     val settings = remember(themeId) { AppSettings(themeId = themeId) }
     BoxWithConstraints(
@@ -265,6 +267,7 @@ internal fun SettingsOverviewPreviewContent(
             includeUpdates = true,
             tagCount = tagCount,
             hiddenCount = hiddenCount,
+            versionName = versionName,
         )
         val categoriesByPage = categories.associateBy { it.page }
         val searchEntries = categories.map { category ->

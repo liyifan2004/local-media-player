@@ -63,6 +63,7 @@ import com.liyifan.oneframe.ui.home.FolderSummary
 import com.liyifan.oneframe.ui.home.HomeScreen
 import com.liyifan.oneframe.ui.home.HomeUiState
 import com.liyifan.oneframe.ui.player.AudioPlayerLayout
+import com.liyifan.oneframe.ui.player.AutoMatchDirectoryState
 import com.liyifan.oneframe.ui.player.LocalPlayerMediaType
 import com.liyifan.oneframe.ui.player.PlayerBottomControls
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
@@ -185,6 +186,7 @@ class GoldenScreenshotTest {
                                         GoldenScreen.FOLDER -> FolderSample(folderState)
                                         GoldenScreen.SETTINGS -> SettingsOverviewPreviewContent(
                                             themeId = currentTheme,
+                                            versionName = "0.0.0",
                                         )
                                         GoldenScreen.AUDIO -> AudioPlayerSample(audioItem)
                                         GoldenScreen.TRACK_SELECTION_NO_EXTERNAL -> TrackSelectionSample(
@@ -443,6 +445,19 @@ class GoldenScreenshotTest {
                         onSubtitleEncodingChange = {},
                         onSubtitleOffsetChange = {},
                         onAuthorizeSubtitleDirectory = {},
+                        // 无外挂字幕态展示授权入口与选择范围说明；已关联态展示已授权文件夹列表与移除入口。
+                        subtitleAutoMatchDirectory = if (linkedExternalSubtitle) {
+                            AutoMatchDirectoryState(
+                                eligible = true,
+                                covered = true,
+                                trees = listOf(
+                                    "content://com.android.externalstorage.documents/tree/primary%3AMovies%2FSeason%201",
+                                ),
+                            )
+                        } else {
+                            AutoMatchDirectoryState(eligible = true)
+                        },
+                        onRemoveAuthorizedTree = {},
                     )
                 }
             }

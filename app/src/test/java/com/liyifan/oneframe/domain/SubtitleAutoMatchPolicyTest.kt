@@ -357,6 +357,16 @@ class SubtitleAutoMatchPolicyTest {
     }
 
     @Test
+    fun primary_volume_tree_gate_accepts_only_primary_or_prefixless_document_ids() {
+        assertTrue(SubtitleAutoMatchPolicy.isPrimaryVolumeTree("primary:Movies"))
+        assertTrue(SubtitleAutoMatchPolicy.isPrimaryVolumeTree("PRIMARY:Movies"))
+        assertTrue(SubtitleAutoMatchPolicy.isPrimaryVolumeTree("/Movies"))
+        assertTrue(SubtitleAutoMatchPolicy.isPrimaryVolumeTree(""))
+        assertFalse(SubtitleAutoMatchPolicy.isPrimaryVolumeTree("1234-5678:Music"))
+        assertFalse(SubtitleAutoMatchPolicy.isPrimaryVolumeTree("downloads:Download"))
+    }
+
+    @Test
     fun select_from_file_names_reuses_policy_ranking_and_reports_skips() {
         val selection = SubtitleAutoMatchPolicy.selectFromFileNames(
             mediaFileName = "ep1.mkv",

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.net.Uri、androidx.activity.compose.rememberLauncherForActivityResult、Compose runtime（Composable、remember、rememberSaveable、rememberUpdatedState、mutableStateOf）、同包 AppInitiatedOpenDocumentTreeContract 与 launchAppInitiatedExternalActivity
-[OUTPUT]: 导出 AutoMatchDirectoryTarget、AuthorizedTreePicker 与 rememberAuthorizedTreePicker 可组合函数
+[OUTPUT]: 导出 AutoMatchDirectoryTarget、AuthorizedTreePicker 与 rememberAuthorizedTreePicker 可组合函数；另导出 AutoMatchDirectoryState 与 authorizedTreeDisplayName
 [POS]: ui/player 的 SAF 目录授权选择器。发起授权时用 rememberSaveable 快照当前媒体 itemId+URI+文件名+存储根相对目录，经 AppInitiatedOpenDocumentTreeContract 启动 OpenDocumentTree（叠加 FLAG_ACTIVITY_NO_USER_ACTION），启动前由 launchAppInitiatedExternalActivity 标记抑制自动画中画并在启动失败时清空快照；用户确认后把目录树 URI 与快照目标交回字幕/歌词控制器；取消、切集或快照缺失时不回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,6 +18,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
 /** 发起目录授权时的当前媒体快照，用于选择器返回后校验媒体未切集。 */
+/** 外挂字幕/歌词自动匹配的目录授权界面状态：媒体目录是否可授权、是否已被已授权树覆盖、已授权树列表。 */
+internal data class AutoMatchDirectoryState(
+    val eligible: Boolean = false,
+    val covered: Boolean = false,
+    val trees: List<String> = emptyList(),
+)
+
+/** 已授权目录树的展示名：取 URI 末段并解码（如 primary:Movies/Season 1）。 */
+internal fun authorizedTreeDisplayName(treeUri: String): String = Uri.decode(treeUri.substringAfterLast('/')).ifBlank { treeUri }
+
 internal data class AutoMatchDirectoryTarget(
     val itemId: Long,
     val mediaUri: String,

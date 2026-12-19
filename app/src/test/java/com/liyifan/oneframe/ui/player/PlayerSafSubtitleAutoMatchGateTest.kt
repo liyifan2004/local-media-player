@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 domain/SubtitleAutoMatchPolicy.kt、data/AuthorizedSubtitleTreeStore.kt、data/SubtitleCandidateScanner.kt、ui/player 的 AppInitiatedActivityLaunch.kt、AutoMatchDirectoryAuthorization.kt、PlayerExternalSubtitle.kt、PlayerLyrics.kt、TrackSelectionSheet.kt、PlayerSheetsBinding.kt 与中英 strings_player.xml
-[OUTPUT]: 导出 PlayerSafSubtitleAutoMatchGateTest（SAF 目录授权自动匹配纯规则扩展、应用内主动启动守卫契约、目录树 URI 经 AppPreferences 持久化、DocumentFile 在 IO 线程扫描并复用纯规则、字幕/歌词控制器复用自动匹配附加流程、弹层入口按 API ≥ 30 且无已关联文件展示、中英字符串资源齐全的源码门禁，5 个用例）
+[OUTPUT]: 导出 PlayerSafSubtitleAutoMatchGateTest（SAF 目录授权自动匹配纯规则扩展、应用内主动启动守卫契约、目录树 URI 经 AppPreferences 持久化、DocumentFile 在 IO 线程扫描并复用纯规则、字幕/歌词控制器复用自动匹配附加流程、弹层入口按 API ≥ 30、无已关联文件、媒体目录可定位且未被已授权树覆盖展示、已授权文件夹列表与焦点交还、授权失败/选错文件夹/选择器缺失提示、未命中保留原关联、仅主卷目录树可匹配、中英字符串资源齐全的源码门禁，6 个用例）
 [POS]: test/ui/player 的 FT-100 Android 11+ SAF 目录授权自动匹配结构门禁。锁定纯规则坐标转换与文件名筛选复用、OpenDocumentTree 经 AppInitiatedOpenDocumentTreeContract + launchAppInitiatedExternalActivity、目录树偏好经 AppPreferences、控制器 forceAutoMatch 复用既有 forceSelect=false 自动附加流程且未授权或目录不在树内时静默回退手动选择。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -157,20 +157,37 @@ class PlayerSafSubtitleAutoMatchGateTest {
     fun sheet_offers_api_30_directory_authorization_only_without_association_and_strings_exist() {
         val sheet = source("ui/player/TrackSelectionSheet.kt")
         assertTrue(
-            "弹层仅在无已关联字幕/歌词时展示目录授权入口",
+            "弹层仅在无已关联字幕/歌词、媒体目录可定位且未被已授权树覆盖时展示授权入口，并提供选择范围说明",
             sheet.contains("onAuthorizeSubtitleDirectory: (() -> Unit)? = null") &&
                 sheet.contains("onAuthorizeLyricsDirectory: (() -> Unit)? = null") &&
-                sheet.contains("externalSubtitleLabel == null && onAuthorizeSubtitleDirectory != null") &&
-                sheet.contains("lyricsLabel == null && onAuthorizeLyricsDirectory != null") &&
+                sheet.contains("val subtitleAuthorizeVisible = externalSubtitleLabel == null &&") &&
+                sheet.contains("val lyricsAuthorizeVisible = lyricsLabel == null &&") &&
+                sheet.contains("subtitleAutoMatchDirectory.eligible") &&
+                sheet.contains("!subtitleAutoMatchDirectory.covered") &&
+                sheet.contains("lyricsAutoMatchDirectory.eligible") &&
+                sheet.contains("!lyricsAutoMatchDirectory.covered") &&
                 sheet.contains("R.string.player_authorize_subtitle_directory") &&
-                sheet.contains("R.string.player_authorize_lyrics_directory"),
+                sheet.contains("R.string.player_authorize_lyrics_directory") &&
+                sheet.contains("R.string.player_authorize_directory_hint"),
+        )
+        assertTrue(
+            "弹层展示已授权文件夹列表与移除入口，并在授权入口消失时把焦点交还稳定按钮",
+            sheet.contains("private fun AuthorizedTreeList(") &&
+                sheet.contains("R.string.player_authorized_folders_title") &&
+                sheet.contains("R.string.player_remove_authorized_folder") &&
+                sheet.contains("authorizedTreeDisplayName(treeUri)") &&
+                sheet.contains("pickSubtitleFocusRequester.requestFocus()") &&
+                sheet.contains("pickLyricsFocusRequester.requestFocus()"),
         )
         val binding = source("ui/player/PlayerSheetsBinding.kt")
         assertTrue(
-            "绑定层按 API ≥ 30 门控并向控制器发起目录授权",
+            "绑定层按 API ≥ 30 门控、向控制器发起目录授权并传入授权目录状态与移除回调",
             binding.contains("SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(Build.VERSION.SDK_INT)") &&
                 binding.contains("subtitleState.authorizeDirectoryForAutoMatch()") &&
-                binding.contains("lyricsState.authorizeDirectoryForAutoMatch()"),
+                binding.contains("lyricsState.authorizeDirectoryForAutoMatch()") &&
+                binding.contains("subtitleState.autoMatchDirectoryState.collectAsStateWithLifecycle()") &&
+                binding.contains("lyricsState.autoMatchDirectoryState.collectAsStateWithLifecycle()") &&
+                binding.contains("onRemoveAuthorizedTree = subtitleState::removeAuthorizedTree"),
         )
         val resDir = resolveResDir()
         val zh = File(resDir, "values/strings_player.xml").readText(Charsets.UTF_8)
@@ -180,9 +197,62 @@ class PlayerSafSubtitleAutoMatchGateTest {
             "player_authorize_lyrics_directory",
             "player_hud_subtitle_auto_match_missing",
             "player_hud_lyrics_auto_match_missing",
+            "player_authorize_directory_hint",
+            "player_authorized_folders_title",
+            "player_remove_authorized_folder",
+            "player_hud_subtitle_auto_match_authorize_failed",
+            "player_hud_lyrics_auto_match_authorize_failed",
+            "player_hud_subtitle_auto_match_wrong_folder",
+            "player_hud_lyrics_auto_match_wrong_folder",
+            "player_hud_subtitle_auto_match_picker_unavailable",
+            "player_hud_lyrics_auto_match_picker_unavailable",
         ).forEach { key ->
             assertTrue("中文资源缺少 $key", zh.contains("name=\"$key\""))
             assertTrue("英文资源缺少 $key", en.contains("name=\"$key\""))
+        }
+    }
+
+    @Test
+    fun authorization_failures_and_existing_associations_are_guarded() {
+        val policy = source("domain/SubtitleAutoMatchPolicy.kt")
+        assertTrue(
+            "只有主存储卷的目录树可与媒体相对目录对齐",
+            policy.contains("fun isPrimaryVolumeTree("),
+        )
+        val store = source("data/AuthorizedSubtitleTreeStore.kt")
+        assertTrue(
+            "目录树存储提供移除、可观察列表与进程内共享实例",
+            store.contains("fun removeTree(") &&
+                store.contains("val trees: StateFlow<List<String>>") &&
+                store.contains("fun shared("),
+        )
+        val scanner = source("data/SubtitleCandidateScanner.kt")
+        assertTrue(
+            "扫描器提供覆盖判定并在扫描与判定中拒绝非主卷目录树",
+            scanner.contains("fun isMediaDirectoryCovered(") &&
+                scanner.contains("fun isTreeCoveringMediaDirectory(") &&
+                scanner.contains("SubtitleAutoMatchPolicy.isPrimaryVolumeTree(treeDocumentId)"),
+        )
+        listOf(
+            "ui/player/PlayerExternalSubtitle.kt" to "subtitle",
+            "ui/player/PlayerLyrics.kt" to "lyrics",
+        ).forEach { (path, kind) ->
+            val controller = source(path)
+            assertTrue(
+                "$kind 控制器仅在持久授权成功后保存目录树，失败与选错文件夹给出专用提示且不执行自动匹配",
+                controller.contains("AuthorizedSubtitleTreeStore.shared(context)") &&
+                    controller.contains("if (!granted) return@withContext false") &&
+                    controller.contains("R.string.player_hud_${kind}_auto_match_authorize_failed") &&
+                    controller.contains("R.string.player_hud_${kind}_auto_match_wrong_folder") &&
+                    controller.contains("R.string.player_hud_${kind}_auto_match_picker_unavailable") &&
+                    controller.contains("fun removeAuthorizedTree(") &&
+                    controller.contains("releasePersistableUriPermission("),
+            )
+            assertTrue(
+                "$kind 控制器在强制自动匹配未命中时保留原关联、命中后清除旧关联与关闭标记",
+                controller.contains("clearAutoMatchDismissed(mediaUri)") &&
+                    (controller.contains("previousAssociation") || controller.contains("previousLyricsUri")),
+            )
         }
     }
 }
