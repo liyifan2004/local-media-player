@@ -7,7 +7,7 @@
     <color name="widget_updated">#FF52525B</color>
     <color name="widget_progress_track">#FF8C8C8E</color>
     <color name="widget_progress">#FF18181B</color>
-    <!-- API 26–30 进度条自绘 drawable 的固定高对比中性色：底轨对九套主题表面 ≥3:1，填充对底轨 ≥3:1 -->
-    <color name="widget_progress_neutral_track">#FF76767C</color>
+    <!-- API 26–30 进度条自绘 drawable 的固定高对比中性色：底轨取 ZincLight inactiveTrack #8C8C8E，对九套主题表面 ≥3:1；纯白填充对底轨 ≥3:1 -->
+    <color name="widget_progress_neutral_track">#FF8C8C8E</color>
     <color name="widget_progress_neutral_fill">#FFFFFFFF</color>
 </resources>
