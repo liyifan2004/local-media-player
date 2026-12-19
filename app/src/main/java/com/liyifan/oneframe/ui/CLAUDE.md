@@ -10,6 +10,7 @@ members:
   history/CLAUDE.md: 播放历史子包（全部播放记录倒序列表、观看进度与清空确认）
   favorites/CLAUDE.md: 收藏聚合子包（跨文件夹收藏媒体按位置分组、全部/视频/音频计数筛选、播放与取消收藏）
   update/CLAUDE.md: 更新提示弹窗（UpdatePromptHost）、生命周期触发与设置页软件更新卡
+  notice/CLAUDE.md: 全局提示通道子包（AppNotice 统一消息模型、AppNoticeQueuePolicy 纯排队规则、AppNoticeController 默认实现与 LocalAppNoticeController、进程级 AppNoticeBus、全局唯一 AppNoticeHost 与撤销提示来源契约 UndoOfferSource）
   theme/CLAUDE.md: 主题子包（四档模式 × 三强调色色板工厂与 18 语义颜色 token、legacy AppColors 兼容别名、六档字阶与八语义字体角色、圆角形状、动效、图标集与主题切换入口）
   home/CLAUDE.md: 首页子包（继续观看 Hero、最近播放与收藏轨道、文件夹封面卡与更多菜单、搜索/导入/网络媒体入口与一级页签切换）
   search/CLAUDE.md: 搜索子包（防抖关键词搜索、类型/未看完筛选、结果播放跳转与零结果救援）
