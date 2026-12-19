@@ -56,7 +56,7 @@
 
 ## 目录与快速筛选（R2A-03）
 
-> 本清单当前 657 条（2026-12-19 收口后：已修复 652 / 部分修复 2 / 未修复 1 / 暂缓 1 / 不修 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
+> 本清单当前 657 条（2026-12-19 收口后：已修复 653 / 部分修复 3 / 未修复 0 / 暂缓 0 / 不修 1）。点击下方锚点跳转；正文每条均为 `## [编号] 标题`，状态行以 `- 状态：` 开头，优先级行以 `- 优先级：` 开头。
 
 ### 按域锚点（01–11）
 
@@ -1693,7 +1693,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 技能依据：`leanback-to-compose-tv-migration`（Core architecture、Component mapping、Phased migration）
 - 验收：模拟器/真机实测记录 + 相关单测或仪器测试通过；资源/Manifest 变更需 lintDebug 与 assembleDebug 通过。
 - 证据等级：静态扫描
-- 状态：暂缓（v0.9.5：androidx.tv:tv-material 要求 Compose 1.10.3 / Kotlin 2.1.20，与当前 Compose 1.7 / Kotlin 2.0.21 不兼容且无本地缓存；现有焦点环、过扫描与 D-pad 行为已按 TV 规范补强）
+- 状态：部分修复（v0.9.66 第一阶段：引入 androidx.tv:tv-material:1.1.0 与 ui/components/tv 子包（TvCard/TvFolderCard/TvMediaCard/TvMediaListRow/TvButton + 局部 TvMaterialThemeScope），首页文件夹卡、目录子文件夹网格卡与目录媒体网格卡/列表行经 shouldUseTvComponents(rememberTelevisionDevice()) 分流，手机/平板路径不变；待真实 TV 设备验收 D-pad 焦点/TalkBack/视觉并继续迁移设置、导航与播放控制）
 
 ## [AND-28] 视频播放仍用 AndroidView(PlayerView)，未迁移 Media3 Compose PlayerSurface
 - 优先级：P2
@@ -4839,7 +4839,7 @@ grep -n "AND-52" docs/backlog/audits/uiux-optimization-checklist-2026-12-17.md
 - 现状与影响：开启录音时 MediaRecorder 只配置 `AudioSource.MIC` 单声道 AAC。播放器声音通过耳机输出时录屏文件几乎静音；外放时会录到环境噪声与回声，与用户“录制屏幕声音”的预期不符，也额外要求麦克风权限。
 - 优化建议：使用 `MediaProjection` 的 `AudioPlaybackCapture`（`AudioRecord` + `MediaMuxer`）录制内部媒体音频，或提供“内部声音/麦克风/无声音”选项并说明权限差异；更新权限与通知文案。
 - 技能依据：mobile-app-ux-auditor（平台原生能力与预期一致）。
-- 状态：未修复（v0.9.33 复核：录屏音频仍仅采麦克风）
+- 状态：已修复（v0.9.66：API 29+ 经 AudioPlaybackCapture 采集内部播放声音并以 MediaExtractor→MediaMuxer 合流，API 26–28 仅录画面；按 API 要求请求 RECORD_AUDIO 权限但不采集麦克风，移除麦克风选择与被拒流程；待真机验收音质与音画同步）
 
 ## [PL-37] 异常退出后 MediaStore 的 IS_PENDING 条目永久残留，录屏进程被杀直接丢失
 - 优先级：P2

@@ -1,9 +1,9 @@
 {
   "groups": {
     "android": {
-      "covered": 9553,
-      "line_percent": 19.53,
-      "missed": 39352
+      "covered": 9544,
+      "line_percent": 19.36,
+      "missed": 39746
     },
     "domain": {
       "covered": 4634,
@@ -33,9 +33,9 @@
       "missed": 1016
     },
     "com/liyifan/oneframe/recording": {
-      "covered": 178,
-      "line_percent": 16.82,
-      "missed": 880
+      "covered": 184,
+      "line_percent": 12.15,
+      "missed": 1330
     },
     "com/liyifan/oneframe/system": {
       "covered": 2,
@@ -98,9 +98,9 @@
       "missed": 525
     },
     "com/liyifan/oneframe/ui/player": {
-      "covered": 2301,
-      "line_percent": 16.21,
-      "missed": 11897
+      "covered": 2286,
+      "line_percent": 16.18,
+      "missed": 11841
     },
     "com/liyifan/oneframe/ui/search": {
       "covered": 510,
@@ -145,8 +145,8 @@
   },
   "tolerance": 0.05,
   "total": {
-    "covered": 14187,
-    "line_percent": 26.46,
-    "missed": 39434
+    "covered": 14178,
+    "line_percent": 26.25,
+    "missed": 39828
   }
 }

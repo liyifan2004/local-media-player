@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.media（AudioAttributes、AudioFormat、AudioPlaybackCaptureConfiguration、AudioRecord、MediaCodec、MediaCodecInfo、MediaFormat、MediaMuxer）、android.media.projection.MediaProjection、android.os.Build、androidx.annotation.RequiresApi、util.AppLog、ScreenRecordingPolicy 与 java.io.File
 [OUTPUT]: 导出 internal class ScreenRecordingAudioRecorder（start(projection, outputFile)、pause、resume、stop）
-[POS]: recording 包的内部播放音频录制器（仅 API 29+）。在专用后台线程把 AudioPlaybackCapture（USAGE_MEDIA）PCM 经 MediaCodec AAC 编码并由 MediaMuxer 写入音频临时 MP4；暂停时继续读取并丢弃样本且不推进时间轴；停止时发送 EOS 排空编码器并释放全部原生资源。启动或编码失败记录 AppLog 并返回失败，由 ScreenRecordingService 回退仅视频并清理临时文件。
+[POS]: recording 包的内部播放音频录制器（仅 API 29+）。在专用后台线程把 AudioPlaybackCapture（USAGE_MEDIA）PCM 经 MediaCodec AAC 编码并由 MediaMuxer 写入音频临时 MP4；暂停时继续读取并丢弃样本且不推进时间轴；停止时发送 EOS 排空编码器并释放全部原生资源。启动或编码失败记录 AppLog 并返回失败，由 ScreenRecordingService 回退仅视频并清理临时文件。；构建采集配置要求 RECORD_AUDIO 权限（应用不采集麦克风）
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

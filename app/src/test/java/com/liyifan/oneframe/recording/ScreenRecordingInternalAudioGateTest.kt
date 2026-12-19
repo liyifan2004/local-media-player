@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；读取主源码 recording（ScreenRecordingAudioRecorder、ScreenRecordingAudioMerger、ScreenRecordingDevice、ScreenRecordingService、ScreenRecordingNotifications、ScreenRecordingPolicy）、ui/player/PlayerScreenRecording.kt、AndroidManifest.xml 与 values/values-en 的 strings_player.xml
 [OUTPUT]: 导出 ScreenRecordingInternalAudioGateTest（API 29+ 内部播放音频采集接线、视频不重编码合流与失败回退日志、后台线程与停止路径不阻塞主线程、清单与 UI 移除麦克风权限和流程、中英内部声音与版本提示文案五组源码门禁）
-[POS]: test/recording 的 PL-36 内部声音接入门禁测试。锁定录屏只采集内部播放声音（AudioPlaybackCapture）、API 26–28 仅录画面、不再请求 RECORD_AUDIO 或使用麦克风前台服务类型，以及临时文件清理与降级日志不可回退。
+[POS]: test/recording 的 PL-36 内部声音接入门禁测试。锁定录屏只采集内部播放声音（AudioPlaybackCapture）、API 26–28 仅录画面、内部声音模式按 API 要求请求 RECORD_AUDIO 权限（不采集麦克风）且不使用麦克风前台服务类型，以及临时文件清理与降级日志不可回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
