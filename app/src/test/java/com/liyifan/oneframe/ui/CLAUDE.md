@@ -18,6 +18,6 @@ members:
   tags/CLAUDE.md: 标签页单元测试子包（TagsViewModel 校验/防重/合并单测）
   update/CLAUDE.md: 更新错误映射单元测试子包（结构化错误详情解析与资源映射、更新提示决策矩阵）
   a11y/CLAUDE.md: 无障碍源码门禁子包（Icon contentDescription、图标按钮可访问名称与焦点环包装扫描）
-  theme/CLAUDE.md: ui/theme 配色测试子包（八套主题 WCAG AA 对比度与浅深色标记断言）
+  theme/CLAUDE.md: ui/theme 契约测试子包（4 模式 × 3 强调色新色板对比度、色板工厂与旧主题映射、legacy 别名、字阶、形状、动效与资源一致性断言）
   ux/CLAUDE.md: UX 预算配置纯 JVM 测试子包（读取 ux-static-budget.json 校验静态指标阈值与核心旅程预算格式并对齐 docs/flow-audit.md）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
