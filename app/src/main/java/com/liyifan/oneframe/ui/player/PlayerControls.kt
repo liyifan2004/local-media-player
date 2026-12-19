@@ -230,7 +230,7 @@ internal fun PlayerBottomControlsLive(
             triggerModifier = speedTriggerModifier,
             onClick = onSpeedClick,
         )
-        if (!televisionUi) {
+        if (!televisionUi && darkOverlay) {
             Spacer(Modifier.width(AppSpacing.controlGap))
             PlayerLockEntryButton(
                 tint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary,
