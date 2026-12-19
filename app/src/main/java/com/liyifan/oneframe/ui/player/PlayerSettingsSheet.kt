@@ -398,7 +398,7 @@ fun PlayerSettingsSheetContent(
             ) {
                 Text(
                     text = item.title.ifBlank { item.fileName },
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = appColors.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
@@ -517,7 +517,7 @@ private fun PlayerResizeSettingsRow(
                 Spacer(Modifier.width(AppSpacing.inlineGap))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = appColors.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
@@ -611,7 +611,7 @@ private fun PlayerSettingsRow(
             Spacer(Modifier.width(AppSpacing.inlineGap))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = appColors.textPrimary,
                 modifier = Modifier.weight(1f),
             )

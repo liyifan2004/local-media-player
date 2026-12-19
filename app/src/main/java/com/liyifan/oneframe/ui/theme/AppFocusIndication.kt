@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 object AppFocusDefaults {
-    val CornerRadius: Dp = 10.dp
+    val CornerRadius: Dp = AppComponentTokens.ShapeCornerRadiusSmall
     val StrokeWidth: Dp = 2.dp
 
     /** 焦点环内圈 onAccent 描边宽度；与 StrokeWidth 同为 2dp，保证 accent 实底上焦点环不退化。 */
@@ -57,7 +57,7 @@ object AppFocusDefaults {
     const val PressAccentAlpha: Float = 0.16f
     const val PressOnAccentAlpha: Float = 0.12f
 
-    /** 由控件形状推导焦点环圆角：RectangleShape 为 0dp，匹配主题圆角阶梯时取对应半径，其余形状回退默认 10dp。 */
+    /** 由控件形状推导焦点环圆角：RectangleShape 为 0dp，匹配主题圆角阶梯时取对应半径，其余形状回退默认 12dp。 */
     fun cornerRadiusFor(shape: Shape, shapes: Shapes): Dp = when (shape) {
         RectangleShape -> 0.dp
         shapes.extraSmall -> AppComponentTokens.ShapeCornerRadiusExtraSmall

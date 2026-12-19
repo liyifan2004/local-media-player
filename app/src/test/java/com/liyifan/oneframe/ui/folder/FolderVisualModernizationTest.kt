@@ -30,8 +30,8 @@ class FolderVisualModernizationTest {
         val tile = items.substring(start, end)
         assertFalse("子文件夹网格卡不得再使用外框描边", tile.contains("BorderStroke") || tile.contains("border ="))
         assertTrue(
-            "子文件夹网格卡必须使用 shapes.large 圆角与 surface 底色",
-            tile.contains("shape = MaterialTheme.shapes.large") && tile.contains("color = appColors.surface"),
+            "子文件夹网格卡必须使用 shapes.medium 圆角与 surface 底色",
+            tile.contains("shape = MaterialTheme.shapes.medium") && tile.contains("color = appColors.surface"),
         )
         assertTrue(
             "子文件夹图标必须置于 surfaceElevated 圆角瓦片",
@@ -44,8 +44,8 @@ class FolderVisualModernizationTest {
 
         val grid = codeOf("ui/folder/FolderMediaGridTile.kt")
         assertTrue(
-            "媒体网格卡与缩略图必须统一 shapes.large 圆角",
-            grid.contains("val shape = MaterialTheme.shapes.large") &&
+            "媒体网格卡与缩略图必须统一 shapes.medium 圆角",
+            grid.contains("val shape = MaterialTheme.shapes.medium") &&
                 grid.contains("shape = shape,"),
         )
         assertTrue(

@@ -92,7 +92,7 @@ internal fun QueueItemRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = if (isCurrent) appColors.accent else appColors.textPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

@@ -103,7 +103,7 @@ class SettingsRound22GateTest {
             "徽标为装饰节点且叠加在填充宽度的 Box 内，不改变三列布局与卡片高度",
             card.contains("clearAndSetSemantics { }") &&
                 card.contains("Box(modifier = Modifier.fillMaxWidth())") &&
-                card.contains(".size(Spacing.s16)") &&
+                card.contains(".size(AppSize.SelectionBadgeSize)") &&
                 card.contains("AppIconSize.s12"),
         )
         assertTrue(

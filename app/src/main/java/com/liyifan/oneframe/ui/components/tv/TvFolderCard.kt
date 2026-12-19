@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、layout.Box/BoxScope/Column/Spacer/aspectRatio/fillMaxWidth/height/heightIn/padding/size、shape clip）、Material3（Icon、Text、MaterialTheme 别名 M3MaterialTheme）、runtime Composable、ui（Alignment、Modifier、draw.clip、text.style.TextOverflow、unit.Dp）、icons AppIcons、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、Spacing、appColors、tabular）与同包 TvCard
 [OUTPUT]: 导出内部组合函数 TvFolderCard（首页文件夹卡：封面槽 + 标题 + 路径 + 页脚槽）与 TvSubfolderGridCard（目录子文件夹网格卡：图标瓦片 + 标题 + 计数元信息 + enabled 禁用态）
-[POS]: ui/components/tv 的 TV 文件夹卡片组件，经 TvCard 映射 tv-material Card。首页文件夹卡沿用 16:9（单文件夹宽屏 2.8:1）封面、titleMedium 两行最小高度、路径 bodySmall 与页脚槽；子文件夹网格卡沿用 surface 底色 shapes.large、surfaceElevated 图标瓦片、titleMedium 两行最小高度与大字号码两行预留，禁用时仅切换 textTertiary 文本色并把焦点排除；两者经 TvCard 获得 Role.Button、打开文件夹标签、48dp 最小触控与 TV 焦点缩放/3dp accent 焦点描边。不持有业务状态。
+[POS]: ui/components/tv 的 TV 文件夹卡片组件，经 TvCard 映射 tv-material Card。首页文件夹卡沿用 16:9（单文件夹宽屏 2.8:1）封面、titleMedium 两行最小高度、路径 bodySmall 与页脚槽；子文件夹网格卡沿用 surface 底色 shapes.medium、surfaceElevated 图标瓦片、titleMedium 两行最小高度与大字号码两行预留，禁用时仅切换 textTertiary 文本色并把焦点排除；两者经 TvCard 获得 Role.Button、打开文件夹标签、48dp 最小触控与 TV 焦点缩放/3dp accent 焦点描边。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,7 +52,7 @@ internal fun TvFolderCard(
         modifier = modifier.fillMaxWidth(),
         cardModifier = cardModifier,
         onClickLabel = onClickLabel,
-        shape = M3MaterialTheme.shapes.large,
+        shape = M3MaterialTheme.shapes.medium,
         containerColor = appColors.surface,
         contentColor = appColors.textPrimary,
     ) {
@@ -103,7 +103,7 @@ internal fun TvSubfolderGridCard(
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         onClickLabel = onClickLabel,
-        shape = M3MaterialTheme.shapes.large,
+        shape = M3MaterialTheme.shapes.medium,
         containerColor = appColors.surface,
         contentColor = appColors.textPrimary,
     ) {

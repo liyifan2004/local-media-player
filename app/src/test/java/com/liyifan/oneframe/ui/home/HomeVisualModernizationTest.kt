@@ -37,8 +37,8 @@ class HomeVisualModernizationTest {
         val tile = functionBlock(code, "internal fun FolderTile(", "@Composable\ninternal fun FolderGroupHeader(")
         assertFalse("FolderTile 不得再使用外框描边", tile.contains("BorderStroke") || tile.contains("border ="))
         assertTrue(
-            "FolderTile 必须使用 surface 底色与 shapes.large 16dp 圆角",
-            tile.contains("color = appColors.surface") && tile.contains("shape = MaterialTheme.shapes.large"),
+            "FolderTile 必须使用 surface 底色与 shapes.medium 16dp 圆角",
+            tile.contains("color = appColors.surface") && tile.contains("shape = MaterialTheme.shapes.medium"),
         )
         assertTrue(
             "FolderTile 标题必须使用 titleMedium",
@@ -204,10 +204,10 @@ class HomeVisualModernizationTest {
         val components = codeOf("ui/home/HomeComponents.kt")
         val home = codeOf("ui/home/HomeScreen.kt")
         assertTrue(
-            "文件夹卡占位必须使用与真实卡片一致的 surface 底色、shapes.large 圆角与 16:9 封面块",
+            "文件夹卡占位必须使用与真实卡片一致的 surface 底色、shapes.medium 圆角与 16:9 封面块",
             skeleton.contains("private const val FolderCoverAspectRatio = 16f / 9f") &&
                 skeleton.contains("aspectRatio(FolderCoverAspectRatio)") &&
-                skeleton.contains("MaterialTheme.shapes.large") &&
+                skeleton.contains("MaterialTheme.shapes.medium") &&
                 skeleton.contains("background(appColors.surface)") &&
                 !skeleton.contains("1.9f") &&
                 !skeleton.contains("FolderPlaceholderAspectRatio"),

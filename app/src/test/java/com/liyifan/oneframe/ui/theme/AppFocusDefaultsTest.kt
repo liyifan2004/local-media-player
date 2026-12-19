@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 ui.theme 的 AppFocusDefaults、AppShapes、AppComponentTokens 与 ui.graphics（RectangleShape、RoundedCornerShape）、unit.dp
-[OUTPUT]: 导出 AppFocusDefaultsTest（焦点环圆角随 shapes.extraSmall/small/medium/large/extraLarge 对齐对应半径，RectangleShape 推导 0dp，未匹配形状回退默认 10dp，按钮圆角与形状 token 同源，AppShapes 与 AppComponentTokens 圆角 token 一致）
+[OUTPUT]: 导出 AppFocusDefaultsTest（焦点环圆角随 shapes.extraSmall/small/medium/large/extraLarge 对齐对应半径，RectangleShape 推导 0dp，未匹配形状回退默认 12dp，按钮圆角与形状 token 同源，AppShapes 与 AppComponentTokens 圆角 token 一致）
 [POS]: ui/theme 的焦点环圆角推导单测。锁定 AppTextButton/AppPrimaryButton/AppSecondaryButton/AppClickableSurface/AppDropdownMenu/ChoiceChip/BreadcrumbBar 使用形状圆角对齐焦点环时的映射规则，防止圆角错位回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,15 +56,15 @@ class AppFocusDefaultsTest {
 
     @Test
     fun app_shapes_match_component_corner_radius_tokens() {
-        assertEquals(AppComponentTokens.ShapeCornerRadiusExtraSmall, 6.dp)
-        assertEquals(AppComponentTokens.ShapeCornerRadiusSmall, 10.dp)
-        assertEquals(AppComponentTokens.ShapeCornerRadiusMedium, 12.dp)
-        assertEquals(AppComponentTokens.ShapeCornerRadiusLarge, 16.dp)
+        assertEquals(AppComponentTokens.ShapeCornerRadiusExtraSmall, 8.dp)
+        assertEquals(AppComponentTokens.ShapeCornerRadiusSmall, 12.dp)
+        assertEquals(AppComponentTokens.ShapeCornerRadiusMedium, 16.dp)
+        assertEquals(AppComponentTokens.ShapeCornerRadiusLarge, 24.dp)
         assertEquals(AppComponentTokens.ShapeCornerRadiusExtraLarge, 24.dp)
-        assertEquals(RoundedCornerShape(6.dp), AppShapes.extraSmall)
-        assertEquals(RoundedCornerShape(10.dp), AppShapes.small)
-        assertEquals(RoundedCornerShape(12.dp), AppShapes.medium)
-        assertEquals(RoundedCornerShape(16.dp), AppShapes.large)
+        assertEquals(RoundedCornerShape(8.dp), AppShapes.extraSmall)
+        assertEquals(RoundedCornerShape(12.dp), AppShapes.small)
+        assertEquals(RoundedCornerShape(16.dp), AppShapes.medium)
+        assertEquals(RoundedCornerShape(24.dp), AppShapes.large)
         assertEquals(RoundedCornerShape(24.dp), AppShapes.extraLarge)
         assertEquals(AppComponentTokens.ShapeCornerRadiusSmall, AppComponentTokens.ButtonCornerRadius)
         assertEquals(

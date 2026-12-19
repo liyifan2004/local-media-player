@@ -163,7 +163,7 @@ internal fun TagRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = tag.name,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = appColors.textPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

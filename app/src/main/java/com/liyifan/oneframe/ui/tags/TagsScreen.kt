@@ -100,6 +100,7 @@ import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -811,7 +812,7 @@ private fun MergeTagDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = Spacing.s48)
+                                    .heightIn(min = AppSize.TouchTarget)
                                     .selectable(
                                         selected = selected,
                                         enabled = !busy,
@@ -834,7 +835,7 @@ private fun MergeTagDialog(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = target.name,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleMedium,
                                         color = if (busy) appColors.textTertiary else appColors.textPrimary,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
