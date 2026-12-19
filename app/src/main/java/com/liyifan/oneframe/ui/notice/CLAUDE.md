@@ -8,5 +8,5 @@ members:
   AppNoticeBus.kt: 进程级提示总线 AppNoticeBus 单例（惰性主线程 scope、controller 与 post/dismiss/performAction 静态入口），供非 Composable 代码与 LocalAppNoticeController 默认值共用一个控制器
   AppNoticeHost.kt: 全局唯一提示宿主 AppNoticeHost(modifier, controller, undoOfferSource)，位于 MainActivity 根 Box 内 AppNavHost 之后；AnimatedContent 进出淡入淡出与位移（进 Motion.short Y 8dp→0、出 Motion.micro Y 0→4dp）；surface 底 + 1dp borderHairline + 12dp 圆角、最小高 48dp、左右 16dp 上下 12dp、距底 16dp + 安全区、左右 20dp；上滑与左右滑跟手拖动后 spring 飞出或 Motion.micro 归位、48dp 热区 Close 16dp 关闭按钮、动作文字 label + accent、正文 liveRegion polite；收集 UndoOfferSource.offers 并首帧消费一次 pendingRecovery 投递带撤销动作提示
   UndoOfferSource.kt: 撤销提示来源契约 UndoOfferSource（offers、pendingRecovery、undo 与空实现 None）与最小视图模型 UndoOfferUi(id, summary) 及别名 UndoOffer，隔离 data.undo 尚未存在的过渡期
-  RepositoryUndoOfferSource.kt: 撤销仓库适配器，把 data.undo.UndoRepository 的记录映射为 UndoOfferSource 交给 AppNoticeHost；撤销返回 NotFound / Expired / Failed 时经 AppNoticeBus 投递一条 danger 提示
+  RepositoryUndoOfferSource.kt: 撤销仓库适配器，把 data.undo.UndoRepository 的记录映射为 UndoOfferSource 交给 AppNoticeHost；撤销返回 NotFound / Expired / Failed 时经 AppNoticeBus 投递一条 danger 提示；pendingRecovery 经 runCatching 兜底、offers 经 Flow.catch 兜底，异常用 AppLog 记 warning 后降级为 null 或正常结束流
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
