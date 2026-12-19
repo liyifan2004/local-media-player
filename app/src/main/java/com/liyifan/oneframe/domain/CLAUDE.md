@@ -6,7 +6,7 @@ members:
   UserFacingStrings.kt: 领域层用户文案注入点（DomainStringKey/DomainPluralKey 资源键与 resourceName、UserFacingStrings 接口、UserFacingText.install/resetForTest/string/plural；未注入返回键名占位，由 data.AndroidUserFacingStrings 注入当前语言资源实现与测试注入中文资源）
   AbRepeatPolicy.kt: A-B 循环点校验、循环触发与显示格式化纯规则
   AppIconStyle.kt: 桌面图标样式枚举与解析
-  AppSettings.kt: 应用设置模型、主题枚举、应用语言枚举 AppLanguage/AppLanguagePolicy（system/zh/en，默认 SYSTEM）与存储键编解码，首选音轨/字幕语言支持跟随默认与 zh/en/ja/ko/fr/de/es/ru/pt/it 并接受语言别名与区域变体归一；AppThemeId.title/description、FontScaleOption.label 与 PlayerOrientationOption.label 经 UserFacingText 读取资源
+  AppSettings.kt: 应用设置模型、主题枚举（含 isDark 明暗标记与浅深配对解析）、应用语言枚举 AppLanguage/AppLanguagePolicy（system/zh/en，默认 SYSTEM）与存储键编解码，首选音轨/字幕语言支持跟随默认与 zh/en/ja/ko/fr/de/es/ru/pt/it 并接受语言别名与区域变体归一；AppThemeId.title/description、FontScaleOption.label 与 PlayerOrientationOption.label 经 UserFacingText 读取资源
   AppSettingsBackup.kt: 设置备份 JSON 编解码与校验（先拒绝含媒体库 items 的文件，再校验版本 v1/v2 与至少一个已识别设置字段，否则返回 NOT_SETTINGS_BACKUP 且不覆盖现有设置；appLanguage 字段可选，缺失/非法回落 SYSTEM，类型错误触发 FIELD_TYPE_ERROR；Failure.message 经 UserFacingText 读取 settings_backup_detail_* 资源）
   AppVersion.kt: 版本标签规范化与语义版本比较
   AudioEqualizerPolicy.kt: 均衡器预设表、频段映射与自定义 5 段增益规则；presetLabel 经 UserFacingText 读取 player_eq_preset_* 资源
@@ -65,7 +65,7 @@ members:
   PlayerGesturePolicy.kt: 手势开关生效判定
   PlayerLockPolicy.kt: 播放页触控锁定拦截与解锁规则
   QueuePlaybackPolicy.kt: 目录可见列表播放顺序、洗牌与起始媒体解析
-  RelativeFolderTree.kt: 相对目录树索引与计数（含 normalizePath 与 isWithinDirectory 子树归属判定，供目录隐藏空态统计）
+  RelativeFolderTree.kt: 相对目录树索引与计数（含 FolderCover 封面来源模型（uri、isVideo）、FolderDirectoryNode.covers、normalizePath 与 isWithinDirectory 子树归属判定，供目录隐藏空态统计）
   ScreenLayoutPolicy.kt: 横竖屏与宽度分级纯规则（ScreenWidthClass COMPACT<600/MEDIUM 600–840/EXPANDED≥840；contentMaxWidthDp 宽屏 840dp；recentCardWidthDp 随字体倍率放大；themeGridColumns(widthDp, fontScale) 默认 2 列/expanded 4 列、字体倍率 ≥ THEME_GRID_LARGE_FONT_SCALE(1.5f) 降为单列避免英文标题截断；gridColumns(widthDp, minTileWidthDp, horizontalPaddingDp, spacingDp, fontScale) 按字体倍率放大最小瓦片宽度，常规字号最少两列、字体倍率 ≥ GRID_LARGE_FONT_SCALE(1.3f) 允许降为单列；audioArtworkSizeDp）
   SeekPreviewPolicy.kt: 进度条缩略图时间桶与预加载采样规则
   SleepTimerPolicy.kt: 定时停止截止、倒计时、渐弱与自定义分钟规则

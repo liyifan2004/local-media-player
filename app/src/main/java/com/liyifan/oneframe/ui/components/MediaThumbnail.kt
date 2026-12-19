@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Foundation/Animation/Material 图标、android.graphics.Bitmap；依赖 data.ThumbnailStore、domain.MediaType、ui.theme 的 AppIconSize/AppComponentTokens/MotionDuration/MotionEasing/appColors（thumbnailPlaceholderIcon）
-[OUTPUT]: 导出 LocalThumbnailStore（CompositionLocal）与 MediaThumbnail 可组合函数（shape 为 null 时取 MaterialTheme.shapes.medium，iconSize 默认 AppIconSize.s28，showBorder 控制 1dp borderSubtle 描边）
-[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中显示 surfaceElevated 纯色占位与类型图标，加载完成按 Emphasized 曲线淡入真实画面，外圈默认带 AppComponentTokens.CardBorderWidth 发丝描边并可按需关闭，占位图标取 appColors.thumbnailPlaceholderIcon。
+[INPUT]: 依赖 Compose Foundation（Image/background/border/clip）、Animation、Material3（MaterialTheme）、android.graphics.Bitmap；依赖 data.ThumbnailStore、domain.MediaType、ui.theme 的 AppIconSize/AppComponentTokens/AppIcons/MotionDuration/MotionEasing/appColors 与同包 MediaPlaceholderCover
+[OUTPUT]: 导出 LocalThumbnailStore（CompositionLocal）与 MediaThumbnail 可组合函数（shape 为 null 时取 MaterialTheme.shapes.medium，iconSize 默认 AppIconSize.s28，showBorder 控制 1dp borderSubtle 描边，showPlaceholderIcon 控制生成占位封面是否显示类型图标）
+[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载前以 MediaPlaceholderCover 按 uri 派生的生成封面为底并叠加类型图标（可经 showPlaceholderIcon 隐藏），加载完成按 Emphasized 曲线淡入真实画面，外圈默认带 AppComponentTokens.CardBorderWidth 发丝描边并可按需关闭。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 foundation.layout.Box、foundation.lazy.LazyListScope、ui.Modifier 与同包 SettingsScreenState、SettingsActions、SettingsPageFocus、settingsPageFocusTarget、SettingsPage、SettingsCard、AppearanceModeSection、AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId、ThemeGrid、FontScaleSection、AppIconStyleSection；依赖 domain.StartupThemePolicy
 [OUTPUT]: 导出 LazyListScope.settingsAppearanceItems 外观页 Lazy 列表渲染函数
-[POS]: ui/settings 的外观页渲染层。按主题模式卡、九套主题预览网格、字体倍率与应用图标样式顺序声明 Lazy item；主题模式选择经本地 onAppearanceModeSelect 汇入 actions 的跟随系统与 Zinc 浅深主题切换，点击主题卡直接选择该主题并在跟随系统时先关闭跟随，不持有页面状态。
+[POS]: ui/settings 的外观页渲染层。按主题模式卡、与当前明暗一致的主题预览网格、字体倍率与应用图标样式顺序声明 Lazy item；主题模式选择经本地 onAppearanceModeSelect 汇入 actions 的跟随系统开关与当前主题浅深配对主题写入（appearanceModeTargetThemeId(mode, settings.themeId)），点击主题卡直接选择该主题并在跟随系统时先关闭跟随，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

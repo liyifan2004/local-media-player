@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（AnimatedVisibility/fadeIn/fadeOut/scaleIn/scaleOut/tween）、foundation（background/layout/onSizeChanged）、runtime（Composable/State）、ui（Alignment/Modifier/Color/ImageBitmap/Density/IntOffset/dp）、Media3 Player、domain（SleepTimerPolicy/SleepTimerState）、ui.theme（AppPlayerLayout/MediaOverlayTokens/MotionDuration/MotionEasing/Spacing）与同包 PlayerCenterControls、PlayerBottomControlsLive、PlayerSheet、portraitCenterControlsBottomPaddingDp、overlayScrimBrush、PlayerFoldPosture、TabletopCenterControlsPlacement、SubtitleSafeAreaController
 [OUTPUT]: 导出 internal BottomControlsHeightHolder、playerCenterControlsContent、playerBottomControlsContent、PlayerVideoCenterControlsLayer、PlayerVideoBottomControlsLayer
-[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取）、视频中心控制组与底部控制栏显隐动画、底栏遮罩与实测高度回写。
+[POS]: ui/player 的控制层装配：音频与视频共用的中心控制组和底栏内容建造器（音量与倍速经 provider lambda 下沉读取，底栏透传音轨字幕与播放队列入口）、视频中心控制组与底部控制栏显隐动画、底栏遮罩与实测高度回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Column/FlowRow/布局/selectableGroup）、Material3（MaterialTheme）、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.components（ChoiceChip、TagFilterChip）、ui.theme（AppSpacing、Spacing）、domain（HistoryFilter、TagSummary）
+[INPUT]: 依赖 Compose foundation（Column/FlowRow/Row/horizontalScroll/布局/selectableGroup）、Material3（MaterialTheme）、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.components（ChoiceChip、TagFilterChip）、ui.theme（AppComponentTokens、AppSpacing、Spacing）、domain（HistoryFilter、TagSummary）
 [OUTPUT]: 导出内部可组合 HistoryFilterChips 与 historyFilterLabel
-[POS]: ui/history 的筛选控件层。HistoryFilterChips 以 Column 分组（组间距 8dp）渲染共享 TagFilterChip 标签下拉入口（独立一行，无标签且未选中标签时隐藏）与类型单选芯片 FlowRow（全部/视频/音频/收藏/未播完，单个全宽 FlowRow 内部横向/纵向 8dp 换行，selectableGroup 单选组、48dp 最小触达）；两个 FlowRow 互不嵌套避免窄屏与 200% 字号裁切；共享标签芯片角色、操作提示、标签计数与焦点归还统一由 ui.components 提供；只接受状态与回调，不持有业务状态。
+[POS]: ui/history 的筛选控件层。HistoryFilterChips 以 Column 分组（组间距 8dp）渲染共享 TagFilterChip 标签下拉入口（独立一行，无标签且未选中标签时隐藏）与单行横向滚动的类型单选芯片 Row（全部/视频/音频/收藏/未播完，selectableGroup 单选组、芯片间距 8dp、48dp 最小触达）；标签 FlowRow 与类型 Row 互不嵌套避免窄屏与 200% 字号裁切；共享标签芯片角色、操作提示、标签计数与焦点归还统一由 ui.components 提供；只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

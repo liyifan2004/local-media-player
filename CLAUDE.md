@@ -5,6 +5,7 @@ directory:
   app/src/main/java/com/liyifan/oneframe/: 应用源码根（3 个根文件 + 9 个子包：data/、domain/、playback/、recording/、system/、ui/、update/、util/、widget/）
   docs/: 架构说明、设计系统、功能账簿与发布流程文档
   scripts/: 发布脚本 release.sh（递增 versionCode 与 libs.versions.toml 的 appVersionName、构建签名 APK、推送 tag 与 GitHub Release）与覆盖率棘轮 coverage-ratchet.py（按包比较行覆盖率与基线）
+  scripts/dev/: 开发辅助脚本 gen-test-media.sh（用 ffmpeg 生成多文件夹、多视频、多音频、多种比例的重度测试素材）
   macrobenchmark/: Macrobenchmark 测试模块（com.android.test，冷启动与列表滚动基准，目标 :app 的 benchmark 变体）
   gradle/: 版本目录 libs.versions.toml 与 Gradle Wrapper
 config:
@@ -37,4 +38,5 @@ docs:
   docs/interaction-design.md: 交互设计概念审计（13 类交互概念落地状态、实现位置与后续补充清单）
   docs/feature-ledger.md: 功能账簿（需求来源、实现状态、测试覆盖、待办）
   docs/release.md: 签名密钥、GitHub Releases 版本契约、发布脚本与自动更新机制说明
+  docs/design-checklist.md: 发版前视觉与体验检查清单（自动门禁测试名与人工检查项）
   docs/backlog/00-README.md: 输入资料、原则与全量优化路线图总览（分域清单 01–08 + 扁平总清单 99 + 多轮审核记录）

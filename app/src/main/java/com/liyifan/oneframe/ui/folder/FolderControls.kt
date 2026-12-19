@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background/BorderStroke/布局）、Material3（Icon/Text）、ui.components（AppClickableSurface、AppTextButton、ChoiceChip、FilterToggleChip、TagFilterChip）、semantics（stateDescription/contentDescription）、TextOverflow、stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme（AppComponentTokens、AppIconSize、AppIcons、Spacing、appColors、controlBorder）、domain（PlaybackFilter、MediaTypeFilter、TagSummary）
-[OUTPUT]: 导出可组合 FilterChipsRow、ActiveFiltersSummaryRow 与 internal activeFolderFilterCount 纯规则；文件内私有可组合 playbackFilterLabel 与 mediaTypeFilterLabel
-[POS]: ui/folder 的筛选控件层。FilterChipsRow 默认折叠为单行紧凑筛选入口（FilterList 图标 + 「筛选」或「筛选 · 激活数」，AppClickableSurface 提供 Button 角色、焦点环、48dp 触达与展开/收起 stateDescription，展开状态 rememberSaveable 保留），展开后以 Column 分组：标签筛选与收藏开关各自独立全宽 FlowRow，播放状态与媒体类型各为「组标题独占一行 + 全宽 FlowRow 芯片」，FlowRow 间距 8dp 并带 selectableGroup 与分组标题 contentDescription；ActiveFiltersSummaryRow 展示当前筛选摘要与一键清除。选择操作栏与确认弹窗分别位于 FolderSelectionActionBar.kt 与 FolderConfirmDialogs.kt。
+[OUTPUT]: 导出可组合 FolderFilterToggle、FilterChipsRow、ActiveFiltersSummaryRow 与 internal activeFolderFilterCount 纯规则；文件内私有可组合 playbackFilterLabel 与 mediaTypeFilterLabel
+[POS]: ui/folder 的筛选控件层。FolderFilterToggle 是单行紧凑筛选入口（FilterList 图标 + 「筛选」或「筛选 · 激活数」，AppClickableSurface 提供 Button 角色、焦点环、48dp 触达与展开/收起 stateDescription，有激活筛选时取 accentContainer 底与 accent 描边）；FilterChipsRow 可经 expanded/onExpandedChange 受控或内部 rememberSaveable 折叠，showToggle=false 时不渲染入口只渲染展开面板，展开后以 Column 分组：标签筛选与收藏开关各自独立全宽 FlowRow，播放状态与媒体类型各为「组标题独占一行 + 全宽 FlowRow 芯片」，FlowRow 间距 8dp 并带 selectableGroup 与分组标题 contentDescription；ActiveFiltersSummaryRow 展示当前筛选摘要与一键清除。选择操作栏与确认弹窗分别位于 FolderSelectionActionBar.kt 与 FolderConfirmDialogs.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

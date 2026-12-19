@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 NaturalOrder
-[OUTPUT]: 导出 FolderDirectoryNode 与 RelativeFolderTree（按已导入文件夹内的相对路径列出子文件夹及统计，含 normalizePath 与 isWithinDirectory 子树归属判定）
-[POS]: domain 层的目录浏览规则。FolderViewModel 用它对媒体条目的 parentPath 集合计算当前目录的直接子文件夹、递归媒体数与子文件夹数。
+[OUTPUT]: 导出 FolderCover、FolderDirectoryNode（含 covers 封面来源列表）与 RelativeFolderTree（按已导入文件夹内的相对路径列出子文件夹及统计，含 normalizePath 与 isWithinDirectory 子树归属判定）
+[POS]: domain 层的目录浏览规则。FolderViewModel 用它对媒体条目的 parentPath 集合计算当前目录的直接子文件夹、递归媒体数与子文件夹数；FolderCover 描述子文件夹封面来源的 URI 与是否视频，covers 由调用方填充。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

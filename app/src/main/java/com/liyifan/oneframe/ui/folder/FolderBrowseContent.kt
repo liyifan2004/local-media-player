@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 domain（RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSortField、MediaSortKey、MediaTagPair、MediaTypeFilter、PlaybackFilter、SortDirection、TagPolicy、TagSummary、FolderDirectoryNode）与 data（ImportedFolderEntity、MediaItemEntity）
+[INPUT]: 依赖 domain（RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSortField、MediaSortKey、MediaTagPair、MediaTypeFilter、PlaybackFilter、SortDirection、TagPolicy、TagSummary、FolderDirectoryNode、FolderCover、MediaType、NaturalOrder）与 data（ImportedFolderEntity、MediaItemEntity）
 [OUTPUT]: 导出 internal 数据模型 BrowseOptions、FolderItems、TagContext、SelectionState、FolderContent，internal 常量 FOLDER_STATE_CURRENT_PATH，internal 纯函数 resolveFolderInitialPath、computeFolderContent、parseSavedEnum，以及 internal 扩展 MediaItemEntity.matchesBrowseOptions 与 MediaItemEntity.toSortKey
-[POS]: ui/folder 的目录浏览纯规则与内容模型层。根据文件夹条目、当前路径、浏览选项与标签上下文在后台计算当前目录直接子目录、直属媒体过滤排序、标签映射与有效标签筛选；被 FolderViewModel 组合进 folderContent 流，同时承载初始路径校验与 SavedState 枚举解析。
+[POS]: ui/folder 的目录浏览纯规则与内容模型层。根据文件夹条目、当前路径、浏览选项与标签上下文在后台计算当前目录直接子目录、直属媒体过滤排序、标签映射与有效标签筛选；为每个子目录按直属媒体（优先视频，按 relativePath 自然序，最多取 4 条）填充 FolderDirectoryNode.covers 供文件夹封面渲染；被 FolderViewModel 组合进 folderContent 流，同时承载初始路径校验与 SavedState 枚举解析。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

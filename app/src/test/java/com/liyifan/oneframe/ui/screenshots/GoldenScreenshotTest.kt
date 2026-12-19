@@ -236,6 +236,20 @@ class GoldenScreenshotTest {
                     fontScale = fontScale,
                     fileName = "${screen.filePrefix}_dark_w${widthDp}dp_font$fontLabel.png",
                 )
+                if (widthDp == 400 && fontLabel == "1.0") {
+                    capture(
+                        screen = screen,
+                        theme = AppThemeId.PAPER_CINNABAR,
+                        fontScale = fontScale,
+                        fileName = "${screen.filePrefix}_paper_w400dp_font1.0.png",
+                    )
+                    capture(
+                        screen = screen,
+                        theme = AppThemeId.INK_GILT,
+                        fontScale = fontScale,
+                        fileName = "${screen.filePrefix}_ink_w400dp_font1.0.png",
+                    )
+                }
                 if (widthDp == 400 && screen == GoldenScreen.HOME) {
                     capture(
                         screen = GoldenScreen.HOME_RTL,

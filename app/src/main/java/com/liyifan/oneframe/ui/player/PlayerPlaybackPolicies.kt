@@ -615,7 +615,7 @@ internal fun bottomBarUsableWidthDp(
 }
 
 /**
- * 播放器底栏是否拆成上下两行：大字号或窄可用宽度（扣除水平内边距后 < 360dp）时
+ * 播放器底栏是否拆成上下两行：大字号或窄可用宽度（扣除水平内边距后 < 400dp）时
  * 时间行与工具按钮行上下排列，避免挤压换行与截断。
  */
 internal fun shouldStackBottomControls(

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation（Brush/布局/FlowRow）、ui.platform.LocalDensity、ui.res.stringResource 与 R.string.home_* 资源；依赖同包 ContinueCardState、WIDE_HERO_ASPECT_RATIO、wideHeroMinHeight、heroProgressStacksVertically；依赖 ui.components（MediaThumbnail、PlaybackProgressBar、AppFocusIconButton、AppClickableSurface）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、AppComponentTokens、AppIconSize、AppIcons、AppHomeLayout、AppLayout、MediaOverlayTokens、tabular）、data.progressFraction 与 domain.MediaItemEntity
+[INPUT]: 依赖 Compose Material3、foundation（Brush/布局/FlowRow）、ui.platform.LocalDensity、ui.res.stringResource 与 R.string.home_* 资源；依赖同包 ContinueCardState、WIDE_HERO_ASPECT_RATIO、wideHeroMinHeight、heroProgressStacksVertically；依赖 ui.components（MediaThumbnail、PlaybackProgressBar、AppFocusIconButton、AppClickableSurface）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、AppComponentTokens、AppIconSize、AppIcons、AppHomeLayout、AppLayout、AppTransparent、MediaOverlayTokens、tabular）、data.progressFraction 与 domain.MediaItemEntity
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard；文件内私有可组合 HeroPrimaryButton
-[POS]: ui/home 的继续观看 Hero 卡片。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、标题与观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；主按钮接收 primaryActionModifier 供初始焦点直达，次级按钮取 scrimStrong 底色。
+[POS]: ui/home 的继续观看 Hero 卡片。展示当前主媒体封面与四段渐变遮罩、继续观看/接下来观看标签、标题与观看进度（大字号 ≥1.3× 改为上下两行）、主播放按钮与可选的下一项次级按钮；宽屏 ≥840dp 经 BoxWithConstraints 以可用宽与 AppLayout.bannerMaxWidth 限制并按 maxOf(w / 16:9, wideHeroMinHeight(fontScale)) 显式定高；封面经 MediaThumbnail 隐藏占位图标（showPlaceholderIcon=false）直接露出生成封面；主按钮接收 primaryActionModifier 供初始焦点直达，次级按钮取 AppTransparent 底与 overlayText 文字。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
