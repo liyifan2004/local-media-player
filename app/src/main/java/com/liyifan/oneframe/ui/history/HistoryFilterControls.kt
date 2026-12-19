@@ -7,12 +7,15 @@
 
 package com.liyifan.oneframe.ui.history
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -65,12 +68,12 @@ internal fun HistoryFilterChips(
                 )
             }
         }
-        FlowRow(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
             HistoryFilter.entries.forEach { filter ->
                 ChoiceChip(
