@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppThemeId、ThumbnailStore、LocalThumbnailStore、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay 与 testing.makeMediaItem
-[OUTPUT]: 导出 GoldenScreenshotTest（浅色 Zinc 主题下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页的 24 张 golden 截图）
-[POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、宽度与字体倍率。
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot）、Robolectric（AndroidJUnit4、@Config、@GraphicsMode、ApplicationProvider）、Roborazzi（captureRoboImage、RoborazziOptions）、OneFrameTheme、AppThemeId、ThumbnailStore、LocalThumbnailStore、MediaRepository 与 testing（makeMediaItem、FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao）、HomeScreen/HomeUiState/ContinueCardState/FolderSummary、FolderScreen/FolderUiActions/FolderGridContent/FolderUiState、SettingsOverviewPreviewContent、AudioPlayerLayout/PlayerCenterControls/PlayerBottomControls/TopBarOverlay/TrackSelectionSheetContent/LocalPlayerMediaType/SubtitleEncodingOption、SearchRoute/SearchViewModel/SearchHistoryStore/SearchSessionStore 与 MediaOverlayTokens
+[OUTPUT]: 导出 GoldenScreenshotTest（浅色与深色 Zinc 主题下宽度 400/600/840dp × 字体倍率 1.0/1.5 覆盖首页、目录网格、设置概览与音频播放页；另覆盖音轨/字幕弹层两态 × 1.0/1.5/2.0、视频播放控制层、搜索页、目录空态、首页错误态与首页 RTL，共 72 张 golden 截图）
+[POS]: test/ui/screenshots 的 Roborazzi 截图回归测试。仅在 recordRoborazzi/verifyRoborazzi/compareRoborazzi 任务下执行，普通 testDebugUnitTest 经 RuleChain 前置假设直接跳过；golden 输出到 app/src/test/screenshots，文件名固定携带屏幕名、主题标记（深色主题带 _dark）、宽度与字体倍率。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,12 @@ package com.liyifan.oneframe.ui.screenshots
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -20,11 +25,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dropbox.differ.SimpleImageComparator
@@ -32,25 +41,47 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.MediaTagCrossRef
+import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.TrackChoice
+import com.liyifan.oneframe.testing.FakeImportedFolderDao
+import com.liyifan.oneframe.testing.FakeMediaItemDao
+import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.makeMediaItem
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.folder.FolderGridContent
+import com.liyifan.oneframe.ui.folder.FolderScreen
+import com.liyifan.oneframe.ui.folder.FolderUiActions
 import com.liyifan.oneframe.ui.folder.FolderUiState
 import com.liyifan.oneframe.ui.home.ContinueCardState
 import com.liyifan.oneframe.ui.home.FolderSummary
 import com.liyifan.oneframe.ui.home.HomeScreen
 import com.liyifan.oneframe.ui.home.HomeUiState
 import com.liyifan.oneframe.ui.player.AudioPlayerLayout
+import com.liyifan.oneframe.ui.player.LocalPlayerMediaType
 import com.liyifan.oneframe.ui.player.PlayerBottomControls
 import com.liyifan.oneframe.ui.player.PlayerCenterControls
+import com.liyifan.oneframe.ui.player.SubtitleEncodingOption
 import com.liyifan.oneframe.ui.player.TopBarOverlay
+import com.liyifan.oneframe.ui.player.TrackSelectionSheetContent
+import com.liyifan.oneframe.ui.search.SearchHistoryStore
+import com.liyifan.oneframe.ui.search.SearchRoute
+import com.liyifan.oneframe.ui.search.SearchSession
+import com.liyifan.oneframe.ui.search.SearchSessionStore
+import com.liyifan.oneframe.ui.search.SearchViewModel
 import com.liyifan.oneframe.ui.settings.SettingsOverviewPreviewContent
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -115,8 +146,12 @@ class GoldenScreenshotTest {
         val thumbnailStore = ThumbnailStore(context)
         val homeState = sampleHomeState()
         val folderState = sampleFolderState()
+        val folderEmptyState = sampleFolderEmptyState()
         val audioItem = sampleAudioItem()
+        val videoItem = sampleVideoItem()
+        val searchViewModel = createSearchViewModel()
         var currentScreen by mutableStateOf(GoldenScreen.HOME)
+        var currentTheme by mutableStateOf(AppThemeId.ZINC_LIGHT)
         var currentFontScale by mutableFloatStateOf(1f)
 
         composeRule.setContent {
@@ -129,23 +164,41 @@ class GoldenScreenshotTest {
                     ),
                 ) {
                     OneFrameTheme(
-                        themeId = AppThemeId.ZINC_LIGHT,
+                        themeId = currentTheme,
                         followSystemTheme = false,
                         fontScale = 1f,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(appColors.background),
-                        ) {
-                            key(currentScreen, currentFontScale) {
-                                when (currentScreen) {
-                                    GoldenScreen.HOME -> HomeSample(homeState)
-                                    GoldenScreen.FOLDER -> FolderSample(folderState)
-                                    GoldenScreen.SETTINGS -> SettingsOverviewPreviewContent(
-                                        themeId = AppThemeId.ZINC_LIGHT,
-                                    )
-                                    GoldenScreen.AUDIO -> AudioPlayerSample(audioItem)
+                        val layoutDirection = if (currentScreen == GoldenScreen.HOME_RTL) {
+                            LayoutDirection.Rtl
+                        } else {
+                            LayoutDirection.Ltr
+                        }
+                        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(appColors.background),
+                            ) {
+                                key(currentScreen, currentTheme, currentFontScale) {
+                                    when (currentScreen) {
+                                        GoldenScreen.HOME -> HomeSample(homeState)
+                                        GoldenScreen.FOLDER -> FolderSample(folderState)
+                                        GoldenScreen.SETTINGS -> SettingsOverviewPreviewContent(
+                                            themeId = currentTheme,
+                                        )
+                                        GoldenScreen.AUDIO -> AudioPlayerSample(audioItem)
+                                        GoldenScreen.TRACK_SELECTION_NO_EXTERNAL -> TrackSelectionSample(
+                                            linkedExternalSubtitle = false,
+                                        )
+                                        GoldenScreen.TRACK_SELECTION_LINKED -> TrackSelectionSample(
+                                            linkedExternalSubtitle = true,
+                                        )
+                                        GoldenScreen.VIDEO_CONTROLS -> VideoPlayerControlsSample(videoItem)
+                                        GoldenScreen.SEARCH -> SearchSample(searchViewModel)
+                                        GoldenScreen.FOLDER_EMPTY -> FolderEmptySample(folderEmptyState)
+                                        GoldenScreen.HOME_ERROR -> HomeSample(HomeUiState.Error)
+                                        GoldenScreen.HOME_RTL -> HomeSample(homeState)
+                                    }
                                 }
                             }
                         }
@@ -154,24 +207,93 @@ class GoldenScreenshotTest {
             }
         }
 
-        GoldenScreen.entries.forEach { screen ->
+        fun capture(screen: GoldenScreen, theme: AppThemeId, fontScale: Float, fileName: String) {
+            composeRule.runOnUiThread {
+                currentScreen = screen
+                currentTheme = theme
+                currentFontScale = fontScale
+            }
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(
+                filePath = fileName,
+                roborazziOptions = roborazziOptions,
+            )
+        }
+
+        BASE_SCREENS.forEach { screen ->
             FONT_SCALES.forEach { (fontLabel, fontScale) ->
-                composeRule.runOnUiThread {
-                    currentScreen = screen
-                    currentFontScale = fontScale
+                capture(
+                    screen = screen,
+                    theme = AppThemeId.ZINC_LIGHT,
+                    fontScale = fontScale,
+                    fileName = "${screen.filePrefix}_w${widthDp}dp_font$fontLabel.png",
+                )
+                capture(
+                    screen = screen,
+                    theme = AppThemeId.ZINC_DARK,
+                    fontScale = fontScale,
+                    fileName = "${screen.filePrefix}_dark_w${widthDp}dp_font$fontLabel.png",
+                )
+                if (widthDp == 400 && screen == GoldenScreen.HOME) {
+                    capture(
+                        screen = GoldenScreen.HOME_RTL,
+                        theme = AppThemeId.ZINC_LIGHT,
+                        fontScale = fontScale,
+                        fileName = "home_rtl_w400dp_font$fontLabel.png",
+                    )
                 }
-                composeRule.waitForIdle()
-                val fileName = "${screen.filePrefix}_w${widthDp}dp_font$fontLabel.png"
-                composeRule.onRoot().captureRoboImage(
-                    filePath = fileName,
-                    roborazziOptions = roborazziOptions,
+            }
+        }
+
+        FONT_SCALES.forEach { (fontLabel, fontScale) ->
+            capture(
+                screen = GoldenScreen.SEARCH,
+                theme = AppThemeId.ZINC_LIGHT,
+                fontScale = fontScale,
+                fileName = "search_w${widthDp}dp_font$fontLabel.png",
+            )
+            capture(
+                screen = GoldenScreen.VIDEO_CONTROLS,
+                theme = AppThemeId.ZINC_DARK,
+                fontScale = fontScale,
+                fileName = "player_video_controls_w${widthDp}dp_font$fontLabel.png",
+            )
+        }
+
+        if (widthDp == 400) {
+            TRACK_FONT_SCALES.forEach { (fontLabel, fontScale) ->
+                capture(
+                    screen = GoldenScreen.TRACK_SELECTION_NO_EXTERNAL,
+                    theme = AppThemeId.ZINC_LIGHT,
+                    fontScale = fontScale,
+                    fileName = "track_selection_no_external_w400dp_font$fontLabel.png",
+                )
+                capture(
+                    screen = GoldenScreen.TRACK_SELECTION_LINKED,
+                    theme = AppThemeId.ZINC_LIGHT,
+                    fontScale = fontScale,
+                    fileName = "track_selection_linked_subtitle_w400dp_font$fontLabel.png",
+                )
+            }
+            FONT_SCALES.forEach { (fontLabel, fontScale) ->
+                capture(
+                    screen = GoldenScreen.FOLDER_EMPTY,
+                    theme = AppThemeId.ZINC_LIGHT,
+                    fontScale = fontScale,
+                    fileName = "folder_empty_w400dp_font$fontLabel.png",
+                )
+                capture(
+                    screen = GoldenScreen.HOME_ERROR,
+                    theme = AppThemeId.ZINC_LIGHT,
+                    fontScale = fontScale,
+                    fileName = "home_error_w400dp_font$fontLabel.png",
                 )
             }
         }
     }
 
     @Composable
-    private fun HomeSample(state: HomeUiState.Ready) {
+    private fun HomeSample(state: HomeUiState) {
         HomeScreen(
             uiState = state,
             scanningFolderId = null,
@@ -206,6 +328,15 @@ class GoldenScreenshotTest {
             onClearSearch = {},
             initialScroll = null,
             onSaveScroll = { _, _, _, _ -> },
+        )
+    }
+
+    @Composable
+    private fun FolderEmptySample(state: FolderUiState) {
+        FolderScreen(
+            uiState = state,
+            searchExpanded = false,
+            actions = folderEmptyActions(),
         )
     }
 
@@ -272,6 +403,248 @@ class GoldenScreenshotTest {
             }
         }
     }
+
+    @Composable
+    private fun TrackSelectionSample(linkedExternalSubtitle: Boolean) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(appColors.background),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight * 0.92f)
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(appColors.surface)
+                    .padding(top = AppSpacing.blockGap),
+            ) {
+                CompositionLocalProvider(LocalPlayerMediaType provides MediaType.VIDEO) {
+                    TrackSelectionSheetContent(
+                        audioChoices = TRACK_SAMPLE_AUDIO,
+                        subtitleChoices = TRACK_SAMPLE_SUBTITLES,
+                        onAudioSelect = {},
+                        onSubtitleSelect = {},
+                        onClose = {},
+                        externalSubtitleLabel = if (linkedExternalSubtitle) {
+                            "深潜第一集.srt"
+                        } else {
+                            null
+                        },
+                        onPickSubtitleFile = {},
+                        onRemoveExternalSubtitle = {},
+                        subtitleEncoding = if (linkedExternalSubtitle) {
+                            SubtitleEncodingOption.UTF_8
+                        } else {
+                            SubtitleEncodingOption.AUTO
+                        },
+                        subtitleOffsetMs = if (linkedExternalSubtitle) 500L else 0L,
+                        onSubtitleEncodingChange = {},
+                        onSubtitleOffsetChange = {},
+                        onAuthorizeSubtitleDirectory = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun VideoPlayerControlsSample(item: MediaItemEntity) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MediaOverlayTokens.SubtitlePreviewBackground),
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(MediaOverlayTokens.ControlOverlayDim),
+            )
+            Box(modifier = Modifier.align(Alignment.TopCenter)) {
+                TopBarOverlay(
+                    item = item,
+                    onBack = {},
+                    withScrim = true,
+                    showTitle = true,
+                    showPipButton = true,
+                    showFullscreenButton = true,
+                    showSettingsButton = true,
+                    isLandscape = false,
+                )
+            }
+            PlayerCenterControls(
+                isPlaying = true,
+                hasPrevious = true,
+                hasNext = true,
+                stepMs = 10_000L,
+                onPrevious = {},
+                onRewind = {},
+                onTogglePlayPause = {},
+                onForward = {},
+                onNext = {},
+                controlBackground = Color.Transparent,
+                foreground = MediaOverlayTokens.OverlayTextPrimary,
+                transparentBackground = true,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = AppSpacing.sectionGap),
+            )
+            PlayerBottomControls(
+                displayedPositionMs = 754_000L,
+                bufferedPositionMs = 1_200_000L,
+                durationMs = 2_700_000L,
+                speed = 1.0f,
+                volumeLevel = 1.0f,
+                timerLabel = "15:00",
+                isScrubbing = false,
+                onScrubStart = {},
+                onScrub = {},
+                onScrubEnd = {},
+                onSpeedClick = {},
+                onVolumeClick = {},
+                onTimerClick = {},
+                darkOverlay = true,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+
+    @Composable
+    private fun SearchSample(viewModel: SearchViewModel) {
+        SearchRoute(
+            viewModel = viewModel,
+            onBack = {},
+            onPlayItem = {},
+            onImportClick = {},
+            onOpenHidden = {},
+        )
+    }
+
+    private fun createSearchViewModel(): SearchViewModel {
+        val mediaDao = FakeMediaItemDao(
+            initial = listOf(
+                makeMediaItem(
+                    id = 10L,
+                    folderId = 1L,
+                    title = "设计模式第一集",
+                    fileName = "设计模式第一集.mp4",
+                    mediaType = MediaType.VIDEO,
+                    relativePath = "第 1 季/设计模式第一集.mp4",
+                    parentPath = "第 1 季",
+                    addedAt = 1_700_000_000_000L,
+                    durationMs = 2_700_000L,
+                    sizeBytes = 64_000_000L,
+                    positionMs = 754_000L,
+                    lastPlayedAt = 1_700_000_500_000L,
+                    isFavorite = true,
+                    uri = "content://sample/10",
+                ),
+                makeMediaItem(
+                    id = 11L,
+                    folderId = 2L,
+                    title = "设计原声带",
+                    fileName = "设计原声带.mp3",
+                    mediaType = MediaType.AUDIO,
+                    relativePath = "设计原声带.mp3",
+                    parentPath = "",
+                    addedAt = 1_700_000_100_000L,
+                    durationMs = 1_542_000L,
+                    sizeBytes = 8_000_000L,
+                    lastPlayedAt = 1_700_000_400_000L,
+                    uri = "content://sample/11",
+                ),
+            ),
+        )
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(
+                ImportedFolderEntity(
+                    id = 1L,
+                    name = "电影收藏",
+                    sourcePath = "Movies",
+                    importedAt = 1_700_000_000_000L,
+                ),
+                ImportedFolderEntity(
+                    id = 2L,
+                    name = "音乐现场",
+                    sourcePath = "Music",
+                    importedAt = 1_700_000_100_000L,
+                ),
+            ),
+            mediaDao = mediaDao,
+        )
+        val tagDao = FakeTagDao(
+            initialTags = listOf(TagEntity(id = 5L, name = "纪录片", createdAt = 1L)),
+            initialRefs = listOf(MediaTagCrossRef(mediaId = 10L, tagId = 5L)),
+        )
+        val repository = MediaRepository(
+            folderDao = folderDao,
+            mediaItemDao = mediaDao,
+            externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            tagDao = tagDao,
+        )
+        val historyStore = object : SearchHistoryStore {
+            override fun load(): List<String> = listOf("纪录片", "演唱会")
+
+            override fun save(history: List<String>) = Unit
+        }
+        val sessionStore = object : SearchSessionStore {
+            override fun load(): SearchSession? = null
+
+            override fun save(session: SearchSession?) = Unit
+        }
+        val viewModel = SearchViewModel(
+            repository = repository,
+            historyStore = historyStore,
+            sessionStore = sessionStore,
+            computationDispatcher = Dispatchers.Unconfined,
+            ioDispatcher = Dispatchers.Unconfined,
+        )
+        viewModel.onQueryChange("设计")
+        viewModel.submitQuery()
+        return viewModel
+    }
+
+    private fun folderEmptyActions(): FolderUiActions = FolderUiActions(
+        onToggleViewMode = {},
+        onOpenSearch = {},
+        onCloseSearch = {},
+        onSearchQueryChange = {},
+        onToggleSearchRecursive = {},
+        onClearSearch = {},
+        onSortFieldChange = {},
+        onSortDirectionChange = {},
+        onPlaybackFilterChange = {},
+        onMediaTypeFilterChange = {},
+        onOnlyFavoritesChange = {},
+        onTagFilterChange = {},
+        onToggleFavorite = {},
+        onEditMediaTags = { _, _ -> },
+        onClearFilters = {},
+        onNavigateUp = {},
+        onOpenDirectory = {},
+        onItemClick = {},
+        onPlayAll = {},
+        onShuffleAll = {},
+        onExportPlaylist = {},
+        isExportingPlaylist = false,
+        onImportPlaylist = {},
+        isImportingPlaylist = false,
+        onEnterSelection = {},
+        onToggleSelection = {},
+        onSelectAll = {},
+        onDeselectAll = {},
+        onClearSelection = {},
+        onSetSelectedFavorite = {},
+        onRequestRenameTitle = {},
+        onRequestRenameItem = { _, _ -> },
+        onRequestTags = {},
+        onMarkSelectedWatched = {},
+        onMarkSelectedUnwatched = {},
+        onHideSelected = {},
+        onRemoveSelected = {},
+        onBack = {},
+    )
 
     private fun sampleHomeState(): HomeUiState.Ready {
         val continueItem = makeMediaItem(
@@ -407,6 +780,18 @@ class GoldenScreenshotTest {
         )
     }
 
+    private fun sampleFolderEmptyState(): FolderUiState = FolderUiState(
+        isLoading = false,
+        folder = ImportedFolderEntity(
+            id = 1L,
+            name = "示例文件夹",
+            sourcePath = "Movies/Sample",
+            importedAt = 1L,
+        ),
+        totalMediaCount = 0,
+        mediaInDirectoryCount = 0,
+    )
+
     private fun sampleFolderItem(
         id: Long,
         title: String,
@@ -445,17 +830,60 @@ class GoldenScreenshotTest {
         uri = "content://sample/2",
     )
 
+    private fun sampleVideoItem(): MediaItemEntity = makeMediaItem(
+        id = 5L,
+        folderId = 1L,
+        title = "深潜第一集",
+        fileName = "深潜第一集.mp4",
+        mediaType = MediaType.VIDEO,
+        relativePath = "第 1 季/深潜第一集.mp4",
+        parentPath = "第 1 季",
+        addedAt = 105L,
+        durationMs = 2_700_000L,
+        sizeBytes = 64_000_000L,
+        positionMs = 754_000L,
+        lastPlayedAt = 1_700_000_500_000L,
+        uri = "content://sample/5",
+    )
+
     private enum class GoldenScreen(val filePrefix: String) {
         HOME("home"),
         FOLDER("folder_grid"),
         SETTINGS("settings_overview"),
         AUDIO("player_audio"),
+        TRACK_SELECTION_NO_EXTERNAL("track_selection_no_external"),
+        TRACK_SELECTION_LINKED("track_selection_linked_subtitle"),
+        VIDEO_CONTROLS("player_video_controls"),
+        SEARCH("search"),
+        FOLDER_EMPTY("folder_empty"),
+        HOME_ERROR("home_error"),
+        HOME_RTL("home_rtl"),
     }
 
     private companion object {
+        val BASE_SCREENS: List<GoldenScreen> = listOf(
+            GoldenScreen.HOME,
+            GoldenScreen.FOLDER,
+            GoldenScreen.SETTINGS,
+            GoldenScreen.AUDIO,
+        )
         val FONT_SCALES: List<Pair<String, Float>> = listOf(
             "1.0" to 1.0f,
             "1.5" to 1.5f,
+        )
+        val TRACK_FONT_SCALES: List<Pair<String, Float>> = listOf(
+            "1.0" to 1.0f,
+            "1.5" to 1.5f,
+            "2.0" to 2.0f,
+        )
+        val TRACK_SAMPLE_AUDIO: List<TrackChoice> = listOf(
+            TrackChoice(id = "0", label = "中文 · AAC · 立体声", isSelected = true),
+            TrackChoice(id = "1", label = "English · AC-3 · 5.1", isSelected = false),
+        )
+        val TRACK_SAMPLE_SUBTITLES: List<TrackChoice> = listOf(
+            TrackChoice(id = null, label = "关闭", isSelected = false),
+            TrackChoice(id = "2", label = "中文（简体） · PGS", isSelected = true),
+            TrackChoice(id = "3", label = "English · SubRip", isSelected = false),
         )
         val ROBORAZZI_TASK_PROPERTIES: List<String> = listOf(
             "roborazzi.test.record",
