@@ -18,7 +18,8 @@ roborazzi {
     outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))
 }
 
-// Roborazzi record/verify/compare 任务只执行截图测试，避免重复跑全量单测。
+// Roborazzi record/verify/compare 任务只执行截图测试；普通单测任务排除截图测试类，
+// 避免 Robolectric 沙箱在常规单测 JVM 中初始化并把后台线程异常带到后续测试。
 gradle.taskGraph.whenReady {
     val roborazziTaskPrefixes = listOf(
         "recordRoborazzi",
@@ -29,10 +30,12 @@ gradle.taskGraph.whenReady {
     val runsRoborazzi = allTasks.any { task ->
         roborazziTaskPrefixes.any { prefix -> task.name.startsWith(prefix) }
     }
-    if (runsRoborazzi) {
-        tasks.withType<Test>().configureEach {
-            filter {
+    tasks.withType<Test>().configureEach {
+        filter {
+            if (runsRoborazzi) {
                 includeTestsMatching("com.liyifan.oneframe.ui.screenshots.GoldenScreenshotTest")
+            } else {
+                excludeTestsMatching("com.liyifan.oneframe.ui.screenshots.GoldenScreenshotTest")
             }
         }
     }
