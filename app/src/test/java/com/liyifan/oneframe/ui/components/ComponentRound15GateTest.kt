@@ -133,9 +133,8 @@ class ComponentRound15GateTest {
         assertTrue("errorContainerColor 扩展属性后必须保留 overlayAccent 声明", errorContainerEnd > errorContainerStart)
         val errorContainerBody = color.substring(errorContainerStart, errorContainerEnd)
         assertTrue(
-            "errorContainerColor 必须由 error 与表面层混色派生且浅深主题分别取 surfaceElevated/surfaceHigh",
-            errorContainerBody.contains("mixColors(surfaceElevated, error, ErrorContainerLightRatio)") &&
-                errorContainerBody.contains("mixColors(surfaceHigh, error, ErrorContainerDarkRatio)"),
+            "errorContainerColor 必须重指向 dangerSoft：error(danger) 按浅色 12% / 深色与纯黑 16% 叠 surface",
+            errorContainerBody.contains("error.copy(alpha = if (isLight) LEGACY_DANGER_SOFT_LIGHT_ALPHA else LEGACY_DANGER_SOFT_DARK_ALPHA).compositeOver(surface)"),
         )
         val schemeStart = color.indexOf("fun AppColors.toColorScheme()")
         assertTrue("Color.kt 必须声明 AppColors.toColorScheme", schemeStart >= 0)
