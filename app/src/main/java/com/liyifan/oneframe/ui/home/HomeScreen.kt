@@ -769,7 +769,7 @@ internal fun HomeScreen(
                                                     )
                                                 }
                                                 groups.forEach { group ->
-                                                    if (group.folders.size > 1) {
+                                                    if (groups.size > 1) {
                                                         item(
                                                             key = "folder-group-${group.parentPath}",
                                                             span = { GridItemSpan(maxLineSpan) },

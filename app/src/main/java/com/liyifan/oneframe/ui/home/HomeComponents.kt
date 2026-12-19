@@ -285,23 +285,10 @@ internal fun FolderTile(
                             text = displayName,
                             style = MaterialTheme.typography.titleMedium,
                             color = appColors.textPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.heightIn(min = titleMinHeight),
-                        )
-                        Spacer(Modifier.height(Spacing.s4))
-                        Text(
-                            text = when {
-                                summary.folder.sourcePath.isEmpty() -> internalStorageRootLabel
-                                summary.folder.sourcePath == summary.folder.name -> internalStorageLabel
-                                else -> summary.folder.sourcePath
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textTertiary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(Spacing.s8))
+                        Spacer(Modifier.height(Spacing.s4))
                         if (isScanning) {
                             Row(
                                 modifier = Modifier.heightIn(min = footerMinHeight),
@@ -345,18 +332,25 @@ internal fun FolderTile(
                     .size(AppComponentTokens.IconButtonSize)
                     .focusRequester(menuTriggerRequester),
             ) {
+                val hasCover = summary.coverItems.any { it.mediaType == MediaType.VIDEO }
                 Box(
                     modifier = Modifier
-                        .size(AppIconSize.s28)
+                        .size(AppIconSize.s32)
                         .clip(CircleShape)
-                        .background(MediaOverlayTokens.scrim),
+                        .then(
+                            if (hasCover) {
+                                Modifier.background(MediaOverlayTokens.scrimSoft)
+                            } else {
+                                Modifier
+                            },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = AppIcons.MoreVert,
                         contentDescription = folderActionsLabel,
-                        tint = MediaOverlayTokens.OverlayTextPrimary,
-                        modifier = Modifier.size(AppIconSize.s16),
+                        tint = if (hasCover) MediaOverlayTokens.OverlayTextPrimary else appColors.textTertiary,
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 }
             }

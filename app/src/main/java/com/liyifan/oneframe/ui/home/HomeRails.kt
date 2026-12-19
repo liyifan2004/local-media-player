@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -253,7 +252,6 @@ internal fun FavoriteCard(
             .width(cardWidth.dp)
             .then(focusScale)
             .interactivePointerIcon()
-            .clip(MaterialTheme.shapes.medium)
             .clickable(
                 interactionSource = interactionSource,
                 indication = focusIndication,
@@ -282,19 +280,6 @@ internal fun FavoriteCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (progress > 0f && item.durationMs > 0L) {
-                        Spacer(Modifier.height(Spacing.s4))
-                        Text(
-                            text = stringResource(
-                                R.string.home_recent_watched_format,
-                                formatDuration(item.positionMs),
-                            ),
-                            style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = appColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             },
         )
@@ -330,7 +315,6 @@ internal fun RecentCard(
             .width(cardWidth.dp)
             .then(focusScale)
             .interactivePointerIcon()
-            .clip(MaterialTheme.shapes.medium)
             .clickable(
                 interactionSource = interactionSource,
                 indication = focusIndication,
