@@ -544,10 +544,10 @@ class MediaRepository(
         mediaItemDao.restoreAll(items)
     }
 
-    private companion object {
-        const val TAG = "MediaRepository"
-        const val DEFAULT_RECENT_HISTORY_LIMIT = 20
-        const val MAX_RECENT_HISTORY_LIMIT = 50
+    internal companion object {
+        private const val TAG = "MediaRepository"
+        private const val DEFAULT_RECENT_HISTORY_LIMIT = 20
+        private const val MAX_RECENT_HISTORY_LIMIT = 50
         const val ITEM_QUERY_CHUNK_SIZE = 400
     }
 }

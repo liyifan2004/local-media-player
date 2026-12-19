@@ -12,8 +12,8 @@ members:
   MediaAssociationSnapshotTest.kt: 移除前外挂字幕/歌词关联快照、空输入与缺失存储回退、按 URI 过滤、移除后清理与撤销写回、读取/写回失败记录 AppLog 且不外泄异常的纯 JVM 测试（6 个用例）
   MediaRepositoryRecentHistoryTest.kt: getRecentHistory 按 lastPlayedAt/id 倒序、排除隐藏与未播放条目、limit 截断与默认上限测试；getHistoryIncludingHidden 保留隐藏已播条目顺序测试
   MediaItemProgressTest.kt: MediaItemEntity.progressFraction() 扩展单测（正常比例、越界夹取、未播放/未知时长回退 0）
-  MediaLibrarySchemaGateTest.kt: 纯 JVM 迁移/索引源码门禁（校验 schema 8.json 版本 8 与 identityHash 闭环、三个 media_items 索引建索引 SQL、不含 media_items_fts 与 FTS 触发器；校验 7.json 历史基线仍保留 FTS4 配置与 6.json/7.json 存在；校验数据库 version 8、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留、FTS 实体文件已删与 DAO 无 FTS 查询）
-  MediaRepositorySearchTest.kt: MediaRepository.searchItems 搜索路径单测（单次多模式查询与多词 AND/隐藏过滤/排序、man 同时命中 Man 与 Batman、tar 命中 Star Wars 词中子串且 art 不误命中的子串语义、词元跨标题与文件名命中、LIKE 通配符转义与空格查询不查库、与 matchesQuery 语义一致）
+  MediaLibrarySchemaGateTest.kt: 纯 JVM 迁移/索引源码门禁（校验 schema 9.json 版本 9 与 identityHash 闭环、四个 media_items 索引含复合搜索索引 index_media_items_isHidden_addedAt_id 的列顺序、不含 media_items_fts 与 FTS 触发器；校验 8.json 历史基线无 FTS 与 7.json 仍保留 FTS4 配置；校验数据库 version 9、MIGRATION_8_9 新建复合索引并注册、MIGRATION_7_8 删除触发器与虚拟表、MIGRATION_6_7 历史保留、FTS 实体文件已删与 DAO 含 searchIdsByPatterns 且无 FTS 查询）
+  MediaRepositorySearchTest.kt: MediaRepository.searchItems 搜索路径单测（单次多模式 id 查询后批量取实体保序与多词 AND/隐藏过滤/排序、man 同时命中 Man 与 Batman、tar 命中 Star Wars 词中子串且 art 不误命中的子串语义、词元跨标题与文件名命中、LIKE 通配符转义与空格查询不查库、与 matchesQuery 语义一致）
   PlaybackStateSnapshotStoreTest.kt: 进程内播放状态快照单测（初始未观测、noteEngineObserved、record 写入并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、resetForTest 清空快照与观测标记、并发读写快照配对一致）
   SubtitleCandidateQueryTest.kt: 同目录字幕候选扫描查询参数纯 JVM 单测（真实存储根相对目录样例下 API 29 RELATIVE_PATH = `目录/` 查询与 LIKE 通配符转义、API 26–28 DATA 前缀回退、Android 11+ 与根目录/空目录/空主干不构造查询、共享平台能力判定矩阵，5 个用例）
   FrameCacheTest.kt: 帧缓存共享内核纯 JVM 单测（SHA-1 文件名与 seek 预览目录/桶文件命名、flat/recursive 收集与用量统计、clearFlat/clearRecursive 清理、trimToLimits 最旧优先字节/文件数淘汰、trimSelected 策略淘汰、最大宽度等比高度计算、bindOrRelease 绑定成功不释放与绑定失败先释放再原样抛出且释放异常不掩盖原始错误）

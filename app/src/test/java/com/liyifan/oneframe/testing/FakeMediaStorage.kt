@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、Flow、map、combine）、data.ImportedFolderDao/MediaItemDao/TagDao/MediaResumeStateDao 与实体及聚合投影（MediaLibraryTotals/FolderMediaSummary/MediaResumeStateEntity）、domain 的 MediaType/ImportSummary/TagSummary/MediaTagPair/TagMergeStats
-[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、FakeMediaResumeStateDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeMediaItemDao 实现 observeRecentHistory 有界流、getRecentHistory 与含隐藏条目的 getHistoryIncludingHidden，searchByPatterns 按多模式 LIKE 子串交集过滤可见条目并记录 searchCalls 计数，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照，FakeMediaResumeStateDao 按 pathKey 读写移除恢复账本并记录 getByPathKeys 分块）及辅助构造函数 makeMediaItem
+[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao、FakeMediaResumeStateDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeMediaItemDao 实现 observeRecentHistory 有界流、getRecentHistory 与含隐藏条目的 getHistoryIncludingHidden，searchByPatterns 按多模式 LIKE 子串交集过滤可见条目并记录 searchCalls 计数、searchIdsByPatterns 复用同一过滤并按排序投影 id，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照，FakeMediaResumeStateDao 按 pathKey 读写移除恢复账本并记录 getByPathKeys 分块）及辅助构造函数 makeMediaItem
 [POS]: test/testing 的 JVM 数据层测试替身，让 MediaRepository 无需 Room/Android Context 即可用于 ViewModel 状态机单测与导入恢复账本、文件夹快照单测。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -303,6 +303,26 @@ class FakeMediaItemDao(
             }
             .sortedWith(compareByDescending<MediaItemEntity> { it.addedAt }.thenByDescending { it.id })
     }
+
+    override suspend fun searchIdsByPatterns(
+        pattern1: String,
+        pattern2: String,
+        pattern3: String,
+        pattern4: String,
+        pattern5: String,
+        pattern6: String,
+        pattern7: String,
+        pattern8: String,
+    ): List<Long> = searchByPatterns(
+        pattern1 = pattern1,
+        pattern2 = pattern2,
+        pattern3 = pattern3,
+        pattern4 = pattern4,
+        pattern5 = pattern5,
+        pattern6 = pattern6,
+        pattern7 = pattern7,
+        pattern8 = pattern8,
+    ).map { it.id }
 
     private fun patternToNeedle(pattern: String): String = pattern
         .removePrefix("%")
