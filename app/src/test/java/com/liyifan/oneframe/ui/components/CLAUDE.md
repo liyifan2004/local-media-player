@@ -8,7 +8,7 @@ members:
   AppIconButtonTest.kt: AppIconButton Robolectric + Compose UI 测试（hint 必填源码断言、hint 同时作 contentDescription 与 Role.Button、点击触发 TAP 触觉、长按 400ms 显示 AppHintBubble、禁用不点击不触觉）
   AppTextFieldTest.kt: AppTextField Robolectric + Compose UI 测试（聚焦态、错误态与错误语义、输入回调、禁用态及视觉状态/描边/底色/文字色纯规则 token 断言）
   EmptyStateTest.kt: EmptyState Robolectric + Compose UI 语义与 token 测试（空态图标 32dp 与容器 token 56dp、标题 AppTextStyles.heading 带 heading 语义、说明 AppTextStyles.caption、错误图标 danger 与警告图标 warning 纯规则映射，5 个用例）
-  FoundationComponentsUiTest.kt: 设计基座交互测试（AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡），以语义节点与 token 值断言新组件行为，不依赖截图
+  FoundationComponentsUiTest.kt: 设计基座交互测试（AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡、松手后 1.5 秒内仍可见且超过后淡出消失），以语义节点与 token 值断言新组件行为，不依赖截图
   MediaListRowTest.kt: MediaListRow Robolectric + Compose UI 语义、字阶与触觉测试（标题使用 AppTextStyles.item 15/500、副信息槽默认承接 AppTextStyles.caption 13/400、整行点击触发 tap 档触觉并回调 onClick，3 个用例）
   SectionHeaderTest.kt: SectionHeader Robolectric + Compose UI 语义与字阶测试（标题严格使用 AppTextStyles.heading 并带 heading 语义、计数使用 AppTextStyles.caption 与等宽数字特性、两者字号不同锁定层级，2 个用例）
   SharedControlsConvergenceGateTest.kt: 共享菜单与撤销 Snackbar 收敛门禁（DS-30：AppSortMenu/AppPlayQueueMenu 结构、搜索/收藏/目录复用共享组件且禁止页面私有 SortMenu/PlayQueueMenu 或残留私有文件、共享排序资源中英键；CP-100：AppUndoSnackbarMessage/showAppUndoSnackbar/AppUndoSnackbarHost 结构与目录/历史/收藏三页复用、消息模型纯行为、页面禁止直接操作 SnackbarHostState，3 个用例）

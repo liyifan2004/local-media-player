@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Android Application、androidx.test.ext.junit.runners.AndroidJUnit4、Robolectric（@Config、@GraphicsMode）、Compose UI Test（createComposeRule、assert*、performClick、performTouchInput.longClick、SemanticsMatcher）、Compose runtime（Composable、CompositionLocalProvider）、Compose foundation layout（Column、size）、semantics（contentDescription、semantics）、OneFrameTheme、AppComponentTokens、AppSpacing、LocalAppHaptics、AppHapticsController、HapticTier、AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、ChoiceChip、AppAlertDialog、AppTooltip、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
-[OUTPUT]: 导出 FoundationComponentsUiTest（Robolectric + Compose UI 语义测试：AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡）
+[INPUT]: 依赖 Android Application、androidx.test.ext.junit.runners.AndroidJUnit4、Robolectric（@Config、@GraphicsMode）、Compose UI Test（createComposeRule、assert*、performClick、performTouchInput.longClick、performTouchInput.down/up/center、SemanticsMatcher）、Compose runtime（Composable、CompositionLocalProvider）、Compose foundation layout（Column、size）、semantics（contentDescription、semantics）、OneFrameTheme、AppComponentTokens、AppSpacing、LocalAppHaptics、AppHapticsController、HapticTier、AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、ChoiceChip、AppAlertDialog、AppTooltip、testing.DebugVariantComposeUiRule 与 JUnit RuleChain
+[OUTPUT]: 导出 FoundationComponentsUiTest（Robolectric + Compose UI 语义测试：AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡、松手后 1.5 秒内仍可见且超过后淡出消失）
 [POS]: test/ui/components 的设计基座交互测试。以语义节点与 token 值断言新组件行为，不依赖截图；通过 CompositionLocalProvider 在主题内替换 LocalAppHaptics 记录触觉档位，验证禁用与加载态不触发触觉。经 RuleChain 以 DebugVariantComposeUiRule 在 release 变体跳过。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,6 +25,8 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.center
+import androidx.compose.ui.test.down
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -32,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.up
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.liyifan.oneframe.testing.DebugVariantComposeUiRule
@@ -209,5 +212,37 @@ class FoundationComponentsUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("排序").assertExists()
         composeRule.onNodeWithText("按名称或时间排序").assertExists()
+    }
+
+    @Test
+    fun app_tooltip_long_press_stays_visible_after_release_then_hides() {
+        setThemedContent {
+            AppTooltip(label = "排序") {
+                Box(
+                    modifier = Modifier
+                        .testTag("tooltip-anchor")
+                        .size(AppComponentTokens.TouchTarget)
+                        .semantics { contentDescription = "排序按钮" },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        try {
+            val anchor = composeRule.onNodeWithTag("tooltip-anchor")
+            anchor.performTouchInput { down(center) }
+            composeRule.mainClock.advanceTimeBy(500L)
+            composeRule.onNodeWithText("排序").assertExists()
+
+            anchor.performTouchInput { up() }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeBy(1_000L)
+            composeRule.onNodeWithText("排序").assertExists()
+
+            composeRule.mainClock.advanceTimeBy(1_000L)
+            composeRule.onNodeWithText("排序").assertDoesNotExist()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 }
