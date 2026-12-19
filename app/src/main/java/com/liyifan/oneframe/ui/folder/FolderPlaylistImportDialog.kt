@@ -34,6 +34,7 @@ import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -188,7 +189,7 @@ internal fun PlaylistImportConfirmDialog(
             AppTextButton(
                 onClick = onConfirm,
                 modifier = Modifier
-                    .heightIn(min = Spacing.s48)
+                    .heightIn(min = AppSize.TouchTarget)
                     .semantics {
                         stateDescription = confirmStateDescription
                     },
@@ -200,7 +201,7 @@ internal fun PlaylistImportConfirmDialog(
             AppTextButton(
                 onClick = onDismiss,
                 modifier = Modifier
-                    .heightIn(min = Spacing.s48)
+                    .heightIn(min = AppSize.TouchTarget)
                     .semantics { stateDescription = dismissStateDescription },
             ) {
                 Text(cancelText, color = appColors.textSecondary)

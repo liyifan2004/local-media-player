@@ -671,7 +671,7 @@ private fun HistoryList(
             contentPadding = PaddingValues(
                 start = AppSpacing.screenHorizontal + startInset,
                 end = AppSpacing.screenHorizontal + endInset,
-                top = Spacing.s8 + topInset,
+                top = AppSpacing.inlineGap + topInset,
                 bottom = AppSpacing.screenBottom + bottomInset,
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.s4),

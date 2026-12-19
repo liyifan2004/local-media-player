@@ -126,8 +126,8 @@ class FolderDualPaneLayoutTest {
         val pane = codeOf("ui/folder/FolderDualPane.kt")
         assertTrue(
             "左栏宽度 280dp（大字号 ≥1.3× 加宽 56dp）并与右侧以 1dp borderSubtle 分隔",
-            pane.contains("private val FolderDualPaneListWidth = Spacing.s176 + Spacing.s104") &&
-                pane.contains("private val FolderDualPaneLargeFontListWidth = FolderDualPaneListWidth + Spacing.s56") &&
+            pane.contains("private val FolderDualPaneListWidth = AppThreshold.FolderDualPaneListMinWidth") &&
+                pane.contains("private val FolderDualPaneLargeFontListWidth = AppThreshold.FolderDualPaneLargeFontListMinWidth") &&
                 pane.contains("if (shouldWrapSubfolderMetaText(LocalDensity.current.fontScale))") &&
                 pane.contains(".width(AppComponentTokens.ProgressSeparatorWidth)") &&
                 pane.contains(".background(appColors.borderSubtle)"),

@@ -37,7 +37,9 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TrackFormatSelection
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppThreshold
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
@@ -312,7 +314,7 @@ private fun OpenExternallyAction(networkMedia: Boolean, onClick: () -> Unit) {
 
 /** 媒体信息短字段两列网格阈值：可用宽度不足两列最小宽度或字体倍率过大时退化为单列。 */
 internal object MediaInfoGridPolicy {
-    val twoColumnMinWidth: Dp = Spacing.s176 + Spacing.s128
+    val twoColumnMinWidth: Dp = AppThreshold.MediaInfoTwoColumnMinWidth
     const val largeFontScaleThreshold: Float = 1.3f
 
     fun shouldUseSingleColumn(availableWidthDp: Float, fontScale: Float): Boolean = availableWidthDp < twoColumnMinWidth.value || fontScale >= largeFontScaleThreshold
@@ -391,7 +393,7 @@ private fun MediaInfoRow(label: String, value: String) {
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = appColors.textTertiary,
-            modifier = Modifier.widthIn(min = Spacing.s72),
+            modifier = Modifier.widthIn(min = AppSize.MediaInfoLabelMinWidth),
         )
         Text(
             text = value,

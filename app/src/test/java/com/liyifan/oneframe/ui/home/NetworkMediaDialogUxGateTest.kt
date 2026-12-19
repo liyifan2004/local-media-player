@@ -294,7 +294,7 @@ class NetworkMediaDialogUxGateTest {
         )
         assertTrue(
             "编辑/收藏/删除三个图标按钮保持 48dp 热区",
-            Regex("""Modifier\s*\.?\s*size\(Spacing\.s48\)""").findAll(actions).count() >= 3,
+            Regex("""Modifier\s*\.?\s*size\(AppSize\.TouchTarget\)""").findAll(actions).count() >= 3,
         )
     }
 
@@ -471,7 +471,7 @@ class NetworkMediaDialogUxGateTest {
             "历史行必须保留 Role.Button/onClickLabel 与 48dp 热区",
             info.contains("role = Role.Button") &&
                 info.contains("onClickLabel = playLabel") &&
-                info.contains("heightIn(min = Spacing.s48)"),
+                info.contains("heightIn(min = AppSize.TouchTarget)"),
         )
     }
 

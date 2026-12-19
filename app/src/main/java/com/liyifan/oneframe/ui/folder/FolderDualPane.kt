@@ -57,11 +57,12 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppThreshold
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
-private val FolderDualPaneListWidth = Spacing.s176 + Spacing.s104
-private val FolderDualPaneLargeFontListWidth = FolderDualPaneListWidth + Spacing.s56
+private val FolderDualPaneListWidth = AppThreshold.FolderDualPaneListMinWidth
+private val FolderDualPaneLargeFontListWidth = AppThreshold.FolderDualPaneLargeFontListMinWidth
 
 @Composable
 internal fun FolderDualPane(

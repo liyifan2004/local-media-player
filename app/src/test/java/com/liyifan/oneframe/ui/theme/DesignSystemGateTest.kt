@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量、禁止在 Color.kt 与 AppFocusIndication 动画白名单之外调用 copy(alpha = …) 派生色、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览必须覆盖底部弹层样张/播放器控制层焦点态/高对比度与 Phone/Foldable/Tablet/Desktop 多形态预览并保持 @Preview 声明格式且首页复用真实列数/HomeNavigationRail、设置概览复用真实分组/摘要/搜索框、Settings/Search/Tags/Import/History/Favorites/Player 页面级 @Preview 至少三个代表态且使用 OneFrameTheme 的源码扫描门禁）
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量、禁止在 Color.kt 与 AppFocusIndication 动画白名单之外调用 copy(alpha = …) 派生色、动画时长/缓动/弹簧只允许引用 Motion.kt、Spacing 不得用于 width/height/size/offset 或算术表达式、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack、设计系统预览必须覆盖底部弹层样张/播放器控制层焦点态/高对比度与 Phone/Foldable/Tablet/Desktop 多形态预览并保持 @Preview 声明格式且首页复用真实列数/HomeNavigationRail、设置概览复用真实分组/摘要/搜索框、Settings/Search/Tags/Import/History/Favorites/Player 页面级 @Preview 至少三个代表态且使用 OneFrameTheme 的源码扫描门禁）
 [POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸、局部 copy(alpha) 派生色或继续散落 tween 数字与 CubicBezierEasing 曲线，并锁定预览画廊覆盖弹层、播放器焦点、高对比模式与多形态因子，同时保证多形态预览与真实列数策略、导航侧栏及设置概览分组摘要同构，并锁定 Settings/Search/Tags/Import/History/Favorites/Player 页面级 @Preview 代表态覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -153,7 +153,7 @@ class DesignSystemGateTest {
     @Test
     fun page_layout_tokens_are_used_for_shared_row_and_inset_specs() {
         val uiSources = kotlinSources().filter { relativePath(it).startsWith("ui/") }
-        val rawRowDims = Regex("""\.(width|height)\((112|63)\.dp\)""")
+        val rawRowDims = Regex("""\.(width|height)\((112|64)\.dp\)""")
         val insetSubtraction = Regex("""screenHorizontal\s*-""")
         val violations = uiSources.flatMap { file ->
             val path = relativePath(file)
@@ -187,6 +187,62 @@ class DesignSystemGateTest {
     @Test
     fun main_source_directory_is_scanned() {
         assertTrue("主源码目录应包含 ui/theme/Motion.kt", kotlinSources().any { relativePath(it) == "ui/theme/Motion.kt" })
+    }
+
+    private fun spacingDimensionViolations(path: String, code: String, spacingRef: Regex): List<String> {
+        val dimensionCalls = listOf(
+            "width",
+            "height",
+            "size",
+            "requiredSize",
+            "widthIn",
+            "heightIn",
+            "sizeIn",
+            "offset",
+            "absoluteOffset",
+        )
+        val spacerRanges = KotlinSourceScanner.callBlocks(code, "Spacer").map {
+            it.start until (it.start + it.text.length)
+        }
+        val violations = mutableListOf<String>()
+        dimensionCalls.forEach { name ->
+            KotlinSourceScanner.callBlocks(code, name).forEach { block ->
+                val insideSpacer = spacerRanges.any { block.start in it }
+                if (!insideSpacer && spacingRef.containsMatchIn(block.text)) {
+                    val line = KotlinSourceScanner.lineOf(code, block.start)
+                    violations += "$path:$line: ${block.text.lineSequence().first().trim()}"
+                }
+            }
+        }
+        return violations
+    }
+
+    private fun spacingRegexViolations(path: String, code: String, pattern: Regex): List<String> = pattern.findAll(code)
+        .map { match ->
+            val line = KotlinSourceScanner.lineOf(code, match.range.first)
+            "$path:$line: ${code.lineSequence().elementAt(line - 1).trim()}"
+        }
+        .toList()
+
+    @Test
+    fun spacing_tokens_are_not_used_as_dimensions_offsets_or_arithmetic() {
+        val spacingRef = Regex("""(?<![A-Za-z])Spacing\.[A-Za-z0-9_]+""")
+        val arithmetic = Regex(
+            """(?<![A-Za-z])Spacing\.[A-Za-z0-9_]+\s*[+\-*/]|[+\-*/]\s*(?<![A-Za-z])Spacing\.[A-Za-z0-9_]+""",
+        )
+        val pixelConversion = Regex("""(?<![A-Za-z])Spacing\.[A-Za-z0-9_]+\.(?:roundToPx|toPx)\(\)""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path == "ui/theme/Spacing.kt") return@flatMap emptyList()
+            val code = codeOnly(file)
+            spacingDimensionViolations(path, code, spacingRef) +
+                spacingRegexViolations(path, code, arithmetic) +
+                spacingRegexViolations(path, code, pixelConversion)
+        }
+        assertTrue(
+            "Spacing 只能用于 padding / 间距 / Spacer，不得用于 width/height/size/offset、像素换算或算术表达式，请改用 AppSize / AppThreshold / AppSpacing：\n${violations.distinct().joinToString("\n")}",
+            violations.isEmpty(),
+        )
     }
 
     @Test

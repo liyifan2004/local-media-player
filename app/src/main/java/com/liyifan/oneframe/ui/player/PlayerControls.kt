@@ -224,7 +224,7 @@ internal fun PlayerBottomControlsLive(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = horizontalPadding)
-                .padding(top = Spacing.s4, bottom = Spacing.s8 + tvOverscanVertical),
+                .padding(top = Spacing.s4, bottom = AppSpacing.inlineGap + tvOverscanVertical),
         ) {
             BottomTimerLabelRow(
                 timerLabel = timerLabel,

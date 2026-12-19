@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/home/HomeScreen.kt、ui/home/HomeNavigationRail.kt 与 strings_home 中英资源
-[OUTPUT]: 导出 HomeNavigationCompactTest（短导航标签资源长度与双语文案、navigationLabelMaxLines/SoftWrap 字体倍率 ≥1.3× 两行阈值纯规则、底部自定义 Row heightIn(min = Spacing.s64) 最小高度与 HomeNavigationBarItem 复用源码门禁、NavigationRail 自定义项与底部共享短标签/图标源码门禁、自定义非 Material3 导航项经 selectable(indication = focusIndication) 绘制焦点环与按压覆盖层且无 NavigationBarItem/NavigationRailItem/ripple 门禁、共享导航项配色与 NavigationLabel 水平内边距居中门禁，7 个用例）
+[OUTPUT]: 导出 HomeNavigationCompactTest（短导航标签资源长度与双语文案、navigationLabelMaxLines/SoftWrap 字体倍率 ≥1.3× 两行阈值纯规则、底部自定义 Row heightIn(min = AppSize.NavigationBarMinHeight) 最小高度与 HomeNavigationBarItem 复用源码门禁、NavigationRail 自定义项与底部共享短标签/图标源码门禁、自定义非 Material3 导航项经 selectable(indication = focusIndication) 绘制焦点环与按压覆盖层且无 NavigationBarItem/NavigationRailItem/ripple 门禁、共享导航项配色与 NavigationLabel 水平内边距居中门禁，7 个用例）
 [POS]: test/ui/home 的底部导航与侧边导航现代化门禁。锁定底部导航使用短标签避免换行臃肿、导航栏总高紧凑且底部安全区由外层承接，自定义导航项经共享 selectable 与 AppFocusIndication 绘制焦点环和按压覆盖层且彻底移除 Material3 导航项与 ripple；NavigationLabel 以 fillMaxWidth 与 4dp 水平内边距居中避免长标签贴边。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -75,16 +75,16 @@ class HomeNavigationCompactTest {
     fun bottom_navigation_is_compact_with_single_line_labels_and_focus_rings() {
         val home = codeOf("ui/home/HomeScreen.kt")
         val rail = codeOf("ui/home/HomeNavigationRail.kt")
-        val navRowStart = Regex("""\.heightIn\(min = Spacing\.s64\)\s*\.selectableGroup\(\),""")
+        val navRowStart = Regex("""\.heightIn\(min = AppSize\.NavigationBarMinHeight\)\s*\.selectableGroup\(\),""")
             .find(home)?.range?.first ?: -1
         val navEnd = home.indexOf("HomeNavigationRail(", navRowStart)
         assertTrue("应找到自定义底部导航 Row 块", navRowStart >= 0 && navEnd > navRowStart)
         val navStart = home.indexOf("HomeNavigationBarItem(", navRowStart)
         val navCode = home.substring(navStart, navEnd)
         assertTrue(
-            "底部导航栏必须以 heightIn(min = Spacing.s64) 保持 64dp 最小高度并允许大字号撑高",
-            Regex("""\.heightIn\(min = Spacing\.s64\)\s*\.selectableGroup\(\),""").containsMatchIn(home) &&
-                !home.contains("Modifier.height(Spacing.s64)"),
+            "底部导航栏必须以 heightIn(min = AppSize.NavigationBarMinHeight) 保持 64dp 最小高度并允许大字号撑高",
+            Regex("""\.heightIn\(min = AppSize\.NavigationBarMinHeight\)\s*\.selectableGroup\(\),""").containsMatchIn(home) &&
+                !home.contains("Modifier.height(AppSize.NavigationBarMinHeight)"),
         )
         assertTrue(
             "底部导航必须使用自定义非 Material3 导航项且保留四项",
@@ -160,8 +160,8 @@ class HomeNavigationCompactTest {
         )
         assertTrue(
             "侧栏导航项保持 56dp 最小高度与 64dp 指示器尺寸",
-            rail.contains(".heightIn(min = Spacing.s56)") &&
-                rail.contains("indicatorWidth = Spacing.s56"),
+            rail.contains(".heightIn(min = AppSize.NavigationRailItemMinHeight)") &&
+                rail.contains("indicatorWidth = AppSize.NavigationRailIndicatorWidth"),
         )
         assertTrue(
             "NavigationRail 使用自定义非 Material3 导航项并保留焦点环与按压覆盖层",
@@ -213,7 +213,7 @@ class HomeNavigationCompactTest {
             assertTrue(
                 "$name 必须保留 clip shapes.small、48dp 以上触达与最小高度",
                 block.contains(".clip(MaterialTheme.shapes.small)") &&
-                    block.contains("heightIn(min = Spacing.s") &&
+                    block.contains("heightIn(min = AppSize.") &&
                     block.contains("padding("),
             )
         }

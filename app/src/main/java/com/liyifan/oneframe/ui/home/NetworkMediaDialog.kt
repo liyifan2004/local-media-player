@@ -94,7 +94,9 @@ import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppThreshold
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
@@ -117,7 +119,7 @@ internal fun shouldAutoFocusNetworkMediaInput(
 /** 行宽低于阈值或大字号时把网络媒体行的编辑/收藏/删除按钮移至信息下方。 */
 internal fun shouldStackNetworkMediaRowActions(availableWidthDp: Float, fontScale: Float): Boolean = availableWidthDp < CompactNetworkRowWidthThreshold.value || fontScale >= LargeFontScaleThreshold
 
-private val CompactNetworkRowWidthThreshold: Dp = Spacing.s176 + Spacing.s128 + Spacing.s4
+private val CompactNetworkRowWidthThreshold: Dp = AppThreshold.CompactRowWidth
 private const val LargeFontScaleThreshold = 1.3f
 
 @Composable
@@ -460,7 +462,7 @@ internal fun NetworkMediaDialog(
                             playJob?.cancel()
                             onDismiss()
                         },
-                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                     ) {
                         Text(
                             text = stringResource(R.string.home_cancel),
@@ -480,7 +482,7 @@ internal fun NetworkMediaDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = Spacing.s96),
+                                .heightIn(min = AppSize.LoadingStateMinHeight),
                             contentAlignment = Alignment.Center,
                         ) {
                             DelayedLoadingIndicator()
@@ -509,7 +511,7 @@ internal fun NetworkMediaDialog(
                                     AppTextButton(
                                         onClick = { showClearRecentConfirm = true },
                                         modifier = Modifier
-                                            .heightIn(min = Spacing.s48)
+                                            .heightIn(min = AppSize.TouchTarget)
                                             .focusRequester(clearRecentTriggerRequester),
                                     ) {
                                         Text(
@@ -626,7 +628,7 @@ internal fun NetworkMediaDialog(
                             }
                         }
                     },
-                    modifier = Modifier.heightIn(min = Spacing.s48),
+                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.home_network_clear_recent),
@@ -637,7 +639,7 @@ internal fun NetworkMediaDialog(
             dismissButton = {
                 AppTextButton(
                     onClick = { showClearRecentConfirm = false },
-                    modifier = Modifier.heightIn(min = Spacing.s48),
+                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.home_cancel),
@@ -805,7 +807,7 @@ internal fun NetworkMediaDialog(
                 AppTextButton(
                     onClick = submitEdit,
                     enabled = canSaveEdit,
-                    modifier = Modifier.heightIn(min = Spacing.s48),
+                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.home_rename_save),
@@ -816,7 +818,7 @@ internal fun NetworkMediaDialog(
             dismissButton = {
                 AppTextButton(
                     onClick = { editingEntryUrl = null },
-                    modifier = Modifier.heightIn(min = Spacing.s48),
+                    modifier = Modifier.heightIn(min = AppSize.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.home_cancel),
@@ -873,7 +875,7 @@ private fun NetworkMediaHistoryRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = Spacing.s48),
+                .heightIn(min = AppSize.TouchTarget),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NetworkMediaHistoryInfo(
@@ -909,7 +911,7 @@ private fun NetworkMediaHistoryInfo(
     val focusIndication = rememberAppFocusIndicationForShape(MaterialTheme.shapes.medium)
     Column(
         modifier = modifier
-            .heightIn(min = Spacing.s48)
+            .heightIn(min = AppSize.TouchTarget)
             .clip(MaterialTheme.shapes.medium)
             .clickable(
                 interactionSource = interactionSource,
@@ -968,7 +970,7 @@ private fun NetworkMediaHistoryActions(
         AppFocusIconButton(
             onClick = onEdit,
             modifier = Modifier
-                .size(Spacing.s48)
+                .size(AppSize.TouchTarget)
                 .focusRequester(editTriggerRequester),
         ) {
             Icon(
@@ -982,7 +984,7 @@ private fun NetworkMediaHistoryActions(
         }
         AppFocusIconButton(
             onClick = onToggleFavorite,
-            modifier = Modifier.size(Spacing.s48),
+            modifier = Modifier.size(AppSize.TouchTarget),
         ) {
             Icon(
                 imageVector = if (entry.isFavorite) AppIcons.Star else AppIcons.StarBorder,
@@ -999,7 +1001,7 @@ private fun NetworkMediaHistoryActions(
         }
         AppFocusIconButton(
             onClick = onRemove,
-            modifier = Modifier.size(Spacing.s48),
+            modifier = Modifier.size(AppSize.TouchTarget),
         ) {
             Icon(
                 imageVector = AppIcons.DeleteOutline,

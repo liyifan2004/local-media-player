@@ -35,7 +35,6 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
-import com.liyifan.oneframe.ui.theme.Spacing
 
 @Composable
 internal fun BoxScope.PersistentChromeHost(
@@ -64,7 +63,7 @@ private fun BoxScope.PersistentTitleOverlay(
             .windowInsetsPadding(appTopSafeInsets())
             .padding(
                 horizontal = AppSpacing.screenHorizontal + tvOverscanHorizontal,
-                vertical = Spacing.s8 + tvOverscanVertical,
+                vertical = AppSpacing.inlineGap + tvOverscanVertical,
             ),
     ) {
         Column {

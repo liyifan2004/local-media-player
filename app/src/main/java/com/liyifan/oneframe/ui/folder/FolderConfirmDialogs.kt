@@ -26,7 +26,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.appColors
 
 @Composable
@@ -148,7 +148,7 @@ internal fun MarkUnwatchedConfirmDialog(
             AppTextButton(
                 onClick = onConfirm,
                 modifier = Modifier
-                    .heightIn(min = Spacing.s48)
+                    .heightIn(min = AppSize.TouchTarget)
                     .semantics {
                         stateDescription = confirmStateDescription
                     },
@@ -159,7 +159,7 @@ internal fun MarkUnwatchedConfirmDialog(
         dismissButton = {
             AppTextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = Spacing.s48),
+                modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
                 Text(cancelText, color = appColors.textSecondary)
             }
@@ -213,7 +213,7 @@ internal fun MarkWatchedConfirmDialog(
             AppTextButton(
                 onClick = onConfirm,
                 modifier = Modifier
-                    .heightIn(min = Spacing.s48)
+                    .heightIn(min = AppSize.TouchTarget)
                     .semantics {
                         stateDescription = confirmStateDescription
                     },
@@ -224,7 +224,7 @@ internal fun MarkWatchedConfirmDialog(
         dismissButton = {
             AppTextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = Spacing.s48),
+                modifier = Modifier.heightIn(min = AppSize.TouchTarget),
             ) {
                 Text(cancelText, color = appColors.textSecondary)
             }

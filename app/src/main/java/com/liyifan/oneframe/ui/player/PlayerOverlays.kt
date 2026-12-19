@@ -52,6 +52,8 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppSize
+import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
@@ -117,7 +119,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
                 isVideo = isVideo,
                 actions = actions,
                 modifier = Modifier.padding(
-                    start = Spacing.s12 + tvOverscanHorizontal,
+                    start = AppSpacing.cardPaddingCompact + tvOverscanHorizontal,
                     top = Spacing.s8,
                 ),
             )
@@ -126,9 +128,9 @@ internal fun BoxScope.PlayerTopBarOverlay(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            start = Spacing.s12 + tvOverscanHorizontal,
-                            end = Spacing.s12 + tvOverscanHorizontal,
-                            bottom = Spacing.s8 + tvOverscanVertical,
+                            start = AppSpacing.cardPaddingCompact + tvOverscanHorizontal,
+                            end = AppSpacing.cardPaddingCompact + tvOverscanHorizontal,
+                            bottom = AppSpacing.inlineGap + tvOverscanVertical,
                         ),
                 ) {
                     gestureHint()
@@ -264,7 +266,7 @@ internal fun BoxScope.PlayerHudOverlay(
                 key(ui.hudRevision) {
                     PlayerHudPill(
                         hud = currentHud,
-                        modifier = Modifier.offset(y = (-Spacing.s112)),
+                        modifier = Modifier.offset(y = (-AppSize.PlayerHudVerticalOffset)),
                     )
                 }
             }
