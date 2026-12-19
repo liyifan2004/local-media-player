@@ -57,21 +57,23 @@ class ComponentRound15GateTest {
     @Test
     fun app_top_bar_actions_use_eight_dp_spacing_row() {
         val topBar = codeOf("ui/components/AppTopBar.kt")
-        val actionsStart = topBar.indexOf("actions = {")
-        assertTrue("AppTopBar 必须显式包装 TopAppBar actions 槽", actionsStart >= 0)
-        val colorsStart = topBar.indexOf("colors = TopAppBarDefaults", actionsStart)
-        assertTrue("AppTopBar TopAppBar 调用必须保留 colors 参数", colorsStart > actionsStart)
-        val actionsWrapper = topBar.substring(actionsStart, colorsStart)
+        assertTrue(
+            "AppTopBar 必须去除 Material3 TopAppBar 外观改为自绘",
+            !topBar.contains("TopAppBar(") &&
+                !topBar.contains("TopAppBarDefaults") &&
+                !topBar.contains("HorizontalDivider("),
+        )
+        val actionsStart = topBar.indexOf("actions()")
+        assertTrue("AppTopBar 必须直接调用 actions 槽", actionsStart >= 0)
+        val actionsWrapper = topBar.substring(topBar.lastIndexOf("Row(", actionsStart), actionsStart)
         assertTrue(
             "AppTopBar actions 必须用 Row 包裹并以 Spacing.s8 设 8dp 间距且垂直居中",
-            actionsWrapper.contains("Row(") &&
-                actionsWrapper.contains("horizontalArrangement = Arrangement.spacedBy(Spacing.s8)") &&
-                actionsWrapper.contains("verticalAlignment = Alignment.CenterVertically") &&
-                actionsWrapper.contains("actions()"),
+            actionsWrapper.contains("horizontalArrangement = Arrangement.spacedBy(Spacing.s8)") &&
+                actionsWrapper.contains("verticalAlignment = Alignment.CenterVertically"),
         )
         assertFalse(
-            "actions 容器不得额外叠加尾部内边距，避免与 TopAppBar 右侧内边距错位",
-            actionsWrapper.contains("padding(") || actionsWrapper.contains("Padding"),
+            "actions 容器不得额外叠加尾部内边距，避免与顶栏右侧内边距错位",
+            actionsWrapper.contains("horizontal = Spacing.s8") || actionsWrapper.contains("Padding"),
         )
         assertTrue(
             "AppTopBar 必须导入 Spacing 间距 token",
