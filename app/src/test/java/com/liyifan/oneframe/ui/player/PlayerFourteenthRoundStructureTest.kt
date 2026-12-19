@@ -271,9 +271,9 @@ class PlayerFourteenthRoundStructureTest {
         val utilityButtons = controls.substringAfter("val utilityButtons")
             .substringBefore("BoxWithConstraints(")
         assertTrue(
-            "底栏音量/倍速/锁定按钮间距改用 AppSpacing.controlGap",
+            "底栏六个工具按钮间距改用 AppSpacing.controlGap",
             !utilityButtons.contains("Spacing.s4") &&
-                countOccurrences(utilityButtons, "Spacer(Modifier.width(AppSpacing.controlGap))") == 2,
+                countOccurrences(utilityButtons, "Spacer(Modifier.width(AppSpacing.controlGap))") == 5,
         )
         val mediaInfo = source("ui/player/QueueMediaInfoSection.kt")
         assertTrue(

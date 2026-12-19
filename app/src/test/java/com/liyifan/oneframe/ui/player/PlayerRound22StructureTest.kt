@@ -57,8 +57,8 @@ class PlayerRound22StructureTest {
         val utilityButtons = controls.substringAfter("val utilityButtons")
             .substringBefore("BoxWithConstraints(")
         assertEquals(
-            "底栏工具按钮行保持两处 AppSpacing.controlGap 间距",
-            2,
+            "底栏工具按钮行保持五处 AppSpacing.controlGap 间距",
+            5,
             Regex("Spacer\\(Modifier.width\\(AppSpacing.controlGap\\)\\)")
                 .findAll(utilityButtons)
                 .count(),
