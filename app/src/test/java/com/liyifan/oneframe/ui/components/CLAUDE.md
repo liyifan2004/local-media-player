@@ -2,6 +2,15 @@ module: test/ui/components/
 level: L2
 parent: ../CLAUDE.md
 members:
+  AppButtonTest.kt: AppButton Robolectric + Compose UI 测试（四变体点击与触觉档映射、禁用/加载不触发点击与触觉、状态描述语义、internal 内容色纯规则 token 断言），经 CompositionLocalProvider 注入记录用 AppHapticsController
+  AppConfirmSheetTest.kt: AppConfirmSheet Robolectric + Compose UI 测试（默认焦点在取消按钮、取消点击触发 onDismiss 与 TAP 触觉、破坏确认按钮触发 onConfirm 与 DESTRUCTIVE 触觉、确认中禁用确认并保留加载态）
+  AppControlsTest.kt: AppSwitch 与 AppCheckbox Robolectric + Compose UI 测试（开关切换、三态语义、Role、SELECT 触觉、禁用不触发与颜色解析纯规则 token 断言）
+  AppIconButtonTest.kt: AppIconButton Robolectric + Compose UI 测试（hint 必填源码断言、hint 同时作 contentDescription 与 Role.Button、点击触发 TAP 触觉、长按 400ms 显示 AppHintBubble、禁用不点击不触觉）
+  AppTextFieldTest.kt: AppTextField Robolectric + Compose UI 测试（聚焦态、错误态与错误语义、输入回调、禁用态及视觉状态/描边/底色/文字色纯规则 token 断言）
+  EmptyStateTest.kt: EmptyState Robolectric + Compose UI 语义与 token 测试（空态图标 32dp 与容器 token 56dp、标题 AppTextStyles.heading 带 heading 语义、说明 AppTextStyles.caption、错误图标 danger 与警告图标 warning 纯规则映射，5 个用例）
+  FoundationComponentsUiTest.kt: 设计基座交互测试（AppTopBar 自绘标题与 56dp 高度、AppButtons 主/次/禁用高度 44dp 与 PRIMARY/TAP 触觉、ChoiceChip 选中态与 SELECT 触觉、AppAlertDialog 自绘标题 heading 与确认动作、AppTooltip 长按 400ms 显示气泡），以语义节点与 token 值断言新组件行为，不依赖截图
+  MediaListRowTest.kt: MediaListRow Robolectric + Compose UI 语义、字阶与触觉测试（标题使用 AppTextStyles.item 15/500、副信息槽默认承接 AppTextStyles.caption 13/400、整行点击触发 tap 档触觉并回调 onClick，3 个用例）
+  SectionHeaderTest.kt: SectionHeader Robolectric + Compose UI 语义与字阶测试（标题严格使用 AppTextStyles.heading 并带 heading 语义、计数使用 AppTextStyles.caption 与等宽数字特性、两者字号不同锁定层级，2 个用例）
   SharedControlsConvergenceGateTest.kt: 共享菜单与撤销 Snackbar 收敛门禁（DS-30：AppSortMenu/AppPlayQueueMenu 结构、搜索/收藏/目录复用共享组件且禁止页面私有 SortMenu/PlayQueueMenu 或残留私有文件、共享排序资源中英键；CP-100：AppUndoSnackbarMessage/showAppUndoSnackbar/AppUndoSnackbarHost 结构与目录/历史/收藏三页复用、消息模型纯行为、页面禁止直接操作 SnackbarHostState，3 个用例）
   ComponentRound22GateTest.kt: 第二十二轮验收修复源码门禁（AppTextButton 内容外层经 ProvideTextStyle 默认提供 MaterialTheme.typography.labelLarge 并保留禁用内容色/显式 colors 覆盖/48dp 触达/焦点环/Role.Button/无 ripple，appSheetWindowInsets 底部 safeDrawing 排除 WindowInsets.ime 后叠加 TV 过扫描且不混入顶部/横向 safeDrawing，2 个用例）
   ComponentRound20GateTest.kt: 第二十轮验收修复源码门禁（SectionHeader 标题 weight(1f) 两行省略与 meta 保留内容宽/大字号下移纯规则及收藏分组计数完整展示、AppClickableSurface/AppButtons/AppTextButton/AppFocusIconButton 统一 AppFocusIndication 16% accent + 12% onAccent 按压覆盖层且不叠加 ripple、移除 Material3 可点击 Surface/TextButton/IconButton 并保持语义/48dp/禁用态、Theme 全局 LocalIndication 与按压覆盖层 token，4 个用例）
