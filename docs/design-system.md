@@ -10,10 +10,10 @@ palette:
   forbidden_hues: [blue, sky, cyan, teal]
 typography:
   family: system-sans
-  scale: { display: 40, headline: 28, title: 20, body: 15, caption: 12 }
+  scale: { display: 36, headline: 28, title: 20, body: 16, caption: 12 }
   numerals: tabular
 shape:
-  radius: [6, 10, 12, 16, 24]
+  radius: [8, 12, 16, 24]
   spacing_grid: 4
   touch_min: 48
 motion:
@@ -286,7 +286,7 @@ omitted: []
 ### 6.2 目录页
 - 顶栏为文件夹名、媒体总数与返回/播放队列/搜索（多选态为已选数量与退出）；子目录路径经 48dp 热区的 `BreadcrumbBar` 展示在列表首项并随列表滚动；排序与网格/列表切换位于顶栏下方第二行的 `surfaceElevated` 胶囊工具栏，行尾为进入多选文本按钮。
 - 网格：子文件夹卡（`surface` 底色 + `shapes.medium` 16dp 圆角、无描边，图标置于 `surfaceElevated` 圆角瓦片，标题 `titleMedium` 按两行行高预留最小高度使同行卡片底边对齐）、媒体卡（16:10 缩略图 + 左上观看状态徽标 + 右下时长角标 + 进度条 + 标题/元信息）；收藏星标与 48dp 更多按钮位于信息区底部操作行，不与左上角徽标重叠。
-- 列表：子文件夹行与媒体行直接排在页面上，媒体行 112×63 缩略图；行宽低于约 308dp 或字体倍率 ≥1.3 时尾部操作移至正文下方，紧凑标志由列表容器计算后传入行，行内不逐行使用 `BoxWithConstraints`。
+- 列表：子文件夹行与媒体行直接排在页面上，媒体行 112×64 缩略图；行宽低于约 308dp 或字体倍率 ≥1.3 时尾部操作移至正文下方，紧凑标志由列表容器计算后传入行，行内不逐行使用 `BoxWithConstraints`。
 - 顶栏只保留标题/返回、播放队列与搜索；排序/视图/多选位于第二行；面包屑、筛选摘要与筛选芯片作为内容列表首个 header 项随列表滚动，横屏（370–425dp 高度）与 IME 弹出时不再挤占顶栏导致结果区被裁剪。
 - `PlaybackFilter` 与 `MediaTypeFilter` 两个 `selectableGroup` 分别以分组标题作为 `contentDescription`，TalkBack 可区分分组。
 - 排序按钮以 `stateDescription` 播报当前排序字段与方向（`folder_sort_state_description`，随 `uiState` 更新）；搜索展开状态与上次路径使用 `rememberSaveable` 保留，仅 `currentPath` 实际变化时收起搜索（旋转与从播放页返回保留输入与展开）；播放列表导入确认弹窗正文限高可垂直滚动，超大字号把未匹配标题预览折叠为前 2 条并汇总剩余数量。
