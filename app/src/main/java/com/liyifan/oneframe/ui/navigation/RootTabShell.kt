@@ -1,13 +1,12 @@
 /*
 [INPUT]: 依赖 ui.theme 的 appColors、AppIcons、AppIconSize、AppSize、AppComponentTokens、Spacing、rememberAppFocusIndicationForShape、tvFocusScale；依赖 ui.components 的 interactivePointerIcon、rememberAppWindowSize；依赖 domain 的 ScreenWidthClass 与 FontScaleOption；依赖 R.string 的 home_nav_* 文案
-[OUTPUT]: 导出 RootTab 枚举（route、labelRes、icon）与 RootTabShell 组件（页签根页面共用的常驻底栏或侧栏骨架）
+[OUTPUT]: 导出 RootTabShell 组件（页签根页面共用的常驻底栏或侧栏骨架），依赖同包 RootTab
 [POS]: ui/navigation 的一级页签骨架。四个页签根页面（媒体库、历史、收藏、设置）共用同一套导航条，下钻页面不使用，保证导航条在页签之间常驻、形态一致
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 */
 
 package com.liyifan.oneframe.ui.navigation
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -44,37 +43,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.ui.components.interactivePointerIcon
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tvFocusScale
-
-/** 一级页签。四个页签根页面共用导航条，页签之间切换不产生返回键。 */
-enum class RootTab(
-    val route: String,
-    @param:StringRes val labelRes: Int,
-    val icon: ImageVector,
-) {
-    LIBRARY(Routes.HOME, R.string.home_nav_library, AppIcons.FolderOpen),
-    HISTORY(Routes.HISTORY, R.string.home_nav_history, AppIcons.History),
-    FAVORITES(Routes.FAVORITES, R.string.home_nav_favorites, AppIcons.Star),
-    SETTINGS(Routes.SETTINGS, R.string.home_nav_settings, AppIcons.Settings),
-}
 
 /**
  * 页签根页面骨架：紧凑宽度在底部常驻页签栏，中等及以上宽度在起始侧常驻页签侧栏。
