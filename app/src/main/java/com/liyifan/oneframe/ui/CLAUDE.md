@@ -4,7 +4,7 @@ parent: ../CLAUDE.md
 members:
   ContextExt.kt: Context.findActivity 扩展，供导入页权限判断与播放器沉浸式系统栏控制使用
   MediaFormat.kt: 展示格式化工具 formatDuration、formatPlaybackTime、formatFileSize、formatPlaybackSpeed（委托 domain.PlaybackSpeedPolicy.format 保证 1.05/1.15/2.1/2.35 等与弹层/HUD 一致）
-  components/CLAUDE.md: 通用组件子包（统一顶栏、按钮、区块标题、面包屑、空态、选项芯片、缩略图、时长/进度徽标、进度条、手势层、延迟加载指示器）
+  components/CLAUDE.md: 通用组件子包（统一顶栏、按钮、区块标题、面包屑、空态、选项芯片、缩略图、时长/进度徽标、进度条、手势层、延迟加载指示器、tv/ TV 专用组件子包）
   about/CLAUDE.md: 关于子包（版本与定位品牌区、隐私说明、开源许可与 GitHub 链接）
   navigation/CLAUDE.md: 导航子包（十屏路由、静态快捷方式消费、转场与装配）
   history/CLAUDE.md: 播放历史子包（全部播放记录倒序列表、观看进度与清空确认）

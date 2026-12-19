@@ -27,4 +27,6 @@ members:
   DesignPrincipleSeparationGateTest.kt: 设计原则源码门禁（静态 AppCardContainer 不描边且可点击 AppCardClickableContainer 保留 borderSubtle 外框、非交互 WatchStatusBadge 无描边且可点击标签保留 controlBorder、LongPressInfoRow 无 Surface/额外底色与描边且直接铺陈在 SettingsCard 表面、LimitedAccessBanner/全局更新横幅底色分层无外框、FolderGroupHeader 留白标题分级与行尾合并按钮、Hero 顶部不重复百分比、受改动组件无内联 FontWeight，6 个用例）
   UiActionConvergenceGateTest.kt: ENG-62 统一消息与异步动作收敛测试（各页消息 toUiMessage 映射保留语义与撤销目标、runUiAction 成功/失败日志/取消重抛、launchUiAction 忙碌闸门与 finally 释放；源码门禁禁止目标 ViewModel/控制器保留私有 CancellationException catch 模板、限制重复消息 sealed interface 基类并锁定各页 toUiMessage 映射，4 个用例）
   AppMediaCardConvergenceGateTest.kt: DSAD-08 媒体卡与媒体行收敛源码门禁（AppMediaCard 统一缩略图/时长角标/进度条/标题/副标题与元信息槽且目录网格卡与首页轨道卡复用并移除私有重复组合；目录 MediaListRow 复用共享组件并传递前导/长按/选中/尾操作插槽且移除私有正文实现，2 个用例）
+  TvComponentPolicyTest.kt: TV 组件准入与焦点视觉策略纯 JVM 单测（仅电视设备启用 TV 组件、手机与平板保持手机组件；TV 组件焦点缩放与描边宽度复用 AppFocusDefaults 现有 token，2 个用例）
+  TvComponentsGateTest.kt: AND-23 第一阶段 TV 组件源码门禁（androidx.tv:tv-material:1.1.0 仅 implementation 引入、ui/components/tv 包文件齐备与 L3 文件头完备且无通配符导入、TvCard/TvFolderCard/TvMediaCard/TvMediaListRow/TvButton 分别映射 tv-material Card/ListItem/Button 与局部 TvMaterialThemeScope、Role.Button/打开文件夹标签/48dp 触控/焦点缩放与描边策略、首页文件夹卡与目录子文件夹网格卡与目录媒体网格卡/列表行入口按 shouldUseTvComponents(rememberTelevisionDevice()) 分流且手机路径与全局过扫描容器保留，5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

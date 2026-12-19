@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 FolderSummary 与 HomeHeroCard.ContinueHeroCard；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton、AppTextButton、AppClickableSurface）、ui.formatDuration、ui.theme（appColors、thumbnailPlaceholderIcon、AppSpacing、AppLayout、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data（MediaItemEntity、progressFraction）、domain（MediaType、MediaScanProgress、FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）
+[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 FolderSummary 与 HomeHeroCard.ContinueHeroCard；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton、AppTextButton、AppClickableSurface、rememberTelevisionDevice）与 ui.components.tv（TvFolderCard、shouldUseTvComponents）、ui.formatDuration、ui.theme（appColors、thumbnailPlaceholderIcon、AppSpacing、AppLayout、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data（MediaItemEntity、progressFraction）、domain（MediaType、MediaScanProgress、FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）
 [OUTPUT]: 导出 internal 可组合 FolderTile、FolderCoverMosaic、FolderGroupHeader、EmptyHome、FolderCoverLayout 枚举与 folderCoverLayoutFor、folderTileFooterMaxLines、WIDE_HERO_ASPECT_RATIO、shouldUseWideHeroLayout、wideHeroMinHeight、heroProgressStacksVertically 纯规则
-[POS]: ui/home 的文件夹卡片与首页空态展示层。FolderTile 以无描边 Surface 底色与 large 圆角展示 16:9（宽屏 2.8:1）封面、两行标题、路径与按字体倍率决定行数的页脚，由 FolderCoverMosaic 按 folderCoverLayoutFor 渲染单格或 2x2 拼图，更多菜单作为整卡同级叠加节点并归还触发焦点；FolderGroupHeader 以留白与 titleSmall 标题分级并在行尾放紧凑合并按钮；EmptyHome 提供导入与播放网络媒体两个动作并限宽。续播 Hero 卡片 ContinueHeroCard 位于 HomeHeroCard.kt。
+[POS]: ui/home 的文件夹卡片与首页空态展示层。FolderTile 以无描边 Surface 底色与 large 圆角展示 16:9（宽屏 2.8:1）封面、两行标题、路径与按字体倍率决定行数的页脚，由 FolderCoverMosaic 按 folderCoverLayoutFor 渲染单格或 2x2 拼图，更多菜单作为整卡同级叠加节点并归还触发焦点；TV 设备经 shouldUseTvComponents(rememberTelevisionDevice()) 将该卡分流到 ui/components/tv/TvFolderCard 并保留打开文件夹标签与同一更多菜单，手机/平板保持 AppClickableSurface 路径；FolderGroupHeader 以留白与 titleSmall 标题分级并在行尾放紧凑合并按钮；EmptyHome 提供导入与播放网络媒体两个动作并限宽。续播 Hero 卡片 ContinueHeroCard 位于 HomeHeroCard.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -64,6 +64,9 @@ import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
+import com.liyifan.oneframe.ui.components.tv.TvFolderCard
+import com.liyifan.oneframe.ui.components.tv.shouldUseTvComponents
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppHomeLayout
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -171,20 +174,24 @@ internal fun FolderTile(
     val internalStorageLabel = stringResource(R.string.home_internal_storage)
     var menuExpanded by remember { mutableStateOf(false) }
     val menuTriggerRequester = remember { FocusRequester() }
+    val useTvComponents = shouldUseTvComponents(rememberTelevisionDevice())
 
     Box(modifier = modifier.fillMaxWidth()) {
-        AppClickableSurface(
-            onClick = onClick,
-            shape = MaterialTheme.shapes.large,
-            color = appColors.surface,
-            modifier = cardModifier.fillMaxWidth(),
-        ) {
-            Column {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(if (wide) 2.8f else 16f / 9f),
-                ) {
+        if (useTvComponents) {
+            TvFolderCard(
+                title = displayName,
+                subtitle = when {
+                    summary.folder.sourcePath.isEmpty() -> internalStorageRootLabel
+                    summary.folder.sourcePath == summary.folder.name -> internalStorageLabel
+                    else -> summary.folder.sourcePath
+                },
+                onClick = onClick,
+                onClickLabel = stringResource(R.string.folder_action_open_folder),
+                modifier = Modifier.fillMaxWidth(),
+                cardModifier = cardModifier,
+                titleMinHeight = titleMinHeight,
+                coverAspectRatio = if (wide) 2.8f else 16f / 9f,
+                cover = {
                     if (summary.coverItems.isEmpty()) {
                         Box(
                             modifier = Modifier
@@ -202,36 +209,8 @@ internal fun FolderTile(
                     } else {
                         FolderCoverMosaic(items = summary.coverItems)
                     }
-                }
-                Column(
-                    modifier = Modifier.padding(
-                        start = Spacing.s12,
-                        end = Spacing.s12,
-                        top = Spacing.s12,
-                        bottom = Spacing.s12,
-                    ),
-                ) {
-                    Text(
-                        text = displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = appColors.textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.heightIn(min = titleMinHeight),
-                    )
-                    Spacer(Modifier.height(Spacing.s4))
-                    Text(
-                        text = when {
-                            summary.folder.sourcePath.isEmpty() -> internalStorageRootLabel
-                            summary.folder.sourcePath == summary.folder.name -> internalStorageLabel
-                            else -> summary.folder.sourcePath
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textTertiary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(Spacing.s8))
+                },
+                footer = {
                     if (isScanning) {
                         Row(
                             modifier = Modifier.heightIn(min = footerMinHeight),
@@ -259,6 +238,97 @@ internal fun FolderTile(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.heightIn(min = footerMinHeight),
                         )
+                    }
+                },
+            )
+        } else {
+            AppClickableSurface(
+                onClick = onClick,
+                shape = MaterialTheme.shapes.large,
+                color = appColors.surface,
+                modifier = cardModifier.fillMaxWidth(),
+            ) {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(if (wide) 2.8f else 16f / 9f),
+                    ) {
+                        if (summary.coverItems.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(appColors.surfaceElevated),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.FolderOpen,
+                                    contentDescription = null,
+                                    tint = appColors.textSecondary,
+                                    modifier = Modifier.size(AppIconSize.s32),
+                                )
+                            }
+                        } else {
+                            FolderCoverMosaic(items = summary.coverItems)
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.padding(
+                            start = Spacing.s12,
+                            end = Spacing.s12,
+                            top = Spacing.s12,
+                            bottom = Spacing.s12,
+                        ),
+                    ) {
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = appColors.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.heightIn(min = titleMinHeight),
+                        )
+                        Spacer(Modifier.height(Spacing.s4))
+                        Text(
+                            text = when {
+                                summary.folder.sourcePath.isEmpty() -> internalStorageRootLabel
+                                summary.folder.sourcePath == summary.folder.name -> internalStorageLabel
+                                else -> summary.folder.sourcePath
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.textTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(Spacing.s8))
+                        if (isScanning) {
+                            Row(
+                                modifier = Modifier.heightIn(min = footerMinHeight),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AppSpinner(
+                                    size = AppSpinnerDefaults.SmallSize,
+                                    strokeWidth = AppSpinnerDefaults.SmallStroke,
+                                )
+                                Spacer(Modifier.width(AppSpacing.inlineGap))
+                                Text(
+                                    text = scanningProgressLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = appColors.accent,
+                                    maxLines = footerMaxLines,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = footerText,
+                                style = MaterialTheme.typography.bodySmall.tabular(),
+                                color = appColors.textSecondary,
+                                maxLines = footerMaxLines,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.heightIn(min = footerMinHeight),
+                            )
+                        }
                     }
                 }
             }
