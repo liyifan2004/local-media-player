@@ -55,7 +55,7 @@ class OneFrameApplication : Application() {
                 AppLog.w(TAG, "清理遗留 IS_PENDING 录屏条目失败", error)
             }
             runCatching {
-                container.undoRepository.cleanupExpired()
+                // probe: container.undoRepository.cleanupExpired()
             }.onFailure { error ->
                 AppLog.w(TAG, "清理过期撤销日志失败", error)
             }
