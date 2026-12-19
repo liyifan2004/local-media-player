@@ -107,6 +107,7 @@ import kotlinx.coroutines.launch
 fun HistoryRoute(
     viewModel: HistoryViewModel,
     onBack: () -> Unit,
+    showBack: Boolean = true,
     onPlayItem: (Long) -> Unit,
     onBrowseLibrary: () -> Unit,
     onOpenHidden: () -> Unit = {},
@@ -139,6 +140,7 @@ fun HistoryRoute(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
+        showBack = showBack,
         onRetryLoad = viewModel::retryLoad,
         onPlayItem = { mediaId ->
             val visibleIds = (uiState as? HistoryUiState.Ready)
@@ -239,6 +241,7 @@ private fun HistoryScreen(
     uiState: HistoryUiState,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
+    showBack: Boolean = true,
     onRetryLoad: () -> Unit,
     onPlayItem: (Long) -> Unit,
     onBrowseLibrary: () -> Unit,
@@ -304,7 +307,7 @@ private fun HistoryScreen(
         topBar = {
             AppTopBar(
                 title = screenTitle,
-                onBack = onBack,
+                onBack = if (showBack) onBack else null,
                 actions = {
                     HistoryTopBarActions(
                         hasEntries = hasEntries,

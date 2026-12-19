@@ -109,6 +109,7 @@ import android.provider.Settings as AndroidSettings
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
+    showBack: Boolean = true,
     onAboutClick: () -> Unit = {},
     onTagsClick: () -> Unit = {},
     onHiddenClick: () -> Unit = {},
@@ -256,6 +257,7 @@ fun SettingsRoute(
             appIconApplying = appIconApplying,
             snackbarHostState = snackbarHostState,
         ),
+        showBack = showBack,
         actions = SettingsActions(
             onBack = onBack,
             onThemeSelect = repository::setTheme,
@@ -320,6 +322,7 @@ fun SettingsRoute(
 private fun SettingsScreen(
     state: SettingsScreenState,
     actions: SettingsActions,
+    showBack: Boolean = true,
 ) {
     val settings = state.settings
     val updateManager = state.updateManager
@@ -520,8 +523,12 @@ private fun SettingsScreen(
             topBar = {
                 AppTopBar(
                     title = pageTitle,
-                    onBack = {
-                        if (page == SettingsPage.OVERVIEW) actions.onBack() else returnToOverview()
+                    onBack = if (page != SettingsPage.OVERVIEW || showBack) {
+                        {
+                            if (page == SettingsPage.OVERVIEW) actions.onBack() else returnToOverview()
+                        }
+                    } else {
+                        null
                     },
                 )
             },

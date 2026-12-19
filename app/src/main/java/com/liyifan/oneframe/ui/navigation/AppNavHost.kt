@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -296,6 +298,20 @@ private fun deliverImportResultAndReturnHome(
         }
 }
 
+/** 页签根页面的转场：只在页签之间淡入淡出，不做横向滑动，下钻页面仍沿用 NavHost 默认转场。 */
+private fun NavGraphBuilder.rootTabComposable(
+    route: String,
+    content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    composable(
+        route = route,
+        enterTransition = { fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate)) },
+        exitTransition = { fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) },
+        popEnterTransition = { fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate)) },
+        popExitTransition = { fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) },
+    ) { entry -> content(entry) }
+}
+
 @OptIn(FlowPreview::class)
 @Composable
 fun AppNavHost(
@@ -314,6 +330,15 @@ fun AppNavHost(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     SideEffect { CurrentAppRoute.route = currentBackStackEntry?.destination?.route }
     val isPlayerRoute = currentBackStackEntry?.destination?.route == Routes.PLAYER
+    val selectTab: (RootTab) -> Unit = { tab ->
+        if (navController.currentDestination?.route != tab.route) {
+            navController.navigate(tab.route) {
+                popUpTo(Routes.HOME) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
 
@@ -347,38 +372,38 @@ fun AppNavHost(
                     slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) { rtlSign * it / 24 }
             },
         ) {
-            composable(Routes.HOME) { backStackEntry ->
+            rootTabComposable(Routes.HOME) { backStackEntry ->
                 val importResultMessage by backStackEntry.savedStateHandle
                     .getStateFlow<String?>(Routes.KEY_IMPORT_RESULT, null)
                     .collectAsStateWithLifecycle()
                 val importResultSources by backStackEntry.savedStateHandle
                     .getStateFlow<ArrayList<String>?>(Routes.KEY_IMPORT_SOURCES, null)
                     .collectAsStateWithLifecycle()
-                HomeRoute(
-                    viewModel = viewModel(
-                        factory = HomeViewModel.factory(dependencies.repository),
-                    ),
-                    importResultMessage = importResultMessage,
-                    importResultSourcePaths = importResultSources.orEmpty(),
-                    onImportResultMessageShown = {
-                        backStackEntry.savedStateHandle[Routes.KEY_IMPORT_RESULT] = null
-                        backStackEntry.savedStateHandle[Routes.KEY_IMPORT_SOURCES] = null
-                    },
-                    onImportClick = { navController.navigate(Routes.IMPORT) },
-                    onSettingsClick = { navController.navigate(Routes.SETTINGS) },
-                    onSearchClick = { navController.navigate(Routes.SEARCH) },
-                    onHistoryClick = { navController.navigate(Routes.HISTORY) },
-                    onFavoritesClick = { navController.navigate(Routes.FAVORITES) },
-                    onFolderClick = { folderId, path ->
-                        navController.navigate(Routes.folder(folderId, path))
-                    },
-                    onPlayItem = { mediaId ->
-                        navController.navigate(Routes.player(mediaId))
-                    },
-                    onOpenNetworkMedia = {
-                        navController.navigate(Routes.player(EXTERNAL_MEDIA_ID))
-                    },
-                )
+                RootTabShell(currentTab = RootTab.LIBRARY, onTabSelected = selectTab) {
+                    HomeRoute(
+                        viewModel = viewModel(
+                            factory = HomeViewModel.factory(dependencies.repository),
+                        ),
+                        importResultMessage = importResultMessage,
+                        importResultSourcePaths = importResultSources.orEmpty(),
+                        onImportResultMessageShown = {
+                            backStackEntry.savedStateHandle[Routes.KEY_IMPORT_RESULT] = null
+                            backStackEntry.savedStateHandle[Routes.KEY_IMPORT_SOURCES] = null
+                        },
+                        onImportClick = { navController.navigate(Routes.IMPORT) },
+                        onSearchClick = { navController.navigate(Routes.SEARCH) },
+                        onOpenTab = selectTab,
+                        onFolderClick = { folderId, path ->
+                            navController.navigate(Routes.folder(folderId, path))
+                        },
+                        onPlayItem = { mediaId ->
+                            navController.navigate(Routes.player(mediaId))
+                        },
+                        onOpenNetworkMedia = {
+                            navController.navigate(Routes.player(EXTERNAL_MEDIA_ID))
+                        },
+                    )
+                }
             }
 
             composable(Routes.SEARCH) {
@@ -395,53 +420,64 @@ fun AppNavHost(
                 )
             }
 
-            composable(Routes.HISTORY) {
-                HistoryRoute(
-                    viewModel = viewModel(
-                        factory = HistoryViewModel.factory(dependencies.repository),
-                    ),
-                    onBack = { navController.popBackStack() },
-                    onPlayItem = { mediaId ->
-                        navController.navigate(Routes.player(mediaId))
-                    },
-                    onBrowseLibrary = {
-                        if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
-                            navController.navigate(Routes.HOME) {
-                                launchSingleTop = true
-                            }
-                        }
-                    },
-                    onOpenHidden = { navController.navigate(Routes.HIDDEN) },
-                )
+            rootTabComposable(Routes.HISTORY) {
+                RootTabShell(currentTab = RootTab.HISTORY, onTabSelected = selectTab) {
+                    HistoryRoute(
+                        viewModel = viewModel(
+                            factory = HistoryViewModel.factory(dependencies.repository),
+                        ),
+                        onBack = { navController.popBackStack() },
+                        showBack = false,
+                        onPlayItem = { mediaId ->
+                            navController.navigate(Routes.player(mediaId))
+                        },
+                        onBrowseLibrary = { selectTab(RootTab.LIBRARY) },
+                        onOpenHidden = { navController.navigate(Routes.HIDDEN) },
+                    )
+                }
             }
 
-            composable(Routes.FAVORITES) {
-                FavoritesRoute(
-                    viewModel = viewModel(
-                        factory = FavoritesViewModel.factory(dependencies.repository),
-                    ),
-                    onBack = { navController.popBackStack() },
-                    onPlayItem = { mediaId ->
-                        navController.navigate(Routes.player(mediaId))
-                    },
-                    onBrowseLibrary = {
-                        if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
-                            navController.navigate(Routes.HOME) {
-                                launchSingleTop = true
+            rootTabComposable(Routes.FAVORITES) {
+                RootTabShell(currentTab = RootTab.FAVORITES, onTabSelected = selectTab) {
+                    FavoritesRoute(
+                        viewModel = viewModel(
+                            factory = FavoritesViewModel.factory(dependencies.repository),
+                        ),
+                        onBack = { navController.popBackStack() },
+                        showBack = false,
+                        onPlayItem = { mediaId ->
+                            navController.navigate(Routes.player(mediaId))
+                        },
+                        onBrowseLibrary = {
+                            if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+                                navController.navigate(Routes.HOME) {
+                                    launchSingleTop = true
+                                }
                             }
-                        }
-                    },
-                    onHiddenClick = { navController.navigate(Routes.HIDDEN) },
-                )
+                        },
+                        onHiddenClick = { navController.navigate(Routes.HIDDEN) },
+                    )
+                }
             }
 
-            composable(Routes.SETTINGS) {
-                SettingsRoute(
-                    onBack = { navController.popBackStack() },
-                    onAboutClick = { navController.navigate(Routes.ABOUT) },
-                    onTagsClick = { navController.navigate(Routes.TAGS) },
-                    onHiddenClick = { navController.navigate(Routes.HIDDEN) },
-                )
+            rootTabComposable(Routes.SETTINGS) {
+                val settingsAsTab = navController.previousBackStackEntry?.destination?.route != Routes.PLAYER
+                val settingsContent: @Composable () -> Unit = {
+                    SettingsRoute(
+                        onBack = { navController.popBackStack() },
+                        showBack = !settingsAsTab,
+                        onAboutClick = { navController.navigate(Routes.ABOUT) },
+                        onTagsClick = { navController.navigate(Routes.TAGS) },
+                        onHiddenClick = { navController.navigate(Routes.HIDDEN) },
+                    )
+                }
+                if (settingsAsTab) {
+                    RootTabShell(currentTab = RootTab.SETTINGS, onTabSelected = selectTab) {
+                        settingsContent()
+                    }
+                } else {
+                    settingsContent()
+                }
             }
 
             composable(Routes.HIDDEN) {

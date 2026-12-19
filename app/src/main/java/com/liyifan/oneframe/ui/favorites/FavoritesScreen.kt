@@ -109,6 +109,7 @@ import kotlinx.coroutines.launch
 fun FavoritesRoute(
     viewModel: FavoritesViewModel,
     onBack: () -> Unit,
+    showBack: Boolean = true,
     onPlayItem: (Long) -> Unit,
     onBrowseLibrary: () -> Unit,
     onHiddenClick: () -> Unit = {},
@@ -192,6 +193,7 @@ fun FavoritesRoute(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
+        showBack = showBack,
         onRetryLoad = viewModel::retryLoad,
         onPlayItem = { mediaId ->
             val visibleIds = flattenVisibleFavoriteIds(
@@ -312,6 +314,7 @@ private fun FavoritesScreen(
     uiState: FavoritesUiState,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
+    showBack: Boolean = true,
     onRetryLoad: () -> Unit,
     onPlayItem: (Long) -> Unit,
     onPlayAll: () -> Unit,
@@ -507,7 +510,7 @@ private fun FavoritesScreen(
             } else {
                 AppTopBar(
                     title = screenTitle,
-                    onBack = onBack,
+                    onBack = if (showBack) onBack else null,
                     actions = {
                         val hasVisibleFavorites = visibleFavoriteCount > 0
                         val exportStateDescription = if (isExportingPlaylist) {

@@ -15,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,8 +23,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -34,15 +31,12 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,8 +77,6 @@ import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.MediaScanProgress
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
-import com.liyifan.oneframe.ui.components.AppDropdownMenu
-import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
@@ -100,17 +92,15 @@ import com.liyifan.oneframe.ui.components.requestFocusVerified
 import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
 import com.liyifan.oneframe.ui.importflow.formatImportNotice
 import com.liyifan.oneframe.ui.importflow.importTaskStateNotice
+import com.liyifan.oneframe.ui.navigation.RootTab
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
 import com.liyifan.oneframe.ui.player.ExternalMediaRequest
 import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
 import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
-import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
@@ -123,10 +113,8 @@ fun HomeRoute(
     importResultSourcePaths: List<String> = emptyList(),
     onImportResultMessageShown: () -> Unit,
     onImportClick: () -> Unit,
-    onSettingsClick: () -> Unit,
     onSearchClick: () -> Unit,
-    onHistoryClick: () -> Unit,
-    onFavoritesClick: () -> Unit,
+    onOpenTab: (RootTab) -> Unit,
     onFolderClick: (folderId: Long, path: String) -> Unit,
     onPlayItem: (Long) -> Unit,
     onOpenNetworkMedia: () -> Unit,
@@ -247,10 +235,8 @@ fun HomeRoute(
         scanProgress = rescanState.scanProgress,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         onImportClick = onImportClick,
-        onSettingsClick = onSettingsClick,
         onSearchClick = onSearchClick,
-        onHistoryClick = onHistoryClick,
-        onFavoritesClick = onFavoritesClick,
+        onOpenTab = onOpenTab,
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
         onRescanFolderRequest = { viewModel.rescanFolder(it) },
@@ -394,10 +380,8 @@ internal fun HomeScreen(
     scanProgress: MediaScanProgress? = null,
     snackbarHost: @Composable () -> Unit = {},
     onImportClick: () -> Unit,
-    onSettingsClick: () -> Unit,
     onSearchClick: () -> Unit,
-    onHistoryClick: () -> Unit,
-    onFavoritesClick: () -> Unit,
+    onOpenTab: (RootTab) -> Unit,
     onFolderClick: (folderId: Long, path: String) -> Unit,
     onPlayItem: (Long) -> Unit,
     onRescanFolderRequest: (Long) -> Unit,
@@ -419,8 +403,6 @@ internal fun HomeScreen(
         val isLandscape = maxWidth > maxHeight
         val wideHero = shouldUseWideHeroLayout(widthDp)
         val televisionDevice = rememberTelevisionDevice()
-        val expandedLayout = ScreenLayoutPolicy.widthClass(widthDp) !=
-            com.liyifan.oneframe.domain.ScreenWidthClass.COMPACT
         val readyState = uiState as? HomeUiState.Ready
         val readySections = readyState?.let { state ->
             HomeLibraryPolicy.visibleSections(
@@ -469,8 +451,6 @@ internal fun HomeScreen(
             }
             onPauseOrDispose { }
         }
-        var moreExpanded by remember { mutableStateOf(false) }
-        val moreMenuTriggerRequester = remember { FocusRequester() }
         val homeTitle = stringResource(R.string.home_title)
         val importAction = HomeHeaderAction(
             icon = AppIcons.Add,
@@ -488,8 +468,6 @@ internal fun HomeScreen(
                 Modifier
             },
         )
-        val headerActions = listOf(importAction, networkAction)
-        val secondaryHeaderActions = headerActions.filterNot { action -> action.emphasized }
 
         Scaffold(
             modifier = Modifier
@@ -502,18 +480,16 @@ internal fun HomeScreen(
                 AppTopBar(
                     title = stringResource(R.string.home_title),
                     actions = {
-                        if (!expandedLayout) {
-                            AppFocusIconButton(
-                                onClick = onSearchClick,
-                                modifier = Modifier.size(AppComponentTokens.IconButtonSize),
-                                tooltip = stringResource(R.string.home_search_media),
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Search,
-                                    contentDescription = stringResource(R.string.home_search_media),
-                                    tint = appColors.textSecondary,
-                                )
-                            }
+                        AppFocusIconButton(
+                            onClick = onSearchClick,
+                            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
+                            tooltip = stringResource(R.string.home_search_media),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Search,
+                                contentDescription = stringResource(R.string.home_search_media),
+                                tint = appColors.textSecondary,
+                            )
                         }
                         AppFocusIconButton(
                             onClick = importAction.onClick,
@@ -531,145 +507,43 @@ internal fun HomeScreen(
                             Icon(
                                 imageVector = importAction.icon,
                                 contentDescription = importAction.label,
-                                tint = appColors.accent,
+                                tint = appColors.textSecondary,
                             )
                         }
-                        if (expandedLayout) {
-                            secondaryHeaderActions.forEach { action ->
-                                AppFocusIconButton(
-                                    onClick = action.onClick,
-                                    modifier = Modifier
-                                        .size(AppComponentTokens.IconButtonSize)
-                                        .then(action.modifier),
-                                    tooltip = action.label,
-                                ) {
-                                    Icon(
-                                        imageVector = action.icon,
-                                        contentDescription = action.label,
-                                        tint = appColors.textSecondary,
-                                    )
-                                }
-                            }
-                        } else {
-                            val compactMenuTriggerRequester = networkMediaTriggerRequester ?: moreMenuTriggerRequester
-                            Box {
-                                AppFocusIconButton(
-                                    onClick = { moreExpanded = true },
-                                    modifier = Modifier
-                                        .size(AppComponentTokens.IconButtonSize)
-                                        .focusRequester(compactMenuTriggerRequester),
-                                    tooltip = stringResource(R.string.home_more_actions),
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.MoreVert,
-                                        contentDescription = stringResource(R.string.home_more_actions),
-                                        tint = appColors.textSecondary,
-                                    )
-                                }
-                                AppDropdownMenu(
-                                    expanded = moreExpanded,
-                                    onDismissRequest = { moreExpanded = false },
-                                    returnFocusRequester = compactMenuTriggerRequester,
-                                ) {
-                                    secondaryHeaderActions.forEach { action ->
-                                        AppDropdownMenuItem(
-                                            text = { Text(action.label) },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = action.icon,
-                                                    contentDescription = null,
-                                                    tint = appColors.textSecondary,
-                                                    modifier = Modifier.size(AppIconSize.s20),
-                                                )
-                                            },
-                                            onClick = {
-                                                moreExpanded = false
-                                                action.onClick()
-                                            },
-                                        )
-                                    }
-                                }
-                            }
+                        AppFocusIconButton(
+                            onClick = networkAction.onClick,
+                            modifier = Modifier
+                                .size(AppComponentTokens.IconButtonSize)
+                                .then(
+                                    if (networkMediaTriggerRequester != null) {
+                                        Modifier.focusRequester(networkMediaTriggerRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            tooltip = networkAction.label,
+                        ) {
+                            Icon(
+                                imageVector = networkAction.icon,
+                                contentDescription = networkAction.label,
+                                tint = appColors.textSecondary,
+                            )
                         }
                     },
                 )
-            },
-            bottomBar = {
-                if (!expandedLayout) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(appColors.surface)
-                            .navigationBarsPadding(),
-                    ) {
-                        HorizontalDivider(
-                            thickness = AppComponentTokens.CardBorderWidth,
-                            color = appColors.borderSubtle,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = AppSize.NavigationBarMinHeight)
-                                .selectableGroup(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            HomeNavigationBarItem(
-                                selected = true,
-                                onClick = {},
-                                icon = AppIcons.FolderOpen,
-                                label = stringResource(R.string.home_nav_library),
-                                modifier = Modifier.weight(1f),
-                            )
-                            HomeNavigationBarItem(
-                                selected = false,
-                                onClick = onHistoryClick,
-                                icon = AppIcons.History,
-                                label = stringResource(R.string.home_nav_history),
-                                modifier = Modifier.weight(1f),
-                            )
-                            HomeNavigationBarItem(
-                                selected = false,
-                                onClick = onFavoritesClick,
-                                icon = AppIcons.Star,
-                                label = stringResource(R.string.home_nav_favorites),
-                                modifier = Modifier.weight(1f),
-                            )
-                            HomeNavigationBarItem(
-                                selected = false,
-                                onClick = onSettingsClick,
-                                icon = AppIcons.Settings,
-                                label = stringResource(R.string.home_nav_settings),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
             },
         ) { padding ->
             Row(modifier = Modifier.fillMaxSize()) {
                 val layoutDirection = LocalLayoutDirection.current
                 val safeStart = padding.calculateStartPadding(layoutDirection)
                 val safeEnd = padding.calculateEndPadding(layoutDirection)
-                val contentStart = if (expandedLayout) Spacing.none else safeStart
+                val contentStart = safeStart
                 val contentInsets = PaddingValues(
                     start = contentStart,
                     end = safeEnd,
                     top = padding.calculateTopPadding(),
                     bottom = padding.calculateBottomPadding(),
                 )
-                if (expandedLayout) {
-                    HomeNavigationRail(
-                        onSearchClick = onSearchClick,
-                        onHistoryClick = onHistoryClick,
-                        onFavoritesClick = onFavoritesClick,
-                        onSettingsClick = onSettingsClick,
-                        modifier = Modifier.padding(
-                            start = safeStart,
-                            top = padding.calculateTopPadding(),
-                            bottom = padding.calculateBottomPadding(),
-                        ),
-                    )
-                }
                 BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
@@ -822,7 +696,7 @@ internal fun HomeScreen(
                                                         RecentRail(
                                                             items = state.recentlyPlayed,
                                                             onPlayItem = onPlayItem,
-                                                            onHistoryClick = onHistoryClick,
+                                                            onHistoryClick = { onOpenTab(RootTab.HISTORY) },
                                                             onClearRequest = onClearRecentRequest,
                                                             clearFocusRequester = clearRecentFocusRequester,
                                                         )
@@ -848,7 +722,7 @@ internal fun HomeScreen(
                                                             items = state.favorites,
                                                             folderNames = folderNames,
                                                             onPlayItem = onPlayItem,
-                                                            onFavoritesClick = onFavoritesClick,
+                                                            onFavoritesClick = { onOpenTab(RootTab.FAVORITES) },
                                                         )
                                                     }
                                                     if (initialFocusKey == "favorites") {
@@ -1055,10 +929,8 @@ private fun HomeScreenEmptyPreview() {
             ),
             scanningFolderId = null,
             onImportClick = {},
-            onSettingsClick = {},
             onSearchClick = {},
-            onHistoryClick = {},
-            onFavoritesClick = {},
+            onOpenTab = {},
             onFolderClick = { _, _ -> },
             onPlayItem = {},
             onRescanFolderRequest = {},
@@ -1082,10 +954,8 @@ private fun HomeScreenErrorPreview() {
             uiState = HomeUiState.Error,
             scanningFolderId = null,
             onImportClick = {},
-            onSettingsClick = {},
             onSearchClick = {},
-            onHistoryClick = {},
-            onFavoritesClick = {},
+            onOpenTab = {},
             onFolderClick = { _, _ -> },
             onPlayItem = {},
             onRescanFolderRequest = {},
