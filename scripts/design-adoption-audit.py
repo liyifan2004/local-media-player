@@ -37,11 +37,11 @@ HARDCODED_COLOR_RE = re.compile(
     r"|\bColor\(\s*0x[0-9A-Fa-f]+",
 )
 DP_RE = re.compile(r"\b\d+(?:\.\d+)?\.dp\b")
-ROUNDED_RE = re.compile(r"\bRoundedCornerShape\(")
+ROUNDED_RE = re.compile(r"\bRoundedCornerShape\([^)]*\b\d+(?:\.\d+)?\.dp\b")
 FONT_WEIGHT_RE = re.compile(r"\bFontWeight\.")
 ALERT_DIALOG_RE = re.compile(r"(?<!App)AlertDialog\(")
 OUTLINED_FIELD_RE = re.compile(r"(?<!App)OutlinedTextField\(")
-ICON_BUTTON_RE = re.compile(r"(?<!AppFocus)IconButton\(")
+ICON_BUTTON_RE = re.compile(r"(?<!App)(?<!AppFocus)IconButton\(")
 APP_COLORS_RE = re.compile(r"\bappColors\.")
 XML_COLOR_RE = re.compile(r"#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\b")
 
