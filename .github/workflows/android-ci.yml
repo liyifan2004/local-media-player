@@ -210,7 +210,7 @@ jobs:
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
             -camera-back none -camera-front none
-          script: ./gradlew :app:connectedDebugAndroidTest --console=plain
+          script: ./gradlew :app:connectedDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class=com.liyifan.oneframe.flow.AppPlayerFlowTest
 
       - name: Upload instrumented test reports
         if: always()

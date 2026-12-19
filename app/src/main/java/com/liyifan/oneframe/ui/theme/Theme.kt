@@ -210,10 +210,10 @@ private fun rememberThemeColors(
             .withHighContrast(highTextContrast)
     }
     val previousTargetColors = remember { PreviousTargetColorsHolder(targetColors) }
-    val animateColors = shouldAnimateThemeColors(previousTargetColors.value, targetColors)
+    val animateColors = false
     SideEffect { previousTargetColors.value = targetColors }
-    val colors = animatedColors(targetColors, animate = animateColors)
-    val designPalette = animatedDesignPalette(targetDesignPalette, animate = animateColors)
+    val colors = if (animateColors) animatedColors(targetColors, animate = true) else targetColors
+    val designPalette = if (animateColors) animatedDesignPalette(targetDesignPalette, animate = true) else targetDesignPalette
     return ThemeColorState(
         targetColors = targetColors,
         colors = colors,
