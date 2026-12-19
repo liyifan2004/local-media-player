@@ -17,6 +17,7 @@ import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.toDesignSelection
+import com.liyifan.oneframe.ui.theme.widgetProgressTrack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,7 +65,7 @@ class WidgetThemeStyleTest {
             assertEquals(palette.textPrimary.toArgb(), style.titleColor)
             assertEquals(palette.textSecondary.toArgb(), style.subtitleColor)
             assertEquals(palette.textTertiary.toArgb(), style.updatedColor)
-            assertEquals(palette.borderControl.toArgb(), style.progressTrackColor)
+            assertEquals(palette.widgetProgressTrack.toArgb(), style.progressTrackColor)
         }
         assertEquals(
             "共享同一设计选择的旧主题映射相同挂件配色",
@@ -85,7 +86,7 @@ class WidgetThemeStyleTest {
 
             val fill = Color(style.progressColor)
             val track = Color(style.progressTrackColor)
-            assertEquals(themeId.name, palette.borderControl.toArgb(), style.progressTrackColor)
+            assertEquals(themeId.name, palette.widgetProgressTrack.toArgb(), style.progressTrackColor)
             assertTrue(
                 "${themeId.name} 进度填充对底轨对比度不足：${contrast(fill, track)}",
                 contrast(fill, track) >= 3.0,

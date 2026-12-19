@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: active
-  version: 3.1
+  version: 3.2
 palette:
   modes: [system, light, dark, black]
   accents: [amber, moss, berry]
@@ -121,7 +121,7 @@ omitted: []
 | `surface` | `#FFFFFF` | `#171716` | `#0A0A0A` | 卡片、列表容器、弹层、菜单、提示条底色。 |
 | `surfaceSunken` | `#F4F3F1` | `#1F1E1D` | `#141414` | 页面内次级容区块、缩略图占位、输入区、按下态底、进度轨道。 |
 | `borderHairline` | `#E7E5E2` | `#2A2927` | `#1E1E1E` | 列表内分隔线、菜单与气泡/提示条的弱边界、可点击卡片（例外）。 |
-| `borderControl` | `#8F8A82` | `#6E6A64` | `#6E6A64` | 次要按钮、芯片、输入框、复选框、开关轨道等控件边界（对 surface ≥3:1）。 |
+| `borderControl` | `#E7E5E2` | `#2A2927` | `#1E1E1E` | 次要按钮、芯片、输入框、复选框、开关轨道等控件边界；与 `borderHairline` 同值（§17 第 11 条）。 |
 | `textPrimary` | `#1C1B19` | `#F2F0EC` | `#F2F0EC` | 标题、条目名、主文字。 |
 | `textSecondary` | `#57534E` | `#A8A49D` | `#A8A49D` | 说明文字、次信息、未选控件。 |
 | `textTertiary` | `#706C66` | `#8C8881` | `#8C8881` | 角标、时间戳、占位、禁用文字。 |
@@ -174,13 +174,7 @@ omitted: []
 - 文字色含：`textPrimary`、`textSecondary`、`textTertiary`、作为文字的 `accent`、`danger`、`warning`、`onAccent`、`onAccentSoft`、`onDanger`；背景含：`bg`、`surface`、`surfaceSunken`、`accentSoft`、`dangerSoft`、`accent`、`danger`。
 - 启动值实测通过：`textTertiary` 对 `surfaceSunken` 浅色 4.70:1、深色 4.72:1、纯黑 5.22:1；`onAccent` 对 `accent` 最低 4.84:1；`accent` 文字对 `surfaceSunken` 最低 4.67:1；`danger`/`warning` 对三级表面最低 4.68:1。
 - `onAccentSoft` 对比度：3 强调色 × 3 模式对 `accentSoft` 与 `surface` 均 ≥ 4.5:1（最低 4.93:1，明细见 §1.4）。
-- `borderControl` 对比度（均 ≥ 3:1）：
-
-| 模式 | `borderControl` | 对 `bg` | 对 `surface` | 对 `surfaceSunken` |
-|---|---|---|---|---|
-| 浅色 | `#8F8A82` | 3.31:1 | 3.43:1 | 3.09:1 |
-| 深色 | `#6E6A64` | 3.59:1 | 3.34:1 | 3.10:1 |
-| 纯黑 | `#6E6A64` | 3.91:1 | 3.68:1 | 3.43:1 |
+- `borderControl` 与 `borderHairline` 同值，控件边界不设 3:1 阈值：主控拍板应用内控件用发丝描边，优先克制感（§17 第 11 条）。控件的可操作性同时由按压反馈、聚焦环与文字标识传达。
 
 - 所有时间、时长、进度、倍速、音量百分比与计数使用等宽数字 `TextStyle.tabular()`。
 - 系统高对比度文字开启时：`textSecondary`、`textTertiary` 并入 `textPrimary`；`borderHairline`、`borderControl` 并入 `textPrimary`。
@@ -212,7 +206,7 @@ omitted: []
 | `isLight` | 由 `mode` 判断 | `light` 为 true；`dark`/`black` 为 false。 |
 | `background` / `surface` | `bg` / `surface` | 直接改名；`surfaceElevated`、`surfaceHigh` 合并为 `surfaceSunken`。 |
 | `outline` / `borderSubtle` | `borderHairline` | 装饰轮廓与 1dp 发丝描边。 |
-| `controlBorder`（派生） | `borderControl` | 交互控件 1dp 描边（对 surface ≥3:1）。 |
+| `controlBorder`（派生） | `borderControl` | 交互控件 1dp 发丝描边。 |
 | `inactiveTrack` / `audioProgressTrack` / `inactiveTrackSeparator` | `surfaceSunken` | 轨道统一用 `surfaceSunken`，删除高对比补丁与双色分隔带。 |
 | `audioProgressBuffered` / `audioProgressFill` | `borderControl` / `accent` | 缓冲段用控件边界色；已播段用强调色。 |
 | `accent` / `onAccent` | `accent` / `onAccent` | 直接保留，改由模式 × 强调色生成。 |
@@ -340,7 +334,7 @@ omitted: []
 ## 5. 描边与投影
 | 规则 | 要求 |
 |---|---|
-| 控件边界描边 | 1dp `borderControl` 用于可单独操作的控件边界：次要按钮、芯片、输入框、复选框、开关轨道等；对 `surface` ≥3:1。 |
+| 控件边界描边 | 1dp `borderControl` 用于可单独操作的控件边界：次要按钮、芯片、输入框、复选框、开关轨道等；取值与 `borderHairline` 相同，不设 3:1 阈值（§17 第 11 条）。 |
 | 弱边界描边 | 1dp `borderHairline` 只用于分隔线、菜单与气泡/提示条的弱边界；选中芯片用 1dp `accent`。 |
 | 可点击卡片例外 | 可点击卡片用 1dp `borderHairline`：卡片以标题文字标识可点击对象，不靠边界识别可点击性，因此用弱边界避免框线堆叠。 |
 | 静态容器 | 内容卡片、列表容器、弹层、页面区块不描边、不投影，靠留白与 `surfaceSunken` 区分。 |
@@ -617,7 +611,7 @@ omitted: []
 
 ## 16. 速查卡（一页）
 - **主题**：4 模式（跟随系统 / 浅色 / 深色 / 纯黑）× 3 强调色（琥珀默认 / 墨绿 / 莓红）；无蓝、无 success 色。
-- **颜色**：`bg` → `surface` → `surfaceSunken` 三层；1dp 控件描边 `borderControl`（≥3:1），`borderHairline` 只给分隔线、弱边界与可点击卡片；弹层只用 `scrim` 不投影。
+- **颜色**：`bg` → `surface` → `surfaceSunken` 三层；1dp 控件描边 `borderControl` 是发丝，与 `borderHairline` 同值；弹层只用 `scrim` 不投影。
 - **字阶**：11 / 13 / 15 / 17 / 22 / 28；行高 ×1.35；八角色：display 28/600 · title 22/600 · heading 17/600 · item 15/500 · body 15/400 · caption 13/400 · label 13/500 · micro 11/500。
 - **层级**：分组标题 17/600 白 > 条目标题 15/500 白 > 说明 13/400 灰。
 - **形状**：小 8 · 控件 12 · 卡片 18 · 弹层顶角 24 · 主按钮/开关/进度条全圆角；图标按钮热区 48dp、视觉 40dp。
@@ -640,11 +634,13 @@ omitted: []
 | 7 | 提示排队策略 | 普通提示也排队不丢弃；队列上限 3 条，超出丢弃最旧普通提示；带撤销提示永不丢弃。 |
 | 8 | 旧主题存储映射 | 采用确定性映射表（§1.9）；跟随系统时按旧主题明暗解析后查表；W0 不改设置页与旧枚举，只在 `ui/theme` 提供映射函数；W3 换设置页。 |
 | 9 | TV 焦点缩放 | 采纳：TV 与键盘只用 3dp `focusRing`，不缩放；删除旧 1.05× 放大。 |
+| 11 | 控件描边深度 | 应用内控件边界改回发丝描边：`borderControl` 与 `borderHairline` 同值（浅 `#E7E5E2`、深 `#2A2927`、纯黑 `#1E1E1E`），不设非文本 3:1 阈值；第 3 条的加深方案作废。桌面挂件进度底轨仍需看得见，单独取 `textTertiary` 以 75% 叠 `surface`。 |
 | 10 | 组件尺寸 | 全部采纳（按钮 44dp、输入 48dp、顶栏 56dp、芯片 36dp、卡片内边距 16dp、列表缩略图 96×54dp 等）。 |
 
 ## 18. 变更记录
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 3.2 | active | 主控拍板：应用内控件描边改回发丝，`borderControl` 与 `borderHairline` 同值；挂件进度底轨单独取 `textTertiary` 75% 叠 `surface`；`data/undo` 内部诊断文案的多语言门禁豁免保留。 |
 | 3.1 | active | 主控拍板修订：落定 `onDanger`/`dangerSoft`/`focusRing`；琥珀 `onAccentSoft` 改独立 token；`borderStrong` 更名 `borderControl` 并达 ≥3:1；图标按钮热区 48/视觉 40；图标四档新增 32dp 空态；清理缓存按不可逆；提示全排队上限 3；新增旧主题映射表 §1.9；TV 取消焦点缩放；组件尺寸定稿；章节编号修正、变更记录移到文末；§1.8/§2.4 补兼容过渡；触觉连续移动硬规则；撤销 24 小时数据库持久化边界；§17 改为拍板记录。 |
 | 3.0 | active | 2026-12 整体重做：四档模式 × 三强调色、三层色彩 token、六档字阶与八个语义角色、五档形状、4dp 间距与布局基线、描边与投影规则、Lucide 四档尺寸与 69 图标语义表、三档 spring 动效、四档触觉、播放手势语法、全局唯一提示通道、可逆性与撤销、组件清单与迁移对照、设计禁忌、速查卡。 |
 

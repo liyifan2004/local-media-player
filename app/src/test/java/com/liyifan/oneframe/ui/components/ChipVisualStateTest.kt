@@ -55,7 +55,7 @@ class ChipVisualStateTest {
             code.contains("selected -> appColors.accent") || code.contains("selected -> appColors.onAccent"),
         )
         assertTrue(
-            "未选态保持 surface 底、textSecondary 文字与 borderControl 3:1 描边",
+            "未选态保持 surface 底、textSecondary 文字与 borderControl 发丝描边",
             code.contains("ChipVisualState.UNSELECTED -> palette.surface") &&
                 code.contains("ChipVisualState.UNSELECTED -> palette.textSecondary") &&
                 code.contains("ChipVisualState.UNSELECTED -> palette.borderControl"),

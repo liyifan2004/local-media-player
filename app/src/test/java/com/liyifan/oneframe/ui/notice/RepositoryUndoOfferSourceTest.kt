@@ -80,14 +80,12 @@ class RepositoryUndoOfferSourceTest {
     }
 
     /** 先订阅再记录：撤销仓库的 offers 是无回放的 SharedFlow，没有订阅者时事件不补发。 */
-    private suspend fun recordOfferAndAwait(): UndoOfferUi {
-        return coroutineScope {
-            val awaited = async(start = CoroutineStart.UNDISPATCHED) { source.offers.first { it.summary == SUMMARY } }
-            repository.perform(summary = SUMMARY, action = "test") {
-                captureDeleted(UndoTable.MEDIA_ITEMS, "id = ?", listOf(-1L))
-            }
-            awaited.await()
+    private suspend fun recordOfferAndAwait(): UndoOfferUi = coroutineScope {
+        val awaited = async(start = CoroutineStart.UNDISPATCHED) { source.offers.first { it.summary == SUMMARY } }
+        repository.perform(summary = SUMMARY, action = "test") {
+            captureDeleted(UndoTable.MEDIA_ITEMS, "id = ?", listOf(-1L))
         }
+        awaited.await()
     }
 
     private companion object {

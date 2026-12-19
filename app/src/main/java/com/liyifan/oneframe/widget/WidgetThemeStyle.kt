@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.content.res.Configuration（读取系统深浅）、OneFrameApplication 与 AppSettingsRepository（读取主题偏好）、R.drawable.widget_background_*（最近旧资源兜底）、domain.AppThemeId、ui.theme（toDesignSelection、AppDesignPalette、AppDesignSelection、AppThemeMode、AppAccentId、appDesignPalette）与 androidx.compose.ui.graphics（Color、toArgb、亮度计算）
-[OUTPUT]: 导出 internal WidgetThemeStyle（挂件背景 drawable 与标题/副标题/更新时间/图标/进度轨/进度色 ARGB）与 resolveWidgetThemeStyle(context)；widgetThemeStyle(themeId) 纯映射供 Provider 与测试复用，经 toDesignSelection + appDesignPalette 取色，进度轨取 borderControl、进度色由 highContrastProgressColor 保持 accent 色相派生至对底轨与表面 ≥3:1
-[POS]: widget 子包的主题解析边界。ContinueWatchingWidgetProvider 每次构建 RemoteViews 时按设置中的 themeId + followSystemTheme 与系统深浅经 AppThemeId.toDesignSelection 解析设计选择，再经纯函数 appDesignPalette 取色映射到挂件配色：图标色取 accent 并在对表面不足 3:1 时回退 textPrimary；进度轨取 borderControl（对表面 ≥3:1），进度填充保持 accent 色相并压暗/提亮至对底轨与表面均 ≥3:1；背景 drawable 暂映射最近旧资源，设置读取异常时回退到系统深浅对应的默认主题。
+[OUTPUT]: 导出 internal WidgetThemeStyle（挂件背景 drawable 与标题/副标题/更新时间/图标/进度轨/进度色 ARGB）与 resolveWidgetThemeStyle(context)；widgetThemeStyle(themeId) 纯映射供 Provider 与测试复用，经 toDesignSelection + appDesignPalette 取色，进度轨取主题层 widgetProgressTrack（textTertiary 以 75% 叠 surface，对表面 ≥3:1）、进度色由 highContrastProgressColor 保持 accent 色相派生至对底轨与表面 ≥3:1
+[POS]: widget 子包的主题解析边界。ContinueWatchingWidgetProvider 每次构建 RemoteViews 时按设置中的 themeId + followSystemTheme 与系统深浅经 AppThemeId.toDesignSelection 解析设计选择，再经纯函数 appDesignPalette 取色映射到挂件配色：图标色取 accent 并在对表面不足 3:1 时回退 textPrimary；进度轨取主题层 widgetProgressTrack（textTertiary 以 75% 叠 surface，对表面 ≥3:1），进度填充保持 accent 色相并压暗/提亮至对底轨与表面均 ≥3:1；背景 drawable 暂映射最近旧资源，设置读取异常时回退到系统深浅对应的默认主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import com.liyifan.oneframe.ui.theme.AppDesignSelection
 import com.liyifan.oneframe.ui.theme.AppThemeMode
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.toDesignSelection
+import com.liyifan.oneframe.ui.theme.widgetProgressTrack
 import com.liyifan.oneframe.util.AppLog
 import kotlin.math.pow
 
@@ -63,7 +64,7 @@ private fun widgetThemeStyle(
     selection: AppDesignSelection,
 ): WidgetThemeStyle {
     val palette = appDesignPalette(selection.mode, selection.accent)
-    val progressTrack = palette.borderControl
+    val progressTrack = palette.widgetProgressTrack
     return WidgetThemeStyle(
         themeId = themeId,
         backgroundDrawableRes = backgroundDrawableRes(selection),

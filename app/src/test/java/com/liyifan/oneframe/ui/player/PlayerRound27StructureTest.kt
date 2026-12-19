@@ -36,6 +36,11 @@ class PlayerRound27StructureTest {
             ?: throw AssertionError("找不到 res 目录：${workingDir.absolutePath}")
     }
 
+    private fun versionKey(version: String): Int {
+        val parts = version.split(".")
+        return parts[0].toInt() * 1000 + parts[1].toInt()
+    }
+
     private fun designSystemDoc(): String {
         val candidates = buildList {
             add(File(workingDir, "docs/design-system.md"))
@@ -258,15 +263,22 @@ class PlayerRound27StructureTest {
         )
 
         val doc = designSystemDoc()
-        assertTrue(
-            "设计规范版本必须为 3.1 且变更记录首行为 v3.1",
-            Regex("""  version: 3\.1\n""").containsMatchIn(doc) &&
-                doc.contains("| 3.1 | active |"),
-        )
+        val frontmatterVersion = Regex("""  version: (\S+)\n""").find(doc)?.groupValues?.get(1)
+        assertTrue("设计规范 frontmatter 必须有版本号", frontmatterVersion != null)
         val changelog = doc.substringAfter("## 18. 变更记录")
-        val newRow = changelog.indexOf("| 3.1 | active |")
-        val oldRow = changelog.indexOf("| 3.0 | active |")
-        assertTrue("变更记录必须按版本倒序排列 3.1 与 3.0", newRow >= 0 && oldRow > newRow)
+        val versionRows = Regex("""^\| (\d+\.\d+) \| active \|""", RegexOption.MULTILINE)
+            .findAll(changelog)
+            .map { it.groupValues[1] }
+            .toList()
+        assertEquals(
+            "变更记录首行必须与 frontmatter 版本一致：$frontmatterVersion",
+            frontmatterVersion,
+            versionRows.firstOrNull(),
+        )
+        assertTrue(
+            "变更记录必须按版本倒序排列：$versionRows",
+            versionRows.zipWithNext().all { (a, b) -> versionKey(a) > versionKey(b) },
+        )
         val iconsSection = doc.substringAfter("### 6.2 图标语义表")
             .substringBefore("**图标表统计**")
         assertTrue(

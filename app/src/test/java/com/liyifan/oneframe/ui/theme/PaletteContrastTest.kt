@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 Compose ui.graphics.Color、domain（AppThemeId、SubtitleBackground、SubtitleStylePolicy、SubtitleTextColor）与 ui.theme（AppDesignPalette、AppThemeMode、AppAccentId、appDesignPalette、withHighContrast、toPalette、withHighContrast、MediaOverlayTokens、controlBorder、inactiveTrackSeparator、themePreviewPrimaryLine、themePreviewSecondaryLine、hiddenLabelSlotColor、thumbnailPlaceholderIcon、errorContainerColor、scrim、overlayAccent、overlayWarning）
-[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言正文/语义文字对三级表面 ≥4.5:1、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 focusRing ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、Scrub/Hud 进度、锁定遮罩与派生透明度门禁）
+[OUTPUT]: 导出 PaletteContrastTest（遍历 3 已解析模式 × 3 强调色断言正文/语义文字对三级表面 ≥4.5:1、onAccent/accent、onDanger/danger、onAccentSoft/accentSoft 与 surface、danger/dangerSoft、textPrimary/textSecondary 对 accentSoft/dangerSoft、borderControl 与 borderHairline 同值、focusRing ≥3:1、accentSoft/dangerSoft 由 compositeOver(surface) 合成、scrim 按模式 40%/60%/70%、禁止蓝紫色相、新语义色板与 legacy AppColors 高对比模式增强；媒体遮罩 SubtitleTextColor、Hero/顶栏/底栏遮罩、Scrub/Hud 进度、锁定遮罩与派生透明度门禁）
 [POS]: ui/theme 新色板契约的对比度单元测试门禁。锁定四档模式 × 三强调色工厂产物的语义对比度与合成规则，旧九套字面色值断言已移除；MediaOverlayTokens 的媒体覆盖层对比度与固定透明度派生继续由本测试守护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -107,13 +107,11 @@ class PaletteContrastTest {
     fun control_borders_and_focus_ring_meet_non_text_contrast() {
         allCombos().forEach { combo ->
             val palette = combo.palette
-            listOf(
-                "bg" to palette.bg,
-                "surface" to palette.surface,
-                "surfaceSunken" to palette.surfaceSunken,
-            ).forEach { (name, surface) ->
-                assertContrast("${combo.label} borderControl/$name", palette.borderControl, surface, 3.0)
-            }
+            assertEquals(
+                "${combo.label} borderControl 必须与 borderHairline 同值",
+                palette.borderHairline,
+                palette.borderControl,
+            )
             assertContrast("${combo.label} focusRing/surface", palette.focusRing, palette.surface, 3.0)
             assertTrue("${combo.label} focusRing 必须等于 accent", palette.focusRing == palette.accent)
         }

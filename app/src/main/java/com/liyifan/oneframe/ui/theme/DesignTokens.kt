@@ -73,7 +73,6 @@ private object ColorPrimitives {
     const val LIGHT_SURFACE: Long = 0xFFFFFFFF
     const val LIGHT_SURFACE_SUNKEN: Long = 0xFFF4F3F1
     const val LIGHT_BORDER_HAIRLINE: Long = 0xFFE7E5E2
-    const val LIGHT_BORDER_CONTROL: Long = 0xFF8F8A82
     const val LIGHT_TEXT_PRIMARY: Long = 0xFF1C1B19
     const val LIGHT_TEXT_SECONDARY: Long = 0xFF57534E
     const val LIGHT_TEXT_TERTIARY: Long = 0xFF706C66
@@ -82,7 +81,6 @@ private object ColorPrimitives {
     const val DARK_SURFACE: Long = 0xFF171716
     const val DARK_SURFACE_SUNKEN: Long = 0xFF1F1E1D
     const val DARK_BORDER_HAIRLINE: Long = 0xFF2A2927
-    const val DARK_BORDER_CONTROL: Long = 0xFF6E6A64
     const val DARK_TEXT_PRIMARY: Long = 0xFFF2F0EC
     const val DARK_TEXT_SECONDARY: Long = 0xFFA8A49D
     const val DARK_TEXT_TERTIARY: Long = 0xFF8C8881
@@ -91,7 +89,6 @@ private object ColorPrimitives {
     const val BLACK_SURFACE: Long = 0xFF0A0A0A
     const val BLACK_SURFACE_SUNKEN: Long = 0xFF141414
     const val BLACK_BORDER_HAIRLINE: Long = 0xFF1E1E1E
-    const val BLACK_BORDER_CONTROL: Long = 0xFF6E6A64
     const val BLACK_TEXT_PRIMARY: Long = 0xFFF2F0EC
     const val BLACK_TEXT_SECONDARY: Long = 0xFFA8A49D
     const val BLACK_TEXT_TERTIARY: Long = 0xFF8C8881
@@ -152,7 +149,8 @@ private fun modeTokens(mode: AppThemeMode): ModeTokens = when (mode) {
         surface = Color(ColorPrimitives.LIGHT_SURFACE),
         surfaceSunken = Color(ColorPrimitives.LIGHT_SURFACE_SUNKEN),
         borderHairline = Color(ColorPrimitives.LIGHT_BORDER_HAIRLINE),
-        borderControl = Color(ColorPrimitives.LIGHT_BORDER_CONTROL),
+        // 主控拍板：控件边界用发丝描边，不追求非文本 3:1；token 保留独立名字以便日后单独调整。
+        borderControl = Color(ColorPrimitives.LIGHT_BORDER_HAIRLINE),
         textPrimary = Color(ColorPrimitives.LIGHT_TEXT_PRIMARY),
         textSecondary = Color(ColorPrimitives.LIGHT_TEXT_SECONDARY),
         textTertiary = Color(ColorPrimitives.LIGHT_TEXT_TERTIARY),
@@ -165,7 +163,8 @@ private fun modeTokens(mode: AppThemeMode): ModeTokens = when (mode) {
         surface = Color(ColorPrimitives.DARK_SURFACE),
         surfaceSunken = Color(ColorPrimitives.DARK_SURFACE_SUNKEN),
         borderHairline = Color(ColorPrimitives.DARK_BORDER_HAIRLINE),
-        borderControl = Color(ColorPrimitives.DARK_BORDER_CONTROL),
+        // 主控拍板：控件边界用发丝描边，不追求非文本 3:1；token 保留独立名字以便日后单独调整。
+        borderControl = Color(ColorPrimitives.DARK_BORDER_HAIRLINE),
         textPrimary = Color(ColorPrimitives.DARK_TEXT_PRIMARY),
         textSecondary = Color(ColorPrimitives.DARK_TEXT_SECONDARY),
         textTertiary = Color(ColorPrimitives.DARK_TEXT_TERTIARY),
@@ -178,7 +177,8 @@ private fun modeTokens(mode: AppThemeMode): ModeTokens = when (mode) {
         surface = Color(ColorPrimitives.BLACK_SURFACE),
         surfaceSunken = Color(ColorPrimitives.BLACK_SURFACE_SUNKEN),
         borderHairline = Color(ColorPrimitives.BLACK_BORDER_HAIRLINE),
-        borderControl = Color(ColorPrimitives.BLACK_BORDER_CONTROL),
+        // 主控拍板：控件边界用发丝描边，不追求非文本 3:1；token 保留独立名字以便日后单独调整。
+        borderControl = Color(ColorPrimitives.BLACK_BORDER_HAIRLINE),
         textPrimary = Color(ColorPrimitives.BLACK_TEXT_PRIMARY),
         textSecondary = Color(ColorPrimitives.BLACK_TEXT_SECONDARY),
         textTertiary = Color(ColorPrimitives.BLACK_TEXT_TERTIARY),

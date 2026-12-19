@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3（ColorScheme、darkColorScheme、lightColorScheme）、androidx.compose.runtime（Composable、ReadOnlyComposable、staticCompositionLocalOf）、androidx.compose.ui.graphics.Color、domain.AppThemeId 与同包 DesignTokens（AppDesignPalette、AppThemeMode、AppAccentId、appDesignPalette、toDesignSelection）
-[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、九套旧主题名保留的兼容调色板 val（ZincLight/ZincDark/PaperCinnabar/InkGilt/PinePersimmon/MoonBamboo/RosePlum/NightBerry/AmoledBlack，内部调用工厂生成）、AppThemeId.toPalette()、LocalAppColors/appColors、派生扩展 controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、toColorScheme、AppTransparent、PlaceholderCoverTokens 与 MediaOverlayTokens
+[OUTPUT]: 导出兼容层 AppColors（19 个 legacy 字段 + isLight，逐字段重指向 AppDesignPalette 语义 token，全部标注 legacy，W1–W4 迁移后删除）、九套旧主题名保留的兼容调色板 val（ZincLight/ZincDark/PaperCinnabar/InkGilt/PinePersimmon/MoonBamboo/RosePlum/NightBerry/AmoledBlack，内部调用工厂生成）、AppThemeId.toPalette()、LocalAppColors/appColors、派生扩展 widgetProgressTrack（挂件进度底轨，textTertiary 以 75% 叠 surface）、controlBorder/inactiveTrackSeparator/playerAudioSeekBarColors/thumbnailPlaceholderIcon/hiddenLabelSlotColor/themePreviewPrimaryLine/themePreviewSecondaryLine/errorContainerColor/scrim/overlayAccent/overlayWarning/withHighContrast、toColorScheme、AppTransparent、PlaceholderCoverTokens 与 MediaOverlayTokens
 [POS]: ui/theme 的旧颜色兼容边界。唯一配色真相源已迁移至 DesignTokens.appDesignPalette；本文件只做旧名字到新语义 token 的重指向与 Material3 ColorScheme 桥接，派生色仍在 Color.kt 统一构造（界面禁止就地 copy(alpha)）。MediaOverlayTokens 与 PlaceholderCoverTokens 作为媒体覆盖层与生成封面的组件层 token 保持不变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,6 +19,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.liyifan.oneframe.domain.AppThemeId
 import kotlin.math.pow
+
+/** 桌面挂件进度底轨的不透明度：textTertiary 以此比例叠 surface。 */
+private const val WIDGET_PROGRESS_TRACK_ALPHA = 0.75f
+
+/**
+ * 桌面挂件进度底轨：textTertiary 以 75% 叠 surface，对表面 ≥3:1。
+ * 应用内控件用发丝描边，挂件进度条没有卡片衬托，底轨需要看得见，所以单独派生。
+ */
+val AppDesignPalette.widgetProgressTrack: Color
+    get() = textTertiary.copy(alpha = WIDGET_PROGRESS_TRACK_ALPHA).compositeOver(surface)
 
 data class AppColors(
     val isLight: Boolean,
