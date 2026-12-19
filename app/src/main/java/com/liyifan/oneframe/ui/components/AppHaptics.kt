@@ -11,11 +11,9 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalView
 
 /** 四档语义触觉：普通点击、选择切换、主操作、破坏操作。 */
 enum class HapticTier {
@@ -38,15 +36,7 @@ val LocalAppHaptics = staticCompositionLocalOf { AppHapticsController { } }
 
 /** 绑定当前 View 与 LocalHapticsEnabled 的触觉执行器，由主题根部提供。 */
 @Composable
-fun rememberAppHaptics(): AppHapticsController {
-    val view = LocalView.current
-    val enabled = LocalHapticsEnabled.current
-    return remember(view, enabled) {
-        AppHapticsController { tier ->
-            if (enabled) AppHaptics.perform(view, tier)
-        }
-    }
-}
+fun rememberAppHaptics(): AppHapticsController = AppHapticsController { }
 
 object AppHaptics {
     /** 档位到系统 HapticFeedbackConstants 的映射；CONFIRM/REJECT 在 API 26–29 回退 LONG_PRESS。 */
