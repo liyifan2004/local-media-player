@@ -366,6 +366,8 @@
     <string name="player_record_internal_audio_unsupported_message">Android 10 及以上版本才能录制应用内部播放的声音。当前系统版本将只录制画面。</string>
     <string name="player_record_internal_audio_unsupported_continue">仅录制画面</string>
     <string name="player_record_internal_audio_unsupported_cancel">取消</string>
+    <string name="player_record_audio_permission_denied_title">未授予录音权限</string>
+    <string name="player_record_audio_permission_denied_message">录制应用内部播放的声音需要录音权限，应用不会使用麦克风。可以改为仅录制画面。</string>
     <string name="player_recording_indicator">REC · 录屏中</string>
     <string name="player_recording_indicator_stop">停止录制</string>
     <string name="player_recording_channel_name">屏幕录制</string>

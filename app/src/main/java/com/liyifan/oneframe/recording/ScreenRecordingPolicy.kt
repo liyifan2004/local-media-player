@@ -167,11 +167,10 @@ object ScreenRecordingPolicy {
 
     fun shouldRecordAudio(sdkInt: Int): Boolean = audioMode(sdkInt) == ScreenRecordingAudioMode.INTERNAL_PLAYBACK
 
-    /** 内部播放采集由 MediaProjection 授权，不请求麦克风 RECORD_AUDIO 权限。 */
+    /** 内部播放采集的 AudioPlaybackCapture 配置构建要求 RECORD_AUDIO 权限（应用不采集麦克风）；仅画面模式不需要。 */
     fun requiresRecordAudioPermission(audioMode: ScreenRecordingAudioMode): Boolean = when (audioMode) {
-        ScreenRecordingAudioMode.NONE,
-        ScreenRecordingAudioMode.INTERNAL_PLAYBACK,
-        -> false
+        ScreenRecordingAudioMode.NONE -> false
+        ScreenRecordingAudioMode.INTERNAL_PLAYBACK -> true
     }
 
     /**

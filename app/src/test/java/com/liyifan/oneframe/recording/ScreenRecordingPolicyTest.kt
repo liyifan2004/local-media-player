@@ -294,9 +294,9 @@ class ScreenRecordingPolicyTest {
     }
 
     @Test
-    fun recording_never_requires_record_audio_permission() {
+    fun internal_playback_requires_record_audio_permission_for_capture_configuration() {
         assertFalse(ScreenRecordingPolicy.requiresRecordAudioPermission(ScreenRecordingAudioMode.NONE))
-        assertFalse(
+        assertTrue(
             ScreenRecordingPolicy.requiresRecordAudioPermission(
                 ScreenRecordingAudioMode.INTERNAL_PLAYBACK,
             ),

@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.recording
 
+import android.Manifest
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
@@ -18,6 +19,7 @@ import android.media.MediaMuxer
 import android.media.projection.MediaProjection
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.annotation.RequiresPermission
 import com.liyifan.oneframe.util.AppLog
 import java.io.File
 
@@ -39,6 +41,7 @@ internal class ScreenRecordingAudioRecorder {
 
     private var worker: Thread? = null
 
+    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun start(projection: MediaProjection, outputFile: File): Boolean {
         synchronized(lock) {
             if (worker != null || stopRequested) return false

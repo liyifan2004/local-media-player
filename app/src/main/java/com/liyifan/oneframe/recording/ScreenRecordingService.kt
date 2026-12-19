@@ -7,10 +7,12 @@
 
 package com.liyifan.oneframe.recording
 
+import android.Manifest
 import android.app.Activity
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.MediaRecorder
@@ -23,6 +25,7 @@ import android.os.Looper
 import android.view.Display
 import android.widget.Toast
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.util.AppLog
@@ -419,7 +422,7 @@ class ScreenRecordingService : Service() {
                     AppLog.w(TAG, "分段切换后恢复暂停态失败", error)
                     recordingPaused = false
                     pausedAtWallMs = 0L
-                    activeAudioRecorder?.resume()
+                    resumeInternalAudio()
                     notifications.update(
                         internalAudio = audioCaptureActive,
                         startedAtWallMs = recordingStartedAtWallMs,
@@ -441,7 +444,7 @@ class ScreenRecordingService : Service() {
         if (!recorderStarted) return
         runCatching { recorder.pause() }
             .onSuccess {
-                activeAudioRecorder?.pause()
+                pauseInternalAudio()
                 recordingPaused = true
                 pausedAtWallMs = System.currentTimeMillis()
                 notifications.update(
@@ -460,7 +463,7 @@ class ScreenRecordingService : Service() {
         if (!recorderStarted) return
         runCatching { recorder.resume() }
             .onSuccess {
-                activeAudioRecorder?.resume()
+                resumeInternalAudio()
                 recordingStartedAtWallMs = ScreenRecordingPolicy.adjustedChronometerStartMs(
                     startedAtWallMs = recordingStartedAtWallMs,
                     pausedAtWallMs = pausedAtWallMs,
@@ -612,8 +615,19 @@ class ScreenRecordingService : Service() {
         }
     }
 
+    private fun pauseInternalAudio() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        activeAudioRecorder?.pause()
+    }
+
+    private fun resumeInternalAudio() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        activeAudioRecorder?.resume()
+    }
+
     private fun stopAudioRecorder(audioRecorder: ScreenRecordingAudioRecorder?, stopRecorder: Boolean): Boolean {
         if (audioRecorder == null) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
         val stopped = runCatching { audioRecorder.stop() }
             .onFailure { AppLog.w(TAG, "停止内部音频录制失败", it) }
             .getOrDefault(false)
@@ -668,6 +682,14 @@ class ScreenRecordingService : Service() {
     private fun startInternalAudioCapture(projection: MediaProjection) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         if (ScreenRecordingPolicy.audioMode(Build.VERSION.SDK_INT) != ScreenRecordingAudioMode.INTERNAL_PLAYBACK) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            AppLog.w(TAG, "未授予录音权限，内部音频录制不可用，降级为仅视频")
+            internalAudioDegraded = true
+            audioCaptureActive = false
+            return
+        }
         if (internalAudioDegraded) {
             audioCaptureActive = false
             return

@@ -98,10 +98,14 @@ class ScreenRecordingInternalAudioGateTest {
                 service.contains("activeAudioRecorder?.resume()") &&
                 service.contains("stopAudioRecorder("),
         )
+        assertTrue(
+            "录屏服务在启动内部音频前显式校验 RECORD_AUDIO 权限",
+            service.contains("Manifest.permission.RECORD_AUDIO") &&
+                service.contains("ContextCompat.checkSelfPermission("),
+        )
         assertFalse(
-            "录屏服务不得再依赖麦克风权限或麦克风源",
-            service.contains("RECORD_AUDIO") ||
-                service.contains("hasRecordAudioPermission") ||
+            "录屏服务不得使用麦克风音源或录音开关参数",
+            service.contains("hasRecordAudioPermission") ||
                 service.contains("AudioSource.MIC") ||
                 service.contains("EXTRA_RECORD_AUDIO"),
         )
@@ -225,7 +229,10 @@ class ScreenRecordingInternalAudioGateTest {
     fun manifest_and_ui_remove_microphone_permissions_and_flows() {
         val manifest = manifestFile().readText(Charsets.UTF_8)
             .replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
-        assertFalse("清单不得声明 RECORD_AUDIO", manifest.contains("RECORD_AUDIO"))
+        assertTrue(
+            "清单必须声明 RECORD_AUDIO（AudioPlaybackCapture 配置构建要求）",
+            manifest.contains("RECORD_AUDIO"),
+        )
         assertFalse(
             "清单不得声明 FOREGROUND_SERVICE_MICROPHONE",
             manifest.contains("FOREGROUND_SERVICE_MICROPHONE"),
@@ -263,11 +270,12 @@ class ScreenRecordingInternalAudioGateTest {
         )
         val recordingRaw = rawSource("ui/player/PlayerScreenRecording.kt")
         val recording = source("ui/player/PlayerScreenRecording.kt")
-        assertFalse(
-            "播放页录屏不再请求或引用 RECORD_AUDIO",
-            recordingRaw.contains("RECORD_AUDIO") ||
-                recording.contains("RequestPermission()") ||
-                recordingRaw.contains("record_with_mic"),
+        assertTrue(
+            "播放页录屏在内部声音模式下先请求 RECORD_AUDIO 权限，拒绝后提供仅录画面选项",
+            recordingRaw.contains("Manifest.permission.RECORD_AUDIO") &&
+                recording.contains("AppInitiatedRequestPermissionContract") &&
+                recording.contains("PlayerRecordingAudioPermissionDeniedDialog(") &&
+                !recordingRaw.contains("record_with_mic"),
         )
         assertFalse(
             "播放页录屏不再保留麦克风选择与麦克风被拒弹窗",

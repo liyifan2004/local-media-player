@@ -71,11 +71,15 @@ class PlayerRecordingPrefsPolicyTest {
     fun recording_flow_removes_microphone_permissions_and_dialogs() {
         val recordingRaw = rawSource("ui/player/PlayerScreenRecording.kt")
         val recording = source("ui/player/PlayerScreenRecording.kt")
-        assertFalse("PlayerScreenRecording 不得引用 RECORD_AUDIO", recordingRaw.contains("RECORD_AUDIO"))
+        assertTrue(
+            "PlayerScreenRecording 按 API 要求请求 RECORD_AUDIO 权限",
+            recordingRaw.contains("Manifest.permission.RECORD_AUDIO"),
+        )
         assertFalse("PlayerScreenRecording 不得保留麦克风偏好键", recordingRaw.contains("record_with_mic"))
-        assertFalse(
-            "PlayerScreenRecording 不得保留麦克风权限请求契约",
-            recording.contains("AppInitiatedRequestPermissionContract"),
+        assertTrue(
+            "PlayerScreenRecording 经应用内主动启动守卫请求录音权限",
+            recording.contains("AppInitiatedRequestPermissionContract") &&
+                recording.contains("launchAppInitiatedExternalActivity"),
         )
         assertFalse(
             "PlayerScreenRecording 不得保留麦克风选择或麦克风被拒流程",

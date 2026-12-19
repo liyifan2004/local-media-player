@@ -172,8 +172,8 @@ class PlayerTenthRoundStructureTest {
         )
         val recording = source("ui/player/PlayerScreenRecording.kt")
         assertTrue(
-            "录屏不再请求麦克风权限，屏幕捕获授权经应用内主动启动守卫并叠加 NO_USER_ACTION",
-            !recording.contains("AppInitiatedRequestPermissionContract") &&
+            "录屏录音权限请求与屏幕捕获授权均经应用内主动启动守卫并叠加 NO_USER_ACTION",
+            recording.contains("AppInitiatedRequestPermissionContract") &&
                 !recording.contains("ActivityResultContracts.RequestPermission()") &&
                 recording.contains("markAppInitiatedExternalIntent") &&
                 recording.contains("launchAppInitiatedExternalActivity"),

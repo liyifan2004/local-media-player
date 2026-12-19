@@ -7,9 +7,11 @@
 
 package com.liyifan.oneframe.ui.player
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -140,6 +142,35 @@ internal fun rememberScreenRecordingController(
             }
         }
     }
+    var showAudioPermissionDeniedDialog by rememberSaveable { mutableStateOf(false) }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = AppInitiatedRequestPermissionContract,
+    ) { granted ->
+        if (granted) {
+            consentPending = true
+            launchProjectionConsent()
+        } else {
+            consentPending = false
+            showAudioPermissionDeniedDialog = true
+        }
+    }
+    val launchConsentWithInternalAudioPermission: () -> Unit = {
+        consentPending = true
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            launchProjectionConsent()
+        } else {
+            // 内部播放采集的配置构建要求录音权限；应用不采集麦克风。
+            val launched = launchAppInitiatedExternalActivity {
+                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            if (!launched) {
+                consentPending = false
+                ScreenRecordingState.publishOutcome(ScreenRecordingOutcome.FAILED)
+            }
+        }
+    }
     val onToggleRecording: () -> Unit = {
         if (ScreenRecordingState.isRecording.value) {
             val stopped = runCatching {
@@ -150,8 +181,7 @@ internal fun rememberScreenRecordingController(
             }
         } else if (!consentPending) {
             if (ScreenRecordingPolicy.audioMode(Build.VERSION.SDK_INT) == ScreenRecordingAudioMode.INTERNAL_PLAYBACK) {
-                consentPending = true
-                launchProjectionConsent()
+                launchConsentWithInternalAudioPermission()
             } else {
                 showLegacyAudioDialog = true
             }
@@ -168,6 +198,17 @@ internal fun rememberScreenRecordingController(
             returnFocusRequester = dialogReturnFocusRequester,
         )
     }
+    if (showAudioPermissionDeniedDialog) {
+        PlayerRecordingAudioPermissionDeniedDialog(
+            onRecordVideoOnly = {
+                showAudioPermissionDeniedDialog = false
+                consentPending = true
+                launchProjectionConsent()
+            },
+            onDismiss = { showAudioPermissionDeniedDialog = false },
+            returnFocusRequester = dialogReturnFocusRequester,
+        )
+    }
     return ScreenRecordingController(
         isRecording = isRecording,
         onToggleRecording = onToggleRecording,
@@ -177,6 +218,52 @@ internal fun rememberScreenRecordingController(
 
 @Composable
 private fun PlayerRecordingLegacyAudioDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
+) {
+    PlayerRecordingNoticeDialog(
+        notice = PlayerRecordingNotice(
+            titleRes = R.string.player_record_internal_audio_unsupported_title,
+            messageRes = R.string.player_record_internal_audio_unsupported_message,
+            confirmRes = R.string.player_record_internal_audio_unsupported_continue,
+            dismissRes = R.string.player_record_internal_audio_unsupported_cancel,
+        ),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        returnFocusRequester = returnFocusRequester,
+    )
+}
+
+@Composable
+private fun PlayerRecordingAudioPermissionDeniedDialog(
+    onRecordVideoOnly: () -> Unit,
+    onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
+) {
+    PlayerRecordingNoticeDialog(
+        notice = PlayerRecordingNotice(
+            titleRes = R.string.player_record_audio_permission_denied_title,
+            messageRes = R.string.player_record_audio_permission_denied_message,
+            confirmRes = R.string.player_record_internal_audio_unsupported_continue,
+            dismissRes = R.string.player_record_internal_audio_unsupported_cancel,
+        ),
+        onConfirm = onRecordVideoOnly,
+        onDismiss = onDismiss,
+        returnFocusRequester = returnFocusRequester,
+    )
+}
+
+private data class PlayerRecordingNotice(
+    val titleRes: Int,
+    val messageRes: Int,
+    val confirmRes: Int,
+    val dismissRes: Int,
+)
+
+@Composable
+private fun PlayerRecordingNoticeDialog(
+    notice: PlayerRecordingNotice,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     returnFocusRequester: FocusRequester? = null,
@@ -191,14 +278,14 @@ private fun PlayerRecordingLegacyAudioDialog(
         returnFocusRequester = returnFocusRequester,
         title = {
             Text(
-                text = stringResource(R.string.player_record_internal_audio_unsupported_title),
+                text = stringResource(notice.titleRes),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() },
             )
         },
         text = {
             Text(
-                text = stringResource(R.string.player_record_internal_audio_unsupported_message),
+                text = stringResource(notice.messageRes),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -209,7 +296,7 @@ private fun PlayerRecordingLegacyAudioDialog(
                 modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             ) {
                 Text(
-                    text = stringResource(R.string.player_record_internal_audio_unsupported_continue),
+                    text = stringResource(notice.confirmRes),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -224,7 +311,7 @@ private fun PlayerRecordingLegacyAudioDialog(
                 modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             ) {
                 Text(
-                    text = stringResource(R.string.player_record_internal_audio_unsupported_cancel),
+                    text = stringResource(notice.dismissRes),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
