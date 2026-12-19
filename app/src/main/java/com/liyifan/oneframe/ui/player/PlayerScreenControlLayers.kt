@@ -139,6 +139,8 @@ internal fun playerBottomControlsContent(
             ui.recordSheetTriggerFocus(PlayerSheet.TIMER, timerTriggerFocusTarget)
             actions.openTimerSheet()
         },
+        onTracksClick = { actions.openTracksSheet() },
+        onQueueClick = { actions.openQueueSheet() },
         onLockClick = actions.toggleControlsLock,
         modifier = controlModifier,
         darkOverlay = darkOverlay,

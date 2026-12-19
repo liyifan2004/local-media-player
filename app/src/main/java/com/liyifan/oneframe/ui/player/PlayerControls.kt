@@ -54,6 +54,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.VolumeGainPolicy
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.rememberAppWindowSize
@@ -145,6 +146,8 @@ internal fun PlayerBottomControlsLive(
     onSpeedClick: () -> Unit,
     onVolumeClick: () -> Unit,
     onTimerClick: () -> Unit,
+    onTracksClick: () -> Unit = {},
+    onQueueClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     onScrubCancel: () -> Unit = {},
     onLockClick: () -> Unit = {},
@@ -185,6 +188,31 @@ internal fun PlayerBottomControlsLive(
     val fontScale = LocalDensity.current.fontScale
     val horizontalPadding = AppSpacing.screenHorizontal + tvOverscanHorizontal
     val utilityButtons: @Composable RowScope.() -> Unit = {
+        val iconTint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary
+        PlayerIconUtilityButton(
+            icon = AppIcons.Subtitles,
+            contentDescription = stringResource(R.string.player_tracks_and_subtitles),
+            tint = iconTint,
+            upFocusRequester = upFocusRequester,
+            onClick = onTracksClick,
+        )
+        Spacer(Modifier.width(AppSpacing.controlGap))
+        PlayerIconUtilityButton(
+            icon = AppIcons.QueueMusic,
+            contentDescription = stringResource(R.string.player_playback_queue),
+            tint = iconTint,
+            upFocusRequester = upFocusRequester,
+            onClick = onQueueClick,
+        )
+        Spacer(Modifier.width(AppSpacing.controlGap))
+        PlayerIconUtilityButton(
+            icon = AppIcons.Timer,
+            contentDescription = stringResource(R.string.player_sleep_timer_title),
+            tint = iconTint,
+            upFocusRequester = upFocusRequester,
+            onClick = onTimerClick,
+        )
+        Spacer(Modifier.width(AppSpacing.controlGap))
         PlayerVolumeUtilityButton(
             volumeLevel = volumeLevel,
             darkOverlay = darkOverlay,
@@ -290,6 +318,39 @@ internal fun PlayerBottomControlsLive(
                 }
             }
         }
+    }
+}
+
+/** 底栏纯图标工具按钮：音轨与字幕、播放队列、定时。 */
+@Composable
+private fun PlayerIconUtilityButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    upFocusRequester: FocusRequester?,
+    onClick: () -> Unit,
+) {
+    val upRequester = upFocusRequester
+    AppFocusIconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(AppComponentTokens.IconButtonSize)
+            .then(
+                if (upRequester != null) {
+                    Modifier.focusProperties { up = upRequester }
+                } else {
+                    Modifier
+                },
+            ),
+        focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
+        tooltip = contentDescription,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(AppIconSize.s18),
+        )
     }
 }
 

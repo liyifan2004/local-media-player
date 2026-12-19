@@ -754,13 +754,14 @@ class PlayerPlaybackPoliciesTest {
 
     @Test
     fun bottomControlsStackForLargeFontOrNarrowWidth() {
-        assertFalse(shouldStackBottomControls(fontScale = 1f, availableWidthDp = 411f))
-        assertTrue(shouldStackBottomControls(fontScale = 2f, availableWidthDp = 411f))
-        assertTrue(shouldStackBottomControls(fontScale = 1.3f, availableWidthDp = 411f))
+        assertFalse(shouldStackBottomControls(fontScale = 1f, availableWidthDp = 440f))
+        assertTrue(shouldStackBottomControls(fontScale = 2f, availableWidthDp = 440f))
+        assertTrue(shouldStackBottomControls(fontScale = 1.3f, availableWidthDp = 440f))
         assertTrue(shouldStackBottomControls(fontScale = 1f, availableWidthDp = 280f))
         assertTrue(shouldStackBottomControls(fontScale = 1.2f, availableWidthDp = 320f))
-        assertTrue(shouldStackBottomControls(fontScale = 1f, availableWidthDp = 359f))
-        assertFalse(shouldStackBottomControls(fontScale = 1f, availableWidthDp = 360f))
+        assertTrue(shouldStackBottomControls(fontScale = 1f, availableWidthDp = 399f))
+        assertTrue(shouldStackBottomControls(fontScale = 1f, availableWidthDp = 360f))
+        assertFalse(shouldStackBottomControls(fontScale = 1f, availableWidthDp = 400f))
     }
 
     @Test
@@ -774,11 +775,18 @@ class PlayerPlaybackPoliciesTest {
                 availableWidthDp = bottomBarUsableWidthDp(320f, 16f),
             ),
         )
-        assertFalse(
-            "411dp 屏幕扣除内边距后 1.15x 字号保持单行",
+        assertTrue(
+            "411dp 屏幕扣除内边距后 1.15x 字号拆行，避免六个工具按钮与时间挤在一行截断时长",
             shouldStackBottomControls(
                 fontScale = 1.15f,
                 availableWidthDp = bottomBarUsableWidthDp(411f, 16f),
+            ),
+        )
+        assertFalse(
+            "480dp 屏幕扣除内边距后 1.15x 字号保持单行",
+            shouldStackBottomControls(
+                fontScale = 1.15f,
+                availableWidthDp = bottomBarUsableWidthDp(480f, 16f),
             ),
         )
         assertEquals(0f, bottomBarUsableWidthDp(Float.NaN, 16f), 0f)
