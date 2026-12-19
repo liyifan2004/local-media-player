@@ -150,7 +150,6 @@ internal fun LazyListScope.settingsOverviewItems(overview: SettingsOverviewPageS
                         }
                         val category = categories.getValue(page)
                         SettingsEntryRow(
-                            icon = category.icon,
                             title = category.title,
                             subtitle = category.subtitle,
                             trailingCount = null,

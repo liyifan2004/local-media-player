@@ -364,7 +364,7 @@
     <string name="settings_summary_off">Off</string>
     <string name="settings_summary_follow_system_format">Follow system, %1$s</string>
     <string name="settings_summary_gestures_format">%1$d/3 gestures, Haptics %2$s</string>
-    <string name="settings_summary_subtitles_format">Size %1$s · Position %2$s · %3$s</string>
+    <string name="settings_summary_subtitles_format">Size %1$s · Position %2$s</string>
     <string name="settings_subtitle_background_none_summary">No background</string>
     <string name="settings_subtitle_background_outline_summary">Black outline</string>
     <string name="settings_subtitle_background_semi_summary">Translucent background</string>

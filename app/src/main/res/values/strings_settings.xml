@@ -364,7 +364,7 @@
     <string name="settings_summary_off">关</string>
     <string name="settings_summary_follow_system_format">跟随系统，%1$s</string>
     <string name="settings_summary_gestures_format">%1$d/3 项手势，触觉 %2$s</string>
-    <string name="settings_summary_subtitles_format">大小%1$s · 位置%2$s · %3$s</string>
+    <string name="settings_summary_subtitles_format">大小%1$s · 位置%2$s</string>
     <string name="settings_subtitle_background_none_summary">无背景</string>
     <string name="settings_subtitle_background_outline_summary">黑色描边</string>
     <string name="settings_subtitle_background_semi_summary">半透明背景</string>

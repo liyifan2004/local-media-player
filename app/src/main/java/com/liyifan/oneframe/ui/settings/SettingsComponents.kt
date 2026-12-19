@@ -69,7 +69,6 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -157,7 +156,6 @@ internal fun doubleTapStepColumns(
 /** 设置页概览行与二级页入口行共用唯一实现：可选前置图标、标题/说明、右侧计数、RTL 镜像箭头与 56dp 最小高度。 */
 @Composable
 internal fun SettingsEntryRow(
-    icon: ImageVector?,
     title: String,
     subtitle: String,
     trailingCount: String?,
@@ -184,15 +182,6 @@ internal fun SettingsEntryRow(
                 .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = appColors.textSecondary,
-                    modifier = Modifier.size(AppIconSize.s24),
-                )
-                Spacer(Modifier.width(AppSpacing.inlineGap))
-            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -235,7 +224,6 @@ internal fun TagsEntryRow(
     onClick: () -> Unit,
 ) {
     SettingsEntryRow(
-        icon = AppIcons.Sell,
         title = stringResource(R.string.settings_tags_entry_title),
         subtitle = stringResource(R.string.settings_tags_entry_subtitle),
         trailingCount = tagCount?.let {
@@ -251,7 +239,6 @@ internal fun HiddenMediaEntryRow(
     onClick: () -> Unit,
 ) {
     SettingsEntryRow(
-        icon = AppIcons.VisibilityOff,
         title = stringResource(R.string.settings_hidden_entry_title),
         subtitle = stringResource(R.string.settings_hidden_entry_subtitle),
         trailingCount = hiddenCount?.let {
@@ -264,7 +251,6 @@ internal fun HiddenMediaEntryRow(
 @Composable
 internal fun AboutEntryRow(onClick: () -> Unit) {
     SettingsEntryRow(
-        icon = null,
         title = stringResource(R.string.settings_about_entry_title),
         subtitle = stringResource(R.string.settings_about_entry_subtitle),
         trailingCount = null,

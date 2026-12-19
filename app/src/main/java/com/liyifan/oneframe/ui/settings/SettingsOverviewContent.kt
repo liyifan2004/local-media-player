@@ -28,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -58,7 +57,6 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 
 internal data class SettingsOverviewCategory(
-    val icon: ImageVector,
     val title: String,
     val subtitle: String,
     val keywords: String,
@@ -117,12 +115,10 @@ internal fun buildSettingsOverviewCategories(
     )
     val subtitleSize = SubtitleStylePolicy.parseSize(settings.subtitleSize.storageKey)
     val subtitlePosition = SubtitleStylePolicy.parsePosition(settings.subtitlePosition.storageKey)
-    val subtitleBackground = SubtitleStylePolicy.parseBackground(settings.subtitleBackground.storageKey)
     val subtitlesSummary = stringResource(
         R.string.settings_summary_subtitles_format,
         stringResource(subtitleSizeLabelRes(subtitleSize)),
         stringResource(subtitlePositionLabelRes(subtitlePosition)),
-        stringResource(subtitleBackgroundSummaryRes(subtitleBackground)),
     )
     val screenSummary = stringResource(
         R.string.settings_summary_screen_format,
@@ -158,49 +154,42 @@ internal fun buildSettingsOverviewCategories(
     )
     val categories = mutableListOf<SettingsOverviewCategory>()
     categories += SettingsOverviewCategory(
-        icon = AppIcons.Settings,
         title = stringResource(R.string.settings_section_appearance),
         subtitle = appearanceSummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.APPEARANCE)),
         page = SettingsPage.APPEARANCE,
     )
     categories += SettingsOverviewCategory(
-        icon = AppIcons.PlayArrow,
         title = stringResource(R.string.settings_section_playback),
         subtitle = playbackSummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.PLAYBACK)),
         page = SettingsPage.PLAYBACK,
     )
     categories += SettingsOverviewCategory(
-        icon = AppIcons.FastForward,
         title = stringResource(R.string.settings_section_gestures),
         subtitle = gesturesSummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.GESTURES)),
         page = SettingsPage.GESTURES,
     )
     categories += SettingsOverviewCategory(
-        icon = AppIcons.Subtitles,
         title = stringResource(R.string.settings_section_subtitles),
         subtitle = subtitlesSummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.SUBTITLES)),
         page = SettingsPage.SUBTITLES,
     )
     categories += SettingsOverviewCategory(
-        icon = AppIcons.PictureInPictureAlt,
         title = stringResource(R.string.settings_section_screen_background),
         subtitle = screenSummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.SCREEN)),
         page = SettingsPage.SCREEN,
     )
     categories += SettingsOverviewCategory(
-        icon = AppIcons.FolderOpen,
         title = stringResource(R.string.settings_section_library),
         subtitle = librarySummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.LIBRARY)),
         page = SettingsPage.LIBRARY,
     )
     categories += SettingsOverviewCategory(
-        icon = AppIcons.Lock,
         title = stringResource(R.string.settings_section_advanced),
         subtitle = advancedSummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.ADVANCED)),
@@ -208,7 +197,6 @@ internal fun buildSettingsOverviewCategories(
     )
     if (includeUpdates) {
         categories += SettingsOverviewCategory(
-            icon = AppIcons.Refresh,
             title = stringResource(R.string.settings_section_updates),
             subtitle = updatesSummary,
             keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.UPDATES)),
@@ -216,14 +204,12 @@ internal fun buildSettingsOverviewCategories(
         )
     }
     categories += SettingsOverviewCategory(
-        icon = AppIcons.Info,
         title = stringResource(R.string.settings_section_about_data),
         subtitle = aboutSummary,
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.ABOUT)),
         page = SettingsPage.ABOUT,
     )
     categories += SettingsOverviewCategory(
-        icon = AppIcons.Search,
         title = stringResource(R.string.settings_section_help),
         subtitle = stringResource(R.string.settings_help_entry_subtitle),
         keywords = stringResource(overviewSearchKeywordsRes(SettingsPage.HELP)),
@@ -363,7 +349,6 @@ internal fun SettingsOverviewPreviewContent(
                                     }
                                     val category = categoriesByPage.getValue(page)
                                     SettingsEntryRow(
-                                        icon = category.icon,
                                         title = category.title,
                                         subtitle = category.subtitle,
                                         trailingCount = null,
