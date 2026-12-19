@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract、AutoMatchDirectoryTarget、AuthorizedTreePicker 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、Stable、derivedStateOf、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf、saveable.rememberSaveable）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy、SubtitleAutoMatchPolicy）、data（LyricsAssociationStore、SubtitleCandidateScanner、AuthorizedSubtitleTreeAccess、AuthorizedSubtitleTreeStore）、util.AppLog、R.string.player_lyrics_*、player_lyrics、player_authorize_lyrics_directory 与 player_hud_lyrics_* 资源、同包 PlayerHud、PlayerAudioLayout、MediaAssociationRestoreTracker 与 isMediaAssociationPickStillCurrent；kotlinx.coroutines 与 java.nio.charset
-[OUTPUT]: 导出 PlayerLyricsController（label、lines、pickFile、authorizeDirectoryForAutoMatch、remove）、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数（可选手动 maxLines 限制歌词行数）；另导出 autoMatchDirectoryState 与 removeAuthorizedTree，授权失败/选错文件夹/选择器缺失给出专用 HUD，强制自动匹配未命中保留原关联、命中后清除旧关联与关闭标记
+[OUTPUT]: 导出 PlayerLyricsController（label、lines、pickFile、authorizeDirectoryForAutoMatch、remove）、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数（可选手动 maxLines 限制歌词行数）；另导出 autoMatchDirectoryState 与 removeAuthorizedTree，授权失败/选错文件夹/选择器缺失给出专用 HUD，强制自动匹配未命中保留原关联、命中后清除旧关联与关闭标记；先校验所选目录覆盖媒体目录再持久化，移除仅在存储移除成功后释放权限并播报结果，目录授权回调以实时 currentMediaId 校验当前媒体
 [POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；选择发起时快照媒体 itemId+URI 与请求代际（跨配置重建经 rememberSaveable 保留媒体 URI），返回后经 isMediaAssociationPickStillCurrent 校验仍为当前媒体，且每次 IO 后再次校验当前媒体 URI 与请求代际才关联并写库）；显示名查询与持久授权下沉 IO，IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时重置并按新链接恢复关联），恢复守卫经 MediaAssociationRestoreTracker 仅在流程完成后置位，取消或失败可重试；无已保存关联且未被用户手动移除关闭时，restoreForItem 在 IO 线程调用 SubtitleCandidateScanner 按存储根相对目录扫描同目录候选（API ≤ 29 走 MediaStore、API ≥ 30 走已持久化 SAF 授权目录树，未授权树覆盖时返回空不提示）并交 SubtitleAutoMatchPolicy 选取同名 lrc，解析成功后展示，仅在首次为当前媒体附加该自动匹配歌词时弹既有已添加歌词 HUD（展示键经 rememberSaveable 保留，旋转或重建后只恢复歌词与标签、不重复播报），不写入手动关联，失败静默记录日志；Android 11+ 用户在弹层点击授权目录后经 rememberAuthorizedTreePicker 启动 OpenDocumentTree，takePersistableUriPermission 并用 AuthorizedSubtitleTreeStore 持久化目录树 URI，随后以 forceAutoMatch=true 复用同一 restoreForItem 自动匹配流程（跳过关闭标记重新查找，未匹配时弹回退手动选择提示）；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；手动移除经 removeByUser 删除关联并记录自动匹配关闭标记；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，默认不限制行数允许大字号完整换行，竖屏布局按剩余高度传入 maxLines 约束行数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -55,6 +55,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -83,6 +84,7 @@ internal class PlayerLyricsController internal constructor(
     private val coroutineScope: CoroutineScope,
     private val showHud: (PlayerHud) -> Unit,
     private val currentMediaUri: () -> String = { "" },
+    private val currentMediaId: () -> Long = { Long.MIN_VALUE },
     private val claimAutoMatchHud: (String) -> Boolean = { true },
     private val authorizedTreeStore: AuthorizedSubtitleTreeAccess = AuthorizedSubtitleTreeStore.shared(context),
 ) {
@@ -108,6 +110,7 @@ internal class PlayerLyricsController internal constructor(
 
     private val autoMatchDirectoryStateFlow = MutableStateFlow(AutoMatchDirectoryState())
     val autoMatchDirectoryState: StateFlow<AutoMatchDirectoryState> = autoMatchDirectoryStateFlow.asStateFlow()
+    private var autoMatchDirectoryRefreshJob: Job? = null
 
     init {
         coroutineScope.launch {
@@ -116,12 +119,14 @@ internal class PlayerLyricsController internal constructor(
     }
 
     private fun refreshAutoMatchDirectoryState() {
-        val relativePath = activeRelativePath
-        coroutineScope.launch {
+        autoMatchDirectoryRefreshJob?.cancel()
+        autoMatchDirectoryRefreshJob = coroutineScope.launch {
+            val relativePath = activeRelativePath
             val snapshot = withContext(Dispatchers.IO) {
                 SubtitleCandidateScanner.isMediaDirectoryCovered(context, relativePath, authorizedTreeStore) to
                     authorizedTreeStore.listTrees()
             }
+            if (relativePath != activeRelativePath) return@launch
             autoMatchDirectoryStateFlow.value = AutoMatchDirectoryState(
                 eligible = relativePath.isNotBlank(),
                 covered = snapshot.first,
@@ -130,18 +135,33 @@ internal class PlayerLyricsController internal constructor(
         }
     }
 
-    /** 移除一个已授权目录树并释放其持久读权限。 */
+    /** 移除一个已授权目录树：存储移除成功后才释放持久读权限，并播报结果。 */
     fun removeAuthorizedTree(treeUri: String) {
         coroutineScope.launch {
-            withContext(Dispatchers.IO) {
-                authorizedTreeStore.removeTree(treeUri)
-                runCatching {
-                    context.contentResolver.releasePersistableUriPermission(
-                        Uri.parse(treeUri),
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    )
-                }.onFailure { error -> AppLog.w(TAG, "释放自动匹配目录树授权失败", error) }
+            val removed = withContext(Dispatchers.IO) {
+                val stored = authorizedTreeStore.removeTree(treeUri)
+                if (stored) {
+                    runCatching {
+                        context.contentResolver.releasePersistableUriPermission(
+                            Uri.parse(treeUri),
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    }.onFailure { error -> AppLog.w(TAG, "释放自动匹配目录树授权失败", error) }
+                }
+                stored
             }
+            showHud(
+                PlayerHud(
+                    AppIcons.MusicNote,
+                    context.getString(
+                        if (removed) {
+                            R.string.player_hud_authorized_folder_removed
+                        } else {
+                            R.string.player_hud_authorized_folder_remove_failed
+                        },
+                    ),
+                ),
+            )
         }
     }
 
@@ -168,7 +188,7 @@ internal class PlayerLyricsController internal constructor(
         val launcher = directoryPickerLauncher ?: return
         val launched = launcher(
             AutoMatchDirectoryTarget(
-                itemId = activeItemId ?: Long.MIN_VALUE,
+                itemId = currentMediaId(),
                 mediaUri = currentMediaUri().ifBlank { activeMediaUri.orEmpty() },
                 mediaFileName = activeFileName,
                 mediaRelativePath = activeRelativePath,
@@ -188,7 +208,7 @@ internal class PlayerLyricsController internal constructor(
         if (!isMediaAssociationPickStillCurrent(
                 snapshotItemId = target.itemId,
                 snapshotMediaUri = target.mediaUri,
-                currentItemId = activeItemId ?: Long.MIN_VALUE,
+                currentItemId = currentMediaId(),
                 currentMediaUri = currentMediaUri().ifBlank { activeMediaUri.orEmpty() },
                 snapshotGeneration = 0,
                 currentGeneration = 0,
@@ -204,6 +224,25 @@ internal class PlayerLyricsController internal constructor(
             ) {
                 return@launch
             }
+            // 先校验所选目录覆盖媒体所在目录，再持久化，避免错误目录占用持久授权名额。
+            val coversMediaDirectory = withContext(Dispatchers.IO) {
+                SubtitleCandidateScanner.isTreeCoveringMediaDirectory(treeUri.toString(), target.mediaRelativePath)
+            }
+            if (!coversMediaDirectory) {
+                showHud(
+                    PlayerHud(
+                        AppIcons.MusicNote,
+                        context.getString(R.string.player_hud_lyrics_auto_match_wrong_folder),
+                    ),
+                )
+                return@launch
+            }
+            if (!currentCoroutineContext().isActive ||
+                currentGeneration != generation ||
+                !isTargetStillCurrent(target.mediaUri)
+            ) {
+                return@launch
+            }
             val persisted = withContext(Dispatchers.IO) {
                 val granted = runCatching {
                     context.contentResolver.takePersistableUriPermission(
@@ -211,7 +250,7 @@ internal class PlayerLyricsController internal constructor(
                         Intent.FLAG_GRANT_READ_URI_PERMISSION,
                     )
                 }.onFailure { error ->
-                    AppLog.w(TAG, "持久授权歌词目录树失败 uriLength=${treeUri.toString().length}", error)
+                    AppLog.w(TAG, "持久授权KIND目录树失败 uriLength=${treeUri.toString().length}", error)
                 }.isSuccess
                 if (!granted) return@withContext false
                 val stored = authorizedTreeStore.addTree(treeUri.toString())
@@ -238,18 +277,6 @@ internal class PlayerLyricsController internal constructor(
                 currentGeneration != generation ||
                 !isTargetStillCurrent(target.mediaUri)
             ) {
-                return@launch
-            }
-            val coversMediaDirectory = withContext(Dispatchers.IO) {
-                SubtitleCandidateScanner.isTreeCoveringMediaDirectory(treeUri.toString(), target.mediaRelativePath)
-            }
-            if (!coversMediaDirectory) {
-                showHud(
-                    PlayerHud(
-                        AppIcons.MusicNote,
-                        context.getString(R.string.player_hud_lyrics_auto_match_wrong_folder),
-                    ),
-                )
                 return@launch
             }
             restoreForItem(
@@ -567,17 +594,17 @@ private sealed interface LyricsRestoreOutcome {
 internal fun rememberPlayerLyrics(
     store: LyricsAssociationStore,
     mediaUri: String,
+    mediaId: Long,
     showHud: (PlayerHud) -> Unit,
 ): PlayerLyricsController {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val latestShowHud by rememberUpdatedState(showHud)
     val latestMediaUri by rememberUpdatedState(mediaUri)
+    val latestMediaId by rememberUpdatedState(mediaId)
     var pendingPickMediaUri by rememberSaveable { mutableStateOf("") }
     val presentedAutoMatchHudKey = rememberSaveable { mutableStateOf("") }
-    val authorizedTreeStore = remember(context) {
-        AuthorizedSubtitleTreeStore(context.applicationContext ?: context)
-    }
+    val authorizedTreeStore = remember { AuthorizedSubtitleTreeStore.shared(context) }
     val controller = remember(context, store, coroutineScope, authorizedTreeStore) {
         PlayerLyricsController(
             context = context,
@@ -585,6 +612,7 @@ internal fun rememberPlayerLyrics(
             coroutineScope = coroutineScope,
             showHud = { hud -> latestShowHud(hud) },
             currentMediaUri = { latestMediaUri },
+            currentMediaId = { latestMediaId },
             claimAutoMatchHud = { key ->
                 if (presentedAutoMatchHudKey.value == key) {
                     false

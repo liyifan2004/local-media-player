@@ -176,6 +176,8 @@
     <string name="player_authorize_lyrics_directory">Authorize folder to auto-match lyrics</string>
     <string name="player_authorized_folders_title">Authorized folders</string>
     <string name="player_remove_authorized_folder">Remove</string>
+    <string name="player_remove_authorized_folder_named">Remove %1$s</string>
+    <string name="player_authorized_folder_root">Storage root</string>
     <string name="player_change_lyrics_file">Change lyrics file</string>
     <string name="player_subtitles_off">Subtitles off</string>
     <plurals name="player_queue_subtitle_format">
@@ -288,6 +290,8 @@
     <string name="player_hud_lyrics_auto_match_authorize_failed">Failed to authorize the folder. Try again.</string>
     <string name="player_hud_lyrics_auto_match_wrong_folder">The chosen folder does not contain the folder of this media. Authorize again.</string>
     <string name="player_hud_lyrics_auto_match_picker_unavailable">Cannot open the folder picker. Choose the lyrics file manually.</string>
+    <string name="player_hud_authorized_folder_removed">Authorized folder removed</string>
+    <string name="player_hud_authorized_folder_remove_failed">Failed to remove the authorized folder. Try again.</string>
     <string name="player_hud_eq_enable_failed">Failed to enable equalizer</string>
     <string name="player_hud_eq_preset_failed">Failed to apply equalizer preset</string>
     <string name="player_hud_eq_adjust_failed">Failed to adjust equalizer</string>

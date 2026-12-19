@@ -312,6 +312,7 @@ internal fun PlayerScreen(
     val lyricsState = rememberPlayerLyrics(
         store = lyricsStore,
         mediaUri = item.uri,
+        mediaId = item.id,
         showHud = showHud,
     )
     val itemMediaKey = playerMediaAssociationKey(item.id, item.uri)

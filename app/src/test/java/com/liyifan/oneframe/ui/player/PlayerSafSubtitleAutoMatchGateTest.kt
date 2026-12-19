@@ -171,23 +171,33 @@ class PlayerSafSubtitleAutoMatchGateTest {
                 sheet.contains("R.string.player_authorize_directory_hint"),
         )
         assertTrue(
-            "弹层展示已授权文件夹列表与移除入口，并在授权入口消失时把焦点交还稳定按钮",
+            "弹层展示已授权文件夹列表与带目录名的移除入口，并在授权入口消失时按实际焦点状态重试交还稳定按钮",
             sheet.contains("private fun AuthorizedTreeList(") &&
                 sheet.contains("R.string.player_authorized_folders_title") &&
                 sheet.contains("R.string.player_remove_authorized_folder") &&
-                sheet.contains("authorizedTreeDisplayName(treeUri)") &&
-                sheet.contains("pickSubtitleFocusRequester.requestFocus()") &&
-                sheet.contains("pickLyricsFocusRequester.requestFocus()"),
+                sheet.contains("R.string.player_remove_authorized_folder_named") &&
+                sheet.contains("authorizedTreeDisplayName(treeUri, rootFallback)") &&
+                sheet.contains("requestFocusWithRetry(") &&
+                sheet.contains("isFocused = { pickSubtitleButtonFocused }") &&
+                sheet.contains("changeLyricsFocusRequester") &&
+                sheet.contains("if (state.isFocused) pendingFocusRestore = true"),
         )
         val binding = source("ui/player/PlayerSheetsBinding.kt")
         assertTrue(
-            "绑定层按 API ≥ 30 门控、向控制器发起目录授权并传入授权目录状态与移除回调",
+            "绑定层按 API ≥ 30 门控、向控制器发起目录授权并传入授权目录状态流与移除回调",
             binding.contains("SubtitleAutoMatchPolicy.isAuthorizedTreeScanSupported(Build.VERSION.SDK_INT)") &&
                 binding.contains("subtitleState.authorizeDirectoryForAutoMatch()") &&
                 binding.contains("lyricsState.authorizeDirectoryForAutoMatch()") &&
-                binding.contains("subtitleState.autoMatchDirectoryState.collectAsStateWithLifecycle()") &&
-                binding.contains("lyricsState.autoMatchDirectoryState.collectAsStateWithLifecycle()") &&
-                binding.contains("onRemoveAuthorizedTree = subtitleState::removeAuthorizedTree"),
+                binding.contains("subtitleAutoMatchDirectory = subtitleState.autoMatchDirectoryState") &&
+                binding.contains("lyricsAutoMatchDirectory = lyricsState.autoMatchDirectoryState") &&
+                binding.contains("onRemoveAuthorizedTree = subtitleState::removeAuthorizedTree") &&
+                !binding.contains("autoMatchDirectoryState.collectAsStateWithLifecycle()"),
+        )
+        val host = source("ui/player/PlayerSheets.kt")
+        assertTrue(
+            "授权目录状态只在音轨弹层内容组合时订阅",
+            host.contains("subtitleAutoMatchDirectory.collectAsStateWithLifecycle()") &&
+                host.contains("lyricsAutoMatchDirectory.collectAsStateWithLifecycle()"),
         )
         val resDir = resolveResDir()
         val zh = File(resDir, "values/strings_player.xml").readText(Charsets.UTF_8)
@@ -206,6 +216,10 @@ class PlayerSafSubtitleAutoMatchGateTest {
             "player_hud_lyrics_auto_match_wrong_folder",
             "player_hud_subtitle_auto_match_picker_unavailable",
             "player_hud_lyrics_auto_match_picker_unavailable",
+            "player_remove_authorized_folder_named",
+            "player_authorized_folder_root",
+            "player_hud_authorized_folder_removed",
+            "player_hud_authorized_folder_remove_failed",
         ).forEach { key ->
             assertTrue("中文资源缺少 $key", zh.contains("name=\"$key\""))
             assertTrue("英文资源缺少 $key", en.contains("name=\"$key\""))
@@ -233,6 +247,11 @@ class PlayerSafSubtitleAutoMatchGateTest {
                 scanner.contains("fun isTreeCoveringMediaDirectory(") &&
                 scanner.contains("SubtitleAutoMatchPolicy.isPrimaryVolumeTree(treeDocumentId)"),
         )
+        assertTrue(
+            "歌词控制器以实时媒体 id 校验目录授权回调仍属当前媒体",
+            source("ui/player/PlayerLyrics.kt").contains("currentItemId = currentMediaId()") &&
+                source("ui/player/PlayerScreen.kt").contains("mediaId = item.id,"),
+        )
         listOf(
             "ui/player/PlayerExternalSubtitle.kt" to "subtitle",
             "ui/player/PlayerLyrics.kt" to "lyrics",
@@ -247,6 +266,16 @@ class PlayerSafSubtitleAutoMatchGateTest {
                     controller.contains("R.string.player_hud_${kind}_auto_match_picker_unavailable") &&
                     controller.contains("fun removeAuthorizedTree(") &&
                     controller.contains("releasePersistableUriPermission("),
+            )
+            val picked = controller
+                .substringAfter("internal fun onDirectoryPicked(")
+                .substringBefore("suspend fun restoreForItem(")
+            assertTrue(
+                "$kind 控制器先校验所选目录覆盖媒体目录再持久化，移除仅在存储移除成功后释放权限并播报结果",
+                picked.indexOf("isTreeCoveringMediaDirectory(") in 0 until picked.indexOf("takePersistableUriPermission(") &&
+                    controller.contains("val stored = authorizedTreeStore.removeTree(treeUri)") &&
+                    controller.contains("R.string.player_hud_authorized_folder_removed") &&
+                    controller.contains("R.string.player_hud_authorized_folder_remove_failed"),
             )
             assertTrue(
                 "$kind 控制器在强制自动匹配未命中时保留原关联、命中后清除旧关联与关闭标记",

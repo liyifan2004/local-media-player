@@ -176,6 +176,8 @@
     <string name="player_authorize_lyrics_directory">授权文件夹以自动匹配歌词</string>
     <string name="player_authorized_folders_title">已授权文件夹</string>
     <string name="player_remove_authorized_folder">移除</string>
+    <string name="player_remove_authorized_folder_named">移除 %1$s</string>
+    <string name="player_authorized_folder_root">存储根目录</string>
     <string name="player_change_lyrics_file">更换歌词文件</string>
     <string name="player_subtitles_off">关闭字幕</string>
     <plurals name="player_queue_subtitle_format">
@@ -288,6 +290,8 @@
     <string name="player_hud_lyrics_auto_match_authorize_failed">授权文件夹失败，请重试</string>
     <string name="player_hud_lyrics_auto_match_wrong_folder">所选文件夹不包含当前媒体所在文件夹，请重新授权</string>
     <string name="player_hud_lyrics_auto_match_picker_unavailable">无法打开文件夹选择器，请手动选择歌词文件</string>
+    <string name="player_hud_authorized_folder_removed">已移除授权文件夹</string>
+    <string name="player_hud_authorized_folder_remove_failed">移除授权文件夹失败，请重试</string>
     <string name="player_hud_eq_enable_failed">均衡器启用失败</string>
     <string name="player_hud_eq_preset_failed">均衡器预设应用失败</string>
     <string name="player_hud_eq_adjust_failed">均衡器调节失败</string>

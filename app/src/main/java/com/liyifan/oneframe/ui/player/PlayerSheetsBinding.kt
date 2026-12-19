@@ -15,9 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AppSettings
@@ -101,8 +99,6 @@ internal fun PlayerSheetsBinding(
             onSelectCustom = actions.selectCustomSleepTimer,
             onTimerDismiss = actions.closeTimerSheet,
         )
-        val subtitleAutoMatchDirectory by subtitleState.autoMatchDirectoryState.collectAsStateWithLifecycle()
-        val lyricsAutoMatchDirectory by lyricsState.autoMatchDirectoryState.collectAsStateWithLifecycle()
         PlayerTracksSheetHost(
             visible = ui.tracksSheetVisible,
             sheetState = sheetStates.tracks,
@@ -136,8 +132,8 @@ internal fun PlayerSheetsBinding(
             } else {
                 null
             },
-            subtitleAutoMatchDirectory = { subtitleAutoMatchDirectory },
-            lyricsAutoMatchDirectory = { lyricsAutoMatchDirectory },
+            subtitleAutoMatchDirectory = subtitleState.autoMatchDirectoryState,
+            lyricsAutoMatchDirectory = lyricsState.autoMatchDirectoryState,
             onRemoveAuthorizedTree = subtitleState::removeAuthorizedTree,
         )
         PlayerBrightnessSheetHost(
