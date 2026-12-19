@@ -9,13 +9,16 @@ package com.liyifan.oneframe.ui.folder
 
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.FolderCover
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.FolderSearchPolicy
 import com.liyifan.oneframe.domain.MediaBrowsePolicy
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaSortKey
 import com.liyifan.oneframe.domain.MediaTagPair
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.MediaTypeFilter
+import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import com.liyifan.oneframe.domain.SortDirection
@@ -33,6 +36,8 @@ internal data class BrowseOptions(
     val searchQuery: String = "",
     val searchRecursive: Boolean = false,
 )
+
+private const val FOLDER_COVER_ITEM_LIMIT: Int = 4
 
 internal data class FolderItems(
     val folder: ImportedFolderEntity? = null,
@@ -104,6 +109,14 @@ internal fun computeFolderContent(
     } else {
         val normalizedPath = RelativeFolderTree.normalizePath(path)
         val searchActive = FolderSearchPolicy.isSearchActive(options.searchQuery)
+        val directItemsByDirectory = allItems.groupBy { RelativeFolderTree.normalizePath(it.parentPath) }
+        val coversFor: (String) -> List<FolderCover> = { directory ->
+            val direct = directItemsByDirectory[directory].orEmpty()
+            val pool = direct.filter { it.mediaType == MediaType.VIDEO }.ifEmpty { direct }
+            pool.sortedWith { first, second -> NaturalOrder.compare(first.relativePath, second.relativePath) }
+                .take(FOLDER_COVER_ITEM_LIMIT)
+                .map { item -> FolderCover(uri = item.uri, isVideo = item.mediaType == MediaType.VIDEO) }
+        }
         val subfolders = if (searchActive) {
             emptyList()
         } else {
@@ -116,7 +129,7 @@ internal fun computeFolderContent(
                 } else {
                     directories
                 }
-            }
+            }.map { node -> node.copy(covers = coversFor(node.path)) }
         }
         val directoryItems = allItems.filter {
             RelativeFolderTree.normalizePath(it.parentPath) == normalizedPath

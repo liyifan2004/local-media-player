@@ -37,8 +37,8 @@ class FolderVisualModernizationTest {
             tile.contains("shape = MaterialTheme.shapes.medium") && tile.contains("color = appColors.surface"),
         )
         assertTrue(
-            "子文件夹图标必须使用生成封面圆角瓦片",
-            tile.contains("MediaPlaceholderCover(") && tile.contains("MaterialTheme.shapes.small"),
+            "子文件夹卡必须用共用封面拼图按 16:9 展示内容封面",
+            tile.contains("FolderCoverMosaic(") && tile.contains("aspectRatio(SUBFOLDER_COVER_ASPECT_RATIO)"),
         )
         assertTrue(
             "子文件夹标题必须使用 titleMedium",

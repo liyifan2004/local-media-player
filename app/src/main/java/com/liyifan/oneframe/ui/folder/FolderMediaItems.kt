@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -57,7 +58,7 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppClickableSurface
-import com.liyifan.oneframe.ui.components.MediaPlaceholderCover
+import com.liyifan.oneframe.ui.components.FolderCoverMosaic
 import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.MediaTagChips
 import com.liyifan.oneframe.ui.components.WatchStatusBadge
@@ -77,6 +78,8 @@ import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.tvFocusScale
 import com.liyifan.oneframe.ui.components.MediaListRow as SharedMediaListRow
+
+private const val SUBFOLDER_COVER_ASPECT_RATIO: Float = 16f / 9f
 
 @Composable
 internal fun SubfolderGridTile(
@@ -124,13 +127,13 @@ internal fun SubfolderGridTile(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(Spacing.s12)) {
-            MediaPlaceholderCover(
+            FolderCoverMosaic(
+                covers = subfolder.covers,
                 seed = subfolder.name,
-                icon = AppIcons.FolderOpen,
                 modifier = Modifier
-                    .size(AppIconSize.s40)
+                    .fillMaxWidth()
+                    .aspectRatio(SUBFOLDER_COVER_ASPECT_RATIO)
                     .clip(MaterialTheme.shapes.small),
-                iconSize = AppIconSize.s22,
             )
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             Text(
@@ -198,11 +201,13 @@ internal fun SubfolderListRow(
             .padding(horizontal = Spacing.s8, vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = AppIcons.FolderOpen,
-            contentDescription = null,
-            tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
-            modifier = Modifier.size(AppIconSize.s22),
+        FolderCoverMosaic(
+            covers = subfolder.covers,
+            seed = subfolder.name,
+            modifier = Modifier
+                .size(AppIconSize.s40)
+                .clip(MaterialTheme.shapes.small),
+            generatedIconSize = AppIconSize.s20,
         )
         Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
         Column(modifier = Modifier.weight(1f)) {

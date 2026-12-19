@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -37,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,8 +44,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderAliasPolicy
+import com.liyifan.oneframe.domain.FolderCover
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.MediaScanProgress
 import com.liyifan.oneframe.domain.MediaType
@@ -64,8 +61,7 @@ import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.EmptyState
-import com.liyifan.oneframe.ui.components.MediaPlaceholderCover
-import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.FolderCoverMosaic
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.tv.TvFolderCard
 import com.liyifan.oneframe.ui.components.tv.shouldUseTvComponents
@@ -80,7 +76,6 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.thumbnailPlaceholderIcon
 
 /** 宽屏（≥840dp）Hero 采用横幅限宽与 16:9 比例，避免封面被压成贴边细条。 */
 internal const val WIDE_HERO_ASPECT_RATIO: Float = 16f / 9f
@@ -195,23 +190,13 @@ internal fun FolderTile(
                 titleMinHeight = titleMinHeight,
                 coverAspectRatio = if (wide) 2.8f else 16f / 9f,
                 cover = {
-                    if (summary.coverItems.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(appColors.surfaceElevated),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.FolderOpen,
-                                contentDescription = null,
-                                tint = appColors.textSecondary,
-                                modifier = Modifier.size(AppIconSize.s32),
-                            )
-                        }
-                    } else {
-                        FolderCoverMosaic(items = summary.coverItems)
-                    }
+                    FolderCoverMosaic(
+                        covers = summary.coverItems.map { item ->
+                            FolderCover(uri = item.uri, isVideo = item.mediaType == MediaType.VIDEO)
+                        },
+                        seed = displayName,
+                        modifier = Modifier.matchParentSize(),
+                    )
                 },
                 footer = {
                     if (isScanning) {
@@ -258,16 +243,13 @@ internal fun FolderTile(
                             .fillMaxWidth()
                             .aspectRatio(if (wide) 2.8f else 16f / 9f),
                     ) {
-                        if (summary.coverItems.isEmpty()) {
-                            MediaPlaceholderCover(
-                                seed = displayName,
-                                icon = AppIcons.FolderOpen,
-                                modifier = Modifier.matchParentSize(),
-                                iconSize = AppIconSize.s32,
-                            )
-                        } else {
-                            FolderCoverMosaic(items = summary.coverItems)
-                        }
+                        FolderCoverMosaic(
+                            covers = summary.coverItems.map { item ->
+                                FolderCover(uri = item.uri, isVideo = item.mediaType == MediaType.VIDEO)
+                            },
+                            seed = displayName,
+                            modifier = Modifier.matchParentSize(),
+                        )
                     }
                     Column(
                         modifier = Modifier.padding(
@@ -551,94 +533,11 @@ internal fun FolderGroupHeader(
         ) {
             Text(
                 text = stringResource(R.string.home_merge_short),
-                color = appColors.accent,
+                color = appColors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { contentDescription = mergeDescription },
             )
-        }
-    }
-}
-
-internal enum class FolderCoverLayout {
-    SINGLE_AUDIO,
-    SINGLE_VIDEO,
-    MOSAIC,
-}
-
-/** 封面排布纯规则：单一内容类型显示单格，音频+视频混合才拼 2x2 拼图。 */
-internal fun folderCoverLayoutFor(items: List<MediaItemEntity>): FolderCoverLayout {
-    val hasAudio = items.any { item -> item.mediaType == MediaType.AUDIO }
-    val hasVideo = items.any { item -> item.mediaType == MediaType.VIDEO }
-    return when {
-        hasAudio && hasVideo -> FolderCoverLayout.MOSAIC
-        hasVideo -> FolderCoverLayout.SINGLE_VIDEO
-        else -> FolderCoverLayout.SINGLE_AUDIO
-    }
-}
-
-@Composable
-internal fun FolderCoverMosaic(items: List<MediaItemEntity>) {
-    when (folderCoverLayoutFor(items)) {
-        FolderCoverLayout.SINGLE_AUDIO -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(appColors.surfaceElevated),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = AppIcons.MusicNote,
-                    contentDescription = null,
-                    tint = appColors.thumbnailPlaceholderIcon,
-                    modifier = Modifier.size(AppIconSize.s48),
-                )
-            }
-        }
-        FolderCoverLayout.SINGLE_VIDEO -> {
-            items.firstOrNull()?.let { item ->
-                MediaThumbnail(
-                    uri = item.uri,
-                    mediaType = item.mediaType,
-                    modifier = Modifier.fillMaxSize(),
-                    shape = RectangleShape,
-                    iconSize = AppIconSize.s48,
-                    showBorder = false,
-                )
-            }
-        }
-        FolderCoverLayout.MOSAIC -> {
-            val rows = items.take(4).chunked(2)
-            Column(modifier = Modifier.fillMaxSize()) {
-                rows.forEach { rowItems ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    ) {
-                        rowItems.forEach { item ->
-                            MediaThumbnail(
-                                uri = item.uri,
-                                mediaType = item.mediaType,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                shape = RectangleShape,
-                                iconSize = AppIconSize.s24,
-                                showBorder = false,
-                            )
-                        }
-                        repeat(2 - rowItems.size) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .background(appColors.surfaceElevated),
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

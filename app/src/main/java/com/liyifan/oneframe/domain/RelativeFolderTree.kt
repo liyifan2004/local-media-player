@@ -7,11 +7,18 @@
 
 package com.liyifan.oneframe.domain
 
+/** 文件夹封面的一个来源条目：媒体 URI 与是否为视频。 */
+data class FolderCover(
+    val uri: String,
+    val isVideo: Boolean,
+)
+
 data class FolderDirectoryNode(
     val path: String,
     val name: String,
     val mediaCount: Int,
     val subfolderCount: Int,
+    val covers: List<FolderCover> = emptyList(),
 )
 
 object RelativeFolderTree {

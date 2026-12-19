@@ -7,9 +7,10 @@
 
 package com.liyifan.oneframe.ui.home
 
-import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.FolderCover
 import com.liyifan.oneframe.testing.KotlinSourceScanner
-import com.liyifan.oneframe.testing.makeMediaItem
+import com.liyifan.oneframe.ui.components.FolderCoverLayout
+import com.liyifan.oneframe.ui.components.folderCoverLayoutFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -146,42 +147,32 @@ class HomeVisualModernizationTest {
     }
 
     @Test
-    fun folder_cover_layout_uses_single_surface_for_single_type_and_mosaic_for_mixed() {
-        val audioOnly = listOf(
-            makeMediaItem(id = 1L, mediaType = MediaType.AUDIO, fileName = "a.mp3"),
-            makeMediaItem(id = 2L, mediaType = MediaType.AUDIO, fileName = "b.mp3"),
+    fun folder_cover_uses_generated_cover_without_video_single_for_few_and_mosaic_for_many() {
+        val audioOnly = listOf(FolderCover("a", isVideo = false), FolderCover("b", isVideo = false))
+        val oneVideo = listOf(FolderCover("a", isVideo = true))
+        val twoVideos = listOf(FolderCover("a", isVideo = true), FolderCover("b", isVideo = true))
+        val manyVideos = listOf(
+            FolderCover("a", isVideo = true),
+            FolderCover("b", isVideo = true),
+            FolderCover("c", isVideo = true),
+            FolderCover("d", isVideo = true),
         )
-        val videoOnly = listOf(
-            makeMediaItem(id = 3L, mediaType = MediaType.VIDEO, fileName = "a.mp4"),
-            makeMediaItem(id = 4L, mediaType = MediaType.VIDEO, fileName = "b.mp4"),
-        )
-        val mixed = listOf(
-            makeMediaItem(id = 5L, mediaType = MediaType.AUDIO, fileName = "a.mp3"),
-            makeMediaItem(id = 6L, mediaType = MediaType.VIDEO, fileName = "b.mp4"),
-        )
-        assertEquals(FolderCoverLayout.SINGLE_AUDIO, folderCoverLayoutFor(audioOnly))
-        assertEquals(FolderCoverLayout.SINGLE_VIDEO, folderCoverLayoutFor(videoOnly))
-        assertEquals(FolderCoverLayout.MOSAIC, folderCoverLayoutFor(mixed))
-        assertEquals(FolderCoverLayout.SINGLE_AUDIO, folderCoverLayoutFor(emptyList()))
+        assertEquals(FolderCoverLayout.GENERATED, folderCoverLayoutFor(audioOnly))
+        assertEquals(FolderCoverLayout.GENERATED, folderCoverLayoutFor(emptyList()))
+        assertEquals(FolderCoverLayout.SINGLE_VIDEO, folderCoverLayoutFor(oneVideo))
+        assertEquals(FolderCoverLayout.SINGLE_VIDEO, folderCoverLayoutFor(twoVideos))
+        assertEquals(FolderCoverLayout.MOSAIC, folderCoverLayoutFor(manyVideos))
 
-        val code = codeOf("ui/home/HomeComponents.kt")
-        val mosaic = functionBlock(code, "internal fun FolderCoverMosaic(", "internal fun EmptyHome(")
-        val singleAudio = functionBlock(
-            mosaic,
-            "FolderCoverLayout.SINGLE_AUDIO ->",
-            "FolderCoverLayout.SINGLE_VIDEO ->",
+        val code = codeOf("ui/components/FolderCoverMosaic.kt")
+        assertTrue(
+            "没有视频封面的文件夹使用按名称派生的生成封面，不再是灰底图标",
+            code.contains("MediaPlaceholderCover(") &&
+                code.contains("AppIcons.FolderOpen") &&
+                code.contains("AppIcons.MusicNote"),
         )
         assertTrue(
-            "全音频文件夹显示单一居中大音符图标与柔和底色，不再重复 4 个音符",
-            singleAudio.contains("AppIcons.MusicNote") &&
-                singleAudio.contains("appColors.thumbnailPlaceholderIcon") &&
-                singleAudio.contains("AppIconSize.s48") &&
-                !singleAudio.contains("repeat("),
-        )
-        assertTrue(
-            "混合类型保留 2x2 拼图",
-            mosaic.contains("FolderCoverLayout.MOSAIC") &&
-                mosaic.contains("items.take(4).chunked(2)"),
+            "多视频文件夹保留 2x2 拼图",
+            code.contains("FolderCoverLayout.MOSAIC") && code.contains("chunked(MOSAIC_COLUMNS)"),
         )
     }
 
@@ -247,7 +238,7 @@ class HomeVisualModernizationTest {
     @Test
     fun folder_group_header_uses_compact_inline_merge_action() {
         val code = codeOf("ui/home/HomeComponents.kt")
-        val header = functionBlock(code, "internal fun FolderGroupHeader(", "internal fun FolderCoverMosaic(")
+        val header = functionBlock(code, "internal fun FolderGroupHeader(", "internal fun EmptyHome(")
         assertTrue(
             "合并动作位于分组标题行尾并使用紧凑短文案",
             header.contains("AppTextButton(") &&

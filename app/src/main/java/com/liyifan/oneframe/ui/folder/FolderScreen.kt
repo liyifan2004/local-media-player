@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -673,9 +674,11 @@ internal fun FolderScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Column(
-                modifier = Modifier.windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                ),
+                modifier = Modifier
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    )
+                    .background(appColors.background),
             ) {
                 if (uiState.selectionMode) {
                     val selectedTitle = pluralStringResource(

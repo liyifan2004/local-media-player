@@ -117,7 +117,7 @@ class DesignPrincipleSeparationGateTest {
     fun folder_group_header_uses_spacing_hierarchy_and_trailing_action() {
         val code = codeOf("ui/home/HomeComponents.kt")
         val start = code.indexOf("internal fun FolderGroupHeader(")
-        val end = code.indexOf("internal fun FolderCoverMosaic(", start)
+        val end = code.indexOf("internal fun EmptyHome(", start)
         assertTrue("应找到 FolderGroupHeader 块", start >= 0 && end > start)
         val body = code.substring(start, end)
         assertFalse(
