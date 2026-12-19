@@ -442,11 +442,11 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
         AnimatedVisibility(
             visible = visible,
             enter = slideInVertically(
-                tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized),
-            ) { -it } + fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)),
+                tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate),
+            ) { -it } + fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)),
             exit = slideOutVertically(
-                tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
-            ) { -it } + fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
+                tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
+            ) { -it } + fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)),
         ) {
             if (bannerKind != null) {
                 UpdateStatusBanner(

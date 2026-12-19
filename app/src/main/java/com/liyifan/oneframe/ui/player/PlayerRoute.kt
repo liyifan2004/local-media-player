@@ -132,9 +132,9 @@ fun PlayerRoute(
         AnimatedContent(
             targetState = stage,
             transitionSpec = {
-                fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized))
+                fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate))
                     .togetherWith(
-                        fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
+                        fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)),
                     )
             },
             contentKey = { target ->
