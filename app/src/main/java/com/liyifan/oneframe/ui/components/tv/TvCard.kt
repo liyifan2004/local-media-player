@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -34,7 +35,6 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 @Composable
 internal fun TvCard(
@@ -47,7 +47,7 @@ internal fun TvCard(
     onLongClickLabel: String? = null,
     selected: Boolean? = null,
     contentDescription: String? = null,
-    shape: Shape = AppRoundedCornerShape(AppRadii.card),
+    shape: Shape = RoundedCornerShape(AppRadii.card),
     containerColor: Color = appDesignPalette.surface,
     contentColor: Color = appDesignPalette.textPrimary,
     content: @Composable ColumnScope.() -> Unit,

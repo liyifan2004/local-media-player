@@ -167,7 +167,7 @@ class FolderMetaAndActionGateTest {
             "目录媒体列表行复用共享 MediaListRow 并沿用 AppRadii.control 圆角",
             mediaRow.contains("SharedMediaListRow(") &&
                 !mediaRow.contains("MaterialTheme.shapes.medium") &&
-                sharedRow.contains("val shape = AppRoundedCornerShape(AppRadii.control)") &&
+                sharedRow.contains("val shape = RoundedCornerShape(AppRadii.control)") &&
                 sharedRow.contains(".clip(shape)") &&
                 sharedRow.contains("shape = thumbnailShape,"),
         )

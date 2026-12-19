@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
@@ -34,7 +35,6 @@ import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 @Composable
 fun AppMediaCard(
@@ -46,7 +46,7 @@ fun AppMediaCard(
     progressFraction: Float = 0f,
     highlightQuery: String = "",
     thumbnailAspectRatio: Float = 16f / 10f,
-    shape: Shape = AppRoundedCornerShape(AppRadii.card),
+    shape: Shape = RoundedCornerShape(AppRadii.card),
     thumbnailShape: Shape = shape,
     thumbnailIconSize: Dp = AppIconSize.nav,
     durationBadgePadding: Dp = Spacing.s8,

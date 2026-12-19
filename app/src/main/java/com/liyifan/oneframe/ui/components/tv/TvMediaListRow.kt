@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
@@ -53,7 +54,6 @@ import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 @Composable
 internal fun TvMediaListRow(
@@ -160,8 +160,8 @@ private fun TvListRowItem(
     val palette = appDesignPalette
     val haptics = LocalAppHaptics.current
     val clampedProgress = progressFraction.coerceIn(0f, 1f)
-    val shape = AppRoundedCornerShape(AppRadii.control)
-    val thumbnailShape = AppRoundedCornerShape(AppRadii.small)
+    val shape = RoundedCornerShape(AppRadii.control)
+    val thumbnailShape = RoundedCornerShape(AppRadii.small)
     val policy = resolveTvComponentVisualPolicy()
     val focusBorder = Border(
         border = BorderStroke(policy.focusedBorderWidth, palette.focusRing),

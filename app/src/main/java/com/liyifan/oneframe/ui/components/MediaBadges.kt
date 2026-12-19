@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,7 +37,6 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 @Composable
 fun DurationBadge(
@@ -47,7 +47,7 @@ fun DurationBadge(
         modifier = modifier
             .background(
                 color = MediaOverlayTokens.scrim,
-                shape = AppRoundedCornerShape(AppRadii.small),
+                shape = RoundedCornerShape(AppRadii.small),
             )
             .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
     ) {

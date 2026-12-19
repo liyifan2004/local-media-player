@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +40,6 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.appDesignPalette
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 val LocalThumbnailStore = staticCompositionLocalOf<ThumbnailStore> {
     error("LocalThumbnailStore 未提供：请在 MainActivity 注入 AppContainer.thumbnailStore")
@@ -57,7 +57,7 @@ fun MediaThumbnail(
     showPlaceholderIcon: Boolean = true,
 ) {
     val palette = appDesignPalette
-    val resolvedShape = shape ?: AppRoundedCornerShape(AppRadii.card)
+    val resolvedShape = shape ?: RoundedCornerShape(AppRadii.card)
     val thumbnailStore = LocalThumbnailStore.current
     val typeIcon = if (mediaType == MediaType.VIDEO) AppIcons.Movie else AppIcons.MusicNote
     var bitmap by remember(uri, mediaType) {

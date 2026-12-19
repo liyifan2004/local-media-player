@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,7 +72,6 @@ import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 private val SeekBarHeight = AppComponentTokens.TouchTarget
 private const val SEMANTIC_PROGRESS_STEP_MS = 1_000L
@@ -381,7 +381,7 @@ fun PlayerSeekBar(
                     .widthIn(min = minBubbleWidth)
                     .background(
                         color = palette.surface,
-                        shape = AppRoundedCornerShape(AppRadii.control),
+                        shape = RoundedCornerShape(AppRadii.control),
                     )
                     .padding(horizontal = if (hasPreview) Spacing.s4 else Spacing.s8, vertical = Spacing.s4),
                 contentAlignment = Alignment.Center,
@@ -395,7 +395,7 @@ fun PlayerSeekBar(
                             modifier = Modifier
                                 .width(AppComponentTokens.ScrubPreviewWidth)
                                 .height(AppComponentTokens.ScrubPreviewHeight)
-                                .clip(AppRoundedCornerShape(AppRadii.small)),
+                                .clip(RoundedCornerShape(AppRadii.small)),
                         )
                         Spacer(Modifier.height(Spacing.s4))
                     }

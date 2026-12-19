@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Icon、Text）、runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState）、lifecycle.compose.collectAsStateWithLifecycle、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppShapes、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、UndoOfferSource、UndoOfferUi
+[INPUT]: 依赖 Compose animation（AnimatedContent、SizeTransform、fadeIn/fadeOut、slideInVertically/slideOutVertically、togetherWith、SpringSpec、animate、Offset.VectorConverter、snap）、foundation（background、border、clickable、detectDragGestures、offset、WindowInsets.safeDrawing）、material3（Icon、Text）、runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState）、lifecycle.compose.collectAsStateWithLifecycle、LocalDensity、stringResource、semantics.liveRegion；依赖 ui.components（HapticTier、Modifier.appHaptic）、ui.theme（appDesignPalette、AppTextStyles、AppIconSize、AppIcons、AppRadii、AppComponentTokens、Spacing、Motion）、R 字符串资源与同包 AppNotice、AppNoticeText.asString、AppNoticeController、LocalAppNoticeController、UndoOfferSource、UndoOfferUi
 [OUTPUT]: 导出 AppNoticeHost(modifier, controller, undoOfferSource) 全局唯一提示宿主组合函数；内部组合 NoticeCard、NoticeActionButton、NoticeCloseButton 与滑出目标计算
 [POS]: ui/notice 的唯一渲染宿主，挂载在 MainActivity 根 Box 内 AppNavHost 之后。同一时刻只渲染 controller.current 一条提示，进入淡入 + Y 8dp→0（Motion.short），退出淡出 + Y 0→4dp（Motion.micro）；卡片 surface 底 + 1dp borderHairline + radiusControl 12dp，最小高 48dp，左右 16dp、上下 12dp，距底部 16dp + 安全区、左右各 20dp；支持上滑与左右滑动跟手拖动后 spring 飞出/归位（归位 Motion.micro 无过冲）、关闭按钮 16dp（热区 48dp）、动作文字 label + accent、正文 liveRegion 播报；同时收集 UndoOfferSource.offers 并在首帧消费一次 pendingRecovery 投递带撤销动作的提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,7 +71,7 @@ import com.liyifan.oneframe.ui.components.appHaptic
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppShapes
+import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Motion
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -121,7 +122,7 @@ fun AppNoticeHost(
 ) {
     val current by controller.current.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val undoLabel = stringResource(R.string.history_undo)
+    val undoLabel = stringResource(R.string.notice_undo_action)
     val latestUndoLabel = rememberUpdatedState(undoLabel)
     val postedOfferIds = remember(undoOfferSource, controller) { mutableSetOf<Long>() }
     var hostSize by remember { mutableStateOf(IntSize.Zero) }
@@ -186,7 +187,7 @@ private fun NoticeCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = appDesignPalette
-    val shape = AppShapes.small
+    val shape = RoundedCornerShape(AppRadii.control)
     val scope = rememberCoroutineScope()
     val latestOnDismiss = rememberUpdatedState(onDismiss)
     val density = LocalDensity.current

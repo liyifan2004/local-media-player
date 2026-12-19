@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
@@ -51,7 +52,6 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tvFocusScale
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,7 +84,7 @@ fun MediaListRow(
 ) {
     val palette = appDesignPalette
     val clampedProgress = progressFraction.coerceIn(0f, 1f)
-    val rowShape = AppRoundedCornerShape(AppRadii.control)
+    val rowShape = RoundedCornerShape(AppRadii.control)
     val pressed by interactionSource.collectIsPressedAsState()
     val rowBackground = when {
         selected == true -> Modifier.background(palette.accentSoft, rowShape)
@@ -197,8 +197,8 @@ private fun MediaListRowMain(
 ) {
     val palette = appDesignPalette
     val haptics = LocalAppHaptics.current
-    val shape = AppRoundedCornerShape(AppRadii.control)
-    val thumbnailShape = AppRoundedCornerShape(AppRadii.small)
+    val shape = RoundedCornerShape(AppRadii.control)
+    val thumbnailShape = RoundedCornerShape(AppRadii.small)
     val focusIndication = rememberAppFocusIndicationForShape(shape)
     val interactionModifier = when {
         onLongClick != null ->

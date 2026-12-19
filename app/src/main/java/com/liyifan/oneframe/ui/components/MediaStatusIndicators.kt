@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -44,7 +45,6 @@ import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 @Composable
 fun watchStatusLabel(
@@ -92,7 +92,7 @@ fun WatchStatusBadge(
         MediaWatchStatus.IN_PROGRESS -> palette.textPrimary
         MediaWatchStatus.UNWATCHED -> return
     }
-    val shape = AppRoundedCornerShape(AppRadii.small)
+    val shape = RoundedCornerShape(AppRadii.small)
     Box(
         modifier = modifier
             .clip(shape)
@@ -143,7 +143,7 @@ fun MediaTagChips(
         visibleTags.forEach { tag ->
             val editTagsLabel = stringResource(R.string.components_edit_tags_named, tag.name)
             TagChipHitTarget(onClick = onEditTags, onClickLabel = editTagsLabel) {
-                val shape = AppRoundedCornerShape(AppRadii.small)
+                val shape = RoundedCornerShape(AppRadii.small)
                 Row(
                     modifier = Modifier
                         .clip(shape)
@@ -180,7 +180,7 @@ fun MediaTagChips(
         }
         if (onEditTags != null && tags.isEmpty()) {
             TagChipHitTarget(onClick = onEditTags, descriptionText = addTagLabel) {
-                val shape = AppRoundedCornerShape(AppRadii.small)
+                val shape = RoundedCornerShape(AppRadii.small)
                 Row(
                     modifier = Modifier
                         .clip(shape)

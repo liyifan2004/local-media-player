@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +35,6 @@ import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appDesignPalette
 import com.liyifan.oneframe.ui.theme.tabular
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 @Composable
 internal fun TvFolderCard(
@@ -55,7 +55,7 @@ internal fun TvFolderCard(
         modifier = modifier.fillMaxWidth(),
         cardModifier = cardModifier,
         onClickLabel = onClickLabel,
-        shape = AppRoundedCornerShape(AppRadii.card),
+        shape = RoundedCornerShape(AppRadii.card),
         containerColor = palette.surface,
         contentColor = palette.textPrimary,
     ) {
@@ -107,7 +107,7 @@ internal fun TvSubfolderGridCard(
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         onClickLabel = onClickLabel,
-        shape = AppRoundedCornerShape(AppRadii.card),
+        shape = RoundedCornerShape(AppRadii.card),
         containerColor = palette.surface,
         contentColor = palette.textPrimary,
     ) {
@@ -115,7 +115,7 @@ internal fun TvSubfolderGridCard(
             Box(
                 modifier = Modifier
                     .size(AppIconSize.s40)
-                    .clip(AppRoundedCornerShape(AppRadii.control))
+                    .clip(RoundedCornerShape(AppRadii.control))
                     .background(palette.surfaceSunken),
                 contentAlignment = Alignment.Center,
             ) {

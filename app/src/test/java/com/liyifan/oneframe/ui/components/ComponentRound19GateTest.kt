@@ -42,7 +42,7 @@ class ComponentRound19GateTest {
         assertTrue(
             "主点击目标保持 64dp 最小行高与 small 形状圆角裁切",
             row.contains("heightIn(min = AppList.mediaRowMinHeight)") &&
-                row.contains("val shape = AppRoundedCornerShape(AppRadii.control)"),
+                row.contains("val shape = RoundedCornerShape(AppRadii.control)"),
         )
     }
 

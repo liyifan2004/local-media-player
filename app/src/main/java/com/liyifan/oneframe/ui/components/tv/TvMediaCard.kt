@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.liyifan.oneframe.domain.MediaType
@@ -20,7 +21,6 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppRadii
 import com.liyifan.oneframe.ui.theme.AppTextStyles
 import com.liyifan.oneframe.ui.theme.appDesignPalette
-import androidx.compose.foundation.shape.RoundedCornerShape as AppRoundedCornerShape
 
 @Composable
 internal fun TvMediaCard(
@@ -42,7 +42,7 @@ internal fun TvMediaCard(
     meta: (@Composable () -> Unit)? = null,
 ) {
     val palette = appDesignPalette
-    val shape = AppRoundedCornerShape(AppRadii.card)
+    val shape = RoundedCornerShape(AppRadii.card)
     TvCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
