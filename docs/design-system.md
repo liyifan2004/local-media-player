@@ -597,7 +597,7 @@ omitted: []
 | `tv/TvButton.kt` | 删除 | `AppButton` | 死代码；TV 复用 `AppButton` 并保留 3dp 焦点环。 |
 | `tv/TvCard.kt` / `TvFolderCard.kt` / `TvMediaCard.kt` / `TvMediaListRow.kt` + `TvComponentPolicy.kt` / `TvTheme.kt` | 改造 + 保留 | 同组件 | 视觉统一到新 token；仅保留 TV 焦点差异；主题注入新 `AppColors`。 |
 | `AppNavigationBackHandler.kt` / `AppWindowInsets.kt` / `AppWindowSize.kt` / `InputDeviceFocus.kt` / `MediaRowStackPolicy.kt` / `UiAction.kt` / `M3uPlaylistExportController.kt` / `HighlightedText.kt` / `SkeletonPlaceholder.kt` / `FolderCoverMosaic.kt` / `FolderCoverLayout.kt` | 保留 | 同组件 | 行为不变；仅替换 token 与图标语义（高亮用 `accentSoft`、骨架用 `surfaceSunken`、拼图去双描边）。 |
-| 主题文件 `Color.kt` / `Type.kt` / `Motion.kt` / `Spacing.kt` / `ComponentTokens.kt` / `IconSize.kt` / `Theme.kt` / `ControlColors.kt` | 改造 | 新 token 与主题入口 | 4×3 色板工厂；8 角色；3 spring；3 图标档；`Theme(mode, accent, fontScale)`。 |
+| 主题文件 `Color.kt` / `Type.kt` / `Motion.kt` / `Spacing.kt` / `ComponentTokens.kt` / `IconSize.kt` / `Theme.kt` / `ControlColors.kt` | 改造 | 新 token 与主题入口 | 4×3 色板工厂；8 角色；3 spring；4 图标档；`OneFrameTheme(themeId, followSystemTheme, fontScale, selection)`。 |
 | `AppIcons.kt` | 改造 | 同组件 | 删 `Delete`/`MicOff`；补媒体库、歌词、A-B、重置、下载图标；修正一图多义。 |
 | `AppBottomSheet` / `AppConfirmSheet` / `AppNoticeHost` / `AppStatusBanner` / `AppIconButton` / `AppButton` / `AppTextField` / `AppSearchField` / `AppSwitch` / `AppCheckbox` / `AppSlider` / `SelectionActionBar` | 新增 | 见 §13 | W0 基座先落地并接入全部页面。 |
 
