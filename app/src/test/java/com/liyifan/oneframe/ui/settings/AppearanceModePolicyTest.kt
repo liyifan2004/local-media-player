@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.settings（AppearanceMode、appearanceModeFor、appearanceModeTargetThemeId、appearanceModeForPreviewCard）与 domain.AppThemeId；读取 SettingsThemeSection.kt 与 SettingsAppearancePage.kt
-[OUTPUT]: 导出 AppearanceModePolicyTest（跟随系统与固定浅深模式映射、浅色/深色目标主题为 Zinc Light/Dark、Zinc 预览卡到浅深模式的映射、外观页三段等宽选择为唯一选中来源且主题卡位于统一 SettingsCard/SettingLabel 层级与资源源码门禁，4 个用例）
-[POS]: test/ui/settings 的外观明暗模式纯 JVM 测试与源码门禁。锁定跟随系统/浅色/深色三段选择与 followSystemTheme/themeId 的映射及旧存储主题兼容，并锁定 Zinc 双卡仅作预览快捷入口不重复承载选中态。
+[OUTPUT]: 导出 AppearanceModePolicyTest（跟随系统与固定浅深模式映射、浅色/深色目标主题为 Zinc Light/Dark、外观页三段等宽选择位于九套主题网格上方且主题卡直接选择主题并关闭跟随、资源源码门禁，3 个用例）
+[POS]: test/ui/settings 的外观明暗模式纯 JVM 测试与源码门禁。锁定跟随系统/浅色/深色三段选择与 followSystemTheme/themeId 的映射及任意主题明暗兼容，并锁定主题网格直接选择主题且明暗模式位于其上方。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.testing.KotlinSourceScanner
+import com.liyifan.oneframe.ui.theme.toPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -53,14 +54,14 @@ class AppearanceModePolicyTest {
     }
 
     @Test
-    fun preview_cards_map_to_light_and_dark_modes_only_for_zinc_themes() {
-        assertEquals(AppearanceMode.LIGHT, appearanceModeForPreviewCard(AppThemeId.ZINC_LIGHT))
-        assertEquals(AppearanceMode.DARK, appearanceModeForPreviewCard(AppThemeId.ZINC_DARK))
-        AppThemeId.entries
-            .filterNot { it == AppThemeId.ZINC_LIGHT || it == AppThemeId.ZINC_DARK }
-            .forEach { theme ->
-                assertNull("$theme 不应作为预览卡映射到浅深模式", appearanceModeForPreviewCard(theme))
-            }
+    fun every_theme_maps_to_light_or_dark_by_palette_and_follow_system_wins() {
+        AppThemeId.entries.forEach { theme ->
+            val expected = if (theme.toPalette().isLight) AppearanceMode.LIGHT else AppearanceMode.DARK
+            assertEquals("$theme 显式选择时按调色板明暗映射", expected, appearanceModeFor(theme, followSystemTheme = false))
+            assertEquals("$theme 跟随系统时统一映射 SYSTEM", AppearanceMode.SYSTEM, appearanceModeFor(theme, followSystemTheme = true))
+        }
+        assertEquals(4, AppThemeId.entries.count { it.toPalette().isLight })
+        assertEquals(5, AppThemeId.entries.count { !it.toPalette().isLight })
     }
 
     @Test
@@ -110,22 +111,27 @@ class AppearanceModePolicyTest {
                 screen.contains("wasFollowing || settings.themeId != targetTheme"),
         )
         assertTrue(
-            "主题预览卡位于统一 SettingsCard 内并经 OnAppearanceModeSelect 单一路径切换，不重复持有选中态",
+            "主题预览卡位于统一 SettingsCard 内，点击主题卡直接选择该主题并在跟随系统时先关闭跟随",
             appearanceBlock.contains("SettingsCard {") &&
                 appearanceBlock.contains("ThemeGrid(") &&
-                appearanceBlock.contains("appearanceModeForPreviewCard(chosen)?.let(onAppearanceModeSelect)"),
+                appearanceBlock.contains("actions.onFollowSystemThemeChange(false)") &&
+                appearanceBlock.contains("actions.onThemeSelect(chosen)"),
         )
         assertTrue(
-            "ThemeGrid 标题采用 SettingLabel 层级并显示预览说明",
+            "ThemeGrid 标题采用 SettingLabel 层级并显示九套主题说明",
             themeSection.contains("SettingLabel(") &&
                 themeSection.contains("R.string.settings_theme_section_subtitle") &&
-                !themeSection.contains("selectableCardBorder("),
+                themeSection.contains("selectableCardBorder("),
+        )
+        assertTrue(
+            "主题卡以 Role.RadioButton 可选状态呈现当前主题",
+            themeSection.contains("role = Role.RadioButton") &&
+                themeSection.contains("selected = theme == effectiveTheme"),
         )
         assertFalse(
-            "主题预览卡不得再以 selectable/RadioButton 重复呈现选中态",
-            themeSection.contains("RadioButton") ||
-                themeSection.contains("selectable(selected") ||
-                themeSection.contains("appearanceThemeGridSelection"),
+            "外观页不再保留旧主题判断与预览卡模式映射",
+            themeSection.contains("isLegacyAppearanceTheme") ||
+                themeSection.contains("appearanceModeForPreviewCard"),
         )
         assertFalse(
             "外观页不再保留旧跟随系统开关行",

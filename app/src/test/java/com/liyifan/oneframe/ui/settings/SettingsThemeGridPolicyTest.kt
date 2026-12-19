@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（appearanceThemeGridThemes、appearanceModeForPreviewCard、isLegacyAppearanceTheme）与 domain.AppThemeId
-[OUTPUT]: 导出 SettingsThemeGridPolicyTest（外观主题网格仅含 Zinc Light/Zinc Dark、旧七套主题仅显示旧主题提示且 Zinc 卡对应浅深模式、ThemeGrid 源码不遍历 AppThemeId.entries 且为 SettingLabel 标题 + 可点预览卡无独立选中态、BoxWithConstraints 经 ScreenLayoutPolicy.themeGridColumns 依据宽度与字体倍率降单列并保持两卡等高，4 个用例）
-[POS]: test/ui/settings 的外观主题精简纯规则与响应式网格源码门禁。锁定设置外观页只展示 Zinc 浅色与深色两张预览卡，其余主题仍保留在枚举中用于旧备份兼容，预览卡仅作快捷切换到对应浅深模式，并锁定大字号单列与两卡等高。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.settings（appearanceThemeGridThemes、themePickerColumns）与 domain.AppThemeId；读取 SettingsThemeSection.kt 与 strings_settings 中英资源
+[OUTPUT]: 导出 SettingsThemeGridPolicyTest（九套主题全开放且顺序固定、主题选择器 3 列常规/2 列窄宽与大字号纯规则、主题卡源码门禁与九套主题名中英资源齐备，4 个用例）
+[POS]: test/ui/settings 的外观主题选择器纯规则与源码门禁。锁定九套主题全部可预览可选、每卡为色板界面缩略预览并显示主题名、当前主题带选中描边与勾选、3 列网格在窄屏或大字号降 2 列，以及旧主题提示与两行说明文案已移除。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,7 +11,6 @@ import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -20,101 +19,154 @@ class SettingsThemeGridPolicyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
+    private fun resource(relativePath: String): String {
+        val candidates = listOf(
+            File(workingDir, "src/main/res/$relativePath"),
+            File(workingDir, "app/src/main/res/$relativePath"),
+        )
+        return candidates.first { it.isFile }.readText(Charsets.UTF_8)
+    }
+
     @Test
-    fun appearance_grid_lists_only_zinc_light_and_dark() {
+    fun appearance_grid_lists_all_nine_themes_in_fixed_order() {
         assertEquals(
-            listOf(AppThemeId.ZINC_LIGHT, AppThemeId.ZINC_DARK),
+            listOf(
+                AppThemeId.ZINC_LIGHT,
+                AppThemeId.ZINC_DARK,
+                AppThemeId.PAPER_CINNABAR,
+                AppThemeId.INK_GILT,
+                AppThemeId.PINE_PERSIMMON,
+                AppThemeId.MOON_BAMBOO,
+                AppThemeId.ROSE_PLUM,
+                AppThemeId.NIGHT_BERRY,
+                AppThemeId.AMOLED_BLACK,
+            ),
             appearanceThemeGridThemes(),
         )
-    }
-
-    @Test
-    fun legacy_themes_show_legacy_hint_while_zinc_cards_target_light_and_dark_modes() {
-        val legacyThemes = AppThemeId.entries.filterNot { it in appearanceThemeGridThemes() }
-        assertEquals(7, legacyThemes.size)
-        legacyThemes.forEach { theme ->
-            assertTrue("$theme 应判定为旧主题", isLegacyAppearanceTheme(theme))
-            assertNull("$theme 不得映射到预览卡模式", appearanceModeForPreviewCard(theme))
-        }
-        appearanceThemeGridThemes().forEach { theme ->
-            assertFalse("$theme 不应判定为旧主题", isLegacyAppearanceTheme(theme))
-            assertEquals(theme, appearanceModeTargetThemeId(appearanceModeForPreviewCard(theme)!!))
-        }
-        assertEquals(AppearanceMode.LIGHT, appearanceModeForPreviewCard(AppThemeId.ZINC_LIGHT))
-        assertEquals(AppearanceMode.DARK, appearanceModeForPreviewCard(AppThemeId.ZINC_DARK))
-    }
-
-    @Test
-    fun theme_grid_source_does_not_enumerate_all_theme_entries() {
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsThemeSection.kt" }
-            .readText(Charsets.UTF_8)
-        assertFalse(
-            "ThemeGrid 不得继续遍历 AppThemeId.entries 展示九套主题",
-            KotlinSourceScanner.stripComments(source).contains("AppThemeId.entries"),
+        assertEquals(
+            "九套主题必须全部开放",
+            AppThemeId.entries.toSet(),
+            appearanceThemeGridThemes().toSet(),
         )
+        assertEquals(9, appearanceThemeGridThemes().size)
+    }
+
+    @Test
+    fun theme_picker_uses_three_columns_and_drops_to_two_on_narrow_width_or_large_font() {
+        assertEquals(3, themePickerColumns(availableWidthDp = 296f, fontScale = 1f))
+        assertEquals(3, themePickerColumns(availableWidthDp = 280f, fontScale = 1f))
+        assertEquals(2, themePickerColumns(availableWidthDp = 279f, fontScale = 1f))
+        assertEquals(2, themePickerColumns(availableWidthDp = 256f, fontScale = 1f))
+        assertEquals(3, themePickerColumns(availableWidthDp = 411f, fontScale = 1.29f))
+        assertEquals(2, themePickerColumns(availableWidthDp = 411f, fontScale = 1.3f))
+        assertEquals(2, themePickerColumns(availableWidthDp = 411f, fontScale = 2f))
+        assertEquals(3, themePickerColumns(availableWidthDp = 411f, fontScale = Float.NaN))
+        assertEquals(3, themePickerColumns(availableWidthDp = Float.NaN, fontScale = 1f))
+    }
+    private fun themeSectionSource(): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsThemeSection.kt" }
+        .readText(Charsets.UTF_8)
+
+    @Test
+    fun theme_grid_lists_all_nine_themes_without_legacy_hint() {
+        val source = themeSectionSource()
         assertTrue(
-            "ThemeGrid 使用精简主题列表、SettingLabel 标题层级与旧主题提示资源",
+            "ThemeGrid 使用九套主题列表与 SettingLabel 标题层级",
             source.contains("appearanceThemeGridThemes()") &&
                 source.contains("SettingLabel(") &&
-                source.contains("R.string.settings_theme_section_subtitle") &&
-                source.contains("R.string.settings_theme_legacy_hint") &&
-                source.contains("R.string.settings_theme_section_title"),
-        )
-        val gridCode = KotlinSourceScanner.maskNonCode(source)
-        val cardStart = gridCode.indexOf("private fun ThemeCard(")
-        assertTrue("应找到 ThemeCard 实现", cardStart >= 0)
-        val cardBlock = gridCode.substring(cardStart)
-        assertTrue(
-            "主题预览卡只作为 Role.Button 快捷入口并复用形状焦点环",
-            cardBlock.contains("role = Role.Button") &&
-                cardBlock.contains("rememberAppFocusIndicationForShape(shape)") &&
-                cardBlock.contains("border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape)"),
+                source.contains("R.string.settings_theme_section_title") &&
+                source.contains("R.string.settings_theme_section_subtitle"),
         )
         assertFalse(
-            "主题预览卡不得绘制独立选中描边或勾选标记",
-            cardBlock.contains("selectable(") ||
-                cardBlock.contains("selected =") ||
-                cardBlock.contains("AppIcons.Check"),
+            "外观页不得再渲染旧主题提示或两行主题说明",
+            source.contains("settings_theme_legacy_hint") ||
+                source.contains("themeDescriptionRes") ||
+                source.contains("isLegacyAppearanceTheme"),
+        )
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "ThemeGrid 经 BoxWithConstraints 与 themePickerColumns 决定列数并分块成行等高排布",
+            code.contains("BoxWithConstraints(") &&
+                code.contains("themePickerColumns(maxWidth.value, fontScale)") &&
+                code.contains("themes.chunked(columns)") &&
+                code.contains("height(IntrinsicSize.Max)") &&
+                code.contains("weight(1f)") &&
+                code.contains("fillMaxHeight()"),
         )
     }
 
     @Test
-    fun theme_grid_uses_responsive_columns_and_single_column_at_large_font() {
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir)
-            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/settings/SettingsThemeSection.kt" }
-            .readText(Charsets.UTF_8)
+    fun theme_card_is_selectable_with_shared_border_and_check_badge() {
+        val source = themeSectionSource()
         val code = KotlinSourceScanner.maskNonCode(source)
-        val gridStart = code.indexOf("internal fun ThemeGrid(")
-        val cardStart = code.indexOf("private fun ThemeCard(", gridStart)
-        assertTrue("应找到 ThemeGrid 实现块", gridStart >= 0 && cardStart > gridStart)
-        val gridBlock = code.substring(gridStart, cardStart)
+        val cardStart = code.indexOf("private fun ThemeCard(")
+        val badgeStart = code.indexOf("private fun ThemeSelectedBadge(")
+        val miniStart = code.indexOf("private fun ThemeMiniPreview(")
         assertTrue(
-            "ThemeGrid 必须以 BoxWithConstraints 读取可用宽度并经 ScreenLayoutPolicy.themeGridColumns 结合 fontScale 决定列数",
-            gridBlock.contains("BoxWithConstraints(") &&
-                gridBlock.contains("ScreenLayoutPolicy.themeGridColumns(maxWidth.value, fontScale)"),
+            "应找到 ThemeCard、ThemeSelectedBadge 与 ThemeMiniPreview 实现",
+            cardStart >= 0 && badgeStart > cardStart && miniStart > badgeStart,
+        )
+        val cardBlock = code.substring(cardStart, badgeStart)
+        val badgeBlock = code.substring(badgeStart, miniStart)
+        assertTrue(
+            "主题卡是可选单选卡片，当前主题使用共享选中描边并带勾选徽标",
+            cardBlock.contains("role = Role.RadioButton") &&
+                cardBlock.contains("selected = selected") &&
+                cardBlock.contains("selectableCardBorder(selected = selected, shape = shape)") &&
+                cardBlock.contains("rememberAppFocusIndicationForShape(shape)") &&
+                cardBlock.contains("if (selected)") &&
+                cardBlock.contains("ThemeSelectedBadge()"),
         )
         assertTrue(
-            "多列分支保留 Row + height(IntrinsicSize.Max) 使两卡等高，单列分支纵向堆叠并保留卡片间距",
-            gridBlock.contains("Row(") &&
-                gridBlock.contains("height(IntrinsicSize.Max)") &&
-                gridBlock.contains("fillMaxHeight()") &&
-                gridBlock.contains("Column(") &&
-                gridBlock.contains("Arrangement.spacedBy(AppSpacing.cardGap)") &&
-                gridBlock.contains("reserveTextLines = true"),
-        )
-        val cardBlock = code.substring(cardStart)
-        assertTrue(
-            "ThemeCard 单列时以 minLines 预留标题与描述行数保持两卡等高，并保留大字号 2/4 行省略",
-            cardBlock.contains("reserveTextLines: Boolean = false") &&
-                cardBlock.contains("minLines = if (reserveTextLines) titleMaxLines else 1") &&
-                cardBlock.contains("minLines = if (reserveTextLines) descriptionMaxLines else 1") &&
-                cardBlock.contains("val titleMaxLines = if (largeFont) 2 else 1") &&
-                cardBlock.contains("val descriptionMaxLines = if (largeFont) 4 else 2"),
+            "选中徽标使用强调色底与勾选图标",
+            badgeBlock.contains("AppIcons.Check") &&
+                badgeBlock.contains("appColors.accent") &&
+                badgeBlock.contains("appColors.onAccent"),
         )
         assertTrue(
-            "大字体降单列阈值复用 ScreenLayoutPolicy.THEME_GRID_LARGE_FONT_SCALE",
-            gridBlock.contains("ScreenLayoutPolicy.THEME_GRID_LARGE_FONT_SCALE"),
+            "主题卡下方只显示主题名并使用字符串资源",
+            cardBlock.contains("text = title") &&
+                cardBlock.contains("MaterialTheme.typography.labelMedium") &&
+                cardBlock.contains("maxLines = 2") &&
+                source.contains("stringResource(themeTitleRes(theme))"),
         )
+    }
+
+    @Test
+    fun theme_mini_preview_draws_palette_swatches() {
+        val code = KotlinSourceScanner.maskNonCode(themeSectionSource())
+        val miniBlock = code.substring(code.indexOf("private fun ThemeMiniPreview("))
+        assertTrue(
+            "缩略预览以该主题色板绘制背景、表面、文字与强调色",
+            miniBlock.contains("palette.background") &&
+                miniBlock.contains("palette.surface") &&
+                miniBlock.contains("palette.textPrimary") &&
+                miniBlock.contains("palette.accent") &&
+                miniBlock.contains("AppThemePreviewTokens.previewHeight"),
+        )
+    }
+
+    @Test
+    fun all_nine_theme_names_exist_in_both_locales_and_legacy_hint_is_removed() {
+        val zh = resource("values/strings_settings.xml")
+        val en = resource("values-en/strings_settings.xml")
+        listOf(
+            "settings_theme_zinc_light_title",
+            "settings_theme_zinc_dark_title",
+            "settings_theme_paper_cinnabar_title",
+            "settings_theme_ink_gilt_title",
+            "settings_theme_pine_persimmon_title",
+            "settings_theme_moon_bamboo_title",
+            "settings_theme_rose_plum_title",
+            "settings_theme_night_berry_title",
+            "settings_theme_amoled_black_title",
+        ).forEach { name ->
+            assertTrue("中文字符串缺少 $name", zh.contains("<string name=\"$name\">"))
+            assertTrue("英文字符串缺少 $name", en.contains("<string name=\"$name\">"))
+        }
+        assertFalse("中文旧主题提示已删除", zh.contains("settings_theme_legacy_hint"))
+        assertFalse("英文旧主题提示已删除", en.contains("settings_theme_legacy_hint"))
+        assertTrue("中文主题说明覆盖九套主题", zh.contains("九套主题"))
+        assertTrue("英文主题说明覆盖九套主题", en.contains("Nine themes"))
     }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsComponents.kt、SettingsThemeSection.kt 及本包负责的全部 ui/update、ui/about、update 源码
-[OUTPUT]: 导出 SettingsRound15GateTest（图标卡选中描边动画 State 下沉绘制阶段读取且主题预览卡改为无选中态快捷入口源码门禁、本包全部 tween 动画显式引用 MotionEasing 源码门禁，2 个用例）
-[POS]: test/ui/settings 的第十五轮重组与动效回归门禁。锁定可选卡片切换选中时不在组合阶段读取动画 State、主题预览卡不再持有重复选中态，且本包 tween 统一带缓动。
+[OUTPUT]: 导出 SettingsRound15GateTest（图标卡与主题卡选中描边动画 State 下沉绘制阶段读取、主题卡直接呈现选中态与勾选源码门禁、本包全部 tween 动画显式引用 MotionEasing 源码门禁，2 个用例）
+[POS]: test/ui/settings 的第十五轮重组与动效回归门禁。锁定可选卡片切换选中时不在组合阶段读取动画 State、主题卡复用共享选中描边与勾选，且本包 tween 统一带缓动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -55,16 +55,12 @@ class SettingsRound15GateTest {
             iconSection.contains("selectableCardBorder(selected = selected, shape = shape)"),
         )
         val themeCode = codeOf("ui/settings/SettingsThemeSection.kt")
-        assertFalse(
-            "主题预览卡不得再持有独立选中描边或动画 BorderStroke，避免与三段模式选择矛盾",
-            themeCode.contains("selectableCardBorder(") ||
-                themeCode.contains("border = selectableCardBorder(") ||
-                themeCode.contains("RadioButton"),
-        )
         assertTrue(
-            "主题预览卡以 Role.Button 快捷入口复用形状焦点环",
-            themeCode.contains("role = Role.Button") &&
-                themeCode.contains("rememberAppFocusIndicationForShape(shape)"),
+            "主题卡复用共享选中描边与形状焦点环并以 RadioButton 语义呈现选中态",
+            themeCode.contains("selectableCardBorder(selected = selected, shape = shape)") &&
+                themeCode.contains("role = Role.RadioButton") &&
+                themeCode.contains("rememberAppFocusIndicationForShape(shape)") &&
+                themeCode.contains("AppIcons.Check"),
         )
     }
 
