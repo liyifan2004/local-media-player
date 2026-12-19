@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose 布局/手势/焦点/图形与语义、ui.theme（AppComponentTokens、AppPlayerLayout、AppSpacing、AppIconSize、AppIcons、MediaOverlayTokens、appColors、tabular、rememberAppFocusIndicationForShape、seekIconScaleX）、ui.components.AppTooltip/AppFocusIconButton、PlayerPressRepeat.seekPressRepeat 与同包 resolvePlayerCenterControlsLayout、R.string.player_* 资源
 [OUTPUT]: 导出 PlayerCenterControls；文件内私有可组合 PlayerIconButton 与 SeekStepButton
-[POS]: ui/player 的中心播放控制组。PlayerCenterControls 经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮与 4dp 间距，支持 primaryOnly 仅渲染紧凑主播放键；主播放键 72dp 配 32dp 图标，步进按钮为 widthIn(min)/heightIn(min) 自适应胶囊并在 RTL 镜像图标；透明背景次级按钮使用 BadgeScrim 圆形深色底。
+[POS]: ui/player 的中心播放控制组。PlayerCenterControls 经 BoxWithConstraints 与 resolvePlayerCenterControlsLayout 在可用宽度不足 304dp 时切换紧凑按钮与 4dp 间距，支持 primaryOnly 仅渲染紧凑主播放键；主播放键 72dp 配 32dp 图标，步进按钮为 widthIn(min)/heightIn(min) 自适应胶囊并在 RTL 镜像图标；透明背景次级按钮使用 scrim 圆形深色底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -155,7 +155,7 @@ fun PlayerCenterControls(
     val stepSeconds = stepMs / 1000L
     // 视频透明控制组为次级控制按钮加圆形深色底，亮画面上白图标与步长文字保持 WCAG AA 对比。
     val buttonBackground = if (transparentBackground) {
-        MediaOverlayTokens.BadgeScrim
+        MediaOverlayTokens.scrim
     } else {
         controlBackground
     }

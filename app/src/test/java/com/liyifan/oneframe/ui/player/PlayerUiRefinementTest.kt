@@ -70,9 +70,9 @@ class PlayerUiRefinementTest {
         )
         assertTrue(
             "手势提示卡使用深色遮罩底、主文字与次级圆点文字 token 与大圆角",
-            banner.contains("MediaOverlayTokens.LockHintScrim") &&
+            banner.contains("MediaOverlayTokens.scrimStrong") &&
                 banner.contains("MediaOverlayTokens.OverlayTextPrimary") &&
-                banner.contains("MediaOverlayTokens.OverlayTextSecondary") &&
+                banner.contains("MediaOverlayTokens.overlayText") &&
                 banner.contains("MaterialTheme.shapes.large"),
         )
         assertTrue(
@@ -94,7 +94,7 @@ class PlayerUiRefinementTest {
         val en = File(resDir, "values-en/strings_player.xml").readText(Charsets.UTF_8)
         assertTrue("中文缺少手势提示分隔圆点资源", zh.contains("name=\"player_gesture_hint_dot\""))
         assertTrue("英文缺少手势提示分隔圆点资源", en.contains("name=\"player_gesture_hint_dot\""))
-        assertTrue("手势提示遮罩 token 必须保证白字可读", MediaOverlayTokens.LockHintScrim.alpha >= 0.72f)
+        assertTrue("手势提示遮罩 token 必须保证白字可读", MediaOverlayTokens.scrimStrong.alpha >= 0.72f)
     }
 
     @Test

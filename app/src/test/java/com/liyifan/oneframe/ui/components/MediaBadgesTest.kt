@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、ui.graphics.Color 与 ui.theme.MediaOverlayTokens；依赖主源码 ui.components.shouldDrawTrackOverlay、resolveProgressBoundaryX、clampProgressSeparatorLeft
 [OUTPUT]: 导出 MediaBadgesTest（透明叠加轨不绘制、同色叠加轨不绘制避免双重轨道、异色叠加轨绘制、分隔带边界 LTR/RTL 镜像、分隔带左侧居中夹取与 AppLinearProgress RTL 接线源码门禁，6 个用例）
-[POS]: test/ui/components 的线性进度条纯逻辑单测。锁定 PlaybackProgressBar 传同色 ProgressTrack 时只绘制单层底轨防止半透明叠加变深，并锁定 AppLinearProgress 双色分隔带在 RTL 下与填充段同源镜像、居中且不溢出。
+[POS]: test/ui/components 的线性进度条纯逻辑单测。锁定 PlaybackProgressBar 传同色 scrim 时只绘制单层底轨防止半透明叠加变深，并锁定 AppLinearProgress 双色分隔带在 RTL 下与填充段同源镜像、居中且不溢出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,15 +19,15 @@ import java.io.File
 class MediaBadgesTest {
     @Test
     fun transparent_overlay_is_not_drawn() {
-        assertFalse(shouldDrawTrackOverlay(MediaOverlayTokens.ProgressTrack, Color.Transparent))
+        assertFalse(shouldDrawTrackOverlay(MediaOverlayTokens.scrim, Color.Transparent))
     }
 
     @Test
     fun overlay_matching_track_color_is_not_drawn_to_avoid_double_track() {
         assertFalse(
             shouldDrawTrackOverlay(
-                trackColor = MediaOverlayTokens.ProgressTrack,
-                trackOverlayColor = MediaOverlayTokens.ProgressTrack,
+                trackColor = MediaOverlayTokens.scrim,
+                trackOverlayColor = MediaOverlayTokens.scrim,
             ),
         )
     }
@@ -37,7 +37,7 @@ class MediaBadgesTest {
         assertTrue(
             shouldDrawTrackOverlay(
                 trackColor = Color.Black,
-                trackOverlayColor = MediaOverlayTokens.ProgressTrack,
+                trackOverlayColor = MediaOverlayTokens.scrim,
             ),
         )
     }

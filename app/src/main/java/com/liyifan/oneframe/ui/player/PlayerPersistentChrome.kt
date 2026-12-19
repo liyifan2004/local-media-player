@@ -82,7 +82,7 @@ private fun BoxScope.PersistentTitleOverlay(
                 Text(
                     text = path,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MediaOverlayTokens.OverlayTextSecondary,
+                    color = MediaOverlayTokens.overlayText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -112,7 +112,7 @@ private fun BoxScope.PersistentProgressBar(ui: PlayerScreenState) {
             .padding(horizontal = tvOverscanHorizontal)
             .padding(bottom = tvOverscanVertical)
             .height(AppComponentTokens.ProgressThinHeight)
-            .background(MediaOverlayTokens.ProgressTrack),
+            .background(MediaOverlayTokens.scrim),
     ) {
         Box(
             modifier = Modifier

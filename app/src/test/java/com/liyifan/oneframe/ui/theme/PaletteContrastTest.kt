@@ -674,14 +674,13 @@ class PaletteContrastTest {
     fun lock_overlay_scrims_keep_white_text_and_secondary_icon_readable() {
         val worstBrightBackdrop = Color.White
         val scrims = listOf(
-            "LockUnlockButtonScrim" to MediaOverlayTokens.LockUnlockButtonScrim,
-            "LockHintScrim" to MediaOverlayTokens.LockHintScrim,
-            "LockBadgeScrim" to MediaOverlayTokens.LockBadgeScrim,
+            "scrimStrong" to MediaOverlayTokens.scrimStrong,
+            "scrim" to MediaOverlayTokens.scrim,
         )
         scrims.forEach { (name, scrim) ->
             val backdrop = alphaOver(scrim, worstBrightBackdrop)
             val primaryRatio = contrast(MediaOverlayTokens.OverlayTextPrimary, backdrop)
-            val secondaryOverBackdrop = alphaOver(MediaOverlayTokens.OverlayTextSecondary, backdrop)
+            val secondaryOverBackdrop = alphaOver(MediaOverlayTokens.overlayText, backdrop)
             val secondaryRatio = contrast(secondaryOverBackdrop, backdrop)
             assertTrue("$name 白字对比 $primaryRatio < 4.5", primaryRatio >= 4.5)
             assertTrue("$name 次级白字对比 $secondaryRatio < 4.5", secondaryRatio >= 4.5)
@@ -974,9 +973,9 @@ class PaletteContrastTest {
 
     @Test
     fun media_badge_scrim_keeps_white_text_readable_over_bright_thumbnail() {
-        val worstBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.BadgeScrim.alpha)
+        val worstBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.scrim.alpha)
         val ratio = contrast(MediaOverlayTokens.OverlayTextPrimary, worstBackdrop)
-        assertTrue("时长角标白字 / 64% 黑遮罩白底对比 $ratio < 4.5", ratio >= 4.5)
+        assertTrue("时长角标白字 / 60% 黑遮罩白底对比 $ratio < 4.5", ratio >= 4.5)
     }
 
     @Test
@@ -1004,14 +1003,14 @@ class PaletteContrastTest {
         }
         val tint = Color(0xFF123456)
         assertTrue(
-            "disabledOverlayTint 必须保留 RGB 并取 OverlayTextMuted 64% 透明度",
+            "disabledOverlayTint 必须保留 RGB 并取 overlayTextSoft 64% 透明度",
             MediaOverlayTokens.disabledOverlayTint(tint) ==
-                tint.copy(alpha = MediaOverlayTokens.OverlayTextMuted.alpha),
+                tint.copy(alpha = MediaOverlayTokens.overlayTextSoft.alpha),
         )
         assertTrue(
-            "emphasizedOverlayText 必须保留 RGB 并取 OverlayTextEmphasized 86% 透明度",
+            "emphasizedOverlayText 必须保留 RGB 并取 overlayText 88% 透明度",
             MediaOverlayTokens.emphasizedOverlayText(tint) ==
-                tint.copy(alpha = MediaOverlayTokens.OverlayTextEmphasized.alpha),
+                tint.copy(alpha = MediaOverlayTokens.overlayText.alpha),
         )
         assertTrue(
             "scrubThumbHalo 必须保留 RGB 并取 ScrubThumbHaloAlpha 24% 透明度",
@@ -1026,7 +1025,7 @@ class PaletteContrastTest {
         )
         val heroScrim = MediaOverlayTokens.scrimColors(MediaOverlayTokens.HeroScrimStops)
         assertTrue(
-            "scrimColors 必须保持 Hero 遮罩色标数量与首段 70% 黑值",
+            "scrimColors 必须保持 Hero 遮罩色标数量与首段黑值",
             heroScrim.size == MediaOverlayTokens.HeroScrimStops.size &&
                 heroScrim.first().first == MediaOverlayTokens.HeroScrimStops.first().first &&
                 heroScrim.first().second == Color.Black.copy(

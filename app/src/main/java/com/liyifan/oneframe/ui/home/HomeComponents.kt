@@ -348,7 +348,7 @@ internal fun FolderTile(
                     modifier = Modifier
                         .size(AppIconSize.s28)
                         .clip(CircleShape)
-                        .background(MediaOverlayTokens.BadgeScrim),
+                        .background(MediaOverlayTokens.scrim),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

@@ -104,8 +104,8 @@ class HomeVisualModernizationTest {
         val code = codeOf("ui/home/HomeHeroCard.kt")
         val hero = code.substring(code.indexOf("internal fun ContinueHeroCard("))
         assertTrue(
-            "Hero 次级按钮必须使用 OverlayPillScrim 底色与统一 20dp 水平内边距",
-            hero.contains("MediaOverlayTokens.OverlayPillScrim") &&
+            "Hero 次级按钮必须使用 scrimStrong 底色与统一 20dp 水平内边距",
+            hero.contains("MediaOverlayTokens.scrimStrong") &&
                 hero.contains("horizontal = Spacing.s20, vertical = Spacing.s8"),
         )
         assertTrue(

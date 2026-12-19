@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 AppThemeId、ui.theme 配色表、AndroidManifest.xml 与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml、mipmap-anydpi-v26/v33 图标资源
-[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、应用级图标与九套 Splash 启动图标必须为黑框白芯资源断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言（含 widget_progress_track 对齐 inactiveTrack）、API 26–30 挂件中性进度 drawable 对九套主题表面与填充≥3:1、九套挂件背景 drawable 与调色板 surface 一致且 API 31+ 挂件进度底轨/填充对实际背景与彼此 ≥3:1 及布局不使用系统明暗自适应 tint 断言、系统表面通知/磁贴/小组件图标共用 24dp/2dp 圆角描边规范与各自着色语义断言）
-[POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定每个 AppThemeId 在 API 27/31 限定目录都有对应样式，纯黑 OLED 冷启动背景与导航栏不会回落到浅色父主题，默认应用图标与全部主题启动画面使用黑框白芯图标资源。
+[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、应用级图标与九套 Splash 启动图标必须为黑框白芯资源断言、values/colors.xml 应用与启动图标色对齐 ZincLight 调色板断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言（含 widget_progress_track 与 widget_progress_neutral_track 对齐 inactiveTrack、中性填充为纯白）、API 26–30 挂件中性进度 drawable 对九套主题表面与填充≥3:1、九套挂件背景 drawable 的 solid 与 stroke 分别与调色板 surface/borderSubtle 一致且 API 31+ 挂件进度底轨/填充对实际背景与彼此 ≥3:1 及布局不使用系统明暗自适应 tint 断言、widget_preview 与 tv_banner 矢量色值对齐 ZincLight/InkGilt 调色板断言、全部 res XML 色值字面量必须来自 Color.kt 调色板断言、系统表面通知/磁贴/小组件图标共用 24dp/2dp 圆角描边规范与各自着色语义断言）
+[POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定每个 AppThemeId 在 API 27/31 限定目录都有对应样式，纯黑 OLED 冷启动背景与导航栏不会回落到浅色父主题，默认应用图标与全部主题启动画面使用黑框白芯图标资源；同时锁定 res 下全部颜色字面量与 Color.kt 调色板数值同源，避免资源侧静默过期。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -70,6 +70,44 @@ class ThemeResourceConsistencyTest {
             name to Color(argb.toLong(16))
         }
     }
+
+    private fun colorLiteralsIn(xml: String): List<Color> {
+        val pattern = Regex("""(?:#|0x)([0-9A-Fa-f]{6,8})\b""")
+        return pattern.findAll(xml).map { match ->
+            val raw = match.groupValues[1]
+            val argb = when (raw.length) {
+                6 -> "FF$raw"
+                8 -> raw
+                else -> throw AssertionError("无法解析色值字面量 $raw")
+            }
+            Color(argb.toLong(16))
+        }.toList()
+    }
+
+    private fun allPaletteColors(): Set<Color> = AppThemeId.entries.flatMap { themeId ->
+        val palette = themeId.toPalette()
+        listOf(
+            palette.background,
+            palette.surface,
+            palette.surfaceElevated,
+            palette.surfaceHigh,
+            palette.outline,
+            palette.borderSubtle,
+            palette.inactiveTrack,
+            palette.audioProgressTrack,
+            palette.audioProgressBuffered,
+            palette.audioProgressFill,
+            palette.accent,
+            palette.onAccent,
+            palette.accentContainer,
+            palette.onAccentContainer,
+            palette.warning,
+            palette.error,
+            palette.textPrimary,
+            palette.textSecondary,
+            palette.textTertiary,
+        )
+    }.toSet() + setOf(Color.White, Color.Black)
 
     private fun assertColorEquals(label: String, expected: Color, actual: Color) {
         val tolerance = 1f / 255f
@@ -264,6 +302,17 @@ class ThemeResourceConsistencyTest {
         }
         assertWidgetColors("values/widget_colors.xml", AppThemeId.ZINC_LIGHT.toPalette())
         assertWidgetColors("values-night/widget_colors.xml", AppThemeId.ZINC_DARK.toPalette())
+        val lightColors = parseColors(readResFile("values/widget_colors.xml"))
+        assertColorEquals(
+            "widget_progress_neutral_track 必须对齐 ZincLight inactiveTrack",
+            AppThemeId.ZINC_LIGHT.toPalette().inactiveTrack,
+            lightColors.getValue("widget_progress_neutral_track"),
+        )
+        assertColorEquals(
+            "widget_progress_neutral_fill 必须为纯白",
+            Color.White,
+            lightColors.getValue("widget_progress_neutral_fill"),
+        )
     }
 
     @Test
@@ -290,6 +339,11 @@ class ThemeResourceConsistencyTest {
             assertNotNull("${themeId.name} 挂件背景 drawable 缺少 solid 颜色", solidMatch)
             val actualBackground = Color(solidMatch!!.groupValues[1].removePrefix("#").toLong(16))
             assertColorEquals("${themeId.name} 挂件背景 drawable", palette.surface, actualBackground)
+            val strokeMatch = Regex("<stroke[^>]*android:color=\"(#[0-9A-Fa-f]{8})\"", RegexOption.DOT_MATCHES_ALL)
+                .find(drawable)
+            assertNotNull("${themeId.name} 挂件背景 drawable 缺少 stroke 颜色", strokeMatch)
+            val actualStroke = Color(strokeMatch!!.groupValues[1].removePrefix("#").toLong(16))
+            assertColorEquals("${themeId.name} 挂件背景 drawable 描边", palette.borderSubtle, actualStroke)
             val track = Color(style.progressTrackColor)
             val fill = Color(style.progressColor)
             val trackRatio = contrast(track, actualBackground)
@@ -358,6 +412,96 @@ class ThemeResourceConsistencyTest {
             "widget_continue_watching.xml 不应保留随系统明暗变化的 progressTint 属性",
             !layout.contains("android:progressTint") &&
                 !layout.contains("android:progressBackgroundTint"),
+        )
+    }
+
+    @Test
+    fun app_colors_and_launcher_backgrounds_match_zinc_palette() {
+        val colors = parseColors(readResFile("values/colors.xml"))
+        val zincLight = AppThemeId.ZINC_LIGHT.toPalette()
+        assertColorEquals(
+            "app_background 必须对齐 ZincLight background",
+            zincLight.background,
+            colors.getValue("app_background"),
+        )
+        assertColorEquals(
+            "ic_launcher_background 必须对齐 ZincLight background",
+            zincLight.background,
+            colors.getValue("ic_launcher_background"),
+        )
+        assertColorEquals(
+            "ic_launcher_background_inverted 必须对齐 ZincLight textPrimary",
+            zincLight.textPrimary,
+            colors.getValue("ic_launcher_background_inverted"),
+        )
+        assertColorEquals(
+            "ic_launcher_background_black_frame 必须为纯黑",
+            Color.Black,
+            colors.getValue("ic_launcher_background_black_frame"),
+        )
+    }
+
+    @Test
+    fun widget_preview_and_tv_banner_colors_match_palette_tokens() {
+        val zincLight = AppThemeId.ZINC_LIGHT.toPalette()
+        val expectedPreview = listOf(
+            zincLight.background,
+            zincLight.borderSubtle,
+            zincLight.accent,
+            zincLight.textSecondary,
+            zincLight.borderSubtle,
+            zincLight.accent,
+            zincLight.surfaceElevated,
+            zincLight.accent,
+        )
+        val previewColors = colorLiteralsIn(readResFile("drawable/widget_preview.xml"))
+        assertEquals(
+            "widget_preview.xml 色值数量必须与预期一致",
+            expectedPreview.size,
+            previewColors.size,
+        )
+        expectedPreview.zip(previewColors).forEachIndexed { index, (expected, actual) ->
+            assertColorEquals("widget_preview.xml 第 ${index + 1} 个色值", expected, actual)
+        }
+
+        val inkGilt = AppThemeId.INK_GILT.toPalette()
+        val expectedBanner = listOf(
+            inkGilt.background,
+            inkGilt.textPrimary,
+            inkGilt.background,
+            inkGilt.textPrimary,
+            inkGilt.textTertiary,
+        )
+        val bannerColors = colorLiteralsIn(readResFile("drawable/tv_banner.xml"))
+        assertEquals(
+            "tv_banner.xml 色值数量必须与预期一致",
+            expectedBanner.size,
+            bannerColors.size,
+        )
+        expectedBanner.zip(bannerColors).forEachIndexed { index, (expected, actual) ->
+            assertColorEquals("tv_banner.xml 第 ${index + 1} 个色值", expected, actual)
+        }
+    }
+
+    @Test
+    fun every_resource_color_literal_matches_color_kt_palette() {
+        val paletteColors = allPaletteColors()
+        val resDir = resolveResDir()
+        val offenders = mutableListOf<String>()
+        resDir.walkTopDown()
+            .filter { it.isFile && it.extension == "xml" }
+            .sortedBy { it.path }
+            .forEach { file ->
+                val relative = file.relativeTo(resDir).path
+                colorLiteralsIn(file.readText(Charsets.UTF_8)).forEachIndexed { index, color ->
+                    if (color !in paletteColors) {
+                        offenders += "$relative 第 ${index + 1} 个色值不在 Color.kt 调色板中"
+                    }
+                }
+            }
+        assertTrue(
+            "资源侧出现与 Color.kt 调色板不一致的色值（以 Color.kt 为准修正资源）：\n${offenders.joinToString("\n")}",
+            offenders.isEmpty(),
         )
     }
 

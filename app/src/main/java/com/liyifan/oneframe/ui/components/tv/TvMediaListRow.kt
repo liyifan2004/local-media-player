@@ -254,7 +254,7 @@ private fun TvListRowItem(
                         if (clampedProgress > 0f) {
                             PlaybackProgressBar(
                                 progress = clampedProgress,
-                                trackColor = MediaOverlayTokens.ProgressTrack,
+                                trackColor = MediaOverlayTokens.scrim,
                                 modifier = Modifier.align(Alignment.BottomStart),
                             )
                         }

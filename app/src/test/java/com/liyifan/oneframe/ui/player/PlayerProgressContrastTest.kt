@@ -84,13 +84,13 @@ class PlayerProgressContrastTest {
 
     @Test
     fun hud_progress_fill_meets_three_to_one_against_twenty_four_percent_track() {
-        val pillOverBrightFrame = blackScrimOver(Color.White, 0.78f)
+        val pillOverBrightFrame = blackScrimOver(Color.White, MediaOverlayTokens.scrimStrong.alpha)
         val track = alphaOver(MediaOverlayTokens.HudProgressTrack, pillOverBrightFrame)
         val fill = MediaOverlayTokens.HudProgressFill
         val ratio = contrast(fill, track)
         assertTrue("HUD 进度填充/轨道 $ratio < 3", ratio >= 3.0)
         assertTrue(
-            "HUD 轨道应为 24% 白",
+            "HUD 轨道应为 44% 白",
             kotlin.math.abs(MediaOverlayTokens.HudProgressTrack.alpha - 0.44f) < 0.001f,
         )
     }

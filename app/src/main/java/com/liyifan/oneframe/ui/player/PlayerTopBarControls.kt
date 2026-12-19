@@ -90,8 +90,8 @@ fun TopBarOverlay(
     val titleText = item.title.ifBlank { item.fileName }
     val relativePath = item.relativePath.ifBlank { item.displayDirectory() }
     val foreground = if (withScrim) MediaOverlayTokens.OverlayTextPrimary else appColors.textPrimary
-    val secondaryForeground = if (withScrim) MediaOverlayTokens.OverlayTextSecondary else appColors.textTertiary
-    val actionTint = if (withScrim) MediaOverlayTokens.OverlayIconSecondary else appColors.textSecondary
+    val secondaryForeground = if (withScrim) MediaOverlayTokens.overlayText else appColors.textTertiary
+    val actionTint = if (withScrim) MediaOverlayTokens.overlayText else appColors.textSecondary
     val scrimModifier = if (withScrim) {
         Modifier.background(overlayScrimBrush(MediaOverlayTokens.TopBarScrimStops))
     } else {

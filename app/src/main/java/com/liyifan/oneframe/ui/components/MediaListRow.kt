@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、combinedClickable、interaction.MutableInteractionSource、FlowRow、heightIn、background、border、布局）、Material3.MaterialTheme、runtime.remember、domain.MediaType、ui.components（DurationBadge、HighlightedText、MediaThumbnail、PlaybackProgressBar）、ui.theme（AppSpacing、Spacing、AppComponentTokens、AppList、AppIconSize、MediaOverlayTokens、appColors、rememberAppFocusIndicationForShape、tvFocusScale）与同包 InputDeviceFocus.interactivePointerIcon
 [OUTPUT]: 导出 MediaListRow 共享平铺媒体行（可选前导槽、112×63 无描边缩略图、行内边距、时长角标、续播进度条、标题高亮与尾部装饰、副标题/元数据/进度/状态徽标/标签插槽、可长按与选中态、尾部操作插槽、可访问名称与 onClickLabel、共享形状焦点环、TV/键盘焦点缩放、桌面手型指针、48dp 最小行高、紧凑堆叠）
-[POS]: ui/components 的六页共享平铺媒体行。搜索、收藏、历史、隐藏与目录页统一经由它渲染无描边缩略图、8dp 行内边距、48dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape 按 small 圆角对齐的共享焦点环与标题两行省略；整行外层经 tvFocusScale 在 TV/键盘输入下按主体行实际焦点态放大 1.05×（触屏保持 1.0），选中底色、描边与焦点环同步缩放并以 interactivePointerIcon 显示桌面手型指针；progressFraction 大于 0 时在缩略图底部叠加 MediaOverlayTokens.ProgressTrack 进度条；stackActions 为 true 时尾部操作右对齐移至正文下方；onLongClick 启用长按（目录页长按开菜单或切换选择），selected 非空时声明选中语义并在选中态叠加 accentContainer 底与紧凑 accent 描边，leading 承载目录选择标记；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
+[POS]: ui/components 的六页共享平铺媒体行。搜索、收藏、历史、隐藏与目录页统一经由它渲染无描边缩略图、8dp 行内边距、48dp 最小行高、Role.Button 点击语义与 onClickLabel、经 rememberAppFocusIndicationForShape 按 small 圆角对齐的共享焦点环与标题两行省略；整行外层经 tvFocusScale 在 TV/键盘输入下按主体行实际焦点态放大 1.05×（触屏保持 1.0），选中底色、描边与焦点环同步缩放并以 interactivePointerIcon 显示桌面手型指针；progressFraction 大于 0 时在缩略图底部叠加 MediaOverlayTokens.scrim 进度条；stackActions 为 true 时尾部操作右对齐移至正文下方；onLongClick 启用长按（目录页长按开菜单或切换选择），selected 非空时声明选中语义并在选中态叠加 accentContainer 底与紧凑 accent 描边，leading 承载目录选择标记；调用方以插槽保留页面特有内容（星标、文件名提示、位置高亮、进度文案、菜单与恢复按钮），不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -245,7 +245,7 @@ private fun MediaListRowMain(
             if (progressFraction > 0f) {
                 PlaybackProgressBar(
                     progress = progressFraction,
-                    trackColor = MediaOverlayTokens.ProgressTrack,
+                    trackColor = MediaOverlayTokens.scrim,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }

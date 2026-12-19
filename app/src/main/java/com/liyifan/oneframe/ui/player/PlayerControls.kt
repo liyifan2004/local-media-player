@@ -163,7 +163,7 @@ internal fun PlayerBottomControlsLive(
     abTriggerModifier: Modifier = Modifier,
 ) {
     val primaryText = if (darkOverlay) MediaOverlayTokens.OverlayTextPrimary else appColors.textPrimary
-    val secondaryText = if (darkOverlay) MediaOverlayTokens.OverlayTextMuted else appColors.textTertiary
+    val secondaryText = if (darkOverlay) MediaOverlayTokens.overlayTextSoft else appColors.textTertiary
     val overlayAccent = appColors.overlayAccent(darkOverlay)
     val baseColors = appColors
     val seekBarColors = if (darkOverlay) {
@@ -205,7 +205,7 @@ internal fun PlayerBottomControlsLive(
         if (!televisionUi) {
             Spacer(Modifier.width(AppSpacing.controlGap))
             PlayerLockEntryButton(
-                tint = if (darkOverlay) MediaOverlayTokens.OverlayIconSecondary else appColors.textSecondary,
+                tint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary,
                 focusUpRequester = upFocusRequester,
                 onClick = onLockClick,
             )
@@ -309,7 +309,7 @@ private fun PlayerVolumeUtilityButton(
         contentDescription = stringResource(R.string.player_playback_volume),
         active = level > 1f,
         activeTint = primaryText,
-        normalTint = if (darkOverlay) MediaOverlayTokens.OverlayIconSecondary else appColors.textSecondary,
+        normalTint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary,
         normalText = primaryText,
         tooltipDescription = stringResource(R.string.player_volume_hint),
         upFocusRequester = upFocusRequester,
@@ -334,7 +334,7 @@ private fun PlayerSpeedUtilityButton(
         contentDescription = stringResource(R.string.player_playback_speed),
         active = abs(currentSpeed - 1f) > 0.005f,
         activeTint = appColors.overlayAccent(darkOverlay),
-        normalTint = if (darkOverlay) MediaOverlayTokens.OverlayIconSecondary else appColors.textSecondary,
+        normalTint = if (darkOverlay) MediaOverlayTokens.overlayText else appColors.textSecondary,
         normalText = primaryText,
         tooltipDescription = stringResource(R.string.player_speed_hint),
         upFocusRequester = upFocusRequester,

@@ -79,7 +79,7 @@ fun AppMediaCard(
             if (progress > 0f) {
                 PlaybackProgressBar(
                     progress = progress,
-                    trackColor = MediaOverlayTokens.ProgressTrack,
+                    trackColor = MediaOverlayTokens.scrim,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
