@@ -243,6 +243,9 @@ val NightBerryPalette = AppColors(
 )
 
 /** 媒体播放遮罩上的固定色 token，不随浅色主题反转为近白。 */
+/** 全透明色令牌。界面需要透明底色时引用它，避免在主题之外直接写 Color.Transparent。 */
+val AppTransparent: Color = Color.Transparent
+
 object MediaOverlayTokens {
     /**
      * 媒体遮罩四档纯黑半透明色：弱化整幅画面用 scrimSoft，角标与浅层压暗用 scrim，

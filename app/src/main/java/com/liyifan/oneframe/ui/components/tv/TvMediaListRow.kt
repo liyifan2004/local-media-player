@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -42,6 +41,7 @@ import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -264,7 +264,7 @@ private fun TvListRowItem(
             },
             shape = ListItemDefaults.shape(shape = shape),
             colors = ListItemDefaults.colors(
-                containerColor = Color.Transparent,
+                containerColor = AppTransparent,
                 contentColor = appColors.textPrimary,
                 focusedContainerColor = appColors.accentContainer,
                 focusedContentColor = appColors.textPrimary,
@@ -272,7 +272,7 @@ private fun TvListRowItem(
                 pressedContentColor = appColors.textPrimary,
                 selectedContainerColor = appColors.accentContainer,
                 selectedContentColor = appColors.onAccentContainer,
-                disabledContainerColor = Color.Transparent,
+                disabledContainerColor = AppTransparent,
                 disabledContentColor = appColors.textTertiary,
                 focusedSelectedContainerColor = appColors.accentContainer,
                 focusedSelectedContentColor = appColors.onAccentContainer,
