@@ -6,7 +6,7 @@ meta:
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
-  accent_rule: 只用于主操作、选中态、进度、激活图标、关键词高亮与主题选中边框
+  accent_rule: 只用于主按钮填充、进度条、选中指示、激活图标；普通文字与普通图标不得使用强调色
   forbidden_hues: [blue, sky, cyan, teal]
 typography:
   family: system-sans
@@ -97,7 +97,7 @@ omitted: []
 
 ## 2. 色彩系统（`ui/theme/Color.kt`）
 
-九套主题 = 一套完整自建中性色阶（浅色或深色） + 一个强调色。全部主题不含蓝色系；浅色主题走 `lightColorScheme`，深色主题走 `darkColorScheme`。
+九套主题 = 一套完整自建中性色阶（浅色或深色） + 一个强调色。全部主题不含蓝色系；浅色主题走 `lightColorScheme`，深色主题走 `darkColorScheme`。Zinc 浅/深保持中性骨架，全部主题的强调色只用于主按钮填充、进度条、选中指示与激活图标，普通文字与普通图标不得使用强调色；其余七套主题保留各自色相，强调色对比度由 `PaletteContrastTest` 自动断言。
 
 | 主题 | 明暗 | 背景 | 表面 | 抬升表面 | 强调色 | 定位 |
 |---|---|---|---|---|---|---|
@@ -123,7 +123,7 @@ omitted: []
 | `outline` | 低对比装饰轮廓（不可用于交互控件描边） |
 | `controlBorder` | 交互控件描边（次按钮、输入框、开关与拖拽条，对表面 ≥3:1） |
 | `borderSubtle` | 卡片、顶栏底部分隔线、缩略图与列表分隔线的 1dp 发丝描边 |
-| `accent` | 主操作、选中态、进度、激活图标、主题选中边框 |
+| `accent` | 仅用于主按钮填充、进度条、选中指示与激活图标；普通文字与普通图标不得使用强调色 |
 | `onAccent` | 强调色上的文字/图标 |
 | `accentContainer` | 选中行/选中卡/标签的强调容器底 |
 | `onAccentContainer` | 强调容器上的文字 |
@@ -133,15 +133,18 @@ omitted: []
 | `textSecondary` | 次要文案、未选选项、元信息 |
 | `textTertiary` | 辅助说明、计数、路径、占位 |
 | `themePreviewPrimaryLine` / `themePreviewSecondaryLine` | 主题迷你样张主/次线条：分别固定 90% / 80% 透明度的 `textPrimary` / `textSecondary` 派生 token，由 `Color.kt` 提供，界面不得再对调色板直接 `copy(alpha = …)` |
-| `MediaOverlayTokens.scrimColors(stops)` | 固定黑色渐变遮罩色标转换入口（Hero / 顶栏 / 底栏 / 常驻标题遮罩共用），输出位置→`Color.Black` 半透明色标 |
-| `MediaOverlayTokens.disabledOverlayTint(tint)` | 遮罩禁用图标着色：保留着色 RGB，透明度固定为 `OverlayTextMuted` 64% |
-| `MediaOverlayTokens.emphasizedOverlayText(foreground)` | 遮罩强调文字与步长着色：保留前景 RGB，透明度固定为 `OverlayTextEmphasized` 86% |
+| `MediaOverlayTokens.scrimSoft` / `scrim` / `scrimStrong` / `scrimDense` | 媒体遮罩四档纯黑半透明：40% 轻量整屏弱化、60% 角标与次级圆底、78% 锁定浮层/提示胶囊/终态、88% 全屏锁定与加重遮罩；全部离散遮罩与渐变遮罩色标只引用这四档 |
+| `MediaOverlayTokens.overlayTextSoft` / `overlayText` | 媒体遮罩白色半透明前景两档：64% 弱化与次级提示、88% 次级文字/次级图标/强调文字；一级文字使用纯白 `OverlayTextPrimary` |
+| `MediaOverlayTokens.scrimColors(stops)` | 固定黑色渐变遮罩色标转换入口（Hero / 顶栏 / 底栏 / 常驻标题遮罩共用），输出位置→`Color.Black` 半透明色标，色标 alpha 取自四档黑遮罩 |
+| `MediaOverlayTokens.disabledOverlayTint(tint)` | 遮罩禁用图标着色：保留着色 RGB，透明度固定为 `overlayTextSoft` 64% |
+| `MediaOverlayTokens.emphasizedOverlayText(foreground)` | 遮罩强调文字与步长着色：保留前景 RGB，透明度固定为 `overlayText` 88% |
 | `MediaOverlayTokens.scrubThumbHalo(accent)` | 进度条拖动手柄光晕：保留遮罩强调 RGB，透明度固定为 `ScrubThumbHaloAlpha` 24% |
 | `MediaOverlayTokens.abLoopHighlight(markerColor)` | A-B 循环区间高亮：保留标记 RGB，透明度固定为 `AbLoopHighlight` 35% |
-| `MediaOverlayTokens.HeroScrimStops` | 首页 Hero 四段中性黑遮罩色标（位置→alpha：0→0.70、0.30→0.76、0.60→0.86、1→0.94），自顶向下单调加深 |
+| `MediaOverlayTokens.HeroScrimStops` | 首页 Hero 四段中性黑遮罩色标（位置→alpha：0→0.78、0.30→0.78、0.60→0.88、1→0.88，取自 `scrimStrong`/`scrimDense`），自顶向下单调加深 |
+| `MediaOverlayTokens.TopBarScrimStops` / `BottomBarScrimStops` / `PersistentTitleScrimStops` | 播放器遮罩色标，全部取自四档黑遮罩：顶栏与常驻标题 0.88→0.78→0.60，底栏 0→0.78→0.88→0.88（工具区最低 0.78） |
 | `MediaOverlayTokens.OverlayPrimaryBackground` / `OverlayPrimaryContent` | 媒体暗遮罩上的主按钮配色（固定纯白底 + `PlayIconInk` 深墨内容） |
-| `MediaOverlayTokens.OverlayPlayButtonBackground` / `PlayIconInk` | 视频透明覆盖层 72dp 主播放键（82% 白底 + 深墨图标） |
-| `MediaOverlayTokens.ProgressTrack` / `ProgressFill` | 媒体缩略图进度条（55% 黑底轨 + 固定白填充） |
+| `MediaOverlayTokens.overlayText` / `PlayIconInk` | 视频透明覆盖层 72dp 主播放键（88% 白底 + 深墨图标） |
+| `MediaOverlayTokens.scrim` / `ProgressFill` | 媒体缩略图与常驻进度条（60% 黑底轨 + 固定白填充） |
 | `MediaOverlayTokens.SubtitlePreviewBackground` | 字幕实时预览的中灰暖调纯色画面底（`#5E5953`，无渐变）；白色文字约 6.93:1、黄/琥珀约 5.68/4.91:1、绿约 5.16:1（`#FFC8E6C9`），四种文字色均 ≥4.5:1；黑色描边约 3.03:1，白字与黑色描边均可辨，透明底与描边预设可区分 |
 | `AppLinearProgress` 默认轨道 | 表面场景使用 `inactiveTrack` + 1dp `inactiveTrackSeparator` 高对比轨道/分隔带；更新下载进度条不得覆写 `trackColor`/`progressColor` |
 | `mediaPrimaryButtonColors(onMediaOverlay)` | 播放器 72dp 主播放键三色解析：覆盖层白圆，主题表面 `accent` 底 + `onAccent` 图标 |
@@ -150,10 +153,10 @@ omitted: []
 
 - `textPrimary` 对 `background` / `surface` / `surfaceElevated` / `surfaceHigh` ≥ 7:1；`textSecondary`、`textTertiary`、`accent`、`warning`、`error` 对四级表面层（含 `surfaceElevated` / `surfaceHigh`）≥ 4.5:1；`onAccent` / `accent`、`accent` / `accentContainer`、`onAccentContainer` / `accentContainer`、`onError` / `error` ≥ 4.5:1。
 - 字幕预览样张：`SubtitlePreviewBackground` 上白 / 黄 / 琥珀 / 绿四种 `SubtitleTextColor` 文字均 ≥4.5:1，黑色描边 ≥3:1；`SubtitleColorSection` 不含青蓝色选项，旧 `cyan` 存储值映射为 `AMBER`。
-- 媒体遮罩按真实半透明合成验收：以白、中灰、纯黑缩略图为底，按 `HeroScrimStops` 每段 alpha 合成后，白字、`overlayAccent(darkBackground = true)` 与 `overlayWarning(darkBackground = true)` 均 ≥ 4.5:1；深色主题保留色相并在最坏遮罩合成底上提亮至达标。播放器顶栏/底栏遮罩与常驻标题遮罩（`PlayerControls`、`PlayerScreenLayout`）统一引用 `MediaOverlayTokens.TopBarScrimStops` / `BottomBarScrimStops` / `PersistentTitleScrimStops` 固定色标，并纳入同一真实合成对比度矩阵验收。
-- 强调色只出现在：主按钮与主操作（含表单确认与候选确认）、选中态（芯片、筛选、主题卡、多选与子文件夹）、进度条与滑块、激活图标（收藏星标、导航选中与入口图标）、搜索关键词高亮、首页 Hero 的状态圆点。
+- 媒体遮罩按真实半透明合成验收：以白、中灰、纯黑缩略图为底，按 `HeroScrimStops` 每段 alpha 合成后，白字、`overlayAccent(darkBackground = true)` 与 `overlayWarning(darkBackground = true)` 均 ≥ 4.5:1；深色主题保留色相并在最坏遮罩合成底上提亮至达标。播放器顶栏/底栏遮罩与常驻标题遮罩（`PlayerControls`、`PlayerScreenLayout`）统一引用 `MediaOverlayTokens.TopBarScrimStops` / `BottomBarScrimStops` / `PersistentTitleScrimStops` 固定色标（alpha 只取自 `scrimSoft`/`scrim`/`scrimStrong`/`scrimDense` 四档），并纳入同一真实合成对比度矩阵验收。
+- 强调色只用于：主按钮填充、进度条、选中指示、激活图标。普通文字与普通图标不得使用强调色；Zinc 浅/深保持中性色，其余主题保留各自色相且不引入蓝色系。
 - 浅色主题靠 `borderSubtle` 1dp 发丝描边 + 表面色阶分层；深色主题同样保留 1dp `borderSubtle` 描边，维持 shadcn 式的清晰边界。
-- 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层：Hero 主按钮使用 `OverlayPrimaryBackground/Content`（白底深字，边界对遮罩 ≥3:1、文字对比 ≥4.5:1），Hero 圆点使用 `overlayAccent(darkBackground = true)`，进度条使用 `ProgressFill` 白色填充；视频覆盖层主播放键为 82% 白圆 + `PlayIconInk`，音频页主播放键使用 `accent` 底 + `onAccent` 图标。
+- 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层：黑遮罩只取 `scrimSoft`/`scrim`/`scrimStrong`/`scrimDense` 四档，白色前景只取 `overlayTextSoft` 64%、`overlayText` 88% 与纯白 `OverlayTextPrimary` 三档。Hero 主按钮使用 `OverlayPrimaryBackground/Content`（白底深字，边界对遮罩 ≥3:1、文字对比 ≥4.5:1），Hero 圆点使用 `overlayAccent(darkBackground = true)`，进度条使用 `ProgressFill` 白色填充、底轨取 `scrim` 60% 黑；视频覆盖层主播放键为 88% 白 `overlayText` 圆底 + `PlayIconInk`，音频页主播放键使用 `accent` 底 + `onAccent` 图标。
 - 焦点环触屏手机固定双色双 2dp 内描边：外圈 `accent` 2dp + 内圈 `onAccent` 2dp；TV/键盘输入启用 `enhancedForTv`：3dp `accent` 外圈 + 2dp `onAccent` 内圈 + 16% `accent` 焦点底色，全部绘制在组件边界内侧避免父级裁剪；焦点环颜色对表面与 accent 实底均 ≥3:1。
 - 首页 `NavigationRail`/`NavigationBar` 导航项、所有下拉菜单项（`AppDropdownMenuItem`）、帮助页说明条目与弹窗首个输入控件必须具备统一可见焦点环；`AppDropdownMenuItem` 与帮助页说明条目以共享 `InteractionSource` + `AppFocusIndication` 绘制，禁止裸用 Material3 `DropdownMenuItem`。
 - 焦点成功判定禁止使用 `runCatching { requestFocus() }.isSuccess`（`requestFocus` 返回 Unit 恒真）；页面改用 `onFocusChanged`/`FocusState` 实际焦点状态判定，并在失败时重试一次再 `moveFocus(FocusDirection.Next)` 回退；搜索页以 `lastRequestedKey` 记忆首焦点、`LifecycleResume` 无焦点补焦且清空查询与进入/返回共用同一聚焦入口。软件更新卡在离线/检查/下载禁用态保留可聚焦状态行，关于页首屏初始焦点与无焦点补焦目标恒为始终可见的更新卡（不再回退未组合的 GitHub 按钮），更新卡恢复可聚焦后重新请求焦点。
@@ -249,7 +252,7 @@ omitted: []
 | `EmptyState.kt` | `EmptyState` | 56dp 图标容器 + 标题 + 说明 + 可选操作 |
 | `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项：选中态 tonal `accentContainer` 底 + `onAccentContainer` 文字 + `accent` 1dp 描边 + 左侧 14dp `Check` 勾选图标（非颜色选中线索，禁用时不显示）；未选 `surfaceElevated` + `textSecondary` + `controlBorder` 1dp 描边；禁用态 `surface` + `textTertiary` + `borderSubtle`；默认 `shapes.small`；`Role.RadioButton` 语义（可配置 `Role.Button`）；`labelMedium` 最多 3 行；最小 48dp 宽高 |
 | `MediaThumbnail.kt` | `MediaThumbnail` | 内存首帧 + 异步加载淡入；`surfaceElevated` 占位与类型图标；1dp `borderSubtle` 发丝描边 |
-| `MediaBadges.kt` | `DurationBadge` / `PlaybackProgressBar` | 黑底 64% 白字等宽时长；4dp 进度条，可指定轨道色 |
+| `MediaBadges.kt` | `DurationBadge` / `PlaybackProgressBar` | `scrim` 60% 黑底白字等宽时长；4dp 进度条，可指定轨道色 |
 | `AppDropdownMenu.kt` | `AppDropdownMenu` / `AppDropdownMenuItem` | 菜单项统一入口：共享 `MutableInteractionSource` + `AppFocusIndication` 焦点环、`Role.Button`、最小 48dp 触达；页面禁止裸用 Material3 `DropdownMenuItem` |
 | `FilterChips.kt` | `FilterToggleChip` / `TagFilterChip` | 跨页面共享筛选芯片（Switch/Button 角色、48dp 触达、焦点环）；搜索/历史/收藏/目录筛选均复用 |
 | `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；指针取消回滚；76dp 纯时间气泡，含 176×99dp 帧预览时扩展为 188dp（`AppComponentTokens.ScrubBubbleWidth` / `ScrubBubblePreviewWidth` / `ScrubPreviewWidth` / `ScrubPreviewHeight`）；「播放进度」内容描述、`stateDescription` 当前/总时长与前进/后退 10 秒、跳转首尾自定义 TalkBack 动作 |
@@ -264,7 +267,7 @@ omitted: []
 
 ### 6.1 首页
 - `AppTopBar("媒体库")`：右侧手机为搜索（`textSecondary`）、导入文件夹 `+`（`accent`）与溢出更多菜单（`MoreVert`，收纳网络媒体直链入口）；宽屏（≥600dp 展开侧栏布局）隐藏顶栏搜索图标并常驻网络媒体入口（`textSecondary`），导入仍为 `accent`；设置、历史与收藏入口位于底部导航栏（宽屏为侧栏，四项：媒体库/历史/收藏/设置），顶栏不再放置设置图标。
-- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp（宽屏按 16:9 限宽居中）；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.70→0.76→0.86→0.94）；顶部白色「继续观看/接下来观看」标签与行尾目录按钮（顶部不显示「播放中 N%」）；底部白色标题、时间进度文案与 `PlaybackProgressBar` 白色进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。WATCHED 状态徽标（`WatchStatusBadge`）统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」；未看完统一经 `MediaWatchStatusPolicy.isUnfinished` 判定（含片尾 3 秒阈值），手动标记已播完后 Hero 推进同目录下一个而不是显示 100% 继续播放。
+- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp（宽屏按 16:9 限宽居中）；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.78→0.78→0.88→0.88，取自 `scrimStrong`/`scrimDense`）；顶部白色「继续观看/接下来观看」标签与行尾目录按钮（顶部不显示「播放中 N%」）；底部白色标题、时间进度文案与 `PlaybackProgressBar` 白色进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。WATCHED 状态徽标（`WatchStatusBadge`）统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」；未看完统一经 `MediaWatchStatusPolicy.isUnfinished` 判定（含片尾 3 秒阈值），手动标记已播完后 Hero 推进同目录下一个而不是显示 100% 继续播放。
 - **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动；标题行「查看全部/清空」在字号倍率 ≥1.3 时移至标题下方，按钮单行不压缩并保留 48dp 热区与标题 `heading` 语义。
 - **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `surface` 底色 + `shapes.large` 16dp 圆角、无描边，上部封面拼图（最多 4 格，内部缩略图关闭自身描边避免卡片双线），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名按 `titleMedium` 两行行高预留最小高度使同行卡片等高、位置说明、分类计数；根文件夹（路径为空）隐藏重命名入口，显示名固定为本地化根名。
 - **空状态**：`EmptyState` +「导入文件夹」主按钮，可垂直滚动居中于内容区并叠加底部/IME 安全 padding，2.0× 字体或横屏下按钮仍可达。
@@ -307,7 +310,7 @@ omitted: []
 顶栏（顶部黑色遮罩 + 状态栏安全区）
 [返回] 标题 / 所在目录        [全屏/退出全屏]* [画中画]* [播放设置]
 （* 全屏仅视频且手机紧凑宽度显示；画中画仅视频且设备支持 PiP 时显示；TV 隐藏全屏与画中画）
-中心控制组（可见控制层时叠加 30% 黑色遮罩）
+中心控制组（可见控制层时叠加 40% 黑色遮罩 `scrimSoft`）
 [上一个 48] [◀◀ 10秒 52] [播放/暂停 72 白圆] [▶▶ 10秒 52] [下一个 48]
 半折态（tabletop）下区空间不足时收缩为紧凑主播放键：
 [播放/暂停 48]（仅 `primaryOnly` 主播放键，位于底栏与净距上方；下区更矮时隐藏中心控制组）
@@ -317,7 +320,7 @@ omitted: []
 00:14 / 02:00                             🔊 148%   ⚡ 1.5x
 ```
 - 播放/暂停采用乐观更新：点按后立即刷新图标，不等 200ms 进度轮询；并给轻触觉反馈。
-- 次级控制按钮为 `surfaceElevated` 实色圆底、无描边；视频覆盖层主播放为 72dp 82% 白圆 + `PlayIconInk` 图标；折叠屏 tabletop 下区空间不足时中心控制组切换 48dp 紧凑 `primaryOnly` 主播放键（按钮始终位于底栏上方，下区高度不足底栏 + 净距 + 48dp 时隐藏中心控制组），音频页 tabletop 复用同一判定且上区仅歌词块按实测剩余高度滚动（详见 §6.6）。
+- 次级控制按钮为 `surfaceElevated` 实色圆底、无描边；视频覆盖层主播放为 72dp 88% 白 `overlayText` 圆 + `PlayIconInk` 图标；折叠屏 tabletop 下区空间不足时中心控制组切换 48dp 紧凑 `primaryOnly` 主播放键（按钮始终位于底栏上方，下区高度不足底栏 + 净距 + 48dp 时隐藏中心控制组），音频页 tabletop 复用同一判定且上区仅歌词块按实测剩余高度滚动（详见 §6.6）。
 - 音量归零/静音统一 HUD：图标切换为 Lucide `VolumeX`，文案显示「已静音 / Muted」（`player_hud_muted`），不再显示「音量 0%」；键盘音量与静音键、左右半屏音量手势、音量弹层与底部音量按钮保持一致，非零时显示「音量 N%」与 `VolumeUp`。
 - 键盘播停 HUD：空格/Enter 切换播放暂停时显示 `PlayArrow` +「开始播放」（`player_hud_playing`）或 `Pause` +「已暂停」（`player_hud_paused`），并刷新控制层计时。
 - 进度条靠近 0%/100% 各 1.2% 范围时磁吸到端点，起步与吸附端点触发轻触觉反馈。
@@ -378,7 +381,7 @@ omitted: []
 
 ### 9.1 验收清单
 
-- [ ] `./gradlew testDebugUnitTest` 通过：`PaletteContrastTest`（9 套主题文字/语义色含 `surfaceElevated`/`surfaceHigh` 与 `onError/error` ≥4.5:1、字幕四种文字色对 `SubtitlePreviewBackground` ≥4.5:1 且黑色描边 ≥3:1、一级文字 ≥7:1、图形与控件边框与焦点环 ≥3:1、开关边界 ≥3:1、媒体遮罩按白/灰/黑合成后白字与 overlay 色 ≥4.5:1、Hero 遮罩单调且顶部 ≥0.65/正文 ≥0.75、高对比模式全配对 ≥4.5:1、无蓝紫相位、派生色 token 固定透明度与 RGB 一致性）、`ThemeResourceConsistencyTest`（九套主题在 values/v27/v31 与启动色/强调色资源一致，纯黑 OLED 无浅色回落，系统表面图标 24dp/2dp 圆角描边规范与着色语义）、`DesignSystemGateTest`（仅主题内硬编码颜色、仅 `Color.kt`/`AppFocusIndication` 允许 `copy(alpha = …)`、Motion token、AppIconSize 尺寸 token、多形态预览覆盖与首页列数/导航侧栏及设置概览分组摘要保真）、`AccessibilityGateTest`（Icon contentDescription 与图标按钮可访问名称、Rounded 图标白名单）。
+- [ ] `./gradlew testDebugUnitTest` 通过：`PaletteContrastTest`（9 套主题文字/语义色含 `surfaceElevated`/`surfaceHigh` 与 `onError/error` ≥4.5:1、字幕四种文字色对 `SubtitlePreviewBackground` ≥4.5:1 且黑色描边 ≥3:1、一级文字 ≥7:1、图形与控件边框与焦点环 ≥3:1、开关边界 ≥3:1、媒体遮罩按白/灰/黑合成后白字与 overlay 色 ≥4.5:1、Hero 遮罩单调且顶部/正文 ≥0.78、黑遮罩只暴露四档与白叠层两档、高对比模式全配对 ≥4.5:1、无蓝紫相位、派生色 token 固定透明度与 RGB 一致性）、`ThemeResourceConsistencyTest`（九套主题在 values/v27/v31 与启动色/强调色资源一致，纯黑 OLED 无浅色回落，res 下全部色值字面量与 Color.kt 调色板同源，系统表面图标 24dp/2dp 圆角描边规范与着色语义）、`DesignSystemGateTest`（仅主题内硬编码颜色、仅 `Color.kt`/`AppFocusIndication` 允许 `copy(alpha = …)`、Motion token、AppIconSize 尺寸 token、多形态预览覆盖与首页列数/导航侧栏及设置概览分组摘要保真）、`AccessibilityGateTest`（Icon contentDescription 与图标按钮可访问名称、Rounded 图标白名单）。
 - [ ] 多形态因子预览：`ui/theme/FormFactorPreviews.kt` 提供 Phone / Foldable / Tablet / Desktop 四档 `@Preview`（各覆盖首页文件夹网格组件、目录列表行、设置概览、播放控制层），与 `DesignSystemPreviews.kt` 共 34 个预览；首页为组件级样张（复用 `ScreenLayoutPolicy.gridColumns` 真实列数并在 ≥600dp 接入 `HomeNavigationRail`，不声称为完整首页），设置概览经 `SettingsOverviewPreviewContent` 复用真实 `settingsOverviewGroups`、摘要生成与搜索框；仅用于 Android Studio 与 `android preview render` 无设备出图，不引入截图测试依赖。
 - [ ] `./gradlew assembleDebug`、`./gradlew lintDebug` 通过；`compileDebugAndroidTestKotlin` 与 `connectedDebugAndroidTest` 通过。
 - [ ] 浅色与深色主题分别检查：状态栏/导航栏图标明暗、卡片描边、弹层、输入与选中态对比度。
@@ -391,7 +394,7 @@ omitted: []
 
 ### 9.2 Agent 速查卡
 
-三行速查：**默认锌白石墨**；**强调色只给主操作/选中/进度/激活**；**浅深双主题 + 48dp + 发丝描边**。
+三行速查：**默认锌白石墨**；**强调色只给主按钮填充/进度条/选中指示/激活图标，普通文字与图标不用**；**浅深双主题 + 48dp + 发丝描边**。
 
 ### 9.3 系统辅助功能适配
 
