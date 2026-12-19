@@ -103,12 +103,13 @@ class HomeVisualModernizationTest {
     }
 
     @Test
-    fun hero_buttons_share_padding_and_restrained_secondary_surface() {
+    fun hero_buttons_share_padding_and_text_secondary() {
         val code = codeOf("ui/home/HomeHeroCard.kt")
         val hero = code.substring(code.indexOf("internal fun ContinueHeroCard("))
         assertTrue(
-            "Hero 次级按钮必须使用 scrimStrong 底色与统一 20dp 水平内边距",
-            hero.contains("MediaOverlayTokens.scrimStrong") &&
+            "Hero 次级按钮为文字按钮：透明底、次级文字色与统一 20dp 水平内边距",
+            hero.contains("color = AppTransparent") &&
+                hero.contains("contentColor = MediaOverlayTokens.overlayText") &&
                 hero.contains("horizontal = Spacing.s20, vertical = Spacing.s8"),
         )
         assertTrue(

@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.progressFraction
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.MediaThumbnail
@@ -53,6 +54,7 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppTransparent
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.tabular
@@ -131,24 +133,32 @@ internal fun ContinueHeroCard(
         Box(
             modifier = heroModifier.clip(shape),
         ) {
-            MediaThumbnail(
-                uri = primary.uri,
-                mediaType = primary.mediaType,
-                modifier = Modifier.matchParentSize(),
-                shape = shape,
-                iconSize = AppIconSize.s48,
-                showBorder = false,
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = MediaOverlayTokens.scrimColors(MediaOverlayTokens.HeroScrimStops)
-                                .toTypedArray(),
+            if (primary.mediaType == MediaType.VIDEO) {
+                MediaThumbnail(
+                    uri = primary.uri,
+                    mediaType = primary.mediaType,
+                    modifier = Modifier.matchParentSize(),
+                    shape = shape,
+                    iconSize = AppIconSize.s48,
+                    showBorder = false,
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = MediaOverlayTokens.scrimColors(MediaOverlayTokens.HeroScrimStops)
+                                    .toTypedArray(),
+                            ),
                         ),
-                    ),
-            )
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(MediaOverlayTokens.scrimDense),
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxHeight()
@@ -261,8 +271,8 @@ internal fun ContinueHeroCard(
                             AppClickableSurface(
                                 onClick = { onPlayItem(next.id) },
                                 shape = MaterialTheme.shapes.small,
-                                color = MediaOverlayTokens.scrimStrong,
-                                contentColor = MediaOverlayTokens.OverlayTextPrimary,
+                                color = AppTransparent,
+                                contentColor = MediaOverlayTokens.overlayText,
                                 focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
                                 modifier = Modifier.heightIn(min = AppComponentTokens.ButtonHeight),
                             ) {
